@@ -16,16 +16,15 @@ import logging
 import threading
 import queue
 import time
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List
 
-# 配置模块级 logger
 logger = logging.getLogger(__name__)
 
 # 定义流数据回调类型
 StreamCallback = Callable[[Any], None]
 
 class StreamChannel:
-    """
+    '''
     :brief 实时数据流通道。
     
     :desc 用于承载实时、连续、高频的数据流。
@@ -36,19 +35,19 @@ class StreamChannel:
             2. 慢消费者不能拖垮快生产者。
             3. 线程安全。
             4. 不可回溯。
-    """
+    '''
 
     def __init__(self, name: str, maxsize: int = 10, drop_oldest: bool = True):
-        """
-        初始化流通道。
+        '''
+        :brief 初始化流通道
         
-        Args:
-            name (str): 通道名称（用于日志和调试）。
-            maxsize (int): 内部缓冲区的最大容量。
-            drop_oldest (bool): 缓冲区满时的策略。
-                                True: 丢弃最旧的数据（推荐，保证获取最新）。
-                                False: 丢弃当前写入的数据（保持旧数据完整性）。
-        """
+        :args
+            name (str): 通道名称（用于日志和调试）
+            maxsize (int): 内部缓冲区的最大容量
+            drop_oldest (bool): 缓冲区满时的策略
+                                True: 丢弃最旧的数据（推荐，保证获取最新）
+                                False: 丢弃当前写入的数据（保持旧数据完整性）
+        '''
         self.name = name
         self._maxsize = maxsize
         self._drop_oldest = drop_oldest
@@ -67,16 +66,16 @@ class StreamChannel:
         self._worker_thread.start()
 
     def publish(self, data: Any) -> None:
-        """
-        :brief 发布数据到流通道。
+        '''
+        :brief 发布数据到流通道
         
         :attention
-            此方法是非阻塞的（或极短阻塞）。
-            如果缓冲区已满，将根据策略丢弃数据。
+            此方法是非阻塞的（或极短阻塞）
+            如果缓冲区已满，将根据策略丢弃数据
         
         :args
-            data (Any): 要发布的数据帧。
-        """
+            data (Any): 要发布的数据帧
+        '''
         if not self._running:
             logger.warning(f"StreamChannel '{self.name}' is closed. Cannot publish.")
             return
@@ -102,33 +101,33 @@ class StreamChannel:
                 pass
 
     def subscribe(self, callback: StreamCallback) -> None:
-        """
-        :brief 订阅数据流。
+        '''
+        :brief 订阅数据流
         
         :args
-            callback (StreamCallback): 数据接收回调函数。
-        """
+            callback (StreamCallback): 数据接收回调函数
+        '''
         with self._sub_lock:
             if callback not in self._subscribers:
                 self._subscribers.append(callback)
                 logger.debug(f"StreamChannel '{self.name}': Subscriber added.")
 
     def unsubscribe(self, callback: StreamCallback) -> None:
-        """
-        :brief 取消订阅。
+        '''
+        :brief 取消订阅
         
         :args
-            callback (StreamCallback): 已注册的回调函数。
-        """
+            callback (StreamCallback): 已注册的回调函数
+        '''
         with self._sub_lock:
             if callback in self._subscribers:
                 self._subscribers.remove(callback)
                 logger.debug(f"StreamChannel '{self.name}': Subscriber removed.")
 
     def close(self) -> None:
-        """
-        :brief 关闭流通道，停止工作线程。
-        """
+        '''
+        :brief 关闭流通道，停止工作线程
+        '''
         self._running = False
         # 放入一个哨兵对象以唤醒 worker 线程（如果它在等待）
         try:
@@ -141,10 +140,10 @@ class StreamChannel:
         logger.info(f"StreamChannel '{self.name}' closed.")
 
     def _worker_loop(self) -> None:
-        """
-        :brief 内部工作线程循环。
-        :desc 负责从队列取出数据并分发给所有订阅者。
-        """
+        '''
+        :brief 内部工作线程循环
+        :desc 负责从队列取出数据并分发给所有订阅者
+        '''
         while self._running:
             try:
                 # 阻塞等待数据，设置超时以便定期检查 _running 状态
@@ -170,9 +169,6 @@ class StreamChannel:
             except Exception as e:
                 logger.error(f"StreamChannel '{self.name}': Worker error: {e}")
 
-# ==========================================
-# 使用示例
-# ==========================================
 if __name__ == "__main__":
     # 配置日志
     logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
@@ -184,12 +180,12 @@ if __name__ == "__main__":
     
     # 1. 定义订阅者
     def fast_display(frame):
-        """快消费者：模拟实时显示"""
+        '''快消费者：模拟实时显示'''
         # print(f"[Display] Show frame {frame['id']}")
         pass
 
     def slow_recorder(frame):
-        """慢消费者：模拟耗时的录制/编码"""
+        '''慢消费者：模拟耗时的录制/编码'''
         time.sleep(0.1) # 模拟 100ms 的处理耗时
         print(f"[Recorder] Saved frame {frame['id']}")
 

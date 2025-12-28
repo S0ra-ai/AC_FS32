@@ -19,18 +19,21 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 from dataclasses import dataclass, field
 
-# 配置模块级 logger
 logger = logging.getLogger(__name__)
 
 class DataStatus(Enum):
-    """数据生命周期状态"""
+    '''
+    :brief 数据生命周期状态
+    '''
     CREATED = "created"
     AVAILABLE = "available"
     RELEASED = "released"
 
 @dataclass
 class _DataItem:
-    """内部数据项封装"""
+    '''
+    :brief 内部数据项封装
+    '''
     data_id: str
     payload: Any
     metadata: Dict[str, Any]
@@ -38,18 +41,20 @@ class _DataItem:
     created_at: float = field(default_factory=time.time)
 
 class DataBuffer:
-    """
-    系统级大数据对象仓库。
+    '''
+    :brief 系统级大数据对象仓库
     
-    用于存储和管理系统产生的大体量数据（如图像、点云、大数组）。
-    提供显式的生命周期管理（创建 -> 可用 -> 释放）。
+    :desc
+        用于存储和管理系统产生的大体量数据（如图像、点云、大数组）
+        提供显式的生命周期管理（创建 -> 可用 -> 释放）
     
-    架构约束：
-        1. 系统启动时实例化一次。
-        2. 线程安全。
-        3. 显式生命周期管理（不自动GC）。
-        4. 不承载事件或轻量状态。
-    """
+    :attention
+        架构约束：
+            1. 系统启动时实例化一次。
+            2. 线程安全。
+            3. 显式生命周期管理（不自动GC）。
+            4. 不承载事件或轻量状态。
+    '''
 
     def __init__(self):
         # 核心存储：data_id -> _DataItem
@@ -58,16 +63,16 @@ class DataBuffer:
         self._lock = threading.RLock()
 
     def put(self, payload: Any, metadata: Optional[dict] = None) -> str:
-        """
-        存储数据对象。
+        '''
+        :brief 存储数据对象
         
-        Args:
-            payload (Any): 大体量数据对象（如 numpy array, image object）。
-            metadata (Optional[dict]): 数据的元信息（如 timestamp, source, format）。
+        :args
+            payload (Any): 大体量数据对象（如 numpy array, image object）
+            metadata (Optional[dict]): 数据的元信息（如 timestamp, source, format）
             
-        Returns:
-            str: 生成的唯一 data_id。
-        """
+        :returns
+            str: 生成的唯一 data_id
+        '''
         if metadata is None:
             metadata = {}
             
@@ -92,19 +97,19 @@ class DataBuffer:
         return data_id
 
     def get(self, data_id: str) -> Any:
-        """
-        获取数据 payload。
+        '''
+        :brief 获取数据 payload
         
-        Args:
-            data_id (str): 数据 ID。
+        :args
+            data_id (str): 数据 ID
             
-        Returns:
+        :returns
             Any: 原始数据对象。
             
-        Raises:
-            KeyError: ID 不存在。
-            RuntimeError: 数据已被释放。
-        """
+        :raises
+            KeyError: ID 不存在
+            RuntimeError: 数据已被释放
+        '''
         with self._lock:
             if data_id not in self._storage:
                 raise KeyError(f"Data ID not found: {data_id}")
@@ -117,19 +122,20 @@ class DataBuffer:
             return item.payload
 
     def get_metadata(self, data_id: str) -> dict:
-        """
-        获取数据元信息。
-        即使数据已被释放，元信息通常仍可访问（取决于实现策略，此处保留元信息）。
+        '''
+        :brief 获取数据元信息
+        :attention
+            即使数据已被释放，元信息通常仍可访问（取决于实现策略，此处保留元信息）
         
-        Args:
-            data_id (str): 数据 ID。
+        :args
+            data_id (str): 数据 ID
             
-        Returns:
-            dict: 元数据字典。
+        :returns
+            dict: 元数据字典
             
-        Raises:
-            KeyError: ID 不存在。
-        """
+        :raises
+            KeyError: ID 不存在
+        '''
         with self._lock:
             if data_id not in self._storage:
                 raise KeyError(f"Data ID not found: {data_id}")
@@ -137,33 +143,34 @@ class DataBuffer:
             return self._storage[data_id].metadata.copy()
 
     def exists(self, data_id: str) -> bool:
-        """
-        检查数据是否存在且未被释放。
+        '''
+        :brief 检查数据是否存在且未被释放
         
-        Args:
-            data_id (str): 数据 ID。
+        :args
+            data_id (str): 数据 ID
             
-        Returns:
-            bool: True 如果数据存在且状态为 AVAILABLE，否则 False。
-        """
+        :returns
+            bool: True 如果数据存在且状态为 AVAILABLE，否则 False
+        '''
         with self._lock:
             if data_id not in self._storage:
                 return False
             return self._storage[data_id].status == DataStatus.AVAILABLE
 
     def release(self, data_id: str) -> None:
-        """
-        释放数据对象。
+        '''
+        :brief 释放数据对象
         
-        将数据状态标记为 RELEASED，并清除 payload 以释放内存。
-        注意：元数据会被保留以便审计（直到系统重启）。
+        :attention
+            将数据状态标记为 RELEASED，并清除 payload 以释放内存
+            注意：元数据会被保留以便审计（直到系统重启）
         
-        Args:
-            data_id (str): 要释放的数据 ID。
+        :args
+            data_id (str): 要释放的数据 ID
             
-        Raises:
-            KeyError: ID 不存在。
-        """
+        :raises
+            KeyError: ID 不存在
+        '''
         with self._lock:
             if data_id not in self._storage:
                 raise KeyError(f"Data ID not found: {data_id}")
@@ -182,18 +189,15 @@ class DataBuffer:
             logger.debug(f"Data released: {data_id}")
 
     def list_ids(self) -> List[str]:
-        """
-        列出所有已存储的数据 ID（包括已释放的）。
+        '''
+        :brief 列出所有已存储的数据 ID（包括已释放的）
         
-        Returns:
-            List[str]: ID 列表。
-        """
+        :returns
+            List[str]: ID 列表
+        '''
         with self._lock:
             return list(self._storage.keys())
 
-# ==========================================
-# 使用示例
-# ==========================================
 if __name__ == "__main__":
     # 配置日志
     logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
