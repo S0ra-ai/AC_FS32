@@ -20,6 +20,7 @@ except ImportError:
     RichHandler = None  # type: ignore
 
 from .events import LogLevelChangeEvent
+from .states import KEY_LOGGER_LEVEL, KEY_LOGGER_LOG_DIR, KEY_LOGGER_LOG_FILE
 
 class Logger:
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
@@ -44,8 +45,19 @@ class Logger:
         
         self._setup_logging(default_level)
         
+        # 初始化状态
+        self.stateStore.set(KEY_LOGGER_LEVEL, default_level)
+        self.stateStore.set(KEY_LOGGER_LOG_DIR, str(self.log_dir.absolute()))
+        
         # 订阅日志级别更改事件
         self.eventBus.subscribe(LogLevelChangeEvent, self._on_log_level_change)
+
+    @staticmethod
+    def get_logger(name: Optional[str] = None) -> logging.Logger:
+        """
+        获取日志记录器实例。
+        """
+        return logging.getLogger(name)
 
     def _setup_logging(self, level_str: str):
         level = getattr(logging, level_str.upper(), logging.INFO)
@@ -79,6 +91,11 @@ class Logger:
             )
             file_handler.setFormatter(file_formatter)
             root_logger.addHandler(file_handler)
+            
+            # 更新状态中的日志文件路径
+            if hasattr(self, 'stateStore'):
+                self.stateStore.set(KEY_LOGGER_LOG_FILE, str(log_file.absolute()))
+                
             logging.info(f"Logger initialized. Level: {level_str}, Log file: {log_file}")
         except Exception as e:
             logging.error(f"Failed to setup file logging: {e}")
@@ -87,4 +104,8 @@ class Logger:
         level_str = event.level.upper()
         level = getattr(logging, level_str, logging.INFO)
         logging.getLogger().setLevel(level)
+        
+        # 更新状态
+        self.stateStore.set(KEY_LOGGER_LEVEL, level_str)
+        
         logging.info(f"Log level changed to {level_str}")
