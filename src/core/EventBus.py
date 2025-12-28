@@ -18,26 +18,27 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Type, TypeVar, Generic
 
-# 配置模块级 logger
 logger = logging.getLogger(__name__)
 
 @dataclass
 class Event:
-    """
+    '''
     :brief 系统事件基类
-    :attention 所有具体的业务事件都应继承此类。
+    :attention 所有具体的业务事件都应继承此类
     
     :attributes
-        source (str): 事件来源（模块名或标识符），默认为 "unknown"。
-        event_id (str): 事件唯一标识符 (UUID)。
-        timestamp (float): 事件发生的时间戳 (Unix timestamp)。
-    """
+        source (str): 事件来源（模块名或标识符），默认为 "unknown"
+        event_id (str): 事件唯一标识符 (UUID)
+        timestamp (float): 事件发生的时间戳 (Unix timestamp)
+    '''
     source: str = field(default="unknown")
     event_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     timestamp: float = field(default_factory=time.time)
 
     def __post_init__(self):
-        """确保基础属性存在"""
+        '''
+        :brief 确保基础属性存在
+        '''
         if not self.event_id:
             self.event_id = str(uuid.uuid4())
         if not self.timestamp:
@@ -48,16 +49,17 @@ EventVar = TypeVar('EventVar', bound=Event)
 EventHandler = Callable[[EventVar], None]
 
 class EventBus:
-    """
+    '''
     :brief 核心事件总线
     :desc
         负责模块间的事件分发，支持基于类型的订阅和事件继承。
     
+    :attention
         架构约束：
             1. 系统启动时实例化一次。
             2. 线程安全。
             3. 异常隔离。
-    """
+    '''
 
     def __init__(self):
         # 存储订阅关系：EventClass -> List[Handler]
@@ -67,13 +69,13 @@ class EventBus:
         self._lock = threading.RLock()
 
     def subscribe(self, event_type: Type[EventVar], handler: EventHandler) -> None:
-        """
+        '''
         :brief 订阅特定类型的事件
         
         :args
-            event_type (Type[EventVar]): 事件类（必须是 Event 的子类）。
-            handler (EventHandler): 回调函数，接收一个 Event 实例。
-        """
+            event_type (Type[EventVar]): 事件类（必须是 Event 的子类）
+            handler (EventHandler): 回调函数，接收一个 Event 实例
+        '''
         if not issubclass(event_type, Event):
             logger.warning(f"Attempted to subscribe to non-Event type: {event_type}")
             return
@@ -84,18 +86,18 @@ class EventBus:
                 logger.debug(f"Subscribed {handler.__name__} to {event_type.__name__}")
 
     def unsubscribe(self, event_type: Type[EventVar], handler: EventHandler) -> None:
-        """
-        :brief 取消订阅。
+        '''
+        :brief 取消订阅
 
         :args
-            event_type (Type[EventVar]): 已订阅的事件类。
-            handler (EventHandler): 已注册的回调函数。
+            event_type (Type[EventVar]): 已订阅的事件类
+            handler (EventHandler): 已注册的回调函数
 
         :desc
-            1. 查找事件本身类型的订阅者。
+            1. 查找事件本身类型的订阅者
             2. 查找事件父类的订阅者（支持多态）
-            3. 依次执行 handler，互不影响。
-        """
+            3. 依次执行 handler，互不影响
+        '''
         with self._lock:
             if event_type in self._subscribers:
                 try:
@@ -108,17 +110,17 @@ class EventBus:
                     logger.warning(f"Handler {handler} not found for event {event_type}")
 
     def publish(self, event: Event) -> None:
-        """
+        '''
         :brief 发布事件
 
             
         :args
             event (Event): 要发布的事件实例
         :desc
-            1. 查找事件本身类型的订阅者。
-            2. 查找事件父类的订阅者（支持多态）。
-            3. 依次执行 handler，互不影响。
-        """
+            1. 查找事件本身类型的订阅者
+            2. 查找事件父类的订阅者（支持多态）
+            3. 依次执行 handler，互不影响
+        '''
         if not isinstance(event, Event):
             logger.error(f"Attempted to publish invalid event object: {event}")
             return
@@ -157,9 +159,6 @@ class EventBus:
                     f"(ID: {event.event_id}) in {handler.__name__}: {e}"
                 )
 
-# ==========================================
-# 使用示例
-# ==========================================
 if __name__ == "__main__":
     # 配置日志以便看到输出
     logging.basicConfig(level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -167,12 +166,12 @@ if __name__ == "__main__":
     # 1. 定义事件
     @dataclass
     class RobotStartedEvent(Event):
-        """机器人启动事件"""
+        '''机器人启动事件'''
         mode: str = "auto"
 
     @dataclass
     class EmergencyStopEvent(Event):
-        """急停事件"""
+        '''急停事件'''
         reason: str = "unknown"
 
     # 2. 定义订阅者（模块）
@@ -190,7 +189,7 @@ if __name__ == "__main__":
             print(f"[Nav] Received generic event: {type(event).__name__}")
 
     class SafetyModule:
-        """
+        '''
         SafetyModule 处理系统内关键的安全相关事件。
         该模块通过提供的 `EventBus` 订阅急停事件 (`EmergencyStopEvent`)。
         其主要职责是立即对安全违规或急停请求做出反应。
@@ -199,7 +198,7 @@ if __name__ == "__main__":
             这是为了测试 `EventBus` 系统的健壮性和异常处理能力。
         Args:
             bus (EventBus): 用于订阅事件的事件总线实例。
-        """
+        '''
         def __init__(self, bus: EventBus):
             self.bus = bus
             self.bus.subscribe(EmergencyStopEvent, self.on_estop)
