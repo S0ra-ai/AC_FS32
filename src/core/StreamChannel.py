@@ -26,15 +26,16 @@ StreamCallback = Callable[[Any], None]
 
 class StreamChannel:
     """
-    实时数据流通道。
+    :brief 实时数据流通道。
     
-    用于承载实时、连续、高频的数据流。
+    :desc 用于承载实时、连续、高频的数据流。
     
-    架构约束：
-        1. 实时性优先于完整性（允许丢帧）。
-        2. 慢消费者不能拖垮快生产者。
-        3. 线程安全。
-        4. 不可回溯。
+    :attention
+        架构约束：
+            1. 实时性优先于完整性（允许丢帧）。
+            2. 慢消费者不能拖垮快生产者。
+            3. 线程安全。
+            4. 不可回溯。
     """
 
     def __init__(self, name: str, maxsize: int = 10, drop_oldest: bool = True):
@@ -67,12 +68,13 @@ class StreamChannel:
 
     def publish(self, data: Any) -> None:
         """
-        发布数据到流通道。
+        :brief 发布数据到流通道。
         
-        此方法是非阻塞的（或极短阻塞）。
-        如果缓冲区已满，将根据策略丢弃数据。
+        :attention
+            此方法是非阻塞的（或极短阻塞）。
+            如果缓冲区已满，将根据策略丢弃数据。
         
-        Args:
+        :args
             data (Any): 要发布的数据帧。
         """
         if not self._running:
@@ -101,9 +103,9 @@ class StreamChannel:
 
     def subscribe(self, callback: StreamCallback) -> None:
         """
-        订阅数据流。
+        :brief 订阅数据流。
         
-        Args:
+        :args
             callback (StreamCallback): 数据接收回调函数。
         """
         with self._sub_lock:
@@ -113,9 +115,9 @@ class StreamChannel:
 
     def unsubscribe(self, callback: StreamCallback) -> None:
         """
-        取消订阅。
+        :brief 取消订阅。
         
-        Args:
+        :args
             callback (StreamCallback): 已注册的回调函数。
         """
         with self._sub_lock:
@@ -125,7 +127,7 @@ class StreamChannel:
 
     def close(self) -> None:
         """
-        关闭流通道，停止工作线程。
+        :brief 关闭流通道，停止工作线程。
         """
         self._running = False
         # 放入一个哨兵对象以唤醒 worker 线程（如果它在等待）
@@ -140,8 +142,8 @@ class StreamChannel:
 
     def _worker_loop(self) -> None:
         """
-        内部工作线程循环。
-        负责从队列取出数据并分发给所有订阅者。
+        :brief 内部工作线程循环。
+        :desc 负责从队列取出数据并分发给所有订阅者。
         """
         while self._running:
             try:

@@ -16,7 +16,7 @@ import time
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Type
+from typing import Any, Callable, Dict, List, Type, TypeVar, Generic
 
 # 配置模块级 logger
 logger = logging.getLogger(__name__)
@@ -44,7 +44,8 @@ class Event:
             self.timestamp = time.time()
 
 # 定义事件处理函数的类型：接收一个 Event (或其子类) 实例，返回 None
-EventHandler = Callable[[Event], None]
+EventVar = TypeVar('EventVar', bound=Event)
+EventHandler = Callable[[EventVar], None]
 
 class EventBus:
     """
@@ -65,12 +66,12 @@ class EventBus:
         # 读写锁，保证线程安全
         self._lock = threading.RLock()
 
-    def subscribe(self, event_type: Type[Event], handler: EventHandler) -> None:
+    def subscribe(self, event_type: Type[EventVar], handler: EventHandler) -> None:
         """
         :brief 订阅特定类型的事件
         
         :args
-            event_type (Type[Event]): 事件类（必须是 Event 的子类）。
+            event_type (Type[EventVar]): 事件类（必须是 Event 的子类）。
             handler (EventHandler): 回调函数，接收一个 Event 实例。
         """
         if not issubclass(event_type, Event):
@@ -82,12 +83,12 @@ class EventBus:
                 self._subscribers[event_type].append(handler)
                 logger.debug(f"Subscribed {handler.__name__} to {event_type.__name__}")
 
-    def unsubscribe(self, event_type: Type[Event], handler: EventHandler) -> None:
+    def unsubscribe(self, event_type: Type[EventVar], handler: EventHandler) -> None:
         """
         :brief 取消订阅。
 
         :args
-            event_type (Type[Event]): 已订阅的事件类。
+            event_type (Type[EventVar]): 已订阅的事件类。
             handler (EventHandler): 已注册的回调函数。
 
         :desc
