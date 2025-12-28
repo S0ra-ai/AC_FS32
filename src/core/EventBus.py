@@ -1,0 +1,227 @@
+'''
+:brief 核心事件总线模块
+:description
+
+:author k1d
+
+:date 2025/12/27
+:version 0.1.0
+:history
+    0.1.0 - 2025/12/27
+        :brief First Commit
+'''
+import logging
+import threading
+import time
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Type
+
+# 配置模块级 logger
+logger = logging.getLogger(__name__)
+
+@dataclass
+class Event:
+    """
+    :brief 系统事件基类
+    :attention 所有具体的业务事件都应继承此类。
+    
+    :attributes
+        source (str): 事件来源（模块名或标识符），默认为 "unknown"。
+        event_id (str): 事件唯一标识符 (UUID)。
+        timestamp (float): 事件发生的时间戳 (Unix timestamp)。
+    """
+    source: str = field(default="unknown")
+    event_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    timestamp: float = field(default_factory=time.time)
+
+    def __post_init__(self):
+        """确保基础属性存在"""
+        if not self.event_id:
+            self.event_id = str(uuid.uuid4())
+        if not self.timestamp:
+            self.timestamp = time.time()
+
+# 定义事件处理函数的类型：接收一个 Event (或其子类) 实例，返回 None
+EventHandler = Callable[[Event], None]
+
+class EventBus:
+    """
+    :brief 核心事件总线
+    :desc
+        负责模块间的事件分发，支持基于类型的订阅和事件继承。
+    
+        架构约束：
+            1. 系统启动时实例化一次。
+            2. 线程安全。
+            3. 异常隔离。
+    """
+
+    def __init__(self):
+        # 存储订阅关系：EventClass -> List[Handler]
+        # 使用 defaultdict 简化列表初始化
+        self._subscribers: Dict[Type[Event], List[EventHandler]] = defaultdict(list)
+        # 读写锁，保证线程安全
+        self._lock = threading.RLock()
+
+    def subscribe(self, event_type: Type[Event], handler: EventHandler) -> None:
+        """
+        :brief 订阅特定类型的事件
+        
+        :args
+            event_type (Type[Event]): 事件类（必须是 Event 的子类）。
+            handler (EventHandler): 回调函数，接收一个 Event 实例。
+        """
+        if not issubclass(event_type, Event):
+            logger.warning(f"Attempted to subscribe to non-Event type: {event_type}")
+            return
+
+        with self._lock:
+            if handler not in self._subscribers[event_type]:
+                self._subscribers[event_type].append(handler)
+                logger.debug(f"Subscribed {handler.__name__} to {event_type.__name__}")
+
+    def unsubscribe(self, event_type: Type[Event], handler: EventHandler) -> None:
+        """
+        :brief 取消订阅。
+
+        :args
+            event_type (Type[Event]): 已订阅的事件类。
+            handler (EventHandler): 已注册的回调函数。
+
+        :desc
+            1. 查找事件本身类型的订阅者。
+            2. 查找事件父类的订阅者（支持多态）
+            3. 依次执行 handler，互不影响。
+        """
+        with self._lock:
+            if event_type in self._subscribers:
+                try:
+                    self._subscribers[event_type].remove(handler)
+                    logger.debug(f"Unsubscribed {handler.__name__} from {event_type.__name__}")
+                    # 如果列表为空，可以选择清理 key，但为了性能也可保留
+                    if not self._subscribers[event_type]:
+                        del self._subscribers[event_type]
+                except ValueError:
+                    logger.warning(f"Handler {handler} not found for event {event_type}")
+
+    def publish(self, event: Event) -> None:
+        """
+        :brief 发布事件
+
+            
+        :args
+            event (Event): 要发布的事件实例
+        :desc
+            1. 查找事件本身类型的订阅者。
+            2. 查找事件父类的订阅者（支持多态）。
+            3. 依次执行 handler，互不影响。
+        """
+        if not isinstance(event, Event):
+            logger.error(f"Attempted to publish invalid event object: {event}")
+            return
+
+        event_type = type(event)
+
+        # 获取该事件类的所有父类（MRO），以便支持继承订阅
+        # 例如：如果是 ChildEvent，订阅了 ParentEvent 的 handler 也能收到
+        mro = event_type.mro()
+
+        handlers_to_call = []
+
+        with self._lock:
+            for cls in mro:
+                if cls in self._subscribers:
+                    # 拷贝列表以避免在迭代时修改（虽然这里是同步的，但为了安全）
+                    handlers_to_call.extend(self._subscribers[cls])
+
+        # 去重：如果同一个 handler 订阅了父类和子类，可能会被添加两次
+        # 保持顺序的去重
+        seen = set()
+        unique_handlers = []
+        for h in handlers_to_call:
+            if h not in seen:
+                seen.add(h)
+                unique_handlers.append(h)
+
+        # 执行回调
+        for handler in unique_handlers:
+            try:
+                handler(event)
+            except Exception as e:
+                # 异常隔离：单个 handler 失败不影响其他
+                logger.exception(
+                    f"Error handling event {event_type.__name__} "
+                    f"(ID: {event.event_id}) in {handler.__name__}: {e}"
+                )
+
+# ==========================================
+# 使用示例
+# ==========================================
+if __name__ == "__main__":
+    # 配置日志以便看到输出
+    logging.basicConfig(level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
+
+    # 1. 定义事件
+    @dataclass
+    class RobotStartedEvent(Event):
+        """机器人启动事件"""
+        mode: str = "auto"
+
+    @dataclass
+    class EmergencyStopEvent(Event):
+        """急停事件"""
+        reason: str = "unknown"
+
+    # 2. 定义订阅者（模块）
+    class NavigationModule:
+        def __init__(self, bus: EventBus):
+            self.bus = bus
+            # 依赖注入后，在构造函数中订阅
+            self.bus.subscribe(RobotStartedEvent, self.on_robot_start)
+            self.bus.subscribe(Event, self.on_any_event) # 订阅基类，接收所有事件
+
+        def on_robot_start(self, event: RobotStartedEvent):
+            print(f"[Nav] Robot started in {event.mode} mode. ID: {event.event_id}")
+
+        def on_any_event(self, event: Event):
+            print(f"[Nav] Received generic event: {type(event).__name__}")
+
+    class SafetyModule:
+        """
+        SafetyModule 处理系统内关键的安全相关事件。
+        该模块通过提供的 `EventBus` 订阅急停事件 (`EmergencyStopEvent`)。
+        其主要职责是立即对安全违规或急停请求做出反应。
+        注意：
+            `on_estop` 的当前实现故意引发 `RuntimeError` 以模拟模块崩溃。
+            这是为了测试 `EventBus` 系统的健壮性和异常处理能力。
+        Args:
+            bus (EventBus): 用于订阅事件的事件总线实例。
+        """
+        def __init__(self, bus: EventBus):
+            self.bus = bus
+            self.bus.subscribe(EmergencyStopEvent, self.on_estop)
+
+        def on_estop(self, event: EmergencyStopEvent):
+            print(f"[Safety] EMERGENCY STOP! Reason: {event.reason}")
+            # 模拟一个异常，测试健壮性
+            raise RuntimeError("Safety module crashed processing estop!")
+
+    # 3. 系统启动流程
+    print("--- System Booting ---")
+    system_bus = EventBus() # 全局唯一的 bus 实例
+
+    nav = NavigationModule(system_bus)
+    safety = SafetyModule(system_bus)
+
+    # 4. 业务运行
+    print("\n--- Publishing RobotStartedEvent ---")
+    # 导航模块应该收到两次（一次精确订阅，一次基类订阅）
+    system_bus.publish(RobotStartedEvent(source="Main", mode="manual"))
+
+    print("\n--- Publishing EmergencyStopEvent ---")
+    # 安全模块会抛出异常，但不应影响导航模块收到基类通知
+    system_bus.publish(EmergencyStopEvent(source="Hardware", reason="Bumper hit"))
+    
+    print("\n--- Done ---")
