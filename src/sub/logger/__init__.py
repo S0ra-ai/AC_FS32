@@ -20,7 +20,7 @@ except ImportError:
     RichHandler = None  # type: ignore
 
 from .events import LogLevelChangeEvent
-from .states import KEY_LOGGER_LEVEL, KEY_LOGGER_LOG_DIR, KEY_LOGGER_LOG_FILE
+from .states import KEY_LOGGER_LEVEL, KEY_LOGGER_LOG_DIR, KEY_LOGGER_LOG_FILE, ALL_LOG_LEVELS
 
 class Logger:
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
@@ -106,6 +106,12 @@ class Logger:
 
     def _on_log_level_change(self, event: LogLevelChangeEvent):
         level_str = event.level.upper()
+        
+        # 验证日志等级是否有效
+        if level_str not in ALL_LOG_LEVELS:
+            logging.warning(f"Invalid log level: {level_str}. Valid levels: {', '.join(ALL_LOG_LEVELS)}")
+            return
+        
         level = getattr(logging, level_str, logging.INFO)
         logging.getLogger().setLevel(level)
 
