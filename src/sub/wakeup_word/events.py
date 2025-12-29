@@ -10,11 +10,11 @@ class WakeupWordDetectedEvent(Event):
     :attributes
         wakeup_word (str): 检测到的唤醒词
         confidence (float): 检测置信度 (0.0 - 1.0)
-        audio_data (bytes): 检测到唤醒词的音频数据（可选）
+        audio_data_id (str): 检测到唤醒词的音频数据在DataBuffer中的ID（可选）
     '''
     wakeup_word: str = ""
     confidence: float = 0.0
-    audio_data: bytes = b""
+    audio_data_id: str = None
 
 @dataclass
 class WakeupWordConfigEvent(Event):

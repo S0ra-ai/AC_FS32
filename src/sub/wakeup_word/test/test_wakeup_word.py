@@ -6,9 +6,10 @@ import sys
 import os
 from pathlib import Path
 
-# 添加项目根目录和src目录到Python路径
-sys.path.append(str(Path(__file__).parent))
-sys.path.append(str(Path(__file__).parent / 'src'))
+# 添加项目根目录到Python路径
+project_root = Path(__file__).parent.parent.parent.parent
+sys.path.append(str(project_root))
+sys.path.append(str(project_root / 'src'))
 
 # 导入核心模块和唤醒词模块
 from core.EventBus import EventBus
