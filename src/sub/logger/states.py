@@ -25,6 +25,8 @@ KEY_LOGGER_LOG_DIR = "logger.log_dir"
 
 # 当前日志文件路径
 KEY_LOGGER_LOG_FILE = "logger.log_file"
+KEY_LOGGER_INFO_LOG_FILE = "logger.info_log_file"
+KEY_LOGGER_ERROR_LOG_FILE = "logger.error_log_file"
 
 # 日志文件最大大小（字节）
 KEY_LOGGER_MAX_BYTES = "logger.max_bytes"

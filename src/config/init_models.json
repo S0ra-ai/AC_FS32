@@ -1,0 +1,9 @@
+{
+    "first_start": false,
+    "verify_by_loading": true,
+    "models": {
+        "model_whisper": {
+            "default_size": "base"
+        }
+    }
+}

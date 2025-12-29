@@ -20,7 +20,30 @@ except ImportError:
     RichHandler = None  # type: ignore
 
 from .events import LogLevelChangeEvent
-from .states import KEY_LOGGER_LEVEL, KEY_LOGGER_LOG_DIR, KEY_LOGGER_LOG_FILE, ALL_LOG_LEVELS
+from .states import (
+    KEY_LOGGER_LEVEL,
+    KEY_LOGGER_LOG_DIR,
+    KEY_LOGGER_LOG_FILE,
+    KEY_LOGGER_INFO_LOG_FILE,
+    KEY_LOGGER_ERROR_LOG_FILE,
+    ALL_LOG_LEVELS,
+)
+
+
+class _LevelFilter(logging.Filter):
+    '''
+    :brief 按范围过滤日志等级
+    '''
+
+    def __init__(self, min_level: int, max_level: Optional[int] = None):
+        super().__init__()
+        self.min_level = min_level
+        self.max_level = max_level
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if self.max_level is None:
+            return record.levelno >= self.min_level
+        return self.min_level <= record.levelno < self.max_level
 
 class Logger:
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
@@ -89,18 +112,35 @@ class Logger:
 
         # Handler (Rotating) - 10MB, 备份5个
         try:
-            log_file = self.log_dir / "system.log"
-            file_handler = logging.handlers.RotatingFileHandler(
-                log_file, maxBytes=10*1024*1024, backupCount=5, encoding='utf-8'
+            info_log = self.log_dir / "system-info.log"
+            error_log = self.log_dir / "system-error.log"
+
+            info_handler = logging.handlers.RotatingFileHandler(
+                info_log, maxBytes=10 * 1024 * 1024, backupCount=5, encoding='utf-8'
             )
-            file_handler.setFormatter(file_formatter)
-            root_logger.addHandler(file_handler)
+            info_handler.setLevel(logging.INFO)
+            info_handler.addFilter(_LevelFilter(logging.INFO, logging.ERROR))
+            info_handler.setFormatter(file_formatter)
+
+            error_handler = logging.handlers.RotatingFileHandler(
+                error_log, maxBytes=10 * 1024 * 1024, backupCount=5, encoding='utf-8'
+            )
+            error_handler.setLevel(logging.ERROR)
+            error_handler.setFormatter(file_formatter)
+
+            root_logger.addHandler(info_handler)
+            root_logger.addHandler(error_handler)
 
             # 更新状态中的日志文件路径
             if hasattr(self, 'stateStore'):
-                self.stateStore.set(KEY_LOGGER_LOG_FILE, str(log_file.absolute()))
+                self.stateStore.set(KEY_LOGGER_LOG_FILE, str(info_log.absolute()))
+                self.stateStore.set(KEY_LOGGER_INFO_LOG_FILE, str(info_log.absolute()))
+                self.stateStore.set(KEY_LOGGER_ERROR_LOG_FILE, str(error_log.absolute()))
 
-            logging.info(f"Logger initialized. Level: {level_str}, Log file: {log_file}")
+            logging.info(
+                f"Logger initialized. Level: {level_str}, "
+                f"Info log: {info_log}, Error log: {error_log}"
+            )
         except Exception as e:
             logging.error(f"Failed to setup file logging: {e}")
 

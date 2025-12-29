@@ -4,3 +4,10 @@ from .hardware import (
     AudioInputStreamControlEvent,
     AudioOutputStreamControlEvent
 )
+from .errors import (
+    BaseErrorEvent,
+    SubsystemErrorEvent,
+    FatalSubsystemErrorEvent,
+    ControllerErrorEvent,
+    ExternalErrorEvent,
+)
