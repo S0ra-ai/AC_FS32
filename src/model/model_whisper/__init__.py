@@ -14,11 +14,16 @@
 import logging
 import time
 from pathlib import Path
-from typing import Optional, Tuple, List
+from typing import Optional, Tuple, List, Any
 
 import whisper
 
 logger = logging.getLogger("whisper-model-loader")
+DEFAULT_SIZE = "base"
+try:
+    from core.pub_event import ExternalErrorEvent
+except Exception:
+    ExternalErrorEvent = None  # type: ignore
 
 
 class ModelLoader:
@@ -133,6 +138,100 @@ class ModelLoader:
         except Exception as e:
             logger.error(f"Failed to install model {size}: {e}")
             return False
+
+
+def _pick_size(loader: ModelLoader, desired: Optional[str]) -> str:
+    '''
+    :brief 确定要使用的模型尺寸，必要时回退到默认值
+    '''
+    available = loader.get_allSize()
+    fallback = desired or DEFAULT_SIZE
+
+    if fallback not in available:
+        fallback = DEFAULT_SIZE if DEFAULT_SIZE in available else available[0]
+        if desired:
+            logger.warning(
+                f"Unsupported Whisper size '{desired}', fallback to '{fallback}'."
+            )
+    return fallback
+
+
+def initialize_whisper_model(
+    first_start: bool,
+    default_size: Optional[str],
+    verify_by_loading: bool,
+    event_bus: Optional[Any] = None,
+) -> None:
+    '''
+    :brief 提供给核心初始化流程的注册入口
+    '''
+    loader = ModelLoader()
+    size = _pick_size(loader, default_size)
+
+    if first_start:
+        install_size, installed = loader.install(size=size)
+        if not installed:
+            logger.error(f"Failed to install Whisper model: {install_size}")
+            _publish_external_error(
+                event_bus,
+                message="Whisper model install failed",
+                detail=f"size={install_size}",
+            )
+            return
+
+        _, verified = loader.verify(size=size, load=verify_by_loading)
+        if not verified:
+            logger.error(f"Whisper model verification failed: {size}")
+            _publish_external_error(
+                event_bus,
+                message="Whisper model verification failed",
+                detail=f"size={size}, load={verify_by_loading}",
+            )
+        return
+
+    _, ok = loader.verify(size=size, load=False)
+    if not ok:
+        logger.info(f"Whisper model missing, installing: {size}")
+        loader.install(size=size)
+        _, verified = loader.verify(size=size, load=False)
+        if not verified:
+            logger.error(f"Whisper model verification failed after install: {size}")
+            _publish_external_error(
+                event_bus,
+                message="Whisper model verify-after-install failed",
+                detail=f"size={size}",
+            )
+
+
+def _publish_external_error(event_bus: Optional[Any], message: str, detail: str) -> None:
+    '''
+    :brief 发布外部错误事件
+    '''
+    if event_bus and ExternalErrorEvent:
+        try:
+            event_bus.publish(
+                ExternalErrorEvent(
+                    source="model_whisper",
+                    message=message,
+                    detail=detail,
+                    provider="whisper",
+                )
+            )
+        except Exception:
+            logger.exception("Failed to publish ExternalErrorEvent")
+
+
+# 自动注册到核心初始化流程
+try:
+    from core.init.model import register_model
+
+    register_model(
+        name="model_whisper",
+        initializer=initialize_whisper_model,
+        default_size=DEFAULT_SIZE,
+    )
+except ImportError:
+    logger.debug("core.init.model not available; skip auto-registration.")
 
 
 # =========================
