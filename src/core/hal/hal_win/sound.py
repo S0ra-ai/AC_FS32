@@ -1,3 +1,15 @@
+'''
+:brief Windows 平台音频硬件抽象层
+:desc
+    提供 Windows 平台下的音频输入输出设备管理和数据流处理功能。
+
+:author k1d
+:date 2025/12/28
+:version 0.1.0
+:history
+    0.1.0 - 2025/12/28
+        :brief First Commit
+'''
 import pyaudio
 import logging
 from typing import List, Dict, Optional, Tuple, Any

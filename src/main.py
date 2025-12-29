@@ -131,6 +131,14 @@ class MainController:
         self.mic = AudioInput(device_id=device_id, rate=rate)
         self.logger.info(f"Switched to Mic ID: {device_id} (Rate: {rate})")
 
+    def set_log_level(self, level: str):
+        '''
+        :brief 切换日志等级
+        :param level: 日志等级，可选值：DEBUG, INFO, WARNING, ERROR, CRITICAL
+        '''
+        from sub.logger.events import LogLevelChangeEvent
+        self.event_bus.publish(LogLevelChangeEvent(level=level.upper()))
+
     def start(self):
         '''
         :brief 启动系统主循环
