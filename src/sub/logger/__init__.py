@@ -20,6 +20,7 @@ except ImportError:
     RichHandler = None  # type: ignore
 
 from .events import LogLevelChangeEvent
+from .states import KEY_LOGGER_LEVEL, KEY_LOGGER_LOG_DIR, KEY_LOGGER_LOG_FILE
 
 class Logger:
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
@@ -41,18 +42,33 @@ class Logger:
             print(f"Failed to create log directory {self.log_dir}: {e}")
             # Fallback to current directory
             self.log_dir = Path(".")
-        
+
         self._setup_logging(default_level)
-        
+
+        # 初始化状态
+        self.stateStore.set(KEY_LOGGER_LEVEL, default_level)
+        self.stateStore.set(KEY_LOGGER_LOG_DIR, str(self.log_dir.absolute()))
+
         # 订阅日志级别更改事件
         self.eventBus.subscribe(LogLevelChangeEvent, self._on_log_level_change)
 
+    @staticmethod
+    def get_logger(name: Optional[str] = None) -> logging.Logger:
+        """
+        :brief 获取日志记录器实例
+
+        :BROKE_CHANGE
+            将会在下个正式版中删除
+            Deprecated: Use logging.getLogger(name) directly.
+        """
+        return logging.getLogger(name)
+
     def _setup_logging(self, level_str: str):
         level = getattr(logging, level_str.upper(), logging.INFO)
-        
+
         root_logger = logging.getLogger()
         root_logger.setLevel(level)
-        
+
         # 避免重复添加 handlers
         if root_logger.hasHandlers():
             root_logger.handlers.clear()
@@ -61,16 +77,16 @@ class Logger:
         file_formatter = logging.Formatter(
             '%(asctime)s - %(name)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s'
         )
-        
+
         if RichHandler:
             console_handler = RichHandler(rich_tracebacks=True, show_time=True, show_path=False)
         else:
             console_handler = logging.StreamHandler()
             console_formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
             console_handler.setFormatter(console_formatter)
-        
+
         root_logger.addHandler(console_handler)
-        
+
         # Handler (Rotating) - 10MB, 备份5个
         try:
             log_file = self.log_dir / "system.log"
@@ -79,6 +95,11 @@ class Logger:
             )
             file_handler.setFormatter(file_formatter)
             root_logger.addHandler(file_handler)
+
+            # 更新状态中的日志文件路径
+            if hasattr(self, 'stateStore'):
+                self.stateStore.set(KEY_LOGGER_LOG_FILE, str(log_file.absolute()))
+
             logging.info(f"Logger initialized. Level: {level_str}, Log file: {log_file}")
         except Exception as e:
             logging.error(f"Failed to setup file logging: {e}")
@@ -87,4 +108,8 @@ class Logger:
         level_str = event.level.upper()
         level = getattr(logging, level_str, logging.INFO)
         logging.getLogger().setLevel(level)
+
+        # 更新状态
+        self.stateStore.set(KEY_LOGGER_LEVEL, level_str)
+
         logging.info(f"Log level changed to {level_str}")
