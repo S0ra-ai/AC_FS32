@@ -29,6 +29,14 @@ logger = logging.getLogger(__name__)
 
 class WakeupWord:
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        '''
+        :brief 唤醒词模块构造函数
+        
+        :param eventBus: 事件总线实例
+        :param stateStore: 状态存储实例
+        :param dataBuffer: 数据缓冲区实例
+        :param streamChannel: 流通道实例
+        '''
         self.eventBus = eventBus
         self.stateStore = stateStore
         self.dataBuffer = dataBuffer
