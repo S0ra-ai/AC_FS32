@@ -220,8 +220,6 @@ def _publish_external_error(event_bus: Optional[Any], message: str, detail: str)
         except Exception:
             logger.exception("Failed to publish ExternalErrorEvent")
 
-
-# 自动注册到核心初始化流程
 try:
     from core.init.model import register_model
 
@@ -232,11 +230,6 @@ try:
     )
 except ImportError:
     logger.debug("core.init.model not available; skip auto-registration.")
-
-
-# =========================
-# CLI Entry
-# =========================
 
 if __name__ == "__main__":
     logging.basicConfig(

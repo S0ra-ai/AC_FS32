@@ -2,324 +2,131 @@
 
 #### 前言
 
-克隆后需要启用工作流（Git Flow）。
+##### 准备工作
 
-建议使用 `commitizen` 与 `pre_commit` 作为辅助工具。
+首先需要在仓库中启用 `Git Flow` 
 
-涉及 Git LFS 的新增或调整，**必须**在 PR / Summary 中明确说明（原因、文件范围、体积变化）。
+然后这个时候切换到 `develop` 分支
 
----
+根据你需要开发的功能，起一个名字 `xxx` (需要是英文，使用 **下划线** 分割单词)
 
-## 协作
+然后在 `Git Flow` 中以 `develop` 为基开启一个 `feature` / `xxx` 
 
-### Git 协作规范
+这个时候你的所有活动应当在你的分支中进行
 
-某人分配到某个功能实现时：
 
-1. 基于 `develop` 创建分支
-2. 分支命名为该功能的英文（例如 `navigation` / `perception_fusion`）
-3. 所有更改与提交 **只能** 在自己所属分支中进行
-4. **不要**主动合并到其他分支（由维护者统一合并）
 
-> 可以基于自己的分支再开子分支；子分支的合并、删除等由负责人自行管理。
-> 如需代操作，也可以将代码整体发给 zzc 统一处理。
+##### 功能完成
 
----
+当你的功能完成了或者是出了一版 demo，准备合并至 `develop` 之前，告知 **zzc**，他会合并
 
-## 功能概览
 
-> 用户层面
 
-### 地图建模
+#### 子模块规范
 
-- 自动建图
-- 支持多种建模方式
-  - SLAM 地图
-  - 栅栏式 / 区域式地图
-- 多层避障地图
-  - 静态障碍
-  - 动态障碍
-  - 语义障碍（人、家具、临时物体）
+这里以模块 `logger` 举例
 
-### 定位与区域管理
 
-- 实时定位
-- 地图区域划分
-  - 房间 / 区域
-  - 禁行区
-  - 重点区域
-- 地图中的导航点、路径点管理
 
-### 导航与巡航
+##### 模块配置
 
-- 指定目标点导航
-- 自适应巡航
-  - 根据环境变化自动调整速度
-- 路径规划
-  - 自动选择最优路径
-  - 动态重规划
+###### 配置文件
 
-### 物体识别
+应当导入 `src/config.py` 中获取 `config` 路径和 `model` 路径，然后在其中存放你需要的配置文件
 
-- 日常物体识别
-- 关键物品识别（药盒、杯子等）
+对于名字命名的规范应当是 `logger_xxx.xxx`
 
-### 人脸识别
+如果你的配置是需要写在主配置逻辑内的，和 **zzc** 商量一下
 
-- 身份识别
-- 特定人员关注
 
-### 视觉辅助避障
 
-- 在导航过程中实时感知新增障碍
-- 动态叠加避障层到地图中
+###### 模型文件
 
-### 目标追踪
+对于外部模型，需要下载到本地的模型，你需要在 `src/model` 下新建一个文件夹 `model_xxx` 
 
-- 跟随指定目标
-- 保持安全距离
+然后在 `src/model/model_xxx/__init__.py` 中实现一个 `class ModelLoader` 
 
-### 激光雷达感知系统
+这个类应当具备以下接口
 
-- 高精度距离感知
-- 稳定环境建模
-- 实时动态避障层
-- 与视觉信息融合，增强可靠性
+```python
+class ModelLoader:
+    '''
+    :brief Whisper 模型加载与管理器
+    '''
 
-### 语音记录
+    _SUPPORTED_SIZES = [
+        "tiny",
+        "base",
+        "small",
+        "medium",
+        "large",
+        "large-v2",
+        "large-v3",
+    ]
 
-- 语音触发记录行为
-  - 例如：“我吃过药了”
-- 可联动视觉
-  - 自动拍照
-  - 标注完成状态
+    def __init__(self):
+        self.model_dir = Path(__file__).resolve().parent
 
-### 语音问答
+        logger.debug(f"Whisper model dir: {self.model_dir}")
 
-- 基础问答
-- 状态查询
-  - “现在在做什么？”
-  - “任务完成了吗？”
+    def get_allSize(self) -> List[str]:
+        '''
+        :brief 获取所有支持的模型尺寸
+        '''
+        return self._SUPPORTED_SIZES.copy()
 
-### 指令理解
+    def verify(
+        self, size: Optional[str] = None, load: bool = False
+    ) -> Tuple[str, bool]:
+        '''
+        :brief 验证模型文件完整性
 
-- 语音 → 指令转换（Function Call）
-- 驱动系统执行对应动作
-  - 导航
-  - 记录
-  - 拍照
-  - 标注
+        :return
+            (size, is_valid)
+        '''
+        sizes = self._resolve_sizes(size)
 
-### 工作流编排
+        results = []
+        for s in sizes:
+            ok = self._verify_single(s, load)
+            results.append((s, ok))
 
-- 支持任务下发、状态推进、失败重试与审计记录
+        # 如果只验证一个，直接返回
+        return results[0] if len(results) == 1 else ("all", all(r[1] for r in results))
 
----
+    def install(self, size: Optional[str] = None) -> Tuple[str, bool]:
+        '''
+        :brief 下载 / 安装 Whisper 模型
+        '''
+        sizes = self._resolve_sizes(size)
 
-## 总体架构
+        success = True
+        for s in sizes:
+            ok = self._install_single(s)
+            success &= ok
 
-三端分离：
-
-- **终端（小车）**：实时感知与执行
-- **远端（服务器/主机）**：通信、业务逻辑与数据管理、离线建模算力
-- **用户端（Web/App）**：交互与可视化（前期用 Streamlit 验证）
-
----
-
-## 终端（小车）架构
-
-> 终端不依赖 ROS2 作为系统框架，采用“前后端/服务化”思路。
-> 终端内部模块通过 **EventBus / StateStore / DataRepository / Stream** 解耦通信；对外统一由 Edge Agent 处理网络通信。
-
-```
-Raspberry Pi OS (Debian)
- ├── Core Runtime
- │    ├── EventBus（事件：发生了什么）
- │    ├── StateStore（状态：现在是什么）
- │    ├── DataRepository（大数据：可存取的批量对象）
- │    └── Stream（实时流：连续高频数据）
- │
- ├── HAL（hardware_interface / hal）
- │    ├── 舵机/电机/驱动
- │    ├── IMU
- │    ├── 电源状态
- │    ├── 麦克风
- │    └── 扬声器
- │
- ├── Motion & Control
- │    ├── chassis_controller（底盘运动学/舵角转换/运动约束）
- │    └── system_controller（主控：仲裁/状态机/任务执行）
- │
- ├── Autonomy
- │    ├── navigation（路径跟踪/局部优化/重规划触发）
- │    ├── mapping_localization（地图接口/定位结构/区域点管理）
- │    ├── perception_fusion（雷达+视觉融合，统一障碍层）
- │    └── target_tracking（目标状态估计/距离角度控制/失锁处理）
- │
- ├── Voice
- │    ├── speech_recognition / local_asr（ASR：音频采集/唤醒词/Voice2Text）
- │    ├── voice_command_adapter（文本→结构化命令候选）
- │    └── text_to_speech / tts（TTS：播报/队列/中断/与主控状态联动）
- │
- ├── Edge Agent（edge_agent）
- │    ├── MQTT Client（状态上报/任务通知/控制意图接收）
- │    ├── semantic_bridge（文本上送/云或本地语义切换/网络状态感知）
- │    └──（可选）WebSocket（本地/手机低延迟控制与实时面板）
- │
- └── data_recorder（数据记录）
-      ├── 录制策略（触发条件/限额/滚动）
-      ├── 数据标注（时间戳/任务ID/事件索引）
-      └── 打包与上传（配合远端工作流）
+        return (size or "all", success)
 ```
 
-### 终端内部通信约束（强制）
 
-- **模块间禁止**：HTTP / WebSocket / MQTT 直连互调
-- **模块间允许**：
-  - 事件：`EventBus.publish/subscribe`
-  - 轻量状态：`StateStore.get/set`
-  - 大对象：`DataRepository.put/get/expire`
-  - 实时流：`Stream.subscribe`（push），不提供同步 `get`
-- **主控**不维护任何网络连接，只消费“决策相关事件/状态摘要”
-- 所有网络连接由 **Edge Agent** 统一维护（重连、鉴权、节流、缓存）
 
----
 
-## 远端（服务器/主机）架构
 
-```
-Windows（或其他，可优先 Windows）
- ├── MQTT Broker
- │    └── 设备通信与事件分发
- │
- ├── FastAPI
- │    ├── 业务逻辑
- │    ├── 工作流调度
- │    ├── 设备与任务管理
- │    └── 对外 API（给 Web / App / Streamlit）
- │
- ├── SQLite
- │    └── 业务数据存储
- │         ├── 设备状态
- │         ├── 任务记录
- │         ├── 地图元数据
- │         └── 语音/事件索引
- │
- ├── 文件存储
- │    └── 地图文件 / 数据包 / 图片 / 录制数据
- │
- └── 离线建模 / 算力模块
-      └── SLAM / 地图优化 / 后处理
-```
+##### 模块本身
 
----
+在 `src/sub/` 下新建一个符合你分支名称的文件夹(注意这里的命名是小写开头的驼峰)
 
-## 数据回传工作流（扫描/录制数据 → 远端建模 → 回传结果）
+这个是你的功能源码存放的位置
 
-对于终端侧需要回传的大文件/录制数据，采用“通知 + 文件传输 + 回执”的流程：
+> 一个模块具备的功能尽可能是原子性的，尤其是多个模块会共用一个功能的情况
 
-1. **终端**通过 MQTT 向远端发送“数据就绪/请求处理”消息，并挂起对应任务频道
-2. **远端**接收后启动工作流：
-   1. 使用 SFTP/SSH 拉取数据包
-   2. 执行建模/后处理
-   3. 生成结果并通过 SFTP/SSH 回传
-3. **远端**通过 MQTT 发布“处理完成/失败”状态（含结果版本、索引信息）
-4. **终端**恢复频道并加载结果（必要时更新本地地图元数据）
 
-> 前期验证阶段可设置直连电脑，使用 `Streamlit` 做面板验证；远端可在主机环境运行。
 
----
+也就是模块 `logger` 在项目中的路径为 `src/sub/logger/*`
 
-## 功能概览（开发层面）
+你的模块需要对外编写一个接口类，建议是功能同名的大写驼峰法
 
-### 终端
 
-- HAL `hardware_interface / hal`（zzc）
 
-  - 统一硬件调用接口
-  - 舵机驱动 / IMU / 电源状态 / 麦克风 / 扬声器
-  - 支持周期上报关键硬件状态 + 被动查询
+然后你的接口类可以定义在 `src/sub/logger/__init__.py` 中
 
-  > [!WARNING]
-  > HAL 不做决策，决策统一由主控完成
-  >
-- 运动控制 `chassis_controller`（yy）
-
-  - 将主控给出的期望运动指令转换为可执行控制量
-  - 底盘运动学、舵角转换、运动约束、异常指令拒绝
-  - 采样当前运动状态并返回执行反馈
-- 主控 `system_controller`（zzc）
-
-  - 系统状态机、任务仲裁、权限/优先级控制
-  - 只消费“决策相关事件/状态摘要”
-  - 不承载大数据，不维护网络连接
-- 导航 `navigation`（yy）
-
-  - 路径跟踪、局部优化、重规划触发
-  - 输出抽象运动指令，不直接控制硬件
-  - 读取感知障碍层摘要与必要数据
-- 地图定位 `mapping_localization`（yy）
-
-  - 地图接口、定位结构、区域/点管理
-  - 提供统一地图访问与定位表达
-- 感知 `perception_fusion`（slt）
-
-  - 雷达 + 视觉融合，统一输出障碍层
-  - 动静态障碍融合
-  - 大数据（点云/图像）通过 DataRepository 管理，事件仅通知更新
-- 目标追踪 `target_tracking`（slt）
-
-  - 目标状态估计、距离/角度控制、失锁处理
-- Edge Agent `edge_agent`（zzc）
-
-  - MQTT Client：状态上报/任务通知/控制意图接收
-  - `semantic_bridge`：文本上送、云/本地语义切换、网络状态感知
-  - （可选）WebSocket：本地/手机低延迟控制面板
-- 数据记录 `data_recorder`（zzc）
-
-  - 录制策略、数据标注、触发条件
-  - 数据打包与上传/回传协同
-- 语音采集与识别 `speech_recognition / local_asr`（xwj）
-
-  - ASR：音频采集、唤醒词、Voice2Text
-  - **唤醒词触发后上报主控**：主控判定是否允许进入“语音指令模式”
-  - 允许后再由语音模块（或主控授权后）调用 HAL 进行持续采集
-- 语音指令适配 `voice_command_adapter`（cjy）
-
-  - 文本→可执行命令候选（结构化）
-  - 本地指令映射、合法性校验、优先级标注（结果回传主控做最终仲裁）
-- TTS `text_to_speech / tts`（cjy）
-
-  - 文本转语音、播放队列、可中断
-  - 订阅主控状态，实现执行中/完成/异常的语音反馈策略
-
-### 远端
-
-- 后端 `backend`
-  - API、业务逻辑、工作流引擎入口
-- 工作流模块 `workflow_engine`
-  - 建模流程编排、重试/失败处理、状态推进
-- 数据管理 `data_manager`
-  - SQLite 业务数据存储与索引
-- 地图建模后处理 `mapping_engine`（zzc）
-  - 远端 SLAM / 优化 / 后处理
-- 语义理解与对话 `semantic_engine`（cjy | xwj）
-  - Intent、上下文管理、任务型对话、非任务型问答
-- 指令生成与 Function Call `dialog_function_engine`（cjy）
-  - Function Call 决策、参数抽取、多步拆解、标准化指令输出
-- 语音业务编排 `voice_workflow`（xwj）
-  - 语音记录逻辑、与任务/地图/导航联动
-
----
-
-## 用户端
-
-暂不设计；前期验证使用 `Streamlit` 原型：`front_streamlit`。
-
----
-
-## 说明
-
-- 地图建模采取“终端记录 + 远端算力后处理”的策略：终端仅做采集与必要前置计算，远端完成 SLAM/优化并回传结果，以解决终端算力不足。
-- 多层避障：地图障碍层 + 雷达/视觉动态障碍层；其中雷达与视觉由 `perception_fusion` 融合成统一障碍层供导航/主控使用。
-- 语音唤醒：唤醒词触发后，`local_asr` 上报主控；主控判定当前状态是否允许进入语音交互流程，并授权采集与指令执行路径。
