@@ -18,6 +18,8 @@ from typing import Optional, Tuple, List, Any
 
 import whisper
 
+from core.init.model import ModelLoader as BaseModelLoader
+
 logger = logging.getLogger("whisper-model-loader")
 DEFAULT_SIZE = "base"
 try:
@@ -26,10 +28,14 @@ except Exception:
     ExternalErrorEvent = None  # type: ignore
 
 
-class ModelLoader:
+class ModelLoader(BaseModelLoader):
     '''
     :brief Whisper 模型加载与管理器
     '''
+    
+    # 类属性：模型标识和默认配置
+    model_name = "model_whisper"
+    default_size = DEFAULT_SIZE
 
     _SUPPORTED_SIZES = [
         "tiny",
@@ -42,15 +48,34 @@ class ModelLoader:
     ]
 
     def __init__(self):
+        super().__init__()
         self.model_dir = Path(__file__).resolve().parent
 
         logger.debug(f"Whisper model dir: {self.model_dir}")
 
-    def get_allSize(self) -> List[str]:
+    def get_allSizes(self) -> List[str]:
         '''
         :brief 获取所有支持的模型尺寸
         '''
         return self._SUPPORTED_SIZES.copy()
+    
+    def initialize(
+        self,
+        *,
+        first_start: bool,
+        default_size: Optional[str],
+        verify_by_loading: bool,
+        event_bus: Optional[Any] = None,
+    ) -> None:
+        '''
+        :brief 实现模型初始化接口
+        '''
+        initialize_whisper_model(
+            first_start=first_start,
+            default_size=default_size,
+            verify_by_loading=verify_by_loading,
+            event_bus=event_bus,
+        )
 
     def verify(
         self, size: Optional[str] = None, load: bool = False
@@ -94,6 +119,7 @@ class ModelLoader:
         return [size]
 
     def _model_path(self, size: str) -> Path:
+        assert self.model_dir is not None  # 在 __init__ 中已初始化
         return self.model_dir / f"{size}.pt"
 
     def _verify_single(self, size: str, load: bool) -> bool:
@@ -144,7 +170,7 @@ def _pick_size(loader: ModelLoader, desired: Optional[str]) -> str:
     '''
     :brief 确定要使用的模型尺寸，必要时回退到默认值
     '''
-    available = loader.get_allSize()
+    available = loader.get_allSizes()
     fallback = desired or DEFAULT_SIZE
 
     if fallback not in available:
@@ -220,16 +246,20 @@ def _publish_external_error(event_bus: Optional[Any], message: str, detail: str)
         except Exception:
             logger.exception("Failed to publish ExternalErrorEvent")
 
-try:
-    from core.init.model import register_model
 
-    register_model(
-        name="model_whisper",
-        initializer=initialize_whisper_model,
-        default_size=DEFAULT_SIZE,
-    )
-except ImportError:
-    logger.debug("core.init.model not available; skip auto-registration.")
+# 保持向后兼容的手动注册方式（可选）
+# 新的自动扫描机制会自动发现并注册继承 ModelLoader 的类
+# 如果需要手动注册，可以取消下面的注释
+# try:
+#     from core.init.model import register_model
+#     register_model(
+#         name="model_whisper",
+#         initializer=initialize_whisper_model,
+#         default_size=DEFAULT_SIZE,
+#     )
+# except ImportError:
+#     logger.debug("core.init.model not available; skip auto-registration.")
+
 
 if __name__ == "__main__":
     logging.basicConfig(
