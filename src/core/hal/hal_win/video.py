@@ -1,3 +1,17 @@
+'''
+:brief Windows 平台摄像头管理
+:desc
+    使用 OpenCV 作为摄像头接口，支持 Media Foundation 和 DirectShow 两种后端。
+    Media Foundation 是 Windows 7 及以上版本的标准摄像头接口，推荐使用。
+    DirectShow 是较旧的接口，兼容性较好，但可能不支持某些新特性。
+    
+:author k1d
+:date 2025/12/28
+:version 0.1.0
+:history
+    0.1.0 - 2025/12/28
+        :brief First Commit
+'''
 import cv2
 import logging
 from typing import List, Dict, Optional, Tuple, Any

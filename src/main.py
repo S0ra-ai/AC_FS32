@@ -14,25 +14,36 @@
 import sys
 import time
 import threading
+import traceback
+from queue import Queue
 from pathlib import Path
 from typing import Dict, Optional
 
 # 添加 src 到 path
 sys.path.append(str(Path(__file__).parent))
 
+from core.init import initialize_all
 from core.EventBus import EventBus
 from core.StateStore import StateStore
 from core.DataBuffer import DataBuffer
 from core.StreamChannel import StreamChannel
 from core.hal import VideoDeviceManager, Camera, AudioDeviceManager, AudioInput, AudioOutput
-from core.pub_event import VideoStreamControlEvent, AudioInputStreamControlEvent, AudioOutputStreamControlEvent
+from core.pub_event import (
+    VideoStreamControlEvent,
+    AudioInputStreamControlEvent,
+    AudioOutputStreamControlEvent,
+    SubsystemErrorEvent,
+    FatalSubsystemErrorEvent,
+    ControllerErrorEvent,
+    ExternalErrorEvent,
+)
 from sub.logger import Logger
 
 class MainController:
     '''
     :brief 主控类
     :desc
-        负责系统初始化、资源调度及硬件生命周期管理。
+        负责系统初始化、资源调度及硬件生命周期管理
     '''
     def __init__(self):
         # 1. 初始化核心基础设施
@@ -46,6 +57,8 @@ class MainController:
         self.logger = Logger.get_logger("MainController")
         
         self.logger.info("Initializing System...")
+        self._subscribe_error_topics()
+        self._run_initializers()
 
         # 3. 创建实时数据流通道 (Topics)
         self.channels: Dict[str, StreamChannel] = {
@@ -62,6 +75,14 @@ class MainController:
         # 线程控制
         self.running = False
         self.threads = []
+        self._restart_lock = threading.Lock()
+        self._fatal_queue: "Queue[FatalSubsystemErrorEvent]" = Queue()
+        self._fatal_monitor_running = True
+        self._fatal_monitor = threading.Thread(
+            target=self._fatal_monitor_loop,
+            name="FatalErrorMonitor",
+            daemon=True,
+        )
         
         # 硬件状态标志
         self.video_enabled = False
@@ -72,6 +93,28 @@ class MainController:
         self.event_bus.subscribe(VideoStreamControlEvent, self._on_video_control)
         self.event_bus.subscribe(AudioInputStreamControlEvent, self._on_audio_in_control)
         self.event_bus.subscribe(AudioOutputStreamControlEvent, self._on_audio_out_control)
+        self._fatal_monitor.start()
+
+    def _subscribe_error_topics(self):
+        '''
+        :brief 订阅全局错误事件
+        '''
+        self.event_bus.subscribe(SubsystemErrorEvent, self._on_subsystem_error)
+        self.event_bus.subscribe(FatalSubsystemErrorEvent, self._on_fatal_error)
+        self.event_bus.subscribe(ControllerErrorEvent, self._on_controller_error)
+        self.event_bus.subscribe(ExternalErrorEvent, self._on_external_error)
+
+    def _run_initializers(self):
+        '''
+        :brief 运行核心初始化流程
+        '''
+        self.logger.info("Running core initializers...")
+        initialize_all(
+            event_bus=self.event_bus,
+            state_store=self.state_store,
+            data_buffer=self.data_buffer,
+        )
+        self.logger.info("Core initializers completed.")
 
     def setup_hardware(self):
         '''
@@ -79,39 +122,43 @@ class MainController:
         :desc 扫描并选择默认的音视频设备，但不立即打开。
         '''
         self.logger.info("Scanning hardware...")
-        
-        # --- 视频设备 ---
-        cameras = VideoDeviceManager.list_devices()
-        if cameras:
-            cam_info = cameras[0]
-            self.logger.info(f"Selected Camera: {cam_info['name']}")
-            self.camera = Camera(device_id=cam_info['id'])
-        else:
-            self.logger.warning("No camera found.")
+        audio_mgr = None
+        try:
+            # --- 视频设备 ---
+            cameras = VideoDeviceManager.list_devices()
+            if cameras:
+                cam_info = cameras[0]
+                self.logger.info(f"Selected Camera: {cam_info['name']}")
+                self.camera = Camera(device_id=cam_info['id'])
+            else:
+                self.logger.warning("No camera found.")
 
-        # --- 音频设备 ---
-        audio_mgr = AudioDeviceManager()
-        input_devices = audio_mgr.list_input_devices()
-        output_devices = audio_mgr.list_output_devices()
-        
-        if input_devices:
-            mic_info = input_devices[0]
-            self.logger.info(f"Selected Mic: {mic_info['name']}")
-            # 使用默认采样率 44100，如果设备不支持，可能需要动态获取
-            rate = int(mic_info.get('rate', 44100))
-            self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
-        else:
-            self.logger.warning("No microphone found.")
+            # --- 音频设备 ---
+            audio_mgr = AudioDeviceManager()
+            input_devices = audio_mgr.list_input_devices()
+            output_devices = audio_mgr.list_output_devices()
             
-        if output_devices:
-            spk_info = output_devices[0]
-            self.logger.info(f"Selected Speaker: {spk_info['name']}")
-            rate = int(spk_info.get('rate', 44100))
-            self.speaker = AudioOutput(device_id=spk_info['id'], rate=rate)
-        else:
-            self.logger.warning("No speaker found.")
-            
-        audio_mgr.terminate()
+            if input_devices:
+                mic_info = input_devices[0]
+                self.logger.info(f"Selected Mic: {mic_info['name']}")
+                # 使用默认采样率 44100，如果设备不支持，可能需要动态获取
+                rate = int(mic_info.get('rate', 44100))
+                self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
+            else:
+                self.logger.warning("No microphone found.")
+                
+            if output_devices:
+                spk_info = output_devices[0]
+                self.logger.info(f"Selected Speaker: {spk_info['name']}")
+                rate = int(spk_info.get('rate', 44100))
+                self.speaker = AudioOutput(device_id=spk_info['id'], rate=rate)
+            else:
+                self.logger.warning("No speaker found.")
+        except Exception as exc:
+            self._publish_controller_error("setup_hardware", exc)
+        finally:
+            if audio_mgr:
+                audio_mgr.terminate()
 
     def set_camera(self, device_id):
         '''
@@ -130,6 +177,14 @@ class MainController:
             self.mic.close()
         self.mic = AudioInput(device_id=device_id, rate=rate)
         self.logger.info(f"Switched to Mic ID: {device_id} (Rate: {rate})")
+
+    def set_log_level(self, level: str):
+        '''
+        :brief 切换日志等级
+        :param level: 日志等级，可选值：DEBUG, INFO, WARNING, ERROR, CRITICAL
+        '''
+        from sub.logger.events import LogLevelChangeEvent
+        self.event_bus.publish(LogLevelChangeEvent(level=level.upper()))
 
     def start(self):
         '''
@@ -177,9 +232,97 @@ class MainController:
         if self.camera: self.camera.close()
         if self.mic: self.mic.close()
         if self.speaker: self.speaker.close()
+        self.camera = None
+        self.mic = None
+        self.speaker = None
+        self.threads = []
         self.logger.info("System Stopped.")
 
     # --- Event Handlers ---
+
+    def _publish_controller_error(self, context: str, exc: Exception):
+        '''
+        :brief 统一发布主控错误事件
+        '''
+        detail = traceback.format_exc()
+        try:
+            self.event_bus.publish(
+                ControllerErrorEvent(
+                    source="MainController",
+                    context=context,
+                    message=str(exc),
+                    detail=detail,
+                )
+            )
+        except Exception:
+            self.logger.exception("Failed to publish ControllerErrorEvent")
+
+    def _on_fatal_error(self, event: FatalSubsystemErrorEvent):
+        '''
+        :brief 接收致命错误事件，交由专用线程处理
+        '''
+        self._fatal_queue.put(event)
+
+    def _on_subsystem_error(self, event: SubsystemErrorEvent):
+        '''
+        :brief 处理子模块错误事件
+        '''
+        self.logger.error(
+            f"Subsystem error [{event.module}]: {event.message} | {event.detail}"
+        )
+
+    def _on_controller_error(self, event: ControllerErrorEvent):
+        '''
+        :brief 处理主控错误事件
+        '''
+        self.logger.error(
+            f"Controller error [{event.context}]: {event.message} | {event.detail}"
+        )
+
+    def _on_external_error(self, event: ExternalErrorEvent):
+        '''
+        :brief 处理外部依赖错误事件
+        '''
+        self.logger.error(
+            f"External error [{event.provider}]: {event.message} | {event.detail}"
+        )
+
+    def _fatal_monitor_loop(self):
+        '''
+        :brief 专用线程处理致命错误：记录并重启系统
+        '''
+        while self._fatal_monitor_running:
+            event = self._fatal_queue.get()
+            if event is None:
+                continue
+
+            self.logger.critical(
+                f"Fatal subsystem error [{event.module}] {event.message} | {event.detail}"
+            )
+            self._restart_system()
+
+    def _restart_system(self):
+        '''
+        :brief 停止并重启系统
+        '''
+        if not self._restart_lock.acquire(blocking=False):
+            self.logger.warning("Restart already in progress; skipping duplicate request.")
+            return
+
+        try:
+            self.logger.warning("Restarting system due to fatal error...")
+            self.stop()
+            self.threads = []
+            self.camera = None
+            self.mic = None
+            self.speaker = None
+            self.setup_hardware()
+            self.start()
+            self.logger.info("System restart completed.")
+        except Exception as exc:
+            self.logger.exception(f"System restart failed: {exc}")
+        finally:
+            self._restart_lock.release()
 
     def _on_video_control(self, event: VideoStreamControlEvent):
         '''
@@ -230,21 +373,24 @@ class MainController:
         if not camera:
             return
 
-        while self.running:
-            if self.video_enabled:
-                if not camera._is_open:
-                    if not camera.open():
-                        time.sleep(1)
-                        continue
-                
-                ret, frame = camera.read()
-                if ret:
-                    channel.publish(frame)
-                time.sleep(0.03)
-            else:
-                if camera._is_open:
-                    camera.close()
-                time.sleep(0.1)
+        try:
+            while self.running:
+                if self.video_enabled:
+                    if not camera._is_open:
+                        if not camera.open():
+                            time.sleep(1)
+                            continue
+                    
+                    ret, frame = camera.read()
+                    if ret:
+                        channel.publish(frame)
+                    time.sleep(0.03)
+                else:
+                    if camera._is_open:
+                        camera.close()
+                    time.sleep(0.1)
+        except Exception as exc:
+            self._publish_controller_error("video_worker", exc)
 
     def _audio_in_worker(self):
         '''
@@ -255,20 +401,23 @@ class MainController:
         if not mic:
             return
 
-        while self.running:
-            if self.audio_in_enabled:
-                if not mic._is_open:
-                    if not mic.open():
-                        time.sleep(1)
-                        continue
-                
-                data = mic.read()
-                if data:
-                    channel.publish(data)
-            else:
-                if mic._is_open:
-                    mic.close()
-                time.sleep(0.1)
+        try:
+            while self.running:
+                if self.audio_in_enabled:
+                    if not mic._is_open:
+                        if not mic.open():
+                            time.sleep(1)
+                            continue
+                    
+                    data = mic.read()
+                    if data:
+                        channel.publish(data)
+                else:
+                    if mic._is_open:
+                        mic.close()
+                    time.sleep(0.1)
+        except Exception as exc:
+            self._publish_controller_error("audio_in_worker", exc)
 
     def _audio_out_worker(self):
         '''
@@ -278,22 +427,32 @@ class MainController:
         if not speaker:
             return
         
-        while self.running:
-            if self.audio_out_enabled:
-                if not speaker._is_open:
-                    speaker.open()
-            else:
-                if speaker._is_open:
-                    speaker.close()
-            time.sleep(0.1)
+        try:
+            while self.running:
+                if self.audio_out_enabled:
+                    if not speaker._is_open:
+                        speaker.open()
+                else:
+                    if speaker._is_open:
+                        speaker.close()
+                time.sleep(0.1)
+        except Exception as exc:
+            self._publish_controller_error("audio_out_worker", exc)
 
     def _play_audio_callback(self, data):
         '''
         :brief 音频播放回调
         '''
-        if self.audio_out_enabled and self.speaker and self.speaker._is_open:
-            self.speaker.write(data)
+        try:
+            if self.audio_out_enabled and self.speaker and self.speaker._is_open:
+                self.speaker.write(data)
+        except Exception as exc:
+            self._publish_controller_error("play_audio_callback", exc)
 
 main = MainController()
-main.setup_hardware()
-main.start()
+try:
+    main.setup_hardware()
+    main.start()
+except Exception as exc:
+    main.logger.exception("Fatal error during main startup")
+    main._publish_controller_error("main_startup", exc)

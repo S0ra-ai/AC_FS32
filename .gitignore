@@ -1,5 +1,10 @@
 ###
+<<<<<<< HEAD
 resource/
+=======
+bak/
+*.pt
+>>>>>>> develop
 
 ### Python ###
 # Byte-compiled / optimized / DLL files

@@ -6,6 +6,10 @@
 
 :author k1d
 :date 2025/12/28
+:version 0.1.0
+:history
+    0.1.0 - 2025/12/28
+        :brief First Commit
 '''
 import sys
 import time
