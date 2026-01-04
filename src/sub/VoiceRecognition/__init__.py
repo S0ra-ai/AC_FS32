@@ -47,6 +47,7 @@ from .events import (
     VoiceRecognitionErrorEvent,
     ModelLoadedEvent,
     ModelLoadErrorEvent,
+    VoiceRecognitionControlEvent,
 )
 from .states import (
     KEY_VR_MODEL_NAME,
@@ -259,12 +260,42 @@ class VoiceRecognition(SubModule):
         :brief 订阅需要处理的事件
         '''
         self.eventBus.subscribe(VoiceRecognitionStopEvent, self._on_stop_event)
+        self.eventBus.subscribe(VoiceRecognitionControlEvent, self._on_control_event)
     
     def unsubscribe_events(self) -> None:
         '''
         :brief 取消订阅事件
         '''
         self.eventBus.unsubscribe(VoiceRecognitionStopEvent, self._on_stop_event)
+        self.eventBus.unsubscribe(VoiceRecognitionControlEvent, self._on_control_event)
+
+    def _on_control_event(self, event: VoiceRecognitionControlEvent):
+        '''
+        :brief 处理语音识别控制事件
+        
+        :param event: 控制事件
+        '''
+        logger.info(f"Received control event: {event.action}")
+        
+        if event.action == "start":
+            if not self._initialized:
+                logger.info("Module not initialized, initializing...")
+                self.initialize(
+                    model_name=event.model_name,
+                    model_size=event.model_size,
+                    device=event.device,
+                    language=event.language,
+                    sample_rate=event.sample_rate,
+                    channels=event.channels,
+                    transcription_interval=event.transcription_interval,
+                    audio_enhancement_enabled=event.audio_enhancement_enabled,
+                    vad_enabled=event.vad_enabled
+                )
+            
+            self.start_recording()
+            
+        elif event.action == "stop":
+            self.stop_recording()
 
     def _load_model(self):
         '''

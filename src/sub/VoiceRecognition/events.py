@@ -73,3 +73,19 @@ class ModelLoadErrorEvent(Event):
     '''
     model_name: str = ""
     error_message: str = ""
+
+@dataclass
+class VoiceRecognitionControlEvent(Event):
+    '''
+    :brief 语音识别控制事件
+    '''
+    action: str = ""
+    model_name: str = "base"
+    model_size: str = "base"
+    device: str = "cpu"
+    language: str = "zh"
+    sample_rate: int = 16000
+    channels: int = 1
+    transcription_interval: float = 3.0
+    audio_enhancement_enabled: bool = True
+    vad_enabled: bool = True
