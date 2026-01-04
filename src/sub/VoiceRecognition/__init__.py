@@ -1,22 +1,9 @@
 '''
 :brief 语音识别模块
 
-:features 主要功能
-    - 实时语音识别
-    - Whisper 模型集成
-    - 语音活动检测（VAD）
-    - 音频增强
-    - 唤醒词检测
-    - 音频文件转录
-
 :author xwj
 :date 2026/01/04
 :version 1.0.0
-:history
-    0.1.0 - 2025/12/28
-        :brief First Commit
-    1.0.0 - 2026/01/04
-        :brief 继承 SubModule 基类，规范化模块接口
 '''
 from typing import * # type: ignore
 import logging
@@ -47,7 +34,6 @@ from .events import (
     VoiceRecognitionErrorEvent,
     ModelLoadedEvent,
     ModelLoadErrorEvent,
-    VoiceRecognitionControlEvent,
 )
 from .states import (
     KEY_VR_MODEL_NAME,
@@ -66,13 +52,9 @@ from .states import (
     KEY_VR_LAST_RECOGNITION_TIME,
     KEY_VR_RECOGNITION_COUNT,
     KEY_VR_ERROR_COUNT,
-    KEY_VR_LAST_ERROR,
-    KEY_VR_BUFFER_SIZE,
     KEY_VR_TRANSCRIPTION_INTERVAL,
     KEY_VR_AUDIO_ENHANCEMENT_ENABLED,
     KEY_VR_VAD_ENABLED,
-    KEY_VR_MODEL_DIR,
-    KEY_VR_CONFIG_PATH,
 )
 
 logger = logging.getLogger("voice-recognition")
@@ -81,19 +63,11 @@ logger = logging.getLogger("voice-recognition")
 class VoiceRecognition(SubModule):
     '''
     :brief 语音识别管理器
-    
-    提供实时语音识别功能，支持 Whisper 模型、语音活动检测和音频增强。
-    继承自 SubModule 基类，符合标准子模块接口规范。
     '''
     
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         '''
         :brief 子模块构造函数
-        
-        :param eventBus: 事件总线，用于发布和订阅事件
-        :param stateStore: 状态存储，用于持久化模块状态
-        :param dataBuffer: 数据缓冲区，用于模块间数据交换
-        :param streamChannel: 流通道，用于实时数据流传输
         '''
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
         self.module_name = "VoiceRecognition"
@@ -123,26 +97,6 @@ class VoiceRecognition(SubModule):
     ):
         '''
         :brief 初始化模块
-        
-        子类必须实现此方法，执行以下操作：
-        1. 加载配置文件
-        2. 初始化内部状态
-        3. 订阅所需的事件
-        4. 设置 self._initialized = True
-        
-        :param model_name: 模型名称
-        :param model_size: 模型尺寸
-        :param device: 运行设备（cpu/cuda）
-        :param language: 识别语言
-        :param sample_rate: 采样率
-        :param channels: 声道数
-        :param wake_word: 唤醒词
-        :param wake_word_threshold: 唤醒词阈值
-        :param transcription_interval: 转录间隔（秒）
-        :param audio_enhancement_enabled: 是否启用音频增强
-        :param vad_enabled: 是否启用语音活动检测
-        :param kwargs: 模块特定的初始化参数
-        :raises Exception: 初始化失败时抛出异常
         '''
         try:
             logger.info("Initializing Voice Recognition module...")
@@ -166,9 +120,6 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_AUDIO_ENHANCEMENT_ENABLED, audio_enhancement_enabled)
             self.stateStore.set(KEY_VR_VAD_ENABLED, vad_enabled)
             
-            self.stateStore.set(KEY_VR_CONFIG_PATH, str(CONFIG_PATH))
-            self.stateStore.set(KEY_VR_MODEL_DIR, str(MODEL_PATH / "whisper"))
-            
             self._load_model()
             
             self.subscribe_events()
@@ -184,12 +135,6 @@ class VoiceRecognition(SubModule):
     def shutdown(self) -> None:
         '''
         :brief 关闭模块
-        
-        子类必须实现此方法，执行以下操作：
-        1. 取消订阅所有事件
-        2. 释放资源（文件句柄、网络连接等）
-        3. 保存必要的状态
-        4. 设置 self._initialized = False
         '''
         if not self._initialized:
             return
@@ -222,11 +167,7 @@ class VoiceRecognition(SubModule):
         '''
         :brief 重启模块
         
-        子类必须实现此方法，通常的实现为：
-        1. 调用 shutdown() 关闭模块
-        2. 调用 initialize(**kwargs) 重新初始化
-        
-        :param kwargs: 重启时的初始化参数，如果未提供则使用默认值
+        :param kwargs: 重启时的初始化参数
         '''
         model_name = kwargs.get('model_name', self.stateStore.get(KEY_VR_MODEL_NAME, "base"))
         model_size = kwargs.get('model_size', self.stateStore.get(KEY_VR_MODEL_SIZE, "base"))
@@ -260,42 +201,12 @@ class VoiceRecognition(SubModule):
         :brief 订阅需要处理的事件
         '''
         self.eventBus.subscribe(VoiceRecognitionStopEvent, self._on_stop_event)
-        self.eventBus.subscribe(VoiceRecognitionControlEvent, self._on_control_event)
     
     def unsubscribe_events(self) -> None:
         '''
         :brief 取消订阅事件
         '''
         self.eventBus.unsubscribe(VoiceRecognitionStopEvent, self._on_stop_event)
-        self.eventBus.unsubscribe(VoiceRecognitionControlEvent, self._on_control_event)
-
-    def _on_control_event(self, event: VoiceRecognitionControlEvent):
-        '''
-        :brief 处理语音识别控制事件
-        
-        :param event: 控制事件
-        '''
-        logger.info(f"Received control event: {event.action}")
-        
-        if event.action == "start":
-            if not self._initialized:
-                logger.info("Module not initialized, initializing...")
-                self.initialize(
-                    model_name=event.model_name,
-                    model_size=event.model_size,
-                    device=event.device,
-                    language=event.language,
-                    sample_rate=event.sample_rate,
-                    channels=event.channels,
-                    transcription_interval=event.transcription_interval,
-                    audio_enhancement_enabled=event.audio_enhancement_enabled,
-                    vad_enabled=event.vad_enabled
-                )
-            
-            self.start_recording()
-            
-        elif event.action == "stop":
-            self.stop_recording()
 
     def _load_model(self):
         '''
@@ -305,7 +216,7 @@ class VoiceRecognition(SubModule):
             model_name = self.stateStore.get(KEY_VR_MODEL_NAME, "base")
             model_size = self.stateStore.get(KEY_VR_MODEL_SIZE, "base")
             device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
-            model_dir = self.stateStore.get(KEY_VR_MODEL_DIR)
+            model_dir = str(MODEL_PATH / "whisper")
             
             logger.info(f"Loading Whisper model: {model_name}, size: {model_size}, device: {device}")
             
@@ -407,8 +318,6 @@ class VoiceRecognition(SubModule):
     def _on_stop_event(self, event: VoiceRecognitionStopEvent):
         '''
         :brief 处理停止事件
-        
-        :param event: 停止事件
         '''
         logger.info(f"Received stop event: {event.reason}")
         self.stop_recording()
@@ -489,8 +398,7 @@ class VoiceRecognition(SubModule):
         :brief 音频回调函数
         '''
         if self.is_recording:
-            audio_np = np.frombuffer(in_data, dtype=np.float32)
-            self.audio_queue.put(audio_np.tobytes())
+            self.audio_queue.put(in_data)
         return (None, pyaudio.paContinue)
 
     def _process_audio(self, audio_data):
@@ -507,7 +415,7 @@ class VoiceRecognition(SubModule):
             if len(audio_data) == 0:
                 return
             
-            result = self._transcribe(audio_data.astype(np.float32))
+            result = self._transcribe(audio_data)
             
             if result and result.get("text", "").strip():
                 text = result["text"].strip()
@@ -527,26 +435,22 @@ class VoiceRecognition(SubModule):
         :brief 音频增强
         '''
         try:
-            audio_data = librosa.util.normalize(audio_data).astype(np.float32)
+            audio_data = librosa.util.normalize(audio_data)
             
-            try:
-                import scipy.signal
-                sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
-                nyquist = 0.5 * sample_rate
-                normal_cutoff = 80 / nyquist
-                b, a = scipy.signal.butter(4, normal_cutoff, btype='high', analog=False)
-                audio_data = scipy.signal.filtfilt(b, a, audio_data).astype(np.float32)
-            except ImportError:
-                pass
+            sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
+            nyquist = 0.5 * sample_rate
+            normal_cutoff = 80 / nyquist
+            b, a = scipy.signal.butter(4, normal_cutoff, btype='high', analog=False)
+            audio_data = scipy.signal.filtfilt(b, a, audio_data)
             
             pre_emphasis = 0.97
-            audio_data = np.append(audio_data[0], audio_data[1:] - pre_emphasis * audio_data[:-1]).astype(np.float32)
+            audio_data = np.append(audio_data[0], audio_data[1:] - pre_emphasis * audio_data[:-1])
             
             return audio_data
             
         except Exception as e:
             logger.warning(f"Audio enhancement failed: {e}")
-            return audio_data.astype(np.float32)
+            return audio_data
 
     def _voice_activity_detection(self, audio_data):
         '''
@@ -563,7 +467,7 @@ class VoiceRecognition(SubModule):
             voice_frames = rms > energy_threshold
             
             if not np.any(voice_frames):
-                return np.array([], dtype=np.float32)
+                return np.array([])
             
             voice_indices = np.where(voice_frames)[0]
             start_frame = voice_indices[0]
@@ -572,11 +476,11 @@ class VoiceRecognition(SubModule):
             start_sample = start_frame * hop_length
             end_sample = min((end_frame + 1) * hop_length, len(audio_data))
             
-            return audio_data[start_sample:end_sample].astype(np.float32)
+            return audio_data[start_sample:end_sample]
             
         except Exception as e:
             logger.warning(f"VAD failed: {e}")
-            return audio_data.astype(np.float32)
+            return audio_data
 
     def _transcribe(self, audio_data):
         '''
@@ -588,9 +492,6 @@ class VoiceRecognition(SubModule):
         try:
             language = self.stateStore.get(KEY_VR_LANGUAGE, "zh")
             device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
-            
-            audio_data = audio_data.astype(np.float32)
-            logger.debug(f"Audio data shape: {audio_data.shape}, dtype: {audio_data.dtype}")
             
             result = self.model.transcribe(
                 audio_data,
@@ -621,17 +522,15 @@ class VoiceRecognition(SubModule):
         :brief 转换为简体中文
         '''
         try:
-            import opencc
             converter = opencc.OpenCC('t2s.json')
             return converter.convert(text)
-        except ImportError:
+        except Exception as e:
+            logger.warning(f"OpenCC conversion failed: {e}")
             return text
 
     def _handle_wake_word(self, text):
         '''
         :brief 处理唤醒词
-        
-        :param text: 识别文本
         '''
         logger.info(f"Wake word detected: {text}")
         
@@ -652,9 +551,6 @@ class VoiceRecognition(SubModule):
     def _publish_result(self, text, result):
         '''
         :brief 发布识别结果
-        
-        :param text: 识别文本
-        :param result: 转录结果
         '''
         logger.info(f"Recognition result: {text}")
         
@@ -675,9 +571,6 @@ class VoiceRecognition(SubModule):
     def transcribe_file(self, audio_path):
         '''
         :brief 转录音频文件
-        
-        :param audio_path: 音频文件路径
-        :return: 转录结果字典
         '''
         if not self.model:
             logger.error("Model not loaded")
