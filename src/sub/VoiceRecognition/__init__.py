@@ -458,7 +458,8 @@ class VoiceRecognition(SubModule):
         :brief 音频回调函数
         '''
         if self.is_recording:
-            self.audio_queue.put(in_data)
+            audio_np = np.frombuffer(in_data, dtype=np.float32)
+            self.audio_queue.put(audio_np.tobytes())
         return (None, pyaudio.paContinue)
 
     def _process_audio(self, audio_data):
@@ -475,7 +476,7 @@ class VoiceRecognition(SubModule):
             if len(audio_data) == 0:
                 return
             
-            result = self._transcribe(audio_data)
+            result = self._transcribe(audio_data.astype(np.float32))
             
             if result and result.get("text", "").strip():
                 text = result["text"].strip()
@@ -495,7 +496,7 @@ class VoiceRecognition(SubModule):
         :brief 音频增强
         '''
         try:
-            audio_data = librosa.util.normalize(audio_data)
+            audio_data = librosa.util.normalize(audio_data).astype(np.float32)
             
             try:
                 import scipy.signal
@@ -503,18 +504,18 @@ class VoiceRecognition(SubModule):
                 nyquist = 0.5 * sample_rate
                 normal_cutoff = 80 / nyquist
                 b, a = scipy.signal.butter(4, normal_cutoff, btype='high', analog=False)
-                audio_data = scipy.signal.filtfilt(b, a, audio_data)
+                audio_data = scipy.signal.filtfilt(b, a, audio_data).astype(np.float32)
             except ImportError:
                 pass
             
             pre_emphasis = 0.97
-            audio_data = np.append(audio_data[0], audio_data[1:] - pre_emphasis * audio_data[:-1])
+            audio_data = np.append(audio_data[0], audio_data[1:] - pre_emphasis * audio_data[:-1]).astype(np.float32)
             
             return audio_data
             
         except Exception as e:
             logger.warning(f"Audio enhancement failed: {e}")
-            return audio_data
+            return audio_data.astype(np.float32)
 
     def _voice_activity_detection(self, audio_data):
         '''
@@ -531,7 +532,7 @@ class VoiceRecognition(SubModule):
             voice_frames = rms > energy_threshold
             
             if not np.any(voice_frames):
-                return np.array([])
+                return np.array([], dtype=np.float32)
             
             voice_indices = np.where(voice_frames)[0]
             start_frame = voice_indices[0]
@@ -540,11 +541,11 @@ class VoiceRecognition(SubModule):
             start_sample = start_frame * hop_length
             end_sample = min((end_frame + 1) * hop_length, len(audio_data))
             
-            return audio_data[start_sample:end_sample]
+            return audio_data[start_sample:end_sample].astype(np.float32)
             
         except Exception as e:
             logger.warning(f"VAD failed: {e}")
-            return audio_data
+            return audio_data.astype(np.float32)
 
     def _transcribe(self, audio_data):
         '''
@@ -556,6 +557,9 @@ class VoiceRecognition(SubModule):
         try:
             language = self.stateStore.get(KEY_VR_LANGUAGE, "zh")
             device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
+            
+            audio_data = audio_data.astype(np.float32)
+            logger.debug(f"Audio data shape: {audio_data.shape}, dtype: {audio_data.dtype}")
             
             result = self.model.transcribe(
                 audio_data,
