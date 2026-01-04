@@ -22,7 +22,7 @@ SRC_PATH = Path(__file__).parent.parent.parent
 sys.path.append(str(SRC_PATH))
 
 from main import MainController
-from sub.VoiceRecognition.events import (
+from sub.voiceRecognition.events import (
     VoiceRecognitionControlEvent,
     VoiceRecognitionResultEvent,
     MicrophoneStartedEvent,
