@@ -2,13 +2,6 @@
 :brief 日志模块
 :description 提供统一的日志管理功能，支持多级别日志、文件轮转和动态级别调整
 
-:features 主要功能
-    - 多级别日志输出（DEBUG, INFO, WARNING, ERROR, CRITICAL）
-    - 自动日志文件轮转（10MB 单文件，最多 5 个备份）
-    - 动态日志级别调整
-    - Rich 终端输出支持（如可用）
-    - 分离 INFO 和 ERROR 日志文件
-
 :author k1d
 :date 2025/12/28
 :version 0.2.0
