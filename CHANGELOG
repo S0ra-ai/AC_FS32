@@ -1,11 +1,131 @@
-:version /
-:date    12/14/2025
-:author
-    k1d(https://github.com/ZhuchenZhong)
+'''
+:project AC_FS32 - 智能机器人控制系统
+:author k1d (https://github.com/ZhuchenZhong)
+:desc 记录项目的重大变更和版本历史
+
 :history
-    / - 12/14/2025
-        :brief
-            Initial version
+
+    Unreleased - 2026/01/05
+        :added
+            核心架构优化
+                - 创建 core/pub/states/ 包结构，按功能模块组织公共状态键
+                  · system.py: 系统核心状态（5个状态键）
+                  · hal.py: 硬件抽象层状态（6个状态键）
+                  · model.py: 模型管理器状态（3个状态键）
+                  · infrastructure.py: 基础设施状态（4个状态键）
+                - 保留 core/pub/states.py 作为向后兼容重定向
+            
+            主控错误日志增强
+                - 优化错误事件日志输出格式，使用结构化日志
+                - 添加错误详情的 DEBUG 级别输出
+                - 统一三类错误事件的日志格式
+                  · SubsystemError: 子模块错误
+                  · ControllerError: 主控错误
+                  · ExternalError: 外部依赖错误
+            
+            文档管理优化
+                - 创建 doc/dev/ 目录存放开发文档
+                - 移动 DEV-README.md 到 doc/dev/SubmoduleDevelopment.md
+        
+        :changed
+            注释风格统一
+                - 状态键使用文档字符串注释（''' 注释 '''）
+                - 注释格式：:type <类型> | :values <可能的值>
+                - 先写说明，后写状态定义
+            
+            文档重构
+                - 精简 SubmoduleDevelopment.md，移除项目管理相关内容
+                - 专注于子模块开发规范和指南
+                - 优化文档结构，提高可读性
+        
+        :removed
+            - 删除 core/pub_event/ 目录，已完全迁移到 core/pub/event/
+        
+        :fixed
+            main.py 语法错误修复
+                - 修复第140行缺失的代码块
+                - 修复第184-189行的重复代码和语法错误
+                - 修复 setup_hardware() 方法中的异常处理
+                - 修复 Logger 初始化的类型问题
+    
+    v0.2.0 - 2026/01/04
+        :added
+            目录重组
+                - 创建 core/pub/ 公共模块目录
+                - 创建 core/pub/event/ 事件定义包
+                  · hardware.py: 硬件控制事件
+                  · errors.py: 错误事件
+                - 创建 core/pub/states.py 公共状态键定义
+                - 创建 core/private/ 私有模块目录（预留）
+            
+            模型管理优化
+                - 创建 core/ModelManager.py 统一模型管理接口
+                - 实现模型注册查询、路径管理、验证等功能
+                - 提供单例模式访问
+            
+            模块导入优化
+                - 重构 core/__init__.py 使用前置导入模式
+                - 添加模块可用性检查（_*_AVAILABLE 标志）
+                - 提供 is_*_available() 查询接口
+                - 添加 get_core_status() 综合状态查询
+        
+        :changed
+            状态键规范
+                - 统一状态键命名格式：module.feature.property
+                - 所有状态键定义上方添加类型注释
+                - 更新 sub/logger/states.py 遵循新规范
+            
+            注释风格统一
+                - 状态键说明统一放在定义上方
+                - 使用 # type: 格式标注类型和说明
+        
+        :removed
+            删除分散的开发文档
+                - docs/状态键规范.md
+                - src/model/ModelManager使用示例.md
+                - CHANGELOG_模块导入优化.md
+                - CHANGELOG_模型管理优化.md
+            
+            所有开发文档内容整合到 DEV-README.md
+        
+        :compatibility
+            - 保留 core/states.py 和 core/pub_event/__init__.py 作为向后兼容重定向
+            - 旧的导入路径仍然有效
+    
+    v0.1.0 - 2025/12/14
+        :added
+            初始版本发布
+                - 基础项目结构
+                - 核心模块实现
+                  · EventBus: 事件总线
+                  · StateStore: 状态存储
+                  · DataBuffer: 数据缓冲
+                  · StreamChannel: 流通道
+                - 硬件抽象层
+                  · Camera: 摄像头接口
+                  · AudioInput: 音频输入接口
+                  · AudioOutput: 音频输出接口
+                - 主控系统
+                  · MainController: 主控制器
+                  · 硬件生命周期管理
+                  · 错误处理机制
+        
         :doc
-            `bak/` 下的文件为原始代码
+            - 原始代码存放在 bak/ 目录下
+            - 建立基础文档结构
+
+:changelog_format
+    :version <版本号> - <日期>
+        :added 新增功能
+        :changed 功能变更
+        :deprecated 即将废弃
+        :removed 已移除功能
+        :fixed Bug修复
+        :security 安全性修复
+        :compatibility 兼容性说明
+        :doc 文档更新
+
+:last_update 2026/01/05
+'''
+
 

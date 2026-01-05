@@ -1,38 +1,85 @@
-'''日志模块状态键定义'''
+'''
+:brief 日志模块状态键定义
+:desc 定义日志系统的配置和运行状态，包括日志级别、输出路径、文件管理等
+'''
 from typing import Literal
 
 
-# type: str - 当前日志级别 (DEBUG|INFO|WARNING|ERROR|CRITICAL)
+'''
+当前日志级别
+:type str
+:values DEBUG | INFO | WARNING | ERROR | CRITICAL
+'''
 KEY_LOGGER_LEVEL = "logger.level"
 
-# type: str - 日志目录路径
+'''
+日志目录路径
+:type str
+:values 文件系统路径，如 "logs" 或 "/var/log/app"
+'''
 KEY_LOGGER_LOG_DIR = "logger.log_dir"
 
-# type: str - 当前日志文件路径
+'''
+当前日志文件路径
+:type str
+:values 完整文件路径，如 "logs/app.log"
+'''
 KEY_LOGGER_LOG_FILE = "logger.log_file"
 
-# type: str - INFO级别日志文件路径
+'''
+INFO级别日志文件路径
+:type str
+:values 完整文件路径，如 "logs/info.log"
+'''
 KEY_LOGGER_INFO_LOG_FILE = "logger.info_log_file"
 
-# type: str - ERROR级别日志文件路径
+'''
+ERROR级别日志文件路径
+:type str
+:values 完整文件路径，如 "logs/error.log"
+'''
 KEY_LOGGER_ERROR_LOG_FILE = "logger.error_log_file"
 
-# type: int - 日志文件最大大小（字节）
+'''
+日志文件最大大小
+:type int
+:values 非负整数，单位：字节（Bytes）
+'''
 KEY_LOGGER_MAX_BYTES = "logger.max_bytes"
 
-# type: int - 日志文件备份数量
+'''
+日志文件备份数量
+:type int
+:values 非负整数，超过此数量的旧日志文件将被删除
+'''
 KEY_LOGGER_BACKUP_COUNT = "logger.backup_count"
 
-# type: bool - 日志模块是否已初始化
+'''
+日志模块初始化状态
+:type bool
+:values True - 日志模块已初始化 | False - 日志模块未初始化
+'''
 KEY_LOGGER_INITIALIZED = "logger.initialized"
 
-# type: bool - 控制台输出是否启用
+'''
+控制台输出启用状态
+:type bool
+:values True - 控制台输出已启用 | False - 控制台输出已禁用
+'''
 KEY_LOGGER_CONSOLE_ENABLED = "logger.console_enabled"
 
-# type: bool - 文件输出是否启用
+'''
+文件输出启用状态
+:type bool
+:values True - 文件输出已启用 | False - 文件输出已禁用
+'''
 KEY_LOGGER_FILE_ENABLED = "logger.file_enabled"
 
-# type: bool - 是否使用Rich格式化
+'''
+Rich格式化启用状态
+:type bool
+:values True - 使用Rich格式化 | False - 使用普通格式化
+'''
 KEY_LOGGER_RICH_ENABLED = "logger.rich_enabled"
 
 

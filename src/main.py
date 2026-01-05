@@ -56,8 +56,9 @@ class MainController:
         self.state_store = StateStore()
         self.data_buffer = DataBuffer()
         
-        # 2. 初始化日志系统
-        self.logger_mod = Logger(self.event_bus, self.state_store, self.data_buffer, None)
+        # 2. 初始化日志系统（StreamChannel 暂时为 None）
+        # type: ignore - Logger 接受 None 作为 StreamChannel 参数
+        self.logger_mod = Logger(self.event_bus, self.state_store, self.data_buffer, None)  # type: ignore
         self.logger_mod.initialize(default_level="INFO")
         self.logger = Logger.get_logger("MainController")
         
@@ -135,6 +136,21 @@ class MainController:
             self.state_store.set(KEY_MODEL_MANAGER_MODELS_COUNT, models_count)
             
             if registered_models:
+                self.logger.info(f"Registered models: {', '.join(registered_models)}")
+            else:
+                self.logger.info("No models registered yet.")
+        else:
+            self.logger.warning("Model Manager not available")
+            self.state_store.set(KEY_MODEL_MANAGER_AVAILABLE, False)
+            self.state_store.set(KEY_MODEL_MANAGER_INITIALIZED, False)
+            self.state_store.set(KEY_MODEL_MANAGER_MODELS_COUNT, 0)
+    
+    def setup_hardware(self):
+        '''
+        :brief 初始化硬件设备
+        :desc 检测并初始化摄像头、麦克风、扬声器等硬件设备
+        '''
+        self.logger.info("Setting up hardware devices...")
         
         # 检查硬件抽象层是否可用
         if not is_hal_available():
@@ -181,20 +197,7 @@ class MainController:
                 self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
             else:
                 self.logger.warning("No speaker found.")
-                self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, Falsenfo['name']}")
-                # 使用默认采样率 44100，如果设备不支持，可能需要动态获取
-                rate = int(mic_info.get('rate', 44100))
-                self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
-            else:
-                self.logger.warning("No microphone found.")
-                
-            if output_devices:
-                spk_info = output_devices[0]
-                self.logger.info(f"Selected Speaker: {spk_info['name']}")
-                rate = int(spk_info.get('rate', 44100))
-                self.speaker = AudioOutput(device_id=spk_info['id'], rate=rate)
-            else:
-                self.logger.warning("No speaker found.")
+                self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
         except Exception as exc:
             self._publish_controller_error("setup_hardware", exc)
         finally:
@@ -317,24 +320,34 @@ class MainController:
         :brief 处理子模块错误事件
         '''
         self.logger.error(
-            f"Subsystem error [{event.module}]: {event.message} | {event.detail}"
+            f"[SubsystemError] Module: {event.module} | "
+            f"Message: {event.message}"
         )
+        if event.detail:
+            self.logger.debug(f"Error detail:\n{event.detail}")
 
     def _on_controller_error(self, event: ControllerErrorEvent):
         '''
         :brief 处理主控错误事件
         '''
         self.logger.error(
-            f"Controller error [{event.context}]: {event.message} | {event.detail}"
+            f"[ControllerError] Source: {event.source} | "
+            f"Context: {event.context} | "
+            f"Message: {event.message}"
         )
+        if event.detail:
+            self.logger.debug(f"Error detail:\n{event.detail}")
 
     def _on_external_error(self, event: ExternalErrorEvent):
         '''
         :brief 处理外部依赖错误事件
         '''
         self.logger.error(
-            f"External error [{event.provider}]: {event.message} | {event.detail}"
+            f"[ExternalError] Provider: {event.provider} | "
+            f"Message: {event.message}"
         )
+        if event.detail:
+            self.logger.debug(f"Error detail:\n{event.detail}")
 
     def _fatal_monitor_loop(self):
         '''
