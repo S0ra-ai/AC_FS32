@@ -9,6 +9,7 @@ from typing import Dict, Optional
 
 sys.path.append(str(Path(__file__).parent))
 
+# 核心基础设施
 from core import (
     EventBus,
     StateStore,
@@ -17,12 +18,20 @@ from core import (
     initialize_all,
     get_model_manager,
     is_model_manager_available,
+    is_hal_available,
+)
+
+# HAL (硬件抽象层) - 可选导入
+from core import (
     VideoDeviceManager,
     Camera,
     AudioDeviceManager,
     AudioInput,
     AudioOutput,
-    is_hal_available,
+)
+
+# 公共状态键 - 子模块也可访问
+from core.pub.states import (
     KEY_SYSTEM_INITIALIZED,
     KEY_SYSTEM_RUNNING,
     KEY_SYSTEM_VIDEO_ENABLED,
@@ -34,6 +43,10 @@ from core import (
     KEY_HAL_CAMERA_AVAILABLE,
     KEY_HAL_MICROPHONE_AVAILABLE,
     KEY_HAL_SPEAKER_AVAILABLE,
+)
+
+# 公共事件 - 子模块也可发布/订阅
+from core.pub.event import (
     VideoStreamControlEvent,
     AudioInputStreamControlEvent,
     AudioOutputStreamControlEvent,
@@ -42,7 +55,26 @@ from core import (
     ControllerErrorEvent,
     ExternalErrorEvent,
 )
+
+# 私有状态键 - 仅主控使用
+from core.private.states import (
+    KEY_MAIN_SHUTDOWN_REQUESTED,
+    KEY_MAIN_RESTART_REQUESTED,
+    KEY_MAIN_FATAL_ERROR_COUNT,
+    KEY_MAIN_LAST_ERROR_TIME,
+    KEY_INTERNAL_SUBMODULES_STATUS,
+    KEY_INTERNAL_RESTART_ATTEMPTS,
+    KEY_INTERNAL_UPTIME,
+)
+
+# 私有事件 - 仅主控使用
+from core.private.event import (
+    MainControllerShutdownEvent,
+    SubmoduleRestartRequestEvent,
+)
+
 from sub.logger import Logger
+
 
 class MainController:
     '''
@@ -50,23 +82,33 @@ class MainController:
     :desc
         负责系统初始化、资源调度及硬件生命周期管理
     '''
+    
+    # 子模块最大重启尝试次数
+    MAX_RESTART_ATTEMPTS = 3
+    
     def __init__(self):
+        # 记录启动时间
+        self._start_time = time.time()
+        
         # 1. 初始化核心基础设施
         self.event_bus = EventBus()
         self.state_store = StateStore()
         self.data_buffer = DataBuffer()
         
-        # 2. 初始化日志系统（StreamChannel 暂时为 None）
+        # 2. 初始化私有状态
+        self._init_private_states()
+        
+        # 3. 初始化日志系统（StreamChannel 暂时为 None）
         # type: ignore - Logger 接受 None 作为 StreamChannel 参数
         self.logger_mod = Logger(self.event_bus, self.state_store, self.data_buffer, None)  # type: ignore
         self.logger_mod.initialize(default_level="INFO")
         self.logger = Logger.get_logger("MainController")
         
         self.logger.info("Initializing System...")
-        self._subscribe_error_topics()
+        self._subscribe_events()
         self._run_initializers()
 
-        # 3. 创建实时数据流通道 (Topics)
+        # 4. 创建实时数据流通道 (Topics)
         self.channels: Dict[str, StreamChannel] = {
             "video_stream": StreamChannel("video_stream", maxsize=2),
             "audio_input": StreamChannel("audio_input", maxsize=10),
@@ -95,20 +137,37 @@ class MainController:
         self.audio_in_enabled = False
         self.audio_out_enabled = False
 
-        # 订阅控制事件
-        self.event_bus.subscribe(VideoStreamControlEvent, self._on_video_control)
-        self.event_bus.subscribe(AudioInputStreamControlEvent, self._on_audio_in_control)
-        self.event_bus.subscribe(AudioOutputStreamControlEvent, self._on_audio_out_control)
         self._fatal_monitor.start()
 
-    def _subscribe_error_topics(self):
+    def _init_private_states(self):
         '''
-        :brief 订阅全局错误事件
+        :brief 初始化主控私有状态
         '''
+        self.state_store.set(KEY_MAIN_SHUTDOWN_REQUESTED, False)
+        self.state_store.set(KEY_MAIN_RESTART_REQUESTED, False)
+        self.state_store.set(KEY_MAIN_FATAL_ERROR_COUNT, 0)
+        self.state_store.set(KEY_MAIN_LAST_ERROR_TIME, 0.0)
+        self.state_store.set(KEY_INTERNAL_SUBMODULES_STATUS, {})
+        self.state_store.set(KEY_INTERNAL_RESTART_ATTEMPTS, {})
+        self.state_store.set(KEY_INTERNAL_UPTIME, 0.0)
+
+    def _subscribe_events(self):
+        '''
+        :brief 订阅所有事件
+        '''
+        # 公共事件 - 错误处理
         self.event_bus.subscribe(SubsystemErrorEvent, self._on_subsystem_error)
         self.event_bus.subscribe(FatalSubsystemErrorEvent, self._on_fatal_error)
         self.event_bus.subscribe(ControllerErrorEvent, self._on_controller_error)
         self.event_bus.subscribe(ExternalErrorEvent, self._on_external_error)
+        
+        # 公共事件 - 硬件控制
+        self.event_bus.subscribe(VideoStreamControlEvent, self._on_video_control)
+        self.event_bus.subscribe(AudioInputStreamControlEvent, self._on_audio_in_control)
+        self.event_bus.subscribe(AudioOutputStreamControlEvent, self._on_audio_out_control)
+        
+        # 私有事件 - 内部控制
+        self.event_bus.subscribe(SubmoduleRestartRequestEvent, self._on_submodule_restart_request)
 
     def _run_initializers(self):
         '''
@@ -313,7 +372,54 @@ class MainController:
         '''
         :brief 接收致命错误事件，交由专用线程处理
         '''
+        # 更新错误计数和时间
+        error_count = self.state_store.get(KEY_MAIN_FATAL_ERROR_COUNT, 0) + 1
+        self.state_store.set(KEY_MAIN_FATAL_ERROR_COUNT, error_count)
+        self.state_store.set(KEY_MAIN_LAST_ERROR_TIME, time.time())
+        
         self._fatal_queue.put(event)
+
+    def _on_submodule_restart_request(self, event: SubmoduleRestartRequestEvent):
+        '''
+        :brief 处理子模块重启请求
+        '''
+        module_name = event.module_name
+        attempt = event.attempt
+        
+        self.logger.warning(f"Restart request for module '{module_name}' (attempt {attempt})")
+        
+        # 更新重启尝试次数
+        restart_attempts = self.state_store.get(KEY_INTERNAL_RESTART_ATTEMPTS, {})
+        restart_attempts[module_name] = attempt
+        self.state_store.set(KEY_INTERNAL_RESTART_ATTEMPTS, restart_attempts)
+        
+        # 检查是否超过最大重启次数
+        if attempt > self.MAX_RESTART_ATTEMPTS:
+            self.logger.error(f"Module '{module_name}' exceeded max restart attempts ({self.MAX_RESTART_ATTEMPTS})")
+            self._update_submodule_status(module_name, "failed")
+            return
+        
+        # TODO: 实际的子模块重启逻辑
+        self._update_submodule_status(module_name, "restarting")
+
+    def _update_submodule_status(self, module_name: str, status: str):
+        '''
+        :brief 更新子模块状态
+        :param module_name: 模块名称
+        :param status: 状态 (running, stopped, error, restarting, failed)
+        '''
+        submodules_status = self.state_store.get(KEY_INTERNAL_SUBMODULES_STATUS, {})
+        submodules_status[module_name] = status
+        self.state_store.set(KEY_INTERNAL_SUBMODULES_STATUS, submodules_status)
+
+    def get_uptime(self) -> float:
+        '''
+        :brief 获取系统运行时间
+        :return: 运行时间（秒）
+        '''
+        uptime = time.time() - self._start_time
+        self.state_store.set(KEY_INTERNAL_UPTIME, uptime)
+        return uptime
 
     def _on_subsystem_error(self, event: SubsystemErrorEvent):
         '''

@@ -33,7 +33,7 @@ sys.path.append(str(SRC_PATH))
 
 from sub.logger import Logger
 from main import MainController
-from core.pub_event import VideoStreamControlEvent, AudioInputStreamControlEvent
+from core.pub.event import VideoStreamControlEvent, AudioInputStreamControlEvent
 from core.hal.hal_win import VideoDeviceManager, AudioDeviceManager
 
 # 获取 logger 实例

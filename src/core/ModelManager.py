@@ -88,7 +88,7 @@ class ModelManager:
         :example
             >>> manager = ModelManager()
             >>> model_dir = manager.get_model_dir("model_whisper")
-            >>> print(model_dir)  # e:\Project\AC_FS32\src\model\model_whisper
+            >>> print(model_dir)  # e:/Project/AC_FS32/src/model/model_whisper
         '''
         loader = self._models.get(model_name)
         if loader is None:
@@ -114,7 +114,7 @@ class ModelManager:
         :example
             >>> manager = ModelManager()
             >>> model_path = manager.get_model_path("model_whisper", "base")
-            >>> print(model_path)  # e:\Project\AC_FS32\src\model\model_whisper\base.pt
+            >>> print(model_path)  # e:/Project/AC_FS32/src/model/model_whisper/base.pt
         '''
         loader = self._models.get(model_name)
         if loader is None:
@@ -201,7 +201,7 @@ class ModelManager:
         
         return loader.default_size
     
-    def get_model_info(self, model_name: str) -> Optional[Dict[str, any]]:
+    def get_model_info(self, model_name: str) -> Optional[Dict[str, Any]]:
         '''
         :brief 获取模型的完整信息
         

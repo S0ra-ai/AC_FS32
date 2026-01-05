@@ -16,7 +16,7 @@ from config import CONFIG_PATH, MODEL_PATH
 logger = logging.getLogger("core.init.model")
 
 # 配置文件路径
-INIT_CONFIG_FILE = CONFIG_PATH / "init_models.json"
+INIT_CONFIG_FILE = CONFIG_PATH / "models.json"
 
 
 if TYPE_CHECKING:
