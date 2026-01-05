@@ -23,8 +23,12 @@ from pathlib import Path
 SRC_PATH = Path(__file__).parent.parent.parent
 sys.path.append(str(SRC_PATH))
 
+from sub.logger import Logger
 from main import MainController
 from core.pub_event import VideoStreamControlEvent
+
+# 获取 logger 实例
+logger = Logger.get_logger("TestVideoDisplay")
 
 class VideoViewer:
     def __init__(self, channel):
@@ -36,7 +40,7 @@ class VideoViewer:
         # 订阅视频流
         # 当 StreamChannel 收到新帧时，会调用 self.on_frame
         self.channel.subscribe(self.on_frame)
-        print("[VideoViewer] Subscribed to video channel.")
+        logger.info("Subscribed to video channel.")
         
     def on_frame(self, frame):
         '''
@@ -59,7 +63,7 @@ class VideoViewer:
         '''
         主线程运行显示循环
         '''
-        print("[VideoViewer] Starting display loop. Press 'q' to exit.")
+        logger.info("Starting display loop. Press 'q' to exit.")
         while self.running:
             try:
                 # 等待获取帧，超时 0.1秒，避免阻塞无法响应退出
@@ -69,18 +73,18 @@ class VideoViewer:
                 
                 # 按 'q' 退出
                 if cv2.waitKey(1) & 0xFF == ord('q'):
-                    print("[VideoViewer] Quit signal received.")
+                    logger.info("Quit signal received.")
                     self.running = False
                     break
             except queue.Empty:
                 continue
             except Exception as e:
-                print(f"[VideoViewer] Display error: {e}")
+                logger.error(f"Display error: {e}")
                 
         cv2.destroyAllWindows()
 
 if __name__ == "__main__":
-    print(">>> Initializing MainController...")
+    logger.info(">>> Initializing MainController...")
     # 1. 初始化主控
     controller = MainController()
     controller.setup_hardware()
@@ -91,23 +95,23 @@ if __name__ == "__main__":
     if "video_stream" in controller.channels:
         viewer = VideoViewer(controller.channels["video_stream"])
     else:
-        print("Error: 'video_stream' channel not found.")
+        logger.error("Error: 'video_stream' channel not found.")
         controller.stop()
         sys.exit(1)
     
     # 3. 发送开启视频流指令
     # 模拟业务逻辑：请求开启摄像头
-    print(">>> Requesting Video Start...")
+    logger.info(">>> Requesting Video Start...")
     controller.event_bus.publish(VideoStreamControlEvent(action="start"))
     
     # 4. 在主线程运行显示循环
     try:
         viewer.run_display()
     except KeyboardInterrupt:
-        print("\nInterrupted by user.")
+        logger.info("Interrupted by user.")
     finally:
         # 5. 清理资源
-        print(">>> Stopping system...")
+        logger.info(">>> Stopping system...")
         viewer.running = False
         controller.event_bus.publish(VideoStreamControlEvent(action="stop"))
         controller.stop()

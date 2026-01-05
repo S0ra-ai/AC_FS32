@@ -11,3 +11,15 @@ from .errors import (
     ControllerErrorEvent,
     ExternalErrorEvent,
 )
+
+__all__ = [
+    'HardwareControlEvent',
+    'VideoStreamControlEvent',
+    'AudioInputStreamControlEvent',
+    'AudioOutputStreamControlEvent',
+    'BaseErrorEvent',
+    'SubsystemErrorEvent',
+    'FatalSubsystemErrorEvent',
+    'ControllerErrorEvent',
+    'ExternalErrorEvent',
+]
