@@ -31,9 +31,13 @@ from pathlib import Path
 SRC_PATH = Path(__file__).parent.parent.parent
 sys.path.append(str(SRC_PATH))
 
+from sub.logger import Logger
 from main import MainController
 from core.pub_event import VideoStreamControlEvent, AudioInputStreamControlEvent
 from core.hal.hal_win import VideoDeviceManager, AudioDeviceManager
+
+# 获取 logger 实例
+logger = Logger.get_logger("TestGUIControl")
 
 class MediaGUI:
     def __init__(self, root, controller):
@@ -137,7 +141,7 @@ class MediaGUI:
         idx = self.combo_camera.current()
         if idx >= 0:
             cam_info = self.cameras[idx]
-            print(f"[GUI] Switching to Camera: {cam_info['name']}")
+            logger.info(f"Switching to Camera: {cam_info['name']}")
             # 如果视频正在运行，先停止再切换
             was_active = self.video_active
             if was_active:
@@ -152,7 +156,7 @@ class MediaGUI:
         idx = self.combo_mic.current()
         if idx >= 0:
             mic_info = self.mics[idx]
-            print(f"[GUI] Switching to Mic: {mic_info['name']}")
+            logger.info(f"Switching to Mic: {mic_info['name']}")
             # 如果音频正在运行，先停止再切换
             was_active = self.audio_active
             if was_active:
@@ -166,14 +170,14 @@ class MediaGUI:
 
     
     def start_video(self):
-        print("[GUI] Requesting Video Start...")
+        logger.info("Requesting Video Start...")
         self.controller.event_bus.publish(VideoStreamControlEvent(action="start"))
         self.video_active = True
         self.btn_video_start.config(state=tk.DISABLED)
         self.btn_video_stop.config(state=tk.NORMAL)
 
     def stop_video(self):
-        print("[GUI] Requesting Video Stop...")
+        logger.info("Requesting Video Stop...")
         self.controller.event_bus.publish(VideoStreamControlEvent(action="stop"))
         self.video_active = False
         self.btn_video_start.config(state=tk.NORMAL)
@@ -181,14 +185,14 @@ class MediaGUI:
         self.lbl_video.config(image='', text="Video Stopped")
 
     def start_audio(self):
-        print("[GUI] Requesting Audio Start...")
+        logger.info("Requesting Audio Start...")
         self.controller.event_bus.publish(AudioInputStreamControlEvent(action="start"))
         self.audio_active = True
         self.btn_audio_start.config(state=tk.DISABLED)
         self.btn_audio_stop.config(state=tk.NORMAL)
 
     def stop_audio(self):
-        print("[GUI] Requesting Audio Stop...")
+        logger.info("Requesting Audio Stop...")
         self.controller.event_bus.publish(AudioInputStreamControlEvent(action="stop"))
         self.audio_active = False
         self.btn_audio_start.config(state=tk.NORMAL)
@@ -245,7 +249,7 @@ class MediaGUI:
         except queue.Empty:
             pass
         except Exception as e:
-            print(f"Video update error: {e}")
+            logger.error(f"Video update error: {e}")
 
         # 2. 更新音频
         try:
@@ -262,7 +266,7 @@ class MediaGUI:
         self.root.after(30, self._update_ui_loop)
 
     def on_close(self):
-        print("[GUI] Closing...")
+        logger.info("Closing...")
         self.stop_video()
         self.stop_audio()
         self.controller.stop()
@@ -271,7 +275,7 @@ class MediaGUI:
 
 if __name__ == "__main__":
     # 1. 初始化主控
-    print(">>> Initializing System...")
+    logger.info(">>> Initializing System...")
     controller = MainController()
     controller.setup_hardware()
     controller.start()

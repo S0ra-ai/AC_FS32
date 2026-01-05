@@ -173,7 +173,7 @@ if __name__ == "__main__":
     # 配置日志
     logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
     
-    print("--- System Booting ---")
+    logger.info("--- System Booting ---")
     
     # 创建一个视频流通道，缓冲区很小，强制丢帧
     video_stream = StreamChannel(name="cam_front", maxsize=5, drop_oldest=True)
@@ -181,25 +181,25 @@ if __name__ == "__main__":
     # 1. 定义订阅者
     def fast_display(frame):
         '''快消费者：模拟实时显示'''
-        # print(f"[Display] Show frame {frame['id']}")
+        # logger.info(f"[Display] Show frame {frame['id']}")
         pass
 
     def slow_recorder(frame):
         '''慢消费者：模拟耗时的录制/编码'''
         time.sleep(0.1) # 模拟 100ms 的处理耗时
-        print(f"[Recorder] Saved frame {frame['id']}")
+        logger.info(f"[Recorder] Saved frame {frame['id']}")
 
     # 2. 订阅
     video_stream.subscribe(fast_display)
     video_stream.subscribe(slow_recorder)
     
     # 3. 生产者循环
-    print("\n--- Streaming Started (Producer: 30 FPS, Recorder: 10 FPS) ---")
+    logger.info("\n--- Streaming Started (Producer: 30 FPS, Recorder: 10 FPS) ---")
     try:
         for i in range(20):
             frame = {"id": i, "data": "bytes...", "ts": time.time()}
             video_stream.publish(frame)
-            print(f"[Camera] Published frame {i}")
+            logger.info(f"[Camera] Published frame {i}")
             
             # 模拟 30 FPS (约 33ms 一帧)
             time.sleep(0.033)
@@ -210,6 +210,6 @@ if __name__ == "__main__":
     # 等待一会儿让慢消费者处理完缓冲区里剩余的（部分）数据
     time.sleep(1.0)
     
-    print("\n--- Closing Stream ---")
+    logger.info("\n--- Closing Stream ---")
     video_stream.close()
-    print("--- Done ---")
+    logger.info("--- Done ---")

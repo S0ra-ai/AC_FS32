@@ -14,6 +14,7 @@
 from typing import * # type: ignore
 import logging
 import logging.handlers
+import sys
 from pathlib import Path
 
 try:
@@ -91,7 +92,8 @@ class Logger(SubModule):
             try:
                 self.log_dir.mkdir(parents=True, exist_ok=True)
             except Exception as e:
-                print(f"Failed to create log directory {self.log_dir}: {e}")
+                # 日志系统初始化时无法使用 logger，使用 stderr 作为回退
+                sys.stderr.write(f"[Logger] Failed to create log directory {self.log_dir}: {e}\n")
                 # Fallback to current directory
                 self.log_dir = Path(".")
 
