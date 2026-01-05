@@ -1,16 +1,4 @@
-'''
-:brief 主程序入口
-:description
-    系统启动入口，负责初始化核心组件、硬件抽象层及业务逻辑。
-
-:author k1d
-
-:date 2025/12/28
-:version 0.1.0
-:history
-    0.1.0 - 2025/12/28
-        :brief First Commit
-'''
+'''主程序入口'''
 import sys
 import time
 import threading
@@ -19,16 +7,33 @@ from queue import Queue
 from pathlib import Path
 from typing import Dict, Optional
 
-# 添加 src 到 path
 sys.path.append(str(Path(__file__).parent))
 
-from core.init import initialize_all
-from core.EventBus import EventBus
-from core.StateStore import StateStore
-from core.DataBuffer import DataBuffer
-from core.StreamChannel import StreamChannel
-from core.hal import VideoDeviceManager, Camera, AudioDeviceManager, AudioInput, AudioOutput
-from core.pub_event import (
+from core import (
+    EventBus,
+    StateStore,
+    DataBuffer,
+    StreamChannel,
+    initialize_all,
+    get_model_manager,
+    is_model_manager_available,
+    VideoDeviceManager,
+    Camera,
+    AudioDeviceManager,
+    AudioInput,
+    AudioOutput,
+    is_hal_available,
+    KEY_SYSTEM_INITIALIZED,
+    KEY_SYSTEM_RUNNING,
+    KEY_SYSTEM_VIDEO_ENABLED,
+    KEY_SYSTEM_AUDIO_IN_ENABLED,
+    KEY_SYSTEM_AUDIO_OUT_ENABLED,
+    KEY_MODEL_MANAGER_INITIALIZED,
+    KEY_MODEL_MANAGER_AVAILABLE,
+    KEY_MODEL_MANAGER_MODELS_COUNT,
+    KEY_HAL_CAMERA_AVAILABLE,
+    KEY_HAL_MICROPHONE_AVAILABLE,
+    KEY_HAL_SPEAKER_AVAILABLE,
     VideoStreamControlEvent,
     AudioInputStreamControlEvent,
     AudioOutputStreamControlEvent,
@@ -115,13 +120,30 @@ class MainController:
             data_buffer=self.data_buffer,
         )
         self.logger.info("Core initializers completed.")
-
-    def setup_hardware(self):
-        '''
-        :brief 初始化硬件对象
-        :desc 扫描并选择默认的音视频设备，但不立即打开。
-        '''
-        self.logger.info("Scanning hardware...")
+        
+        # 设置系统初始化状态
+        self.state_store.set(KEY_SYSTEM_INITIALIZED, True)
+        
+        # 检查并记录模型管理器状态
+        if is_model_manager_available():
+            model_manager = get_model_manager()
+            registered_models = model_manager.get_model_list()
+            models_count = len(registered_models)
+            
+            self.state_store.set(KEY_MODEL_MANAGER_AVAILABLE, True)
+            self.state_store.set(KEY_MODEL_MANAGER_INITIALIZED, True)
+            self.state_store.set(KEY_MODEL_MANAGER_MODELS_COUNT, models_count)
+            
+            if registered_models:
+        
+        # 检查硬件抽象层是否可用
+        if not is_hal_available():
+            self.logger.error("Hardware Abstraction Layer (HAL) not available")
+            self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
+            self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
+            self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
+            return
+        
         audio_mgr = None
         try:
             # --- 视频设备 ---
@@ -130,8 +152,10 @@ class MainController:
                 cam_info = cameras[0]
                 self.logger.info(f"Selected Camera: {cam_info['name']}")
                 self.camera = Camera(device_id=cam_info['id'])
+                self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, True)
             else:
                 self.logger.warning("No camera found.")
+                self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
 
             # --- 音频设备 ---
             audio_mgr = AudioDeviceManager()
@@ -141,6 +165,23 @@ class MainController:
             if input_devices:
                 mic_info = input_devices[0]
                 self.logger.info(f"Selected Mic: {mic_info['name']}")
+                # 使用默认采样率 44100，如果设备不支持，可能需要动态获取
+                rate = int(mic_info.get('rate', 44100))
+                self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
+                self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, True)
+            else:
+                self.logger.warning("No microphone found.")
+                self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
+                
+            if output_devices:
+                spk_info = output_devices[0]
+                self.logger.info(f"Selected Speaker: {spk_info['name']}")
+                rate = int(spk_info.get('rate', 44100))
+                self.speaker = AudioOutput(device_id=spk_info['id'], rate=rate)
+                self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
+            else:
+                self.logger.warning("No speaker found.")
+                self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, Falsenfo['name']}")
                 # 使用默认采样率 44100，如果设备不支持，可能需要动态获取
                 rate = int(mic_info.get('rate', 44100))
                 self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
@@ -192,6 +233,7 @@ class MainController:
         :desc 启动后台硬件工作线程，等待控制事件。
         '''
         self.running = True
+        self.state_store.set(KEY_SYSTEM_RUNNING, True)
         self.logger.info("System Started. Waiting for control events...")
         
         # 绑定音频输出流消费者
@@ -236,6 +278,13 @@ class MainController:
         self.mic = None
         self.speaker = None
         self.threads = []
+        
+        # 更新系统状态
+        self.state_store.set(KEY_SYSTEM_RUNNING, False)
+        self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, False)
+        self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, False)
+        self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, False)
+        
         self.logger.info("System Stopped.")
 
     # --- Event Handlers ---
@@ -336,9 +385,11 @@ class MainController:
                 self.camera.height = event.height
                 self.camera.fps = event.fps
             self.video_enabled = True
+            self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, True)
         elif event.action == "stop":
             self.logger.info("Stopping Video Stream")
             self.video_enabled = False
+            self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, False)
 
     def _on_audio_in_control(self, event: AudioInputStreamControlEvent):
         '''
@@ -347,9 +398,11 @@ class MainController:
         if event.action == "start":
             self.logger.info("Starting Audio Input")
             self.audio_in_enabled = True
+            self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, True)
         elif event.action == "stop":
             self.logger.info("Stopping Audio Input")
             self.audio_in_enabled = False
+            self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, False)
 
     def _on_audio_out_control(self, event: AudioOutputStreamControlEvent):
         '''
@@ -358,9 +411,11 @@ class MainController:
         if event.action == "start":
             self.logger.info("Starting Audio Output")
             self.audio_out_enabled = True
+            self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, True)
         elif event.action == "stop":
             self.logger.info("Stopping Audio Output")
             self.audio_out_enabled = False
+            self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, False)
 
     # --- Workers ---
 

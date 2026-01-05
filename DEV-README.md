@@ -574,6 +574,382 @@ config/
 - **低耦合**: 减少对其他模块的依赖
 - **错误隔离**: 模块内错误不应影响其他模块
 
+### 子模块开发注意事项
+
+#### 1. 模块间通信
+
+**推荐方式：事件总线**
+
+模块间通信应优先使用事件总线，避免直接相互调用：
+
+```python
+# ✅ 推荐：通过事件总线通信
+from .events import VoiceDetectedEvent
+
+class VoiceModule(SubModule):
+    def on_voice_detected(self, audio_data):
+        # 发布事件通知其他模块
+        self.eventBus.publish(
+            VoiceDetectedEvent(
+                source=self.module_name,
+                audio_data=audio_data,
+                timestamp=time.time()
+            )
+        )
+
+# ❌ 不推荐：直接调用其他模块
+class ProcessModule(SubModule):
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+        self.voice_module = None  # 避免这种直接依赖
+```
+
+**数据共享方式：**
+
+- **实时数据流**: 使用 `StreamChannel` 传递音视频等实时数据
+- **状态数据**: 使用 `StateStore` 存储和读取共享状态
+- **缓冲数据**: 使用 `DataBuffer` 临时缓存需要处理的数据
+
+```python
+# 示例：使用 StateStore 共享状态
+class ModuleA(SubModule):
+    def update_status(self):
+        self.stateStore.set("module_a_status", "active")
+
+class ModuleB(SubModule):
+    def check_dependency(self):
+        status = self.stateStore.get("module_a_status", "unknown")
+        if status != "active":
+            logger.warning("ModuleA is not active")
+```
+
+#### 2. 资源管理
+
+**文件资源：**
+
+```python
+def initialize(self, **kwargs) -> None:
+    # 打开文件
+    self.file_handle = open(self.config_file, 'r')
+    self._initialized = True
+
+def shutdown(self) -> None:
+    # 必须在 shutdown 中关闭文件
+    if hasattr(self, 'file_handle') and self.file_handle:
+        self.file_handle.close()
+    self._initialized = False
+```
+
+**线程资源：**
+
+```python
+def initialize(self, **kwargs) -> None:
+    self.running = True
+    self.worker_thread = threading.Thread(target=self._worker)
+    self.worker_thread.start()
+    self._initialized = True
+
+def shutdown(self) -> None:
+    # 必须停止线程
+    self.running = False
+    if hasattr(self, 'worker_thread') and self.worker_thread:
+        self.worker_thread.join(timeout=5.0)
+    self._initialized = False
+```
+
+**模型资源：**
+
+```python
+def initialize(self, **kwargs) -> None:
+    # 使用 ModelManager 加载模型
+    from core.ModelManager import get_model_manager
+    model_manager = get_model_manager()
+    
+    model_path = model_manager.get_model_path("model_whisper", "base")
+    self.model = load_model(model_path)
+    self._initialized = True
+
+def shutdown(self) -> None:
+    # 释放模型内存
+    if hasattr(self, 'model') and self.model:
+        del self.model
+        self.model = None
+    self._initialized = False
+```
+
+#### 3. 配置管理
+
+**配置文件规范：**
+
+```python
+from config import CONFIG_PATH
+import json
+
+class MyModule(SubModule):
+    def initialize(self, **kwargs) -> None:
+        # 1. 定义配置文件路径
+        self.config_file = CONFIG_PATH / "mymodule_config.json"
+        
+        # 2. 加载配置（提供默认值）
+        self.config = self._load_config()
+        
+        self._initialized = True
+    
+    def _load_config(self) -> dict:
+        '''加载配置文件'''
+        default_config = {
+            "enabled": True,
+            "threshold": 0.5,
+            "max_retries": 3
+        }
+        
+        if not self.config_file.exists():
+            # 配置文件不存在，创建默认配置
+            self.config_file.parent.mkdir(parents=True, exist_ok=True)
+            self.config_file.write_text(json.dumps(default_config, indent=4))
+            return default_config
+        
+        try:
+            config = json.loads(self.config_file.read_text())
+            # 合并默认值
+            return {**default_config, **config}
+        except json.JSONDecodeError:
+            logger.warning(f"Invalid config file, using defaults")
+            return default_config
+    
+    def update_config(self, **updates):
+        '''更新配置'''
+        self.config.update(updates)
+        self.config_file.write_text(json.dumps(self.config, indent=4))
+```
+
+#### 4. 日志规范
+
+**模块日志命名：**
+
+```python
+import logging
+
+# 使用模块路径作为 logger 名称
+logger = logging.getLogger(__name__)  # 推荐
+# 或者使用自定义名称
+logger = logging.getLogger("sub.mymodule")
+```
+
+**日志级别使用：**
+
+```python
+class MyModule(SubModule):
+    def some_operation(self):
+        # DEBUG: 详细的调试信息
+        logger.debug(f"Processing item {item_id} with params {params}")
+        
+        # INFO: 常规操作信息
+        logger.info(f"Module initialized successfully")
+        
+        # WARNING: 警告但不影响功能
+        logger.warning(f"Configuration {key} not found, using default")
+        
+        # ERROR: 错误但模块可以继续运行
+        logger.error(f"Failed to process item {item_id}: {error}")
+        
+        # EXCEPTION: 异常信息（自动记录堆栈）
+        try:
+            risky_operation()
+        except Exception as e:
+            logger.exception(f"Unexpected error in operation")
+```
+
+#### 5. 性能考虑
+
+**避免阻塞主线程：**
+
+```python
+class MyModule(SubModule):
+    def initialize(self, **kwargs) -> None:
+        # 耗时操作应放在后台线程
+        self.worker_thread = threading.Thread(
+            target=self._background_task,
+            daemon=False  # 非守护线程，确保正常关闭
+        )
+        self.worker_thread.start()
+        self._initialized = True
+    
+    def _background_task(self):
+        '''后台任务'''
+        while self.running:
+            # 执行耗时操作
+            time.sleep(0.1)
+```
+
+**使用 StreamChannel 的注意事项：**
+
+```python
+# StreamChannel 有 maxsize 限制
+# 生产者应该处理队列满的情况
+
+# ✅ 正确：非阻塞写入
+try:
+    channel.put_nowait(data)
+except queue.Full:
+    logger.warning("Stream channel is full, dropping frame")
+
+# ✅ 正确：带超时的写入
+try:
+    channel.put(data, timeout=0.1)
+except queue.Full:
+    logger.warning("Stream channel timeout")
+
+# ❌ 错误：阻塞写入（可能导致死锁）
+channel.put(data)  # 如果队列满会一直阻塞
+```
+
+#### 6. 测试建议
+
+**单元测试结构：**
+
+```
+src/sub/mymodule/
+├── __init__.py
+├── events.py
+└── test/
+    ├── __init__.py
+    ├── test_basic.py
+    └── test_integration.py
+```
+
+**测试模板：**
+
+```python
+import unittest
+from core.EventBus import EventBus
+from core.StateStore import StateStore
+from core.DataBuffer import DataBuffer
+from sub.mymodule import MyModule
+
+
+class TestMyModule(unittest.TestCase):
+    def setUp(self):
+        '''每个测试前执行'''
+        self.event_bus = EventBus()
+        self.state_store = StateStore()
+        self.data_buffer = DataBuffer()
+        self.module = MyModule(
+            self.event_bus,
+            self.state_store,
+            self.data_buffer,
+            None
+        )
+    
+    def tearDown(self):
+        '''每个测试后执行'''
+        if self.module._initialized:
+            self.module.shutdown()
+    
+    def test_initialize(self):
+        '''测试初始化'''
+        self.module.initialize()
+        self.assertTrue(self.module._initialized)
+    
+    def test_shutdown(self):
+        '''测试关闭'''
+        self.module.initialize()
+        self.module.shutdown()
+        self.assertFalse(self.module._initialized)
+
+
+if __name__ == '__main__':
+    unittest.main()
+```
+
+#### 7. 常见错误和解决方案
+
+**问题 1: 模块初始化顺序依赖**
+
+```python
+# ❌ 错误：假设其他模块已经初始化
+class ModuleB(SubModule):
+    def initialize(self, **kwargs) -> None:
+        # 错误！ModuleA 可能还没初始化
+        status = self.stateStore.get("module_a_ready")
+
+# ✅ 正确：使用事件通知
+class ModuleB(SubModule):
+    def initialize(self, **kwargs) -> None:
+        self.module_a_ready = False
+        self.eventBus.subscribe(ModuleAReadyEvent, self._on_module_a_ready)
+        self._initialized = True
+    
+    def _on_module_a_ready(self, event):
+        self.module_a_ready = True
+        self._start_processing()
+```
+
+**问题 2: 忘记在 shutdown 中释放资源**
+
+```python
+# ❌ 错误
+class MyModule(SubModule):
+    def initialize(self, **kwargs) -> None:
+        self.file = open("data.txt", "w")
+        self._initialized = True
+    
+    def shutdown(self) -> None:
+        self._initialized = False
+        # 忘记关闭文件！
+
+# ✅ 正确
+class MyModule(SubModule):
+    def shutdown(self) -> None:
+        if hasattr(self, 'file') and self.file:
+            self.file.close()
+        self._initialized = False
+```
+
+**问题 3: 事件处理器中的异常未捕获**
+
+```python
+# ❌ 错误：异常会影响事件总线
+def _on_some_event(self, event):
+    risky_operation()  # 可能抛出异常
+
+# ✅ 正确：捕获并处理异常
+def _on_some_event(self, event):
+    try:
+        risky_operation()
+    except Exception as e:
+        self.handle_error(e, fatal=False)
+```
+
+### 模块开发检查清单
+
+开发完成后，使用此清单确保模块符合规范：
+
+- [ ] 继承 `SubModule` 基类
+- [ ] 构造函数接收并传递四个标准参数
+- [ ] 设置 `self.module_name`
+- [ ] 实现 `initialize(**kwargs)` 方法
+- [ ] 实现 `shutdown()` 方法
+- [ ] 实现 `restart(**kwargs)` 方法
+- [ ] 在 `initialize()` 末尾设置 `self._initialized = True`
+- [ ] 在 `shutdown()` 末尾设置 `self._initialized = False`
+- [ ] 如需使用模型，通过 `ModelManager` 获取路径
+- [ ] 使用 `self.handle_error()` 进行错误处理
+- [ ] 正确区分普通错误和致命错误
+- [ ] 在 `shutdown()` 中释放所有资源（文件、线程、内存等）
+- [ ] 配置文件使用 `CONFIG_PATH`
+- [ ] 模块间通信优先使用事件总线
+- [ ] 事件处理器包含异常处理
+- [ ] 日志使用合适的级别
+- [ ] 编写了基本的单元测试
+- [ ] 添加了必要的文档注释
+
+- **单一职责**: 每个模块只负责一个明确的功能
+- **接口清晰**: 对外暴露的接口简洁明了
+- **可复用**: 设计时考虑其他模块可能的调用需求
+- **低耦合**: 减少对其他模块的依赖
+- **错误隔离**: 模块内错误不应影响其他模块
+
 ### 生命周期管理
 
 ```
@@ -612,7 +988,144 @@ config/
 ---
 
 ## 模型模块开发
+对于需要使用外部模型的功能，模型文件统一放在 `src/model/model_xxx/` 目录下，并实现继承自 `core.init.model.ModelLoader` 的加载器类。
 
+**系统会自动扫描、导入并注册所有模型加载器。**
+
+### 在子模块中使用模型
+
+子模块可以通过 `ModelManager` 来查询和使用已注册的模型。
+
+#### 基本用法
+
+```python
+from core.ModelManager import get_model_manager
+
+# 获取模型管理器实例
+model_manager = get_model_manager()
+
+# 1. 检查模型是否已注册
+if model_manager.is_registered("model_whisper"):
+    print("Whisper model is available")
+
+# 2. 获取所有已注册的模型
+models = model_manager.get_model_list()
+print(f"Available models: {models}")
+
+# 3. 验证模型是否存在且有效
+if model_manager.verify_model("model_whisper", size="base"):
+    print("Model is ready to use")
+
+# 4. 获取模型文件路径
+model_path = model_manager.get_model_path("model_whisper", size="base")
+print(f"Model path: {model_path}")
+
+# 5. 获取模型所在目录
+model_dir = model_manager.get_model_dir("model_whisper")
+print(f"Model directory: {model_dir}")
+
+# 6. 获取模型支持的尺寸
+sizes = model_manager.get_supported_sizes("model_whisper")
+print(f"Supported sizes: {sizes}")
+
+# 7. 获取模型的完整信息
+info = model_manager.get_model_info("model_whisper")
+print(f"Model info: {info}")
+```
+
+#### 在子模块中集成模型
+
+```python
+from core.init.submod import SubModule
+from core.ModelManager import get_model_manager
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+class VoiceRecognition(SubModule):
+    '''语音识别模块'''
+    
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+        self.module_name = "VoiceRecognition"
+        self.model = None
+        self.model_manager = get_model_manager()
+    
+    def initialize(self, model_name: str = "model_whisper", model_size: str = "base", **kwargs) -> None:
+        '''初始化语音识别模块'''
+        try:
+            # 1. 检查模型是否已注册
+            if not self.model_manager.is_registered(model_name):
+                raise RuntimeError(f"Model '{model_name}' is not registered")
+            
+            # 2. 验证模型是否可用
+            if not self.model_manager.verify_model(model_name, size=model_size):
+                raise RuntimeError(f"Model '{model_name}' (size={model_size}) is not available")
+            
+            # 3. 获取模型路径并加载
+            model_path = self.model_manager.get_model_path(model_name, size=model_size)
+            logger.info(f"Loading model from: {model_path}")
+            
+            # 4. 加载模型（使用实际的模型加载库）
+            import whisper
+            model_dir = self.model_manager.get_model_dir(model_name)
+            self.model = whisper.load_model(model_size, download_root=str(model_dir))
+            
+            # 5. 标记为已初始化
+            self._initialized = True
+            logger.info(f"VoiceRecognition initialized with {model_name} ({model_size})")
+            
+        except Exception as e:
+            self.handle_error(e, fatal=True)
+            raise
+    
+    def shutdown(self) -> None:
+        '''关闭模块'''
+        if not self._initialized:
+            return
+        
+        try:
+            # 释放模型资源
+            if self.model is not None:
+                del self.model
+                self.model = None
+            
+            self._initialized = False
+            logger.info("VoiceRecognition shutdown")
+            
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+    
+    def restart(self, **kwargs) -> None:
+        '''重启模块'''
+        self.shutdown()
+        self.initialize(**kwargs)
+```
+
+#### ModelManager API 参考
+
+| 方法 | 说明 | 返回值 |
+|------|------|--------|
+| `is_registered(model_name)` | 检查模型是否已注册 | `bool` |
+| `get_model_list()` | 获取所有已注册的模型名称 | `List[str]` |
+| `get_model_dir(model_name)` | 获取模型所在目录 | `Optional[Path]` |
+| `get_model_path(model_name, size, extension)` | 获取模型文件完整路径 | `Optional[Path]` |
+| `verify_model(model_name, size, load)` | 验证模型是否存在且有效 | `bool` |
+| `get_supported_sizes(model_name)` | 获取模型支持的所有尺寸 | `List[str]` |
+| `get_default_size(model_name)` | 获取模型的默认尺寸 | `Optional[str]` |
+| `get_model_info(model_name)` | 获取模型的完整信息 | `Optional[Dict]` |
+
+#### 最佳实践
+
+1. **在 initialize() 中验证模型**：确保模型可用后再加载
+2. **使用 get_model_dir() 获取目录**：模型库通常需要目录路径而不是文件路径
+3. **处理模型不存在的情况**：提供友好的错误提示
+4. **在 shutdown() 中释放模型**：及时释放内存资源
+
+---
+
+## 模型模块开发
 ### 概述
 
 对于需要使用外部模型的功能，模型文件统一放在 `src/model/model_xxx/` 目录下，并实现继承自 `core.init.model.ModelLoader` 的加载器类。
@@ -972,10 +1485,90 @@ except Exception as e:
 
 ### 参考资源
 
-- **Logger 模块实现**: `src/sub/logger/__init__.py` - 标准子模块实现示例
-- **SubModule 基类**: `src/core/init/submod.py` - 基类定义和接口说明
-- **模型开发指南**: `src/model/README_模型开发指南.md` - 模型模块开发详细说明
-- **事件定义**: `src/core/pub_event/` - 系统事件定义
+- **Logger 模块实现**: `src/sub/logger/__init__.py`
+- **SubModule 基类**: `src/core/init/submod.py`
+- **模型开发指南**: `src/model/README_模型开发指南.md`
+- **公共事件定义**: `src/core/pub/event/`
+- **公共状态定义**: `src/core/pub/states.py`
+
+---
+
+## 状态键规范
+
+### 命名格式
+
+状态键使用分层的点分格式：`module.feature.property`
+
+```python
+# 示例
+KEY_LOGGER_LEVEL = "logger.level"
+KEY_HAL_CAMERA_DEVICE_ID = "hal.camera.device_id"
+KEY_SYSTEM_INITIALIZED = "system.initialized"
+```
+
+### 定义规范
+
+状态键的注释应放在定义上方：
+
+```python
+# type: str - 当前日志级别 (DEBUG|INFO|WARNING|ERROR|CRITICAL)
+KEY_LOGGER_LEVEL = "logger.level"
+
+# type: int - 日志文件最大大小（字节）
+KEY_LOGGER_MAX_BYTES = "logger.max_bytes"
+
+# type: bool - 系统是否已初始化
+KEY_SYSTEM_INITIALIZED = "system.initialized"
+```
+
+### 类型定义
+
+使用 `Literal` 类型定义枚举值：
+
+```python
+from typing import Literal
+
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+
+def set_log_level(level: LogLevel) -> None:
+    state_store.set(KEY_LOGGER_LEVEL, level)
+```
+
+### 使用方法
+
+```python
+# 导入状态键
+from core.pub.states import (
+    KEY_SYSTEM_INITIALIZED,
+    KEY_SYSTEM_RUNNING,
+)
+
+# 设置状态
+state_store.set(KEY_SYSTEM_INITIALIZED, True)
+
+# 查询状态
+is_initialized = state_store.get(KEY_SYSTEM_INITIALIZED, False)
+```
+
+### 定义新状态键
+
+在模块的 `states.py` 中：
+
+```python
+'''模块状态键定义'''
+from typing import Literal
+
+# type: bool - 模块是否启用
+KEY_MYMODULE_ENABLED = "mymodule.enabled"
+
+# type: str - 模块工作模式 (auto|manual)
+KEY_MYMODULE_MODE = "mymodule.mode"
+
+ModuleMode = Literal["auto", "manual"]
+
+DEFAULT_ENABLED = True
+DEFAULT_MODE = "auto"
+```
 
 ---
 
