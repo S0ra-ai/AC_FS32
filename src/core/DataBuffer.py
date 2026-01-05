@@ -202,7 +202,7 @@ if __name__ == "__main__":
     # 配置日志
     logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
     
-    print("--- System Booting ---")
+    logger.info("--- System Booting ---")
     buffer = DataBuffer()
     
     # 1. 模拟相机驱动写入图像
@@ -216,7 +216,7 @@ if __name__ == "__main__":
             meta = {"source": "cam_front", "width": 1920, "height": 1080}
             
             did = self.buf.put(frame_data, meta)
-            print(f"[Camera] Captured frame. ID: {did}")
+            logger.info(f"[Camera] Captured frame. ID: {did}")
             return did
 
     # 2. 模拟算法模块处理
@@ -228,12 +228,12 @@ if __name__ == "__main__":
             if self.buf.exists(did):
                 data = self.buf.get(did)
                 meta = self.buf.get_metadata(did)
-                print(f"[Detector] Processing {did} from {meta['source']}...")
+                logger.info(f"[Detector] Processing {did} from {meta['source']}...")
                 # 处理完毕后释放
                 self.buf.release(did)
-                print(f"[Detector] Released {did}")
+                logger.info(f"[Detector] Released {did}")
             else:
-                print(f"[Detector] Data {did} not available!")
+                logger.info(f"[Detector] Data {did} not available!")
 
     # 3. 运行流程
     cam = CameraDriver(buffer)
@@ -246,12 +246,12 @@ if __name__ == "__main__":
     detector.process(frame_id)
     
     # 4. 验证释放后的行为
-    print("\n--- Verification ---")
+    logger.info("\n--- Verification ---")
     try:
         buffer.get(frame_id)
     except RuntimeError as e:
-        print(f"Expected Error: {e}")
+        logger.info(f"Expected Error: {e}")
         
     # 元数据仍可访问
     meta_after = buffer.get_metadata(frame_id)
-    print(f"Metadata retained: {meta_after}")
+    logger.info(f"Metadata retained: {meta_after}")

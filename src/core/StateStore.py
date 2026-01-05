@@ -172,7 +172,7 @@ if __name__ == "__main__":
     # 配置日志
     logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
     
-    print("--- System Booting ---")
+    logger.info("--- System Booting ---")
     
     # 1. 系统启动时实例化
     global_store = StateStore()
@@ -187,7 +187,7 @@ if __name__ == "__main__":
             # 存储轻量级字典
             state = {"level": level, "charging": is_charging}
             self.store.set("power.battery", state)
-            print(f"[Power] Updated battery state: {state}")
+            logger.info(f"[Power] Updated battery state: {state}")
 
     class Dashboard:
         '''仪表盘模块（消费者/观察者）'''
@@ -199,19 +199,19 @@ if __name__ == "__main__":
             
         def on_battery_change(self, key: str, value: Any):
             if value is None:
-                print("[Dashboard] Battery info lost!")
+                logger.info("[Dashboard] Battery info lost!")
             else:
-                print(f"[Dashboard] Display update -> Battery: {value['level']}% (Charging: {value['charging']})")
+                logger.info(f"[Dashboard] Display update -> Battery: {value['level']}% (Charging: {value['charging']})")
 
         def on_mode_change(self, key: str, value: Any):
-            print(f"[Dashboard] Mode changed to: {value}")
+            logger.info(f"[Dashboard] Mode changed to: {value}")
 
     # 3. 模块初始化
     power_mgr = PowerManager(global_store)
     dashboard = Dashboard(global_store)
     
     # 4. 业务运行
-    print("\n--- Runtime ---")
+    logger.info("\n--- Runtime ---")
     
     # 设置状态，触发观察者
     power_mgr.update_battery(98, True)
@@ -221,15 +221,15 @@ if __name__ == "__main__":
     
     # 获取状态
     current_mode = global_store.get("robot.mode")
-    print(f"Current Mode (Active Get): {current_mode}")
+    logger.info(f"Current Mode (Active Get): {current_mode}")
     
     # 检查是否存在
     has_error = global_store.exists("robot.error")
-    print(f"Has Error: {has_error}")
+    logger.info(f"Has Error: {has_error}")
     
     # 删除状态
-    print("\n--- Deleting State ---")
+    logger.info("\n--- Deleting State ---")
     global_store.delete("power.battery")
     
-    print("\n--- Final Keys ---")
-    print(global_store.keys())
+    logger.info("\n--- Final Keys ---")
+    logger.info(f"{global_store.keys()}")

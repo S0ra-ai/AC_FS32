@@ -1,0 +1,212 @@
+:brief 代码注释规范文档
+:desc 定义项目代码的注释风格和格式规范
+
+:version 1.0.0
+:date 2026/01/05
+
+
+:section 文档注释格式
+
+    模块级注释
+        '''
+        :brief 模块简要说明（一行）
+        :desc 模块详细说明（可选，多行）
+        :author 作者名 (可选)
+        :date 创建日期 (可选)
+        :version 版本号 (可选)
+        '''
+    
+    函数/方法注释
+        '''
+        :brief 函数功能简述
+        :desc 详细说明（可选）
+        :param 参数名: 参数说明
+        :return 返回值说明
+        :raises 异常类型: 异常说明
+        :example
+            示例代码（可选）
+        '''
+    
+    类注释
+        '''
+        :brief 类的简要说明
+        :desc 详细说明（可选）
+        :example
+            usage = MyClass()
+            usage.method()
+        '''
+
+
+:section 状态键注释格式
+
+    标准格式
+        '''
+        <状态说明>
+        :type <数据类型>
+        :values <可能的值或取值范围>
+        '''
+        KEY_STATE_NAME = "module.feature.property"
+    
+    示例
+        '''
+        系统初始化状态
+        :type bool
+        :values True - 系统已初始化 | False - 系统未初始化
+        '''
+        KEY_SYSTEM_INITIALIZED = "system.initialized"
+        
+        '''
+        当前日志级别
+        :type str
+        :values DEBUG | INFO | WARNING | ERROR | CRITICAL
+        '''
+        KEY_LOGGER_LEVEL = "logger.level"
+        
+        '''
+        日志文件最大大小
+        :type int
+        :values 非负整数，单位：字节（Bytes）
+        '''
+        KEY_LOGGER_MAX_BYTES = "logger.max_bytes"
+
+
+:section 行内注释规范
+
+    说明性注释
+        # 单行说明性注释
+        variable = value
+        
+        # 多行说明性注释
+        # 第一行说明
+        # 第二行说明
+        complex_operation()
+    
+    代码段注释
+        # --- 功能区块标题 ---
+        code_block_1()
+        
+        # --- 另一个功能区块 ---
+        code_block_2()
+    
+    TODO注释
+        # TODO: 待完成的功能说明
+        # FIXME: 需要修复的问题说明
+        # NOTE: 重要提示说明
+        # HACK: 临时解决方案说明
+
+
+:section 数据类注释
+
+    事件类注释
+        '''事件说明'''
+        @dataclass
+        class SomeEvent(Event):
+            '''
+            :brief 事件简要说明
+            :param field1: 字段1说明
+            :param field2: 字段2说明
+            '''
+            field1: str
+            field2: int
+
+
+:section 注释最佳实践
+
+    1. 保持简洁
+        - 注释应简洁明了，避免冗余
+        - 一行注释不超过80字符
+    
+    2. 及时更新
+        - 代码修改时同步更新注释
+        - 删除过时的注释
+    
+    3. 使用中文
+        - 所有注释使用中文
+        - 专业术语可使用英文（如API、ID等）
+    
+    4. 注释位置
+        - 状态键：使用文档字符串，注释在定义之前
+        - 函数/方法：使用文档字符串，紧跟函数/方法定义
+        - 行内说明：使用 # 注释，放在代码之前或同行
+    
+    5. 避免无意义注释
+        不好的例子：
+            i = i + 1  # i加1
+        
+        好的例子：
+            retry_count += 1  # 重试次数递增
+
+
+:section 特殊标记
+
+    :brief      简要说明（一行）
+    :desc       详细说明（多行）
+    :param      参数说明
+    :return     返回值说明
+    :raises     异常说明
+    :type       数据类型
+    :values     可能的值或取值范围
+    :example    使用示例
+    :note       注意事项
+    :warning    警告信息
+    :todo       待办事项
+    :author     作者
+    :date       日期
+    :version    版本号
+
+
+:examples
+
+    完整示例 - 模块
+        '''
+        :brief 用户认证模块
+        :desc 提供用户登录、注销、权限验证等功能
+        :author zzc
+        :date 2026/01/05
+        :version 1.0.0
+        '''
+        
+        from typing import Optional
+        
+        def login(username: str, password: str) -> Optional[str]:
+            '''
+            :brief 用户登录
+            :param username: 用户名
+            :param password: 密码
+            :return 登录成功返回token，失败返回None
+            :raises ValueError: 当用户名或密码为空时
+            '''
+            if not username or not password:
+                raise ValueError("用户名和密码不能为空")
+            
+            # 验证用户凭证
+            token = authenticate(username, password)
+            return token
+    
+    完整示例 - 状态键文件
+        '''
+        :brief 认证模块状态键定义
+        :desc 定义用户认证相关的状态键
+        '''
+        from typing import Literal
+        
+        '''
+        用户登录状态
+        :type bool
+        :values True - 已登录 | False - 未登录
+        '''
+        KEY_AUTH_LOGGED_IN = "auth.logged_in"
+        
+        '''
+        当前用户角色
+        :type str
+        :values admin | user | guest
+        '''
+        KEY_AUTH_USER_ROLE = "auth.user_role"
+        
+        # 角色类型定义
+        UserRole = Literal["admin", "user", "guest"]
+
+
+:last_update 2026/01/05
+

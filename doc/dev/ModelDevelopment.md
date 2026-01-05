@@ -127,7 +127,7 @@ class ModelLoader(BaseModelLoader):
 
 ### 3. 配置模型
 
-模型会自动在配置文件中注册。首次运行后，会在 `src/config/init_models.json` 中生成配置：
+模型会自动在配置文件中注册。首次运行后，会在 `config/init_models.json` 中生成配置：
 
 ```json
 {
@@ -236,7 +236,7 @@ self.model_dir: Optional[Path] = None
 
 ### 配置文件管理
 
-- **路径**: `src/config/init_models.json`
+- **路径**: `config/init_models.json`
 - **自动生成**: 首次运行时自动创建
 - **自动更新**: 新增模型会自动添加到配置文件
 - **可手动编辑**: 可以修改模型尺寸等参数

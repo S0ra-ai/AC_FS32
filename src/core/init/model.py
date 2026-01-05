@@ -256,6 +256,14 @@ def discover_and_register_models(model_root: Optional[Path] = None) -> None:
         logger.warning(f"Model directory not found: {root}")
         return
 
+    # 导入 ModelManager
+    try:
+        from core.ModelManager import get_model_manager
+        model_manager = get_model_manager()
+    except Exception as e:
+        logger.warning(f"Failed to import ModelManager: {e}")
+        model_manager = None
+
     # 导入所有符合条件的模型包
     imported_modules = []
     for pkg in sorted(root.iterdir(), key=lambda p: p.name):
@@ -303,6 +311,11 @@ def discover_and_register_models(model_root: Optional[Path] = None) -> None:
                         default_size=default_size,
                     )
                     logger.info(f"Auto-registered ModelLoader: {name} as '{model_name}'")
+                    
+                    # 同时注册到 ModelManager
+                    if model_manager is not None:
+                        model_manager.register(model_name, loader_instance)
+                        logger.debug(f"Registered to ModelManager: {model_name}")
                     
                 except Exception as e:
                     logger.error(

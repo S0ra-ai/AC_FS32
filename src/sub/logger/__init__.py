@@ -2,13 +2,6 @@
 :brief 日志模块
 :description 提供统一的日志管理功能，支持多级别日志、文件轮转和动态级别调整
 
-:features 主要功能
-    - 多级别日志输出（DEBUG, INFO, WARNING, ERROR, CRITICAL）
-    - 自动日志文件轮转（10MB 单文件，最多 5 个备份）
-    - 动态日志级别调整
-    - Rich 终端输出支持（如可用）
-    - 分离 INFO 和 ERROR 日志文件
-
 :author k1d
 :date 2025/12/28
 :version 0.2.0
@@ -21,6 +14,7 @@
 from typing import * # type: ignore
 import logging
 import logging.handlers
+import sys
 from pathlib import Path
 
 try:
@@ -98,7 +92,8 @@ class Logger(SubModule):
             try:
                 self.log_dir.mkdir(parents=True, exist_ok=True)
             except Exception as e:
-                print(f"Failed to create log directory {self.log_dir}: {e}")
+                # 日志系统初始化时无法使用 logger，使用 stderr 作为回退
+                sys.stderr.write(f"[Logger] Failed to create log directory {self.log_dir}: {e}\n")
                 # Fallback to current directory
                 self.log_dir = Path(".")
 

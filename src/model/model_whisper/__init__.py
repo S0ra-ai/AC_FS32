@@ -23,7 +23,7 @@ from core.init.model import ModelLoader as BaseModelLoader
 logger = logging.getLogger("whisper-model-loader")
 DEFAULT_SIZE = "base"
 try:
-    from core.pub_event import ExternalErrorEvent
+    from core.pub.event import ExternalErrorEvent
 except Exception:
     ExternalErrorEvent = None  # type: ignore
 
