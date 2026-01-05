@@ -1,0 +1,46 @@
+'''
+:brief 系统核心状态键定义
+:desc 定义系统级别的运行状态，包括初始化状态、运行状态和各硬件流启用状态
+'''
+from typing import Literal
+
+
+'''
+系统初始化状态
+:type bool
+:values True - 系统已完成初始化 | False - 系统未初始化
+'''
+KEY_SYSTEM_INITIALIZED = "system.initialized"
+
+'''
+系统主循环运行状态
+:type bool
+:values True - 系统主循环正在运行 | False - 系统主循环已停止
+'''
+KEY_SYSTEM_RUNNING = "system.running"
+
+'''
+视频流启用状态
+:type bool
+:values True - 视频流已启用 | False - 视频流未启用
+'''
+KEY_SYSTEM_VIDEO_ENABLED = "system.video_enabled"
+
+'''
+音频输入流启用状态
+:type bool
+:values True - 音频输入流已启用 | False - 音频输入流未启用
+'''
+KEY_SYSTEM_AUDIO_IN_ENABLED = "system.audio_in_enabled"
+
+'''
+音频输出流启用状态
+:type bool
+:values True - 音频输出流已启用 | False - 音频输出流未启用
+'''
+KEY_SYSTEM_AUDIO_OUT_ENABLED = "system.audio_out_enabled"
+
+
+# 状态值类型定义
+SystemBoolState = Literal[True, False]
+
