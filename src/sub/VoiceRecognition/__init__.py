@@ -32,6 +32,7 @@ from .events import (
     VoiceRecognitionResultEvent,
     VoiceRecognitionStopEvent,
     VoiceRecognitionErrorEvent,
+    VoiceRecognitionControlEvent,
     ModelLoadedEvent,
     ModelLoadErrorEvent,
 )
@@ -201,12 +202,16 @@ class VoiceRecognition(SubModule):
         :brief 订阅需要处理的事件
         '''
         self.eventBus.subscribe(VoiceRecognitionStopEvent, self._on_stop_event)
+        self.eventBus.subscribe(VoiceRecognitionErrorEvent, self._on_error_event)
+        self.eventBus.subscribe(VoiceRecognitionControlEvent, self._on_control_event)
     
     def unsubscribe_events(self) -> None:
         '''
         :brief 取消订阅事件
         '''
         self.eventBus.unsubscribe(VoiceRecognitionStopEvent, self._on_stop_event)
+        self.eventBus.unsubscribe(VoiceRecognitionErrorEvent, self._on_error_event)
+        self.eventBus.unsubscribe(VoiceRecognitionControlEvent, self._on_control_event)
 
     def _load_model(self):
         '''
@@ -321,6 +326,37 @@ class VoiceRecognition(SubModule):
         '''
         logger.info(f"Received stop event: {event.reason}")
         self.stop_recording()
+
+    def _on_error_event(self, event: VoiceRecognitionErrorEvent):
+        '''
+        :brief 处理错误事件
+        '''
+        logger.error(f"Received error event: {event.error_type} - {event.error_message}")
+        if event.is_fatal:
+            self.handle_error(Exception(event.error_message), fatal=True)
+
+    def _on_control_event(self, event: VoiceRecognitionControlEvent):
+        '''
+        :brief 处理控制事件
+        '''
+        logger.info(f"Received control event: {event.action}")
+        
+        if event.action == "start":
+            self.start_recording()
+        elif event.action == "stop":
+            self.stop_recording()
+        elif event.action == "restart":
+            self.restart(
+                model_name=event.model_name,
+                model_size=event.model_size,
+                device=event.device,
+                language=event.language,
+                sample_rate=event.sample_rate,
+                channels=event.channels,
+                transcription_interval=event.transcription_interval,
+                audio_enhancement_enabled=event.audio_enhancement_enabled,
+                vad_enabled=event.vad_enabled
+            )
 
     def _recording_worker(self):
         '''
