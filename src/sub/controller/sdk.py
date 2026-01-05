@@ -7,6 +7,9 @@ import queue
 import struct
 import serial
 import threading
+import logging
+
+logger = logging.getLogger(__name__)
 
 class PacketControllerState(enum.IntEnum):
     # 通信协议的格式(the format of the communication protocol)
@@ -184,11 +187,11 @@ class Board:
                 if data[0] == 0x04:
                     return struct.unpack('<H', data[1:])[0]
                 else:
-                    None
+                    return None
             except queue.Empty:
                 return None
         else:
-            print('get_battery enable reception first!')
+            logger.error('get_battery: 请先启用接收功能')
             return None
 
     def get_button(self):
@@ -205,7 +208,7 @@ class Board:
             except queue.Empty:
                 return None
         else:
-            print('get_button enable reception first!')
+            logger.error('get_button: 请先启用接收功能')
             return None
 
     def get_imu(self):
@@ -217,7 +220,7 @@ class Board:
             except queue.Empty:
                 return None
         else:
-            print('get_imu enable reception first!')
+            logger.error('get_imu: 请先启用接收功能')
             return None
 
     def get_gamepad(self):
@@ -286,7 +289,7 @@ class Board:
             except queue.Empty:
                 return None
         else:
-            print('get_gamepad enable reception first!')
+            logger.error('get_gamepad: 请先启用接收功能')
             return None
 
     def get_sbus(self):
@@ -313,7 +316,7 @@ class Board:
             except queue.Empty:
                 return None
         else:
-            print('get_sbus enable reception first!')
+            logger.error('get_sbus: 请先启用接收功能')
             return None
 
     def buf_write(self, func, data):
@@ -323,7 +326,7 @@ class Board:
         buf.append(checksum_crc8(bytes(buf[2:])))
         buf = bytes(buf)
         self.port.write(buf)
-        #print(buf)
+        # logger.debug(f"发送数据: {buf}")
 
 
     def set_led(self, on_time, off_time, repeat=1, led_id=1):
@@ -527,13 +530,13 @@ class Board:
                                 if func in self.parsers:
                                     self.parsers[func](data)
                             else:
-                                print("校验失败")
+                                logger.warning("数据包校验失败")
                             self.state = PacketControllerState.PACKET_CONTROLLER_STATE_STARTBYTE1
                             continue
             else:
                 time.sleep(0.01)
         self.port.close()
-        print("END...")
+        logger.info("串口接收任务结束")
 
 def bus_servo_test(board):
     board.bus_servo_set_position(1, [[1, 500], [2, 500]])
@@ -564,28 +567,29 @@ def bus_servo_test(board):
         
         board.bus_servo_enable_torque(servo_id, 1)
 
-        print('id:', board.bus_servo_read_id(servo_id))
-        print('offset:', board.bus_servo_read_offset(servo_id), offset_set)
-        print('vin:', board.bus_servo_read_vin(servo_id))
-        print('temp:', board.bus_servo_read_temp(servo_id))
-        print('position:', board.bus_servo_read_position(servo_id))
-        print('angle_limit:', board.bus_servo_read_angle_limit(servo_id), [angle_l, angle_h])
-        print('vin_limit:', board.bus_servo_read_vin_limit(servo_id), [vin_l, vin_h])
-        print('temp_limit:', board.bus_servo_read_temp_limit(servo_id), temp_limit)
-        print('torque_state:', board.bus_servo_read_torque_state(servo_id))
+        logger.info(f'id: {board.bus_servo_read_id(servo_id)}')
+        logger.info(f'offset: {board.bus_servo_read_offset(servo_id)}, {offset_set}')
+        logger.info(f'vin: {board.bus_servo_read_vin(servo_id)}')
+        logger.info(f'temp: {board.bus_servo_read_temp(servo_id)}')
+        logger.info(f'position: {board.bus_servo_read_position(servo_id)}')
+        logger.info(f'angle_limit: {board.bus_servo_read_angle_limit(servo_id)}, {[angle_l, angle_h]}')
+        logger.info(f'vin_limit: {board.bus_servo_read_vin_limit(servo_id)}, {[vin_l, vin_h]}')
+        logger.info(f'temp_limit: {board.bus_servo_read_temp_limit(servo_id)}, {temp_limit}')
+        logger.info(f'torque_state: {board.bus_servo_read_torque_state(servo_id)}')
 
 def pwm_servo_test(board):
     servo_id = 1
     board.pwm_servo_set_position(0.5, [[servo_id, 500]])
     board.pwm_servo_set_offset(servo_id, 0)
     board.pwm_servo_set_position(0.5, [[servo_id, 1500]])
-    print('offset:', board.pwm_servo_read_offset(servo_id))
-    print('position:', board.pwm_servo_read_position(servo_id))
+    logger.info(f'offset: {board.pwm_servo_read_offset(servo_id)}')
+    logger.info(f'position: {board.pwm_servo_read_position(servo_id)}')
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     board = Board()
     board.enable_reception()
-    print("START...")
+    logger.info("START...")
     #time.sleep(2)
     board.set_led(0.1, 0.9, 1,1)
     #board.set_led(0.1, 0.9, 5,2)
@@ -613,9 +617,8 @@ if __name__ == "__main__":
             # board.set_buzzer(3000, 0.05, 0.01, 1)
             res = board.get_imu()
             if res is not None:
-                for item in res:
-                   print("  {: .8f} ".format(item), end='')
-                print()
+                imu_str = '  '.join(f'{item: .8f}' for item in res)
+                logger.info(imu_str)
             # res = board.get_button()
             # if res is not None:
                 # print(res)

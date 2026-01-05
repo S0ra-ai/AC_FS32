@@ -5,8 +5,10 @@
 
 :author yy
 :date 2026/1/5
-:version 0.1.1
+:version 0.2.0
 :history
+    0.2.0 - 2026/1/5
+        :brief 修复dataclass字段顺序和类型声明
     0.1.1 - 2026/1/5
         :brief 增加通信状态和错误处理相关的事件
     0.1.0 - 2026/1/5
@@ -14,6 +16,7 @@
 '''
 
 from dataclasses import dataclass
+from typing import Optional
 from core.EventBus import Event
 
 
@@ -23,8 +26,8 @@ class ChassisMoveEvent(Event):
     
     用于控制底盘按照指定的线速度和角速度进行移动
     """
-    linear_speed: float  # 线速度 (单位: m/s, 正数表示前进，负数表示后退)
-    angular_speed: float  # 角速度 (单位: rad/s, 正数表示顺时针转向，负数表示逆时针转向)
+    linear_speed: float = 0.0  # 线速度 (单位: m/s, 正数表示前进，负数表示后退)
+    angular_speed: float = 0.0  # 角速度 (单位: rad/s, 正数表示顺时针转向，负数表示逆时针转向)
 
 
 @dataclass
@@ -51,9 +54,9 @@ class ChassisStatusEvent(Event):
     
     用于发布底盘当前的状态信息
     """
-    state: str  # 状态名称 (例如: IDLE, MOVING, TURNING等)
-    linear_speed: float  # 当前线速度 (单位: m/s)
-    angular_speed: float  # 当前角速度 (单位: rad/s)
+    state: str = "IDLE"  # 状态名称 (例如: IDLE, MOVING, TURNING等)
+    linear_speed: float = 0.0  # 当前线速度 (单位: m/s)
+    angular_speed: float = 0.0  # 当前角速度 (单位: rad/s)
     communication_ok: bool = True  # 通信状态标志
     error_count: int = 0  # 错误计数
 
@@ -64,7 +67,11 @@ class ChassisConfigEvent(Event):
     
     用于更新底盘的配置参数
     """
-    config: dict  # 配置参数字典，包含各类底盘参数的键值对
+    config: Optional[dict] = None  # 配置参数字典，包含各类底盘参数的键值对
+    
+    def __post_init__(self):
+        if self.config is None:
+            self.config = {}
 
 
 @dataclass
@@ -91,8 +98,8 @@ class ChassisTeleopEvent(Event):
     
     用于从遥控设备接收控制指令
     """
-    linear_x: float  # X轴线性速度 (前进/后退, 范围通常为-1.0到1.0)
-    angular_z: float  # Z轴角速度 (转向, 范围通常为-1.0到1.0)
+    linear_x: float = 0.0  # X轴线性速度 (前进/后退, 范围通常为-1.0到1.0)
+    angular_z: float = 0.0  # Z轴角速度 (转向, 范围通常为-1.0到1.0)
 
 
 @dataclass
@@ -101,10 +108,10 @@ class ChassisCommunicationEvent(Event):
     
     用于发布底盘与控制板的通信状态
     """
-    communication_ok: bool  # 通信状态标志
-    last_success_time: float  # 最后一次成功通信时间
-    time_since_last_success: float  # 距离上次成功通信的时间
-    error_count: int  # 错误计数
+    communication_ok: bool = True  # 通信状态标志
+    last_success_time: float = 0.0  # 最后一次成功通信时间
+    time_since_last_success: float = 0.0  # 距离上次成功通信的时间
+    error_count: int = 0  # 错误计数
 
 
 @dataclass
@@ -113,10 +120,17 @@ class ChassisErrorEvent(Event):
     
     用于报告底盘发生的错误
     """
-    error_type: str  # 错误类型 (例如: COMMUNICATION_ERROR, INVALID_PARAMETER, TIMEOUT等)
-    error_message: str  # 错误消息
-    error_details: dict = None  # 错误详细信息
-    timestamp: float = None  # 错误发生时间
+    error_type: str = ""  # 错误类型 (例如: COMMUNICATION_ERROR, INVALID_PARAMETER, TIMEOUT等)
+    error_message: str = ""  # 错误消息
+    error_details: Optional[dict] = None  # 错误详细信息
+    timestamp: float = 0.0  # 错误发生时间
+    
+    def __post_init__(self):
+        if self.error_details is None:
+            self.error_details = {}
+        if self.timestamp == 0.0:
+            import time
+            self.timestamp = time.time()
 
 
 @dataclass
@@ -125,10 +139,10 @@ class ChassisParameterValidationEvent(Event):
     
     用于报告参数验证结果
     """
-    parameter_name: str  # 参数名称
-    parameter_value: any  # 参数值
-    is_valid: bool  # 是否有效
-    validation_message: str  # 验证消息
+    parameter_name: str = ""  # 参数名称
+    parameter_value: object = None  # 参数值
+    is_valid: bool = False  # 是否有效
+    validation_message: str = ""  # 验证消息
 
 
 @dataclass
@@ -137,5 +151,5 @@ class ChassisStateChangeEvent(Event):
     
     用于发布底盘状态变化信息
     """
-    old_state: str  # 旧状态
-    new_state: str  # 新状态
+    old_state: str = ""  # 旧状态
+    new_state: str = ""  # 新状态
