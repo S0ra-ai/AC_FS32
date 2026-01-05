@@ -182,10 +182,10 @@ if __name__ == "__main__":
             self.bus.subscribe(Event, self.on_any_event) # 订阅基类，接收所有事件
 
         def on_robot_start(self, event: RobotStartedEvent):
-            print(f"[Nav] Robot started in {event.mode} mode. ID: {event.event_id}")
+            logger.info(f"[Nav] Robot started in {event.mode} mode. ID: {event.event_id}")
 
         def on_any_event(self, event: Event):
-            print(f"[Nav] Received generic event: {type(event).__name__}")
+            logger.info(f"[Nav] Received generic event: {type(event).__name__}")
 
     class SafetyModule:
         '''
@@ -203,24 +203,24 @@ if __name__ == "__main__":
             self.bus.subscribe(EmergencyStopEvent, self.on_estop)
 
         def on_estop(self, event: EmergencyStopEvent):
-            print(f"[Safety] EMERGENCY STOP! Reason: {event.reason}")
+            logger.warning(f"[Safety] EMERGENCY STOP! Reason: {event.reason}")
             # 模拟一个异常，测试健壮性
             raise RuntimeError("Safety module crashed processing estop!")
 
     # 3. 系统启动流程
-    print("--- System Booting ---")
+    logger.info("--- System Booting ---")
     system_bus = EventBus() # 全局唯一的 bus 实例
 
     nav = NavigationModule(system_bus)
     safety = SafetyModule(system_bus)
 
     # 4. 业务运行
-    print("\n--- Publishing RobotStartedEvent ---")
+    logger.info("\n--- Publishing RobotStartedEvent ---")
     # 导航模块应该收到两次（一次精确订阅，一次基类订阅）
     system_bus.publish(RobotStartedEvent(source="Main", mode="manual"))
 
-    print("\n--- Publishing EmergencyStopEvent ---")
+    logger.info("\n--- Publishing EmergencyStopEvent ---")
     # 安全模块会抛出异常，但不应影响导航模块收到基类通知
     system_bus.publish(EmergencyStopEvent(source="Hardware", reason="Bumper hit"))
     
-    print("\n--- Done ---")
+    logger.info("\n--- Done ---")
