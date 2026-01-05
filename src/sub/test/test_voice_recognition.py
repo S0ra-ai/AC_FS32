@@ -21,15 +21,19 @@ from pathlib import Path
 SRC_PATH = Path(__file__).parent.parent.parent
 sys.path.append(str(SRC_PATH))
 
+from sub.logger import Logger
 from main import MainController
-from sub.VoiceRecognition import VoiceRecognition
-from sub.VoiceRecognition.events import (
+from sub.voiceRecognition import VoiceRecognition
+from sub.voiceRecognition.events import (
     VoiceRecognitionControlEvent,
     VoiceRecognitionResultEvent,
     MicrophoneStartedEvent,
     MicrophoneStoppedEvent,
     ModelLoadedEvent,
 )
+
+# 获取 logger 实例
+logger = Logger.get_logger("TestVoiceRecognition")
 
 class VoiceRecognitionViewer:
     '''
@@ -45,7 +49,7 @@ class VoiceRecognitionViewer:
         self.event_bus.subscribe(MicrophoneStoppedEvent, self._on_microphone_stopped)
         self.event_bus.subscribe(ModelLoadedEvent, self._on_model_loaded)
         
-        print("[VoiceRecognitionViewer] Subscribed to voice recognition events.")
+        logger.info("[VoiceRecognitionViewer] Subscribed to voice recognition events.")
     
     def _on_result(self, event: VoiceRecognitionResultEvent):
         '''
@@ -65,19 +69,19 @@ class VoiceRecognitionViewer:
         '''
         :brief 处理麦克风启动事件
         '''
-        print(f"[VoiceRecognitionViewer] Microphone started (rate={event.sample_rate}, channels={event.channels})")
+        logger.info(f"[VoiceRecognitionViewer] Microphone started (rate={event.sample_rate}, channels={event.channels})")
     
     def _on_microphone_stopped(self, event: MicrophoneStoppedEvent):
         '''
         :brief 处理麦克风停止事件
         '''
-        print(f"[VoiceRecognitionViewer] Microphone stopped (reason={event.reason})")
+        logger.info(f"[VoiceRecognitionViewer] Microphone stopped (reason={event.reason})")
     
     def _on_model_loaded(self, event: ModelLoadedEvent):
         '''
         :brief 处理模型加载事件
         '''
-        print(f"[VoiceRecognitionViewer] Model loaded: {event.model_name} ({event.model_size}) in {event.load_time:.2f}s")
+        logger.info(f"[VoiceRecognitionViewer] Model loaded: {event.model_name} ({event.model_size}) in {event.load_time:.2f}s")
     
     def run_display(self, duration=10):
         '''
@@ -85,8 +89,8 @@ class VoiceRecognitionViewer:
         
         :param duration: 测试持续时间（秒）
         '''
-        print(f"[VoiceRecognitionViewer] Starting display loop. Duration: {duration}s")
-        print(f"[VoiceRecognitionViewer] Please speak now...")
+        logger.info(f"[VoiceRecognitionViewer] Starting display loop. Duration: {duration}s")
+        logger.info(f"[VoiceRecognitionViewer] Please speak now...")
         
         results = []
         start_time = time.time()
@@ -98,7 +102,7 @@ class VoiceRecognitionViewer:
                 language = event.language
                 confidence = event.confidence
                 
-                print(f"[Recognition] [{language}] {text}")
+                logger.info(f"[Recognition] [{language}] {text}")
                 results.append({
                     'text': text,
                     'language': language,
@@ -108,9 +112,9 @@ class VoiceRecognitionViewer:
             except queue.Empty:
                 continue
             except Exception as e:
-                print(f"[VoiceRecognitionViewer] Error: {e}")
+                logger.error(f"[VoiceRecognitionViewer] Error: {e}")
         
-        print(f"[VoiceRecognitionViewer] Display loop ended.")
+        logger.info(f"[VoiceRecognitionViewer] Display loop ended.")
         return results
 
 
@@ -118,17 +122,17 @@ def print_header(text):
     '''
     :brief 打印标题
     '''
-    print("\n" + "=" * 60)
-    print(text)
-    print("=" * 60)
+    logger.info("\n" + "=" * 60)
+    logger.info(text)
+    logger.info("=" * 60)
 
 
 def print_section(text):
     '''
     :brief 打印小节标题
     '''
-    print(f"\n{text}")
-    print("-" * 60)
+    logger.info(f"\n{text}")
+    logger.info("-" * 60)
 
 
 def test_voice_recognition(duration=10):
@@ -139,21 +143,21 @@ def test_voice_recognition(duration=10):
     '''
     print_header("VoiceRecognition 主控制器流程测试")
     
-    print(f"\n测试配置:")
-    print(f"  - 测试时长: {duration} 秒")
-    print(f"  - 模型: base")
-    print(f"  - 语言: zh (中文)")
-    print(f"  - 设备: cpu")
+    logger.info(f"\n测试配置:")
+    logger.info(f"  - 测试时长: {duration} 秒")
+    logger.info(f"  - 模型: base")
+    logger.info(f"  - 语言: zh (中文)")
+    logger.info(f"  - 设备: cpu")
     
     print_section("步骤 1: 初始化主控制器")
     
     try:
-        print(">>> Initializing MainController...")
+        logger.info(">>> Initializing MainController...")
         controller = MainController()
-        print("✓ 主控制器初始化成功")
+        logger.info("✓ 主控制器初始化成功")
         
     except Exception as e:
-        print(f"✗ 主控制器初始化失败: {e}")
+        logger.error(f"✗ 主控制器初始化失败: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -161,12 +165,16 @@ def test_voice_recognition(duration=10):
     print_section("步骤 1.5: 初始化语音识别模块")
     
     try:
-        print(">>> Initializing VoiceRecognition module...")
+        logger.info(">>> Initializing VoiceRecognition module...")
+        audio_channel = controller.channels.get("audio_input")
+        if audio_channel is None:
+            raise RuntimeError("Audio input channel not available")
+        
         voice_recognition = VoiceRecognition(
             controller.event_bus,
             controller.state_store,
             controller.data_buffer,
-            controller.channels.get("audio_input")
+            audio_channel
         )
         voice_recognition.initialize(
             model_name="base",
@@ -179,10 +187,10 @@ def test_voice_recognition(duration=10):
             audio_enhancement_enabled=False,
             vad_enabled=False
         )
-        print("✓ 语音识别模块初始化成功")
+        logger.info("✓ 语音识别模块初始化成功")
         
     except Exception as e:
-        print(f"✗ 语音识别模块初始化失败: {e}")
+        logger.error(f"✗ 语音识别模块初始化失败: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -191,10 +199,10 @@ def test_voice_recognition(duration=10):
     
     try:
         viewer = VoiceRecognitionViewer(controller.event_bus)
-        print("✓ 语音识别查看器初始化成功")
+        logger.info("✓ 语音识别查看器初始化成功")
         
     except Exception as e:
-        print(f"✗ 语音识别查看器初始化失败: {e}")
+        logger.error(f"✗ 语音识别查看器初始化失败: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -202,7 +210,7 @@ def test_voice_recognition(duration=10):
     print_section("步骤 3: 发送启动语音识别指令")
     
     try:
-        print(">>> Requesting Voice Recognition Start...")
+        logger.info(">>> Requesting Voice Recognition Start...")
         controller.event_bus.publish(VoiceRecognitionControlEvent(
             action="start",
             model_name="base",
@@ -215,10 +223,10 @@ def test_voice_recognition(duration=10):
             audio_enhancement_enabled=True,
             vad_enabled=True
         ))
-        print("✓ 启动指令已发送")
+        logger.info("✓ 启动指令已发送")
         
     except Exception as e:
-        print(f"✗ 发送启动指令失败: {e}")
+        logger.error(f"✗ 发送启动指令失败: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -227,13 +235,13 @@ def test_voice_recognition(duration=10):
     
     try:
         results = viewer.run_display(duration=duration)
-        print(f"✓ 识别测试完成，共识别 {len(results)} 次")
+        logger.info(f"✓ 识别测试完成，共识别 {len(results)} 次")
         
     except KeyboardInterrupt:
-        print("\n用户中断测试")
+        logger.warning("\n用户中断测试")
         results = []
     except Exception as e:
-        print(f"✗ 识别测试失败: {e}")
+        logger.error(f"✗ 识别测试失败: {e}")
         import traceback
         traceback.print_exc()
         results = []
@@ -241,38 +249,38 @@ def test_voice_recognition(duration=10):
     print_section("步骤 5: 发送停止语音识别指令")
     
     try:
-        print(">>> Requesting Voice Recognition Stop...")
+        logger.info(">>> Requesting Voice Recognition Stop...")
         controller.event_bus.publish(VoiceRecognitionControlEvent(action="stop"))
-        print("✓ 停止指令已发送")
+        logger.info("✓ 停止指令已发送")
         time.sleep(1)
         
     except Exception as e:
-        print(f"✗ 发送停止指令失败: {e}")
+        logger.error(f"✗ 发送停止指令失败: {e}")
         import traceback
         traceback.print_exc()
     
     print_section("步骤 6: 显示识别结果")
     
     if results:
-        print(f"\n识别结果 ({len(results)} 条):")
+        logger.info(f"\n识别结果 ({len(results)} 条):")
         for i, result in enumerate(results, 1):
             text = result['text']
             language = result['language']
             confidence = result['confidence']
-            print(f"  {i}. [{language}] {text} (confidence: {confidence:.2f})")
+            logger.info(f"  {i}. [{language}] {text} (confidence: {confidence:.2f})")
     else:
-        print(f"\n未识别到语音")
+        logger.info(f"\n未识别到语音")
     
     print_section("步骤 7: 清理资源")
     
     try:
-        print(">>> Stopping system...")
+        logger.info(">>> Stopping system...")
         viewer.running = False
         voice_recognition.shutdown()
-        print("✓ 系统已停止")
+        logger.info("✓ 系统已停止")
         
     except Exception as e:
-        print(f"✗ 停止系统失败: {e}")
+        logger.error(f"✗ 停止系统失败: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -303,7 +311,7 @@ def main():
         return 0 if success else 1
         
     except Exception as e:
-        print(f"\n测试过程中发生异常: {e}")
+        logger.error(f"\n测试过程中发生异常: {e}")
         import traceback
         traceback.print_exc()
         return 1

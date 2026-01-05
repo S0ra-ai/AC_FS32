@@ -6,9 +6,9 @@
 :version 1.0.0
 '''
 from typing import * # type: ignore
-import logging
 import time
 import threading
+import logging
 import queue
 import numpy as np
 import pyaudio
@@ -18,11 +18,6 @@ import librosa
 import scipy
 import opencc
 from pathlib import Path
-
-try:
-    from rich.logging import RichHandler
-except ImportError:
-    RichHandler = None
 
 from core.init.submod import SubModule
 from config import CONFIG_PATH, MODEL_PATH
@@ -60,7 +55,7 @@ from .states import (
     KEY_VR_VAD_ENABLED,
 )
 
-logger = logging.getLogger("voice-recognition")
+logger = logging.getLogger("VoiceRecognition")
 
 
 class VoiceRecognition(SubModule):
