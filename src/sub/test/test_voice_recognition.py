@@ -1,9 +1,6 @@
 '''
 :brief VoiceRecognition 模块实时音频识别测试
-:description
-    演示如何通过 MainController 控制语音识别模块。
-    此脚本模拟主控制器调用流程，测试语音识别功能。
-
+:desc 演示如何通过 MainController 控制语音识别模块，测试语音识别功能
 :author xwj
 :date 2026/01/04
 :version 1.0.0
@@ -35,11 +32,17 @@ from sub.voiceRecognition.events import (
 # 获取 logger 实例
 logger = Logger.get_logger("TestVoiceRecognition")
 
+
 class VoiceRecognitionViewer:
     '''
     :brief 语音识别结果查看器
+    :desc 订阅语音识别相关事件，收集并显示识别结果
     '''
     def __init__(self, event_bus):
+        '''
+        :brief 构造函数
+        :param event_bus: 事件总线实例
+        '''
         self.event_bus = event_bus
         self.result_queue = queue.Queue()
         self.running = True
@@ -54,6 +57,7 @@ class VoiceRecognitionViewer:
     def _on_result(self, event: VoiceRecognitionResultEvent):
         '''
         :brief 处理识别结果事件
+        :param event: 识别结果事件
         '''
         if not self.running:
             return
@@ -68,26 +72,29 @@ class VoiceRecognitionViewer:
     def _on_microphone_started(self, event: MicrophoneStartedEvent):
         '''
         :brief 处理麦克风启动事件
+        :param event: 麦克风启动事件
         '''
         logger.info(f"[VoiceRecognitionViewer] Microphone started (rate={event.sample_rate}, channels={event.channels})")
     
     def _on_microphone_stopped(self, event: MicrophoneStoppedEvent):
         '''
         :brief 处理麦克风停止事件
+        :param event: 麦克风停止事件
         '''
         logger.info(f"[VoiceRecognitionViewer] Microphone stopped (reason={event.reason})")
     
     def _on_model_loaded(self, event: ModelLoadedEvent):
         '''
         :brief 处理模型加载事件
+        :param event: 模型加载事件
         '''
         logger.info(f"[VoiceRecognitionViewer] Model loaded: {event.model_name} ({event.model_size}) in {event.load_time:.2f}s")
     
     def run_display(self, duration=10):
         '''
         :brief 运行显示循环
-        
         :param duration: 测试持续时间（秒）
+        :return: 识别结果列表
         '''
         logger.info(f"[VoiceRecognitionViewer] Starting display loop. Duration: {duration}s")
         logger.info(f"[VoiceRecognitionViewer] Please speak now...")
@@ -121,6 +128,7 @@ class VoiceRecognitionViewer:
 def print_header(text):
     '''
     :brief 打印标题
+    :param text: 标题文本
     '''
     logger.info("\n" + "=" * 60)
     logger.info(text)
@@ -130,6 +138,7 @@ def print_header(text):
 def print_section(text):
     '''
     :brief 打印小节标题
+    :param text: 小节标题文本
     '''
     logger.info(f"\n{text}")
     logger.info("-" * 60)
@@ -138,8 +147,9 @@ def print_section(text):
 def test_voice_recognition(duration=10):
     '''
     :brief 测试语音识别功能
-    
+    :desc 初始化主控制器和语音识别模块，进行实时语音识别测试
     :param duration: 测试持续时间（秒）
+    :return: 是否测试成功
     '''
     print_header("VoiceRecognition 主控制器流程测试")
     
@@ -293,6 +303,8 @@ def test_voice_recognition(duration=10):
 def main():
     '''
     :brief 主函数
+    :desc 解析命令行参数并执行测试
+    :return: 退出码（0表示成功，1表示失败）
     '''
     import argparse
     

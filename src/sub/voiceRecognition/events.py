@@ -1,3 +1,7 @@
+'''
+:brief 语音识别模块事件定义
+:desc 定义语音识别模块的所有事件类
+'''
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -8,76 +12,113 @@ except ImportError:
     sys.path.append(str(Path(__file__).parent.parent.parent))
     from core.EventBus import Event
 
+
 @dataclass
 class WakeWordDetectedEvent(Event):
     '''
     :brief 唤醒词检测事件
+    :param wake_word: 检测到的唤醒词
+    :param confidence: 检测置信度
     '''
     wake_word: str = ""
     confidence: float = 0.0
+
 
 @dataclass
 class MicrophoneStartedEvent(Event):
     '''
     :brief 麦克风开启事件
+    :param sample_rate: 采样率
+    :param channels: 声道数
     '''
     sample_rate: int = 16000
     channels: int = 1
+
 
 @dataclass
 class MicrophoneStoppedEvent(Event):
     '''
     :brief 麦克风关闭事件
+    :param reason: 停止原因
     '''
     reason: str = ""
+
 
 @dataclass
 class VoiceRecognitionResultEvent(Event):
     '''
     :brief 语音识别结果事件
+    :param text: 识别文本
+    :param language: 语言代码
+    :param confidence: 识别置信度
+    :param processing_time: 处理时间（秒）
     '''
     text: str = ""
     language: str = ""
     confidence: float = 0.0
     processing_time: float = 0.0
 
+
 @dataclass
 class VoiceRecognitionStopEvent(Event):
     '''
     :brief 主控发出的停止事件
+    :param reason: 停止原因
     '''
     reason: str = ""
+
 
 @dataclass
 class VoiceRecognitionErrorEvent(Event):
     '''
     :brief 语音识别错误事件
+    :param error_type: 错误类型
+    :param error_message: 错误信息
+    :param is_fatal: 是否为致命错误
     '''
     error_type: str = ""
     error_message: str = ""
     is_fatal: bool = False
 
+
 @dataclass
 class ModelLoadedEvent(Event):
     '''
     :brief 模型加载完成事件
+    :param model_name: 模型名称
+    :param model_size: 模型尺寸
+    :param load_time: 加载时间（秒）
     '''
     model_name: str = ""
     model_size: str = ""
     load_time: float = 0.0
 
+
 @dataclass
 class ModelLoadErrorEvent(Event):
     '''
     :brief 模型加载错误事件
+    :param model_name: 模型名称
+    :param error_message: 错误信息
     '''
     model_name: str = ""
     error_message: str = ""
+
 
 @dataclass
 class VoiceRecognitionControlEvent(Event):
     '''
     :brief 语音识别控制事件
+    :param action: 控制动作（start|stop|restart）
+    :param model_name: 模型名称
+    :param model_size: 模型尺寸
+    :param device: 计算设备
+    :param language: 语言代码
+    :param sample_rate: 采样率
+    :param channels: 声道数
+    :param transcription_interval: 转录间隔（秒）
+    :param audio_enhancement_enabled: 是否启用音频增强
+    :param vad_enabled: 是否启用VAD
     '''
     action: str = ""
     model_name: str = "base"
