@@ -12,6 +12,7 @@ import sys
 import time
 import queue
 import threading
+import json
 from pathlib import Path
 
 # 将 src 目录添加到 sys.path
@@ -28,9 +29,44 @@ from sub.voiceRecognition.events import (
     MicrophoneStoppedEvent,
     ModelLoadedEvent,
 )
+from config import CONFIG_PATH
 
 # 获取 logger 实例
 logger = Logger.get_logger("TestVoiceRecognition")
+
+
+def load_config():
+    '''
+    :brief 加载语音识别配置文件
+    :return: 配置字典
+    '''
+    config_file = CONFIG_PATH / "voice_recognition.json"
+    default_config = {
+        "model_name": "base",
+        "model_size": "base",
+        "device": "cpu",
+        "language": "zh",
+        "sample_rate": 16000,
+        "channels": 1,
+        "wake_word": "",
+        "wake_word_threshold": 0.5,
+        "transcription_interval": 3.0,
+        "audio_enhancement_enabled": True,
+        "vad_enabled": True
+    }
+    
+    if config_file.exists():
+        try:
+            with open(config_file, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+                default_config.update(config)
+                logger.info(f"Loaded config from {config_file}")
+        except Exception as e:
+            logger.warning(f"Failed to load config file: {e}, using defaults")
+    else:
+        logger.warning(f"Config file not found: {config_file}, using defaults")
+    
+    return default_config
 
 
 class VoiceRecognitionViewer:
@@ -153,11 +189,13 @@ def test_voice_recognition(duration=10):
     '''
     print_header("VoiceRecognition 主控制器流程测试")
     
+    config = load_config()
+    
     logger.info(f"\n测试配置:")
     logger.info(f"  - 测试时长: {duration} 秒")
-    logger.info(f"  - 模型: base")
-    logger.info(f"  - 语言: zh (中文)")
-    logger.info(f"  - 设备: cpu")
+    logger.info(f"  - 模型: {config.get('model_name', 'base')}")
+    logger.info(f"  - 语言: {config.get('language', 'zh')} (中文)")
+    logger.info(f"  - 设备: {config.get('device', 'cpu')}")
     
     print_section("步骤 1: 初始化主控制器")
     
@@ -186,17 +224,7 @@ def test_voice_recognition(duration=10):
             controller.data_buffer,
             audio_channel
         )
-        voice_recognition.initialize(
-            model_name="base",
-            model_size="base",
-            device="cpu",
-            language="zh",
-            sample_rate=16000,
-            channels=1,
-            transcription_interval=3.0,
-            audio_enhancement_enabled=False,
-            vad_enabled=False
-        )
+        voice_recognition.initialize()
         logger.info("✓ 语音识别模块初始化成功")
         
     except Exception as e:
@@ -223,15 +251,15 @@ def test_voice_recognition(duration=10):
         logger.info(">>> Requesting Voice Recognition Start...")
         controller.event_bus.publish(VoiceRecognitionControlEvent(
             action="start",
-            model_name="base",
-            model_size="base",
-            device="cpu",
-            language="zh",
-            sample_rate=16000,
-            channels=1,
-            transcription_interval=3.0,
-            audio_enhancement_enabled=True,
-            vad_enabled=True
+            model_name=config.get("model_name", "base"),
+            model_size=config.get("model_size", "base"),
+            device=config.get("device", "cpu"),
+            language=config.get("language", "zh"),
+            sample_rate=config.get("sample_rate", 16000),
+            channels=config.get("channels", 1),
+            transcription_interval=config.get("transcription_interval", 3.0),
+            audio_enhancement_enabled=config.get("audio_enhancement_enabled", True),
+            vad_enabled=config.get("vad_enabled", True)
         ))
         logger.info("✓ 启动指令已发送")
         

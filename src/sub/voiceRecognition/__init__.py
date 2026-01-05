@@ -10,6 +10,7 @@ import time
 import threading
 import logging
 import queue
+import json
 import numpy as np
 import pyaudio
 import torch
@@ -20,7 +21,8 @@ import opencc
 from pathlib import Path
 
 from core.init.submod import SubModule
-from config import CONFIG_PATH, MODEL_PATH
+from core.ModelManager import get_model_manager
+from config import CONFIG_PATH
 
 from .events import (
     WakeWordDetectedEvent,
@@ -58,6 +60,40 @@ from .states import (
 logger = logging.getLogger("VoiceRecognition")
 
 
+def _load_config():
+    '''
+    :brief 加载语音识别配置文件
+    :return: 配置字典
+    '''
+    config_file = CONFIG_PATH / "voice_recognition.json"
+    default_config = {
+        "model_name": "base",
+        "model_size": "base",
+        "device": "cpu",
+        "language": "zh",
+        "sample_rate": 16000,
+        "channels": 1,
+        "wake_word": "",
+        "wake_word_threshold": 0.5,
+        "transcription_interval": 3.0,
+        "audio_enhancement_enabled": True,
+        "vad_enabled": True
+    }
+    
+    if config_file.exists():
+        try:
+            with open(config_file, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+                default_config.update(config)
+                logger.info(f"Loaded config from {config_file}")
+        except Exception as e:
+            logger.warning(f"Failed to load config file: {e}, using defaults")
+    else:
+        logger.warning(f"Config file not found: {config_file}, using defaults")
+    
+    return default_config
+
+
 class VoiceRecognition(SubModule):
     '''
     :brief 语音识别管理器
@@ -85,17 +121,17 @@ class VoiceRecognition(SubModule):
 
     def initialize(
         self,
-        model_name="base",
-        model_size="base",
+        model_name=None,
+        model_size=None,
         device=None,
-        language="zh",
-        sample_rate=16000,
-        channels=1,
-        wake_word="",
-        wake_word_threshold=0.5,
-        transcription_interval=3.0,
-        audio_enhancement_enabled=True,
-        vad_enabled=True,
+        language=None,
+        sample_rate=None,
+        channels=None,
+        wake_word=None,
+        wake_word_threshold=None,
+        transcription_interval=None,
+        audio_enhancement_enabled=None,
+        vad_enabled=None,
         **kwargs
     ):
         '''
@@ -115,7 +151,19 @@ class VoiceRecognition(SubModule):
         try:
             logger.info("Initializing Voice Recognition module...")
             
-            device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+            config = _load_config()
+            
+            model_name = model_name or config.get("model_name", "base")
+            model_size = model_size or config.get("model_size", "base")
+            device = device or config.get("device", "cpu")
+            language = language or config.get("language", "zh")
+            sample_rate = sample_rate or config.get("sample_rate", 16000)
+            channels = channels or config.get("channels", 1)
+            wake_word = wake_word if wake_word is not None else config.get("wake_word", "")
+            wake_word_threshold = wake_word_threshold if wake_word_threshold is not None else config.get("wake_word_threshold", 0.5)
+            transcription_interval = transcription_interval or config.get("transcription_interval", 3.0)
+            audio_enhancement_enabled = audio_enhancement_enabled if audio_enhancement_enabled is not None else config.get("audio_enhancement_enabled", True)
+            vad_enabled = vad_enabled if vad_enabled is not None else config.get("vad_enabled", True)
             
             self.stateStore.set(KEY_VR_MODEL_NAME, model_name)
             self.stateStore.set(KEY_VR_MODEL_SIZE, model_size)
@@ -184,17 +232,19 @@ class VoiceRecognition(SubModule):
         :desc 先关闭模块，再使用新参数重新初始化
         :param kwargs: 重启时的初始化参数
         '''
-        model_name = kwargs.get('model_name', self.stateStore.get(KEY_VR_MODEL_NAME, "base"))
-        model_size = kwargs.get('model_size', self.stateStore.get(KEY_VR_MODEL_SIZE, "base"))
-        device = kwargs.get('device', self.stateStore.get(KEY_VR_DEVICE, "cpu"))
-        language = kwargs.get('language', self.stateStore.get(KEY_VR_LANGUAGE, "zh"))
-        sample_rate = kwargs.get('sample_rate', self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000))
-        channels = kwargs.get('channels', self.stateStore.get(KEY_VR_CHANNELS, 1))
-        wake_word = kwargs.get('wake_word', self.stateStore.get(KEY_VR_WAKE_WORD, ""))
-        wake_word_threshold = kwargs.get('wake_word_threshold', self.stateStore.get(KEY_VR_WAKE_WORD_THRESHOLD, 0.5))
-        transcription_interval = kwargs.get('transcription_interval', self.stateStore.get(KEY_VR_TRANSCRIPTION_INTERVAL, 3.0))
-        audio_enhancement_enabled = kwargs.get('audio_enhancement_enabled', self.stateStore.get(KEY_VR_AUDIO_ENHANCEMENT_ENABLED, True))
-        vad_enabled = kwargs.get('vad_enabled', self.stateStore.get(KEY_VR_VAD_ENABLED, True))
+        config = _load_config()
+        
+        model_name = kwargs.get('model_name') or self.stateStore.get(KEY_VR_MODEL_NAME, config.get("model_name", "base"))
+        model_size = kwargs.get('model_size') or self.stateStore.get(KEY_VR_MODEL_SIZE, config.get("model_size", "base"))
+        device = kwargs.get('device') or self.stateStore.get(KEY_VR_DEVICE, config.get("device", "cpu"))
+        language = kwargs.get('language') or self.stateStore.get(KEY_VR_LANGUAGE, config.get("language", "zh"))
+        sample_rate = kwargs.get('sample_rate') or self.stateStore.get(KEY_VR_SAMPLE_RATE, config.get("sample_rate", 16000))
+        channels = kwargs.get('channels') or self.stateStore.get(KEY_VR_CHANNELS, config.get("channels", 1))
+        wake_word = kwargs.get('wake_word', self.stateStore.get(KEY_VR_WAKE_WORD, config.get("wake_word", "")))
+        wake_word_threshold = kwargs.get('wake_word_threshold', self.stateStore.get(KEY_VR_WAKE_WORD_THRESHOLD, config.get("wake_word_threshold", 0.5)))
+        transcription_interval = kwargs.get('transcription_interval') or self.stateStore.get(KEY_VR_TRANSCRIPTION_INTERVAL, config.get("transcription_interval", 3.0))
+        audio_enhancement_enabled = kwargs.get('audio_enhancement_enabled') if kwargs.get('audio_enhancement_enabled') is not None else self.stateStore.get(KEY_VR_AUDIO_ENHANCEMENT_ENABLED, config.get("audio_enhancement_enabled", True))
+        vad_enabled = kwargs.get('vad_enabled') if kwargs.get('vad_enabled') is not None else self.stateStore.get(KEY_VR_VAD_ENABLED, config.get("vad_enabled", True))
         
         self.shutdown()
         self.initialize(
@@ -232,15 +282,23 @@ class VoiceRecognition(SubModule):
     def _load_model(self):
         '''
         :brief 加载Whisper模型
-        :desc 从指定目录加载Whisper模型，并发布模型加载完成事件
+        :desc 通过ModelManager获取模型路径并加载Whisper模型，发布模型加载完成事件
         '''
         try:
             model_name = self.stateStore.get(KEY_VR_MODEL_NAME, "base")
             model_size = self.stateStore.get(KEY_VR_MODEL_SIZE, "base")
             device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
-            model_dir = str(MODEL_PATH / "whisper")
+            
+            model_manager = get_model_manager()
+            model_path = model_manager.get_model_path("model_whisper", model_size)
+            
+            if model_path is None or not model_path.exists():
+                raise RuntimeError(f"Model file not found: {model_path}")
+            
+            model_dir = str(model_path.parent)
             
             logger.info(f"Loading Whisper model: {model_name}, size: {model_size}, device: {device}")
+            logger.info(f"Model path: {model_path}")
             
             start_time = time.time()
             self.model = whisper.load_model(model_size, device=device, download_root=model_dir)
