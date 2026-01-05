@@ -14,17 +14,6 @@ except ImportError:
 
 
 @dataclass
-class WakeWordDetectedEvent(Event):
-    '''
-    :brief 唤醒词检测事件
-    :param wake_word: 检测到的唤醒词
-    :param confidence: 检测置信度
-    '''
-    wake_word: str = ""
-    confidence: float = 0.0
-
-
-@dataclass
 class MicrophoneStartedEvent(Event):
     '''
     :brief 麦克风开启事件

@@ -25,7 +25,6 @@ from core.ModelManager import get_model_manager
 from config import CONFIG_PATH
 
 from .events import (
-    WakeWordDetectedEvent,
     MicrophoneStartedEvent,
     MicrophoneStoppedEvent,
     VoiceRecognitionResultEvent,
@@ -42,8 +41,6 @@ from .states import (
     KEY_VR_LANGUAGE,
     KEY_VR_SAMPLE_RATE,
     KEY_VR_CHANNELS,
-    KEY_VR_WAKE_WORD,
-    KEY_VR_WAKE_WORD_THRESHOLD,
     KEY_VR_MICROPHONE_ACTIVE,
     KEY_VR_RUNNING,
     KEY_VR_MODEL_LOADED,
@@ -73,8 +70,6 @@ def _load_config():
         "language": "zh",
         "sample_rate": 16000,
         "channels": 1,
-        "wake_word": "",
-        "wake_word_threshold": 0.5,
         "transcription_interval": 3.0,
         "audio_enhancement_enabled": True,
         "vad_enabled": True
@@ -116,7 +111,6 @@ class VoiceRecognition(SubModule):
         self.audio_queue = queue.Queue()
         self.recording_thread = None
         self.last_transcription_time = 0
-        self.wake_word_detected = False
         self.should_stop = False
 
     def initialize(
@@ -127,8 +121,6 @@ class VoiceRecognition(SubModule):
         language=None,
         sample_rate=None,
         channels=None,
-        wake_word=None,
-        wake_word_threshold=None,
         transcription_interval=None,
         audio_enhancement_enabled=None,
         vad_enabled=None,
@@ -142,8 +134,6 @@ class VoiceRecognition(SubModule):
         :param language: 语言代码
         :param sample_rate: 采样率
         :param channels: 声道数
-        :param wake_word: 唤醒词
-        :param wake_word_threshold: 唤醒词阈值
         :param transcription_interval: 转录间隔（秒）
         :param audio_enhancement_enabled: 是否启用音频增强
         :param vad_enabled: 是否启用VAD
@@ -159,8 +149,6 @@ class VoiceRecognition(SubModule):
             language = language or config.get("language", "zh")
             sample_rate = sample_rate or config.get("sample_rate", 16000)
             channels = channels or config.get("channels", 1)
-            wake_word = wake_word if wake_word is not None else config.get("wake_word", "")
-            wake_word_threshold = wake_word_threshold if wake_word_threshold is not None else config.get("wake_word_threshold", 0.5)
             transcription_interval = transcription_interval or config.get("transcription_interval", 3.0)
             audio_enhancement_enabled = audio_enhancement_enabled if audio_enhancement_enabled is not None else config.get("audio_enhancement_enabled", True)
             vad_enabled = vad_enabled if vad_enabled is not None else config.get("vad_enabled", True)
@@ -171,8 +159,6 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_LANGUAGE, language)
             self.stateStore.set(KEY_VR_SAMPLE_RATE, sample_rate)
             self.stateStore.set(KEY_VR_CHANNELS, channels)
-            self.stateStore.set(KEY_VR_WAKE_WORD, wake_word)
-            self.stateStore.set(KEY_VR_WAKE_WORD_THRESHOLD, wake_word_threshold)
             self.stateStore.set(KEY_VR_MICROPHONE_ACTIVE, False)
             self.stateStore.set(KEY_VR_RUNNING, False)
             self.stateStore.set(KEY_VR_MODEL_LOADED, False)
@@ -240,8 +226,6 @@ class VoiceRecognition(SubModule):
         language = kwargs.get('language') or self.stateStore.get(KEY_VR_LANGUAGE, config.get("language", "zh"))
         sample_rate = kwargs.get('sample_rate') or self.stateStore.get(KEY_VR_SAMPLE_RATE, config.get("sample_rate", 16000))
         channels = kwargs.get('channels') or self.stateStore.get(KEY_VR_CHANNELS, config.get("channels", 1))
-        wake_word = kwargs.get('wake_word', self.stateStore.get(KEY_VR_WAKE_WORD, config.get("wake_word", "")))
-        wake_word_threshold = kwargs.get('wake_word_threshold', self.stateStore.get(KEY_VR_WAKE_WORD_THRESHOLD, config.get("wake_word_threshold", 0.5)))
         transcription_interval = kwargs.get('transcription_interval') or self.stateStore.get(KEY_VR_TRANSCRIPTION_INTERVAL, config.get("transcription_interval", 3.0))
         audio_enhancement_enabled = kwargs.get('audio_enhancement_enabled') if kwargs.get('audio_enhancement_enabled') is not None else self.stateStore.get(KEY_VR_AUDIO_ENHANCEMENT_ENABLED, config.get("audio_enhancement_enabled", True))
         vad_enabled = kwargs.get('vad_enabled') if kwargs.get('vad_enabled') is not None else self.stateStore.get(KEY_VR_VAD_ENABLED, config.get("vad_enabled", True))
@@ -254,8 +238,6 @@ class VoiceRecognition(SubModule):
             language=language,
             sample_rate=sample_rate,
             channels=channels,
-            wake_word=wake_word,
-            wake_word_threshold=wake_word_threshold,
             transcription_interval=transcription_interval,
             audio_enhancement_enabled=audio_enhancement_enabled,
             vad_enabled=vad_enabled
@@ -346,7 +328,6 @@ class VoiceRecognition(SubModule):
         try:
             self.is_recording = True
             self.should_stop = False
-            self.wake_word_detected = False
             self.audio_queue = queue.Queue()
             self.last_transcription_time = 0
             
@@ -552,12 +533,7 @@ class VoiceRecognition(SubModule):
             
             if result and result.get("text", "").strip():
                 text = result["text"].strip()
-                
-                wake_word = self.stateStore.get(KEY_VR_WAKE_WORD, "")
-                if wake_word and wake_word in text:
-                    self._handle_wake_word(text)
-                else:
-                    self._publish_result(text, result)
+                self._publish_result(text, result)
                     
         except Exception as e:
             logger.error(f"Audio processing error: {e}")
@@ -672,28 +648,6 @@ class VoiceRecognition(SubModule):
         except Exception as e:
             logger.warning(f"OpenCC conversion failed: {e}")
             return text
-
-    def _handle_wake_word(self, text):
-        '''
-        :brief 处理唤醒词
-        :desc 检测到唤醒词时发布事件，并根据状态决定是否重启
-        :param text: 识别文本
-        '''
-        logger.info(f"Wake word detected: {text}")
-        
-        wake_word = self.stateStore.get(KEY_VR_WAKE_WORD, "")
-        threshold = self.stateStore.get(KEY_VR_WAKE_WORD_THRESHOLD, 0.5)
-        
-        event = WakeWordDetectedEvent(wake_word=wake_word, confidence=threshold)
-        self.eventBus.publish(event)
-        
-        if self.wake_word_detected:
-            logger.info("Wake word detected again, restarting...")
-            self.stop_recording()
-            time.sleep(0.5)
-            self.start_recording()
-        else:
-            self.wake_word_detected = True
 
     def _publish_result(self, text, result):
         '''

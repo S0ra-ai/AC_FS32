@@ -48,8 +48,6 @@ def load_config():
         "language": "zh",
         "sample_rate": 16000,
         "channels": 1,
-        "wake_word": "",
-        "wake_word_threshold": 0.5,
         "transcription_interval": 3.0,
         "audio_enhancement_enabled": True,
         "vad_enabled": True
