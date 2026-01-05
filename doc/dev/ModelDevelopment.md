@@ -127,7 +127,7 @@ class ModelLoader(BaseModelLoader):
 
 ### 3. 配置模型
 
-模型会自动在配置文件中注册。首次运行后，会在 `config/init_models.json` 中生成配置：
+模型会自动在配置文件中注册。首次运行后，会在 `config/models.json` 中生成配置：
 
 ```json
 {
@@ -236,7 +236,7 @@ self.model_dir: Optional[Path] = None
 
 ### 配置文件管理
 
-- **路径**: `config/init_models.json`
+- **路径**: `config/models.json`
 - **自动生成**: 首次运行时自动创建
 - **自动更新**: 新增模型会自动添加到配置文件
 - **可手动编辑**: 可以修改模型尺寸等参数
@@ -252,7 +252,7 @@ def initialize(self, *, event_bus=None, **kwargs):
         pass
     except Exception as e:
         if event_bus:
-            from core.pub_event import ExternalErrorEvent
+            from core.pub.event import ExternalErrorEvent
             event_bus.publish(
                 ExternalErrorEvent(
                     source=self.model_name,
@@ -326,4 +326,130 @@ from core.init.model import MODEL_REGISTRY
 # 查看所有已注册的模型
 for spec in MODEL_REGISTRY.values():
     print(f"Model: {spec.name}, Default size: {spec.default_size}")
+```
+
+## 如何调用模型
+
+### 通过 ModelManager 调用
+
+`ModelManager` 是访问已注册模型的推荐方式。它提供了统一的接口来获取模型信息和路径。
+
+#### 获取 ModelManager 实例
+
+```python
+from core import get_model_manager, is_model_manager_available
+
+# 检查 ModelManager 是否可用
+if is_model_manager_available():
+    manager = get_model_manager()
+else:
+    print("ModelManager 不可用")
+```
+
+#### 常用 API
+
+```python
+from core import get_model_manager
+
+manager = get_model_manager()
+
+# 1. 获取所有已注册的模型列表
+models = manager.get_model_list()
+print(f"已注册模型: {models}")  # ['model_whisper', ...]
+
+# 2. 检查模型是否已注册
+if manager.is_registered("model_whisper"):
+    print("model_whisper 已注册")
+
+# 3. 获取模型目录
+model_dir = manager.get_model_dir("model_whisper")
+print(f"模型目录: {model_dir}")  # Path('e:/Project/AC_FS32/src/model/model_whisper')
+
+# 4. 获取模型文件路径
+model_path = manager.get_model_path("model_whisper", size="base")
+print(f"模型路径: {model_path}")  # Path('.../model_whisper/base.pt')
+
+# 5. 获取模型默认尺寸
+default_size = manager.get_default_size("model_whisper")
+print(f"默认尺寸: {default_size}")  # 'base'
+
+# 6. 获取支持的所有尺寸
+sizes = manager.get_supported_sizes("model_whisper")
+print(f"支持的尺寸: {sizes}")  # ['tiny', 'base', 'small', 'medium', 'large']
+
+# 7. 验证模型文件
+is_valid = manager.verify_model("model_whisper", size="base", load=False)
+print(f"模型有效: {is_valid}")
+
+# 8. 获取模型完整信息
+info = manager.get_model_info("model_whisper")
+print(f"模型信息: {info}")
+# {
+#     'name': 'model_whisper',
+#     'dir': Path('...'),
+#     'default_size': 'base',
+#     'supported_sizes': ['tiny', 'base', ...],
+#     'default_path': Path('...')
+# }
+```
+
+### 在子模块中使用模型
+
+子模块（如 VoiceRecognition）通常需要在初始化时加载模型：
+
+```python
+from core import get_model_manager, is_model_manager_available
+from sub.logger import Logger
+
+logger = Logger.get_logger("MyModule")
+
+class MyModule:
+    def __init__(self):
+        self.model = None
+        
+    def initialize(self, model_name: str = "model_whisper", model_size: str = "base"):
+        '''初始化并加载模型'''
+        if not is_model_manager_available():
+            logger.error("ModelManager 不可用")
+            return False
+            
+        manager = get_model_manager()
+        
+        # 检查模型是否注册
+        if not manager.is_registered(model_name):
+            logger.error(f"模型 '{model_name}' 未注册")
+            return False
+        
+        # 获取模型路径
+        model_path = manager.get_model_path(model_name, size=model_size)
+        if model_path is None or not model_path.exists():
+            logger.error(f"模型文件不存在: {model_path}")
+            return False
+        
+        # 加载模型（具体实现取决于模型类型）
+        logger.info(f"正在加载模型: {model_path}")
+        self.model = self._load_model(model_path)
+        
+        return True
+    
+    def _load_model(self, path):
+        '''实际的模型加载逻辑'''
+        # 根据模型类型实现
+        pass
+```
+
+### 模型加载的最佳实践
+
+1. **延迟加载**: 不要在模块导入时加载模型，而是在 `initialize()` 方法中加载
+2. **错误处理**: 始终检查 ModelManager 是否可用和模型是否存在
+3. **日志记录**: 记录模型加载过程，便于调试
+4. **资源管理**: 在 `shutdown()` 方法中释放模型资源
+
+```python
+def shutdown(self):
+    '''清理资源'''
+    if self.model is not None:
+        del self.model
+        self.model = None
+        logger.info("模型已卸载")
 ```

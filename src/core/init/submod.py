@@ -204,7 +204,7 @@ class SubModule(ABC):
         :param error: 异常对象
         '''
         try:
-            from core.pub_event.errors import FatalSubsystemErrorEvent
+            from core.pub.event.errors import FatalSubsystemErrorEvent
             
             self.eventBus.publish(
                 FatalSubsystemErrorEvent(
