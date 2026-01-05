@@ -1,0 +1,75 @@
+:brief 项目文档索引
+:desc 列出所有项目相关文档的位置和用途
+
+:document_structure
+    doc/
+        dev/
+            SubmoduleDevelopment.md  - 子模块开发手册
+                :target 子模块开发者
+                :content 
+                    - 开发流程和Git规范
+                    - 子模块开发规范
+                    - 模型模块开发指南
+                    - 代码规范
+                    - 状态键规范
+                    - 常见问题
+            
+            ModelDevelopment.md      - 模型模块开发手册
+                :target 模型开发者
+                :content
+                    - ModelLoader基类使用
+                    - 模型注册和管理
+                    - 模型验证和安装
+                    - 开发示例
+            
+            CommentStyle.txt         - 代码注释规范
+                :target 所有开发者
+                :content
+                    - 文档注释格式
+                    - 状态键注释格式
+                    - 行内注释规范
+                    - 特殊标记说明
+    
+    README.md                         - 项目概述
+        :target 所有用户
+        :content
+            - 项目简介
+            - 快速开始
+            - 安装说明
+            - 基本使用
+    
+    CHANGELOG                         - 变更日志
+        :target 所有开发者
+        :content
+            - 版本历史
+            - 功能变更记录
+            - Bug修复记录
+            - 兼容性说明
+    
+    LICENSE                           - 开源协议
+        :target 所有用户
+        :content
+            - 软件许可协议
+
+:code_documentation
+    src/core/pub/states/              - 公共状态键定义
+        __init__.py                   - 状态键导出
+        system.py                     - 系统状态（5个状态键）
+        hal.py                        - 硬件抽象层状态（6个状态键）
+        model.py                      - 模型管理器状态（3个状态键）
+        infrastructure.py             - 基础设施状态（4个状态键）
+    
+    src/core/pub/event/               - 公共事件定义
+        __init__.py                   - 事件导出
+        hardware.py                   - 硬件控制事件
+        errors.py                     - 错误事件
+    
+    src/sub/*/states.py               - 子模块状态键定义
+    src/sub/*/events.py               - 子模块事件定义
+
+:reference
+    在线文档: https://github.com/ZhuchenZhong/AC_FS32
+    问题反馈: https://github.com/ZhuchenZhong/AC_FS32/issues
+
+:last_update 2026/01/05
+

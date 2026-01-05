@@ -4,7 +4,6 @@ from pathlib import Path
 try:
     from core.EventBus import Event
 except ImportError:
-    # Fallback for standalone testing or different path structure
     import sys
     sys.path.append(str(Path(__file__).parent.parent.parent))
     from core.EventBus import Event
