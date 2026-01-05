@@ -114,7 +114,7 @@ class ChassisController(SubModule):
         # 底盘控制器实例（动态加载）
         self.controller: Optional[BaseChassisController] = None
         self.chassis_type: str = "ackermann"  # 默认类型
-        self.config_file = CONFIG_PATH / "chassis.ini"
+        self.config_file = CONFIG_PATH / "controller_chassis.ini"
         
     def initialize(self, **kwargs) -> None:
         '''
