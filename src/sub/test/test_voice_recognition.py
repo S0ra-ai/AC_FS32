@@ -22,6 +22,7 @@ SRC_PATH = Path(__file__).parent.parent.parent
 sys.path.append(str(SRC_PATH))
 
 from main import MainController
+from sub.VoiceRecognition import VoiceRecognition
 from sub.VoiceRecognition.events import (
     VoiceRecognitionControlEvent,
     VoiceRecognitionResultEvent,
@@ -149,12 +150,39 @@ def test_voice_recognition(duration=10):
     try:
         print(">>> Initializing MainController...")
         controller = MainController()
-        controller.setup_hardware()
-        controller.start()
         print("✓ 主控制器初始化成功")
         
     except Exception as e:
         print(f"✗ 主控制器初始化失败: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
+    
+    print_section("步骤 1.5: 初始化语音识别模块")
+    
+    try:
+        print(">>> Initializing VoiceRecognition module...")
+        voice_recognition = VoiceRecognition(
+            controller.event_bus,
+            controller.state_store,
+            controller.data_buffer,
+            controller.channels.get("audio_input")
+        )
+        voice_recognition.initialize(
+            model_name="base",
+            model_size="base",
+            device="cpu",
+            language="zh",
+            sample_rate=16000,
+            channels=1,
+            transcription_interval=3.0,
+            audio_enhancement_enabled=False,
+            vad_enabled=False
+        )
+        print("✓ 语音识别模块初始化成功")
+        
+    except Exception as e:
+        print(f"✗ 语音识别模块初始化失败: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -169,7 +197,6 @@ def test_voice_recognition(duration=10):
         print(f"✗ 语音识别查看器初始化失败: {e}")
         import traceback
         traceback.print_exc()
-        controller.stop()
         return False
     
     print_section("步骤 3: 发送启动语音识别指令")
@@ -194,7 +221,6 @@ def test_voice_recognition(duration=10):
         print(f"✗ 发送启动指令失败: {e}")
         import traceback
         traceback.print_exc()
-        controller.stop()
         return False
     
     print_section("步骤 4: 运行识别测试")
@@ -242,7 +268,7 @@ def test_voice_recognition(duration=10):
     try:
         print(">>> Stopping system...")
         viewer.running = False
-        controller.stop()
+        voice_recognition.shutdown()
         print("✓ 系统已停止")
         
     except Exception as e:

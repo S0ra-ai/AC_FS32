@@ -15,6 +15,8 @@ import pyaudio
 import torch
 import whisper
 import librosa
+import scipy
+import opencc
 from pathlib import Path
 
 try:
@@ -384,6 +386,7 @@ class VoiceRecognition(SubModule):
             
             audio_buffer = []
             buffer_duration = 0
+            chunk_count = 0
             
             while self.is_recording and not self.should_stop:
                 try:
@@ -391,6 +394,9 @@ class VoiceRecognition(SubModule):
                         audio_chunk = self.audio_queue.get(timeout=0.1)
                         audio_buffer.append(audio_chunk)
                         buffer_duration += len(audio_chunk) / (4 * sample_rate)
+                        chunk_count += 1
+                        if chunk_count % 100 == 0:
+                            logger.debug(f"Buffer duration: {buffer_duration:.2f}s, chunks: {chunk_count}")
                     except queue.Empty:
                         pass
                     
@@ -398,6 +404,7 @@ class VoiceRecognition(SubModule):
                     if (buffer_duration >= 2.0 and 
                         current_time - self.last_transcription_time >= transcription_interval):
                         
+                        logger.info(f"Processing audio buffer: {buffer_duration:.2f}s")
                         audio_data = b''.join(audio_buffer)
                         audio_np = np.frombuffer(audio_data, dtype=np.float32)
                         
@@ -406,6 +413,7 @@ class VoiceRecognition(SubModule):
                         self.last_transcription_time = current_time
                         audio_buffer = []
                         buffer_duration = 0
+                        chunk_count = 0
                     
                     if buffer_duration > 10.0:
                         audio_buffer = []
@@ -471,16 +479,16 @@ class VoiceRecognition(SubModule):
         :brief 音频增强
         '''
         try:
-            audio_data = librosa.util.normalize(audio_data)
+            audio_data = librosa.util.normalize(audio_data).astype(np.float32)
             
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
             nyquist = 0.5 * sample_rate
             normal_cutoff = 80 / nyquist
             b, a = scipy.signal.butter(4, normal_cutoff, btype='high', analog=False)
-            audio_data = scipy.signal.filtfilt(b, a, audio_data)
+            audio_data = scipy.signal.filtfilt(b, a, audio_data).astype(np.float32)
             
             pre_emphasis = 0.97
-            audio_data = np.append(audio_data[0], audio_data[1:] - pre_emphasis * audio_data[:-1])
+            audio_data = np.append(audio_data[0], audio_data[1:] - pre_emphasis * audio_data[:-1]).astype(np.float32)
             
             return audio_data
             
@@ -503,7 +511,7 @@ class VoiceRecognition(SubModule):
             voice_frames = rms > energy_threshold
             
             if not np.any(voice_frames):
-                return np.array([])
+                return np.array([], dtype=np.float32)
             
             voice_indices = np.where(voice_frames)[0]
             start_frame = voice_indices[0]
@@ -512,11 +520,11 @@ class VoiceRecognition(SubModule):
             start_sample = start_frame * hop_length
             end_sample = min((end_frame + 1) * hop_length, len(audio_data))
             
-            return audio_data[start_sample:end_sample]
+            return audio_data[start_sample:end_sample].astype(np.float32)
             
         except Exception as e:
             logger.warning(f"VAD failed: {e}")
-            return audio_data
+            return audio_data.astype(np.float32)
 
     def _transcribe(self, audio_data):
         '''
