@@ -167,12 +167,6 @@ class WakeupController:
         self._vad_silence_threshold: int = WAKEUP_VAD_SILENCE_THRESHOLD
         self._vad_speech_threshold: int = WAKEUP_VAD_SPEECH_THRESHOLD
 
-        self._noise_estimated: bool = False
-        self._noise_spectrum: Optional[np.ndarray] = None
-        self._noise_frames_collected: int = 0
-        self._noise_frames_needed: int = WAKEUP_NOISE_FRAMES_NEEDED
-        self._noise_profile: np.ndarray = np.zeros(1024)
-
         self._confirmation_frames: int = 0
         self._confirmation_needed: int = WAKEUP_CONFIRMATION_NEEDED
         self._last_detection_time: float = 0.0
@@ -419,7 +413,7 @@ class WakeupController:
 
     def _energy_vad_detect(self, audio_data: bytes) -> bool:
         '''
-        :brief 基于能量的VAD检测（带降噪）
+        :brief 基于能量的VAD检测（去除噪声处理）
 
         :param audio_data: 音频数据
         :return: 是否为语音
@@ -427,21 +421,10 @@ class WakeupController:
         audio_np = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32)
         energy = np.mean(np.abs(audio_np))
 
-        if not self._noise_estimated:
-            if energy < self._vad_energy_threshold * 0.5:
-                self._noise_frames_collected += 1
-                self._update_noise_profile(audio_np)
-
-                if self._noise_frames_collected >= self._noise_frames_needed:
-                    self._noise_estimated = True
-                    logger.info("噪声估计完成，开始降噪处理")
-            return False
-
-        if self._noise_estimated:
-            audio_np = self._spectral_subtraction(audio_np)
-            energy = np.mean(np.abs(audio_np))
-
-        if energy > self._vad_energy_threshold:
+        # 应用灵敏度系数调整VAD能量阈值
+        adjusted_vad_threshold = self._vad_energy_threshold / self._sensitivity
+        
+        if energy > adjusted_vad_threshold:
             self._vad_speech_count += 1
             self._vad_silence_count = 0
         else:
@@ -449,63 +432,6 @@ class WakeupController:
             self._vad_silence_count += 1
 
         return self._vad_speech_count >= self._vad_speech_threshold
-
-    def _update_noise_profile(self, audio_np: np.ndarray) -> None:
-        '''
-        :brief 更新噪声谱估计
-
-        :param audio_np: 音频数据
-        '''
-        frame_size = len(audio_np)
-        if frame_size % 2 == 0:
-            spectrum = np.fft.rfft(audio_np, n=frame_size)
-            power_spectrum = np.abs(spectrum) ** 2
-        else:
-            spectrum = np.fft.rfft(audio_np, n=frame_size + 1)
-            power_spectrum = np.abs(spectrum) ** 2
-
-        if self._noise_spectrum is None:
-            self._noise_spectrum = power_spectrum
-        else:
-            self._noise_spectrum = self._noise_spectrum * 0.9 + power_spectrum * 0.1
-
-    def _spectral_subtraction(self, audio_np: np.ndarray) -> np.ndarray:
-        '''
-        :brief 谱减法降噪
-
-        :param audio_np: 带噪音频数据
-        :return: 降噪后的音频数据
-        '''
-        frame_size = len(audio_np)
-        fft_size = 1
-        while fft_size < frame_size * 2:
-            fft_size *= 2
-
-        spectrum = np.fft.rfft(audio_np, n=fft_size)
-        magnitude = np.abs(spectrum)
-        phase = np.angle(spectrum)
-
-        noise_spectrum = np.zeros(fft_size // 2 + 1)
-        if self._noise_spectrum is not None:
-            min_len = min(len(self._noise_spectrum), len(noise_spectrum))
-            noise_spectrum[:min_len] = self._noise_spectrum[:min_len]
-
-        magnitude_cleaned = np.maximum(magnitude - noise_spectrum * 2.0, 0.01)
-
-        snr = magnitude / (noise_spectrum + 1e-10)
-        weight = np.minimum(1.0, np.power(snr, 0.3))
-        magnitude_cleaned = magnitude_cleaned * weight + magnitude * (1 - weight) * 0.3
-
-        spectrum_cleaned = magnitude_cleaned * np.exp(1j * phase)
-        audio_cleaned = np.fft.irfft(spectrum_cleaned, n=fft_size)
-
-        audio_cleaned = audio_cleaned[:frame_size]
-
-        max_val = np.max(np.abs(audio_cleaned))
-        if max_val > 32767:
-            audio_cleaned = audio_cleaned * 32767 / max_val
-
-        return audio_cleaned
 
     def _process_audio(self) -> None:
         '''
@@ -547,12 +473,23 @@ class WakeupController:
         syllable_count = self._detect_syllables(audio_np)
 
         pattern = self._wakeup_pattern
+        
+        # 应用灵敏度系数调整阈值
+        sensitivity_factor = self._sensitivity
+        
+        # 根据灵敏度调整能量阈值
+        adjusted_min_energy = pattern['min_energy'] / sensitivity_factor
+        adjusted_max_energy = pattern['max_energy'] * sensitivity_factor
+        
+        # 根据灵敏度调整时长阈值
+        adjusted_min_duration = pattern['min_duration'] * (1 - (sensitivity_factor - 1) * 0.2)
+        adjusted_max_duration = pattern['max_duration'] * (1 + (sensitivity_factor - 1) * 0.2)
 
-        if not (pattern['min_duration'] < duration < pattern['max_duration']):
+        if not (adjusted_min_duration < duration < adjusted_max_duration):
             self._confirmation_frames = 0
             return False
 
-        if not (pattern['min_energy'] < smoothed_energy < pattern['max_energy']):
+        if not (adjusted_min_energy < smoothed_energy < adjusted_max_energy):
             self._confirmation_frames = 0
             return False
 
@@ -562,7 +499,10 @@ class WakeupController:
 
         self._confirmation_frames += 1
 
-        if self._confirmation_frames >= self._confirmation_needed:
+        # 应用灵敏度系数调整确认次数
+        adjusted_confirmation_needed = max(1, int(self._confirmation_needed / self._sensitivity))
+        
+        if self._confirmation_frames >= adjusted_confirmation_needed:
             current_time = time.time()
             if current_time - self._last_detection_time < self._cooldown:
                 self._confirmation_frames = 0
@@ -595,9 +535,13 @@ class WakeupController:
             return 0
 
         frame_energies = [np.mean(np.abs(frame)) for frame in frames]
-        noise_threshold = np.mean(frame_energies[:10]) if len(frame_energies) > 10 else 0
-        speech_threshold = noise_threshold * 3.0
-
+        
+        # 计算噪声阈值，使用更灵敏的方式
+        noise_threshold = np.mean(frame_energies[:5]) if len(frame_energies) > 5 else np.mean(frame_energies)
+        
+        # 应用灵敏度系数调整语音阈值
+        speech_threshold = noise_threshold * (3.0 / self._sensitivity)
+        
         peaks = []
         for i in range(1, len(frame_energies) - 1):
             if (frame_energies[i] > frame_energies[i - 1] and
@@ -607,7 +551,9 @@ class WakeupController:
 
         filtered_peaks = []
         for peak in peaks:
-            if not filtered_peaks or peak - filtered_peaks[-1] > 2:
+            # 应用灵敏度系数调整峰值过滤距离
+            min_peak_distance = max(1, int(2 / self._sensitivity))
+            if not filtered_peaks or peak - filtered_peaks[-1] > min_peak_distance:
                 filtered_peaks.append(peak)
 
         return len(filtered_peaks)
