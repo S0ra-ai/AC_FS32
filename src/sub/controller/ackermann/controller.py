@@ -3,12 +3,19 @@
 :desc 实现阿克曼转向底盘的控制逻辑
 
 :author yy
-:date 2026/01/05
-:version 0.1.0
+:date 2026/01/06
+:version 0.2.0
+:history
+    0.2.0 - 2026/01/06
+        :brief 添加硬件控制实现，集成sdk.py功能
+        :details 实现了初始化、移动、停止、紧急停止、恢复等硬件控制功能
+    0.1.0 - 2026/01/05
+        :brief First Commit
 '''
 import logging
 from typing import Dict, Any, Optional
 from ..base import BaseChassisController
+from ..sdk import Board
 from .config import AckermannConfig
 from .kinematics import AckermannKinematics
 
@@ -32,6 +39,7 @@ class AckermannChassisController(BaseChassisController):
         self.current_linear_speed = 0.0
         self.current_angular_speed = 0.0
         self.steering_angle = 0.0
+        self.board = None
     
     def initialize(self) -> bool:
         '''
@@ -39,14 +47,30 @@ class AckermannChassisController(BaseChassisController):
         :return 初始化是否成功
         '''
         try:
-            # TODO: 在此处添加实际硬件初始化代码
-            # 例如: 连接串口、初始化电机驱动、舵机控制器等
+            # 初始化硬件连接
+            # 使用配置中的串口参数或默认值
+            serial_port = getattr(self.config, 'serial_port', 'COM3')
+            baud_rate = getattr(self.config, 'baud_rate', 1000000)
             
+            logger.info(f"正在初始化硬件，串口: {serial_port}, 波特率: {baud_rate}")
+            self.board = Board(device=serial_port, baudrate=baud_rate)
+            self.board.enable_reception()
+            
+            # 初始化成功
             self._initialized = True
             logger.info("阿克曼底盘控制器初始化成功")
             return True
             
+        except ValueError as e:
+            # 致命错误：参数值超出限制范围
+            logger.error(f"阿克曼底盘控制器初始化失败（致命错误）: {e}")
+            return False
+        except TypeError as e:
+            # 致命错误：参数类型错误，无法接受数据
+            logger.error(f"阿克曼底盘控制器初始化失败（致命错误）: {e}")
+            return False
         except Exception as e:
+            # 普通错误：其他执行错误
             logger.error(f"阿克曼底盘控制器初始化失败: {e}")
             return False
     
@@ -65,6 +89,11 @@ class AckermannChassisController(BaseChassisController):
             # 验证并限制速度
             linear_speed, angular_speed = self.validate_speed(linear_speed, angular_speed)
             
+            # 检查参数有效性（致命错误检查）
+            if linear_speed is None or angular_speed is None:
+                logger.error("速度参数无效，无法执行移动命令")
+                return False
+            
             # 计算转向角和轮速
             steering_angle = self.kinematics.calculate_steering_angle(
                 linear_speed, angular_speed
@@ -74,21 +103,36 @@ class AckermannChassisController(BaseChassisController):
             if steering_angle is None:
                 steering_angle = 0.0
             
+            # 计算轮速
             wheel_speeds = self.kinematics.calculate_wheel_speeds(
-                linear_speed, steering_angle
+                linear_speed, angular_speed
             )
             
             # 如果无法计算轮速，使用默认值
             if wheel_speeds is None:
-                left_speed, right_speed = linear_speed, linear_speed
+                left_speed = linear_speed
+                right_speed = linear_speed
             else:
-                left_speed, right_speed = wheel_speeds
+                left_speed = wheel_speeds.get(self.config.left_rear_motor_id, 0.0)
+                right_speed = wheel_speeds.get(self.config.right_rear_motor_id, 0.0)
             
-            # TODO: 在此处添加实际的硬件控制代码
-            # 例如: 设置舵机角度、控制电机速度等
-            # self.servo.set_angle(steering_angle)
-            # self.motor_left.set_speed(left_speed)
-            # self.motor_right.set_speed(right_speed)
+            # 检查轮速计算结果（致命错误检查）
+            if left_speed is None or right_speed is None:
+                logger.error("轮速计算结果无效，无法执行移动命令")
+                return False
+            
+            # 转换为sdk.py期望的格式并控制硬件
+            # 控制电机速度
+            motor_speeds = [
+                [self.config.left_rear_motor_id, left_speed],
+                [self.config.right_rear_motor_id, right_speed]
+            ]
+            self.board.set_motor_speed(motor_speeds)
+            
+            # 计算舵机脉冲宽度并控制转向
+            servo_pulse = self.kinematics.calculate_servo_pulse(steering_angle)
+            if servo_pulse is not None:
+                self.board.pwm_servo_set_position(0.1, [[self.config.steering_servo_id, servo_pulse]])
             
             # 更新当前状态
             self.current_linear_speed = linear_speed
@@ -99,7 +143,16 @@ class AckermannChassisController(BaseChassisController):
                         f"转向角={self.steering_angle:.2f}°")
             return True
             
+        except ValueError as e:
+            # 致命错误：参数值超出限制范围
+            logger.error(f"移动命令失败（致命错误）: {e}")
+            return False
+        except TypeError as e:
+            # 致命错误：参数类型错误，无法接受数据
+            logger.error(f"移动命令失败（致命错误）: {e}")
+            return False
         except Exception as e:
+            # 普通错误：其他执行错误
             logger.error(f"移动命令失败: {e}")
             return False
     
@@ -113,8 +166,21 @@ class AckermannChassisController(BaseChassisController):
             return False
         
         try:
-            # TODO: 在此处添加停止硬件的代码
-            # 例如: 停止电机、舵机回中等
+            # 检查硬件连接状态（致命错误检查）
+            if not self.board:
+                logger.error("硬件未连接，无法执行停止命令")
+                return False
+            
+            # 停止电机
+            motor_speeds = [
+                [self.config.left_rear_motor_id, 0.0],
+                [self.config.right_rear_motor_id, 0.0]
+            ]
+            self.board.set_motor_speed(motor_speeds)
+            
+            # 舵机回中
+            neutral_pulse = self.config.servo_neutral
+            self.board.pwm_servo_set_position(0.1, [[self.config.steering_servo_id, neutral_pulse]])
             
             self.current_linear_speed = 0.0
             self.current_angular_speed = 0.0
@@ -123,7 +189,16 @@ class AckermannChassisController(BaseChassisController):
             logger.info("底盘已停止")
             return True
             
+        except ValueError as e:
+            # 致命错误：参数值超出限制范围
+            logger.error(f"停止命令失败（致命错误）: {e}")
+            return False
+        except TypeError as e:
+            # 致命错误：参数类型错误，无法接受数据
+            logger.error(f"停止命令失败（致命错误）: {e}")
+            return False
         except Exception as e:
+            # 普通错误：其他执行错误
             logger.error(f"停止命令失败: {e}")
             return False
     
@@ -137,8 +212,21 @@ class AckermannChassisController(BaseChassisController):
             return False
         
         try:
-            # TODO: 紧急停止硬件
-            # 例如: 立即切断电机电源
+            # 检查硬件连接状态（致命错误检查）
+            if not self.board:
+                logger.error("硬件未连接，无法执行紧急停止命令")
+                return False
+            
+            # 立即停止电机
+            motor_speeds = [
+                [self.config.left_rear_motor_id, 0.0],
+                [self.config.right_rear_motor_id, 0.0]
+            ]
+            self.board.set_motor_speed(motor_speeds)
+            
+            # 舵机回中
+            neutral_pulse = self.config.servo_neutral
+            self.board.pwm_servo_set_position(0.1, [[self.config.steering_servo_id, neutral_pulse]])
             
             self.current_linear_speed = 0.0
             self.current_angular_speed = 0.0
@@ -147,7 +235,16 @@ class AckermannChassisController(BaseChassisController):
             logger.warning("紧急停止！")
             return True
             
+        except ValueError as e:
+            # 致命错误：参数值超出限制范围
+            logger.error(f"紧急停止失败（致命错误）: {e}")
+            return False
+        except TypeError as e:
+            # 致命错误：参数类型错误，无法接受数据
+            logger.error(f"紧急停止失败（致命错误）: {e}")
+            return False
         except Exception as e:
+            # 普通错误：其他执行错误
             logger.error(f"紧急停止失败: {e}")
             return False
     
@@ -161,12 +258,39 @@ class AckermannChassisController(BaseChassisController):
             return False
         
         try:
-            # TODO: 恢复硬件到正常状态
+            # 检查硬件连接状态（致命错误检查）
+            if not self.board:
+                logger.error("硬件未连接，无法执行恢复命令")
+                return False
+            
+            # 恢复硬件到正常状态
+            # 这里可以添加必要的硬件恢复操作
+            # 例如: 重新初始化电机驱动、舵机控制器等
+            
+            # 确保电机和舵机处于安全状态
+            motor_speeds = [
+                [self.config.left_rear_motor_id, 0.0],
+                [self.config.right_rear_motor_id, 0.0]
+            ]
+            self.board.set_motor_speed(motor_speeds)
+            
+            # 舵机回中
+            neutral_pulse = self.config.servo_neutral
+            self.board.pwm_servo_set_position(0.1, [[self.config.steering_servo_id, neutral_pulse]])
             
             logger.info("底盘已恢复")
             return True
             
+        except ValueError as e:
+            # 致命错误：参数值超出限制范围
+            logger.error(f"恢复失败（致命错误）: {e}")
+            return False
+        except TypeError as e:
+            # 致命错误：参数类型错误，无法接受数据
+            logger.error(f"恢复失败（致命错误）: {e}")
+            return False
         except Exception as e:
+            # 普通错误：其他执行错误
             logger.error(f"恢复失败: {e}")
             return False
     
@@ -192,13 +316,18 @@ class AckermannChassisController(BaseChassisController):
         :return 关闭是否成功
         '''
         try:
-            # TODO: 关闭硬件连接
-            # 例如: 关闭串口、释放资源等
+            # 停止电机和舵机
+            if self._initialized and self.board:
+                self.stop()
+            
+            # 这里可以添加关闭串口等资源的代码
+            # 注意：Board类没有提供close方法，可能需要在sdk.py中添加
             
             self._initialized = False
             self.current_linear_speed = 0.0
             self.current_angular_speed = 0.0
             self.steering_angle = 0.0
+            self.board = None
             
             logger.info("阿克曼底盘控制器已关闭")
             return True
@@ -218,10 +347,62 @@ class AckermannChassisController(BaseChassisController):
                 'error': '控制器未初始化'
             }
         
-        # TODO: 在此处添加实际的通信状态检查
-        # 例如: 检查串口连接状态
-        
-        return {
-            'connected': self._initialized,
-            'chassis_type': 'ackermann'
-        }
+        try:
+            # 检查硬件连接状态（致命错误检查）
+            if not self.board:
+                return {
+                    'connected': False,
+                    'error': '硬件未连接',
+                    'fatal': True
+                }
+            
+            # 尝试获取电池电压来验证通信（普通错误检查）
+            battery_voltage = None
+            try:
+                battery_voltage = self.board.get_battery()
+            except Exception as e:
+                # 普通错误：无法读取电压
+                logger.debug(f"获取电池电压失败（普通错误）: {e}")
+            
+            # 构建通信状态
+            status = {
+                'connected': self._initialized and self.board is not None,
+                'chassis_type': 'ackermann',
+                'battery_voltage': battery_voltage,
+                'serial_port': getattr(self.config, 'serial_port', 'COM3'),
+                'fatal': False
+            }
+            
+            # 如果无法获取电池电压，可能是通信问题（普通错误）
+            if battery_voltage is None:
+                status['warning'] = '无法获取电池电压，可能通信异常'
+            
+            return status
+            
+        except ValueError as e:
+            # 致命错误：参数值超出限制范围
+            logger.error(f"获取通信状态失败（致命错误）: {e}")
+            return {
+                'connected': False,
+                'error': str(e),
+                'chassis_type': 'ackermann',
+                'fatal': True
+            }
+        except TypeError as e:
+            # 致命错误：参数类型错误，无法接受数据
+            logger.error(f"获取通信状态失败（致命错误）: {e}")
+            return {
+                'connected': False,
+                'error': str(e),
+                'chassis_type': 'ackermann',
+                'fatal': True
+            }
+        except Exception as e:
+            # 普通错误：其他执行错误
+            logger.error(f"获取通信状态失败: {e}")
+            return {
+                'connected': False,
+                'error': str(e),
+                'chassis_type': 'ackermann',
+                'fatal': False
+            }
