@@ -10,8 +10,9 @@ import time
 from unittest.mock import MagicMock, patch
 
 # 添加项目根目录到Python路径，确保能导入所有模块
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-sys.path.append(project_root)
+from pathlib import Path
+SRC_PATH = Path(__file__).parent.parent.parent
+sys.path.append(str(SRC_PATH))
 
 # 使用绝对导入替代相对导入
 from src.sub.perception_fusion.perception_manager import PerceptionManager, get_perception_manager, shutdown_perception_manager

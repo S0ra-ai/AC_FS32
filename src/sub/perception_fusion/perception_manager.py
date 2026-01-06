@@ -10,7 +10,10 @@ import os
 from typing import Dict, Any, List
 
 # 确保能导入核心模块
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+from pathlib import Path
+SRC_PATH = Path(__file__).parent.parent.parent
+sys.path.append(str(SRC_PATH))
+
 from core.EventBus import EventBus
 from core.StateStore import StateStore
 from core.DataBuffer import DataBuffer

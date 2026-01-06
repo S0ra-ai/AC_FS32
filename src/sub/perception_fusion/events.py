@@ -9,9 +9,11 @@ import sys
 import os
 
 # 确保能导入核心模块
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-from core.EventBus import Event
+from pathlib import Path
+SRC_PATH = Path(__file__).parent.parent.parent
+sys.path.append(str(SRC_PATH))
 
+from core.EventBus import Event
 
 @dataclass
 class LidarScanEvent(Event):
