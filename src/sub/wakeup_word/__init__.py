@@ -78,6 +78,7 @@ from .events import (
     WakeupStateChangeEvent,
 )
 
+
 logger = logging.getLogger(__name__)
 
 # 直接使用states.py中从配置文件读取的默认值
