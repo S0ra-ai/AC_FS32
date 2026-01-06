@@ -47,7 +47,8 @@ from sub.wakeup_word import (
     STATE_WAKEUP_LISTENING,
     STATE_WAKEUP_DETECTED,
 )
-from config import (
+# 从wakeup_word模块导入配置变量
+from sub.wakeup_word import (
     WAKEUP_WORD,
     WAKEUP_ENABLED,
     WAKEUP_SAMPLE_RATE,
@@ -67,7 +68,6 @@ from config import (
     WAKEUP_CONFIRMATION_NEEDED,
     WAKEUP_COOLDOWN,
 )
-
 
 logger = Logger.get_logger("TestWakeup")
 

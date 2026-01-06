@@ -161,26 +161,55 @@ STATE_WAKEUP_DETECTED = "DETECTED"
 WakeupState = Literal["IDLE", "LISTENING", "DETECTED"]
 
 
-# 默认值
-DEFAULT_WAKEUP_WORD = "小车"
-DEFAULT_WAKEUP_ENABLED = True
-DEFAULT_WAKEUP_SENSITIVITY = 1.5
-DEFAULT_WAKEUP_SAMPLE_RATE = 16000
-DEFAULT_WAKEUP_CHANNELS = 1
-DEFAULT_WAKEUP_CHUNK_SIZE = 1024
-DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD = 100
-DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD = 4
-DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD = 1
-DEFAULT_WAKEUP_SPEECH_TIMEOUT = 2.0
-DEFAULT_WAKEUP_NOISE_FRAMES_NEEDED = 30
-DEFAULT_WAKEUP_MIN_SYLLABLES = 1
-DEFAULT_WAKEUP_MAX_SYLLABLES = 3
-DEFAULT_WAKEUP_MIN_DURATION = 0.15
-DEFAULT_WAKEUP_MAX_DURATION = 1.2
-DEFAULT_WAKEUP_MIN_ENERGY = 150
-DEFAULT_WAKEUP_MAX_ENERGY = 8000
-DEFAULT_WAKEUP_CONFIRMATION_NEEDED = 2
-DEFAULT_WAKEUP_COOLDOWN = 1.5
+import json
+import logging
+from pathlib import Path
+
+# 配置日志
+logger = logging.getLogger(__name__)
+
+# 配置文件路径
+config_path = Path(__file__).parent.parent.parent.parent / "config" / "wakeup_word.json"
+
+# 从配置文件读取默认值
+config_data = {}
+
+# 检查配置文件是否存在
+if not config_path.exists():
+    logger.error(f"配置文件 {config_path} 不存在，无法加载唤醒词检测配置")
+    # 使用空配置，后续访问会报错
+else:
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            config_data = json.load(f)
+        logger.info(f"成功从 {config_path} 加载唤醒词检测配置")
+    except json.JSONDecodeError as e:
+        logger.error(f"解析配置文件 {config_path} 失败: {e}")
+    except Exception as e:
+        logger.error(f"读取配置文件 {config_path} 失败: {e}")
+
+# 设置默认值常量
+defaults = config_data
+
+DEFAULT_WAKEUP_WORD = defaults["WAKEUP_WORD"]
+DEFAULT_WAKEUP_ENABLED = defaults["WAKEUP_ENABLED"]
+DEFAULT_WAKEUP_SENSITIVITY = defaults["WAKEUP_SENSITIVITY"]
+DEFAULT_WAKEUP_SAMPLE_RATE = defaults["WAKEUP_SAMPLE_RATE"]
+DEFAULT_WAKEUP_CHANNELS = defaults["WAKEUP_CHANNELS"]
+DEFAULT_WAKEUP_CHUNK_SIZE = defaults["WAKEUP_CHUNK_SIZE"]
+DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD = defaults["WAKEUP_VAD_ENERGY_THRESHOLD"]
+DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD = defaults["WAKEUP_VAD_SILENCE_THRESHOLD"]
+DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD = defaults["WAKEUP_VAD_SPEECH_THRESHOLD"]
+DEFAULT_WAKEUP_SPEECH_TIMEOUT = defaults["WAKEUP_SPEECH_TIMEOUT"]
+DEFAULT_WAKEUP_NOISE_FRAMES_NEEDED = defaults["WAKEUP_NOISE_FRAMES_NEEDED"]
+DEFAULT_WAKEUP_MIN_SYLLABLES = defaults["WAKEUP_MIN_SYLLABLES"]
+DEFAULT_WAKEUP_MAX_SYLLABLES = defaults["WAKEUP_MAX_SYLLABLES"]
+DEFAULT_WAKEUP_MIN_DURATION = defaults["WAKEUP_MIN_DURATION"]
+DEFAULT_WAKEUP_MAX_DURATION = defaults["WAKEUP_MAX_DURATION"]
+DEFAULT_WAKEUP_MIN_ENERGY = defaults["WAKEUP_MIN_ENERGY"]
+DEFAULT_WAKEUP_MAX_ENERGY = defaults["WAKEUP_MAX_ENERGY"]
+DEFAULT_WAKEUP_CONFIRMATION_NEEDED = defaults["WAKEUP_CONFIRMATION_NEEDED"]
+DEFAULT_WAKEUP_COOLDOWN = defaults["WAKEUP_COOLDOWN"]
 
 
 __all__ = [

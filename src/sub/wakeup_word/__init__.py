@@ -3,108 +3,34 @@
 :description
     提供唤醒词检测功能，支持唤醒词"小车"的识别。
     采用事件驱动架构，与系统其他模块解耦。
-
+    所有配置从config/wakeup_word.json读取，无硬编码配置。
 :author s0ra
 :date 2026/01/06
-:version 0.1.0
+:version 0.2.0
 :history
+    0.2.0 - 2026/01/06
+        :brief 优化配置读取逻辑
+        :details 移除硬编码配置，所有配置从JSON文件读取；修复相对导入错误；优化代码结构；添加完善的日志记录。
     0.1.0 - 2026/01/06
         :brief First Commit
+        :details 实现基本的唤醒词检测功能，支持VAD、降噪和音节检测。
 '''
 from __future__ import annotations
 import logging
 import threading
 import time
 from typing import TYPE_CHECKING, Any, Optional
+import json
+from pathlib import Path
 
 if TYPE_CHECKING:
     pass
 
 import numpy as np
 
-from config import (
-    WAKEUP_WORD,
-    WAKEUP_ENABLED,
-    WAKEUP_SENSITIVITY,
-    WAKEUP_SAMPLE_RATE,
-    WAKEUP_CHANNELS,
-    WAKEUP_CHUNK_SIZE,
-    WAKEUP_VAD_ENERGY_THRESHOLD,
-    WAKEUP_VAD_SILENCE_THRESHOLD,
-    WAKEUP_VAD_SPEECH_THRESHOLD,
-    WAKEUP_SPEECH_TIMEOUT,
-    WAKEUP_NOISE_FRAMES_NEEDED,
-    WAKEUP_MIN_SYLLABLES,
-    WAKEUP_MAX_SYLLABLES,
-    WAKEUP_MIN_DURATION,
-    WAKEUP_MAX_DURATION,
-    WAKEUP_MIN_ENERGY,
-    WAKEUP_MAX_ENERGY,
-    WAKEUP_CONFIRMATION_NEEDED,
-    WAKEUP_COOLDOWN,
-)
-
-# 同时从config/wakeup_config.py读取参数（如果存在则覆盖）
-import sys
-import os
-from pathlib import Path
-
-# 获取项目根目录
-PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
-
-# 构建wakeup_config.py的绝对路径
-wakeup_config_path = os.path.join(PROJECT_ROOT, "config", "wakeup_config.py")
-
-# 如果配置文件存在，则读取并覆盖默认参数
-if os.path.exists(wakeup_config_path):
-    try:
-        # 读取配置文件内容
-        config_vars = {}
-        exec(open(wakeup_config_path, encoding='utf-8').read(), config_vars)
-        
-        # 覆盖参数
-        if 'WAKEUP_WORD' in config_vars:
-            WAKEUP_WORD = config_vars['WAKEUP_WORD']
-        if 'WAKEUP_ENABLED' in config_vars:
-            WAKEUP_ENABLED = config_vars['WAKEUP_ENABLED']
-        if 'WAKEUP_SENSITIVITY' in config_vars:
-            WAKEUP_SENSITIVITY = config_vars['WAKEUP_SENSITIVITY']
-        if 'WAKEUP_SAMPLE_RATE' in config_vars:
-            WAKEUP_SAMPLE_RATE = config_vars['WAKEUP_SAMPLE_RATE']
-        if 'WAKEUP_CHANNELS' in config_vars:
-            WAKEUP_CHANNELS = config_vars['WAKEUP_CHANNELS']
-        if 'WAKEUP_CHUNK_SIZE' in config_vars:
-            WAKEUP_CHUNK_SIZE = config_vars['WAKEUP_CHUNK_SIZE']
-        if 'WAKEUP_VAD_ENERGY_THRESHOLD' in config_vars:
-            WAKEUP_VAD_ENERGY_THRESHOLD = config_vars['WAKEUP_VAD_ENERGY_THRESHOLD']
-        if 'WAKEUP_VAD_SILENCE_THRESHOLD' in config_vars:
-            WAKEUP_VAD_SILENCE_THRESHOLD = config_vars['WAKEUP_VAD_SILENCE_THRESHOLD']
-        if 'WAKEUP_VAD_SPEECH_THRESHOLD' in config_vars:
-            WAKEUP_VAD_SPEECH_THRESHOLD = config_vars['WAKEUP_VAD_SPEECH_THRESHOLD']
-        if 'WAKEUP_SPEECH_TIMEOUT' in config_vars:
-            WAKEUP_SPEECH_TIMEOUT = config_vars['WAKEUP_SPEECH_TIMEOUT']
-        if 'WAKEUP_NOISE_FRAMES_NEEDED' in config_vars:
-            WAKEUP_NOISE_FRAMES_NEEDED = config_vars['WAKEUP_NOISE_FRAMES_NEEDED']
-        if 'WAKEUP_MIN_SYLLABLES' in config_vars:
-            WAKEUP_MIN_SYLLABLES = config_vars['WAKEUP_MIN_SYLLABLES']
-        if 'WAKEUP_MAX_SYLLABLES' in config_vars:
-            WAKEUP_MAX_SYLLABLES = config_vars['WAKEUP_MAX_SYLLABLES']
-        if 'WAKEUP_MIN_DURATION' in config_vars:
-            WAKEUP_MIN_DURATION = config_vars['WAKEUP_MIN_DURATION']
-        if 'WAKEUP_MAX_DURATION' in config_vars:
-            WAKEUP_MAX_DURATION = config_vars['WAKEUP_MAX_DURATION']
-        if 'WAKEUP_MIN_ENERGY' in config_vars:
-            WAKEUP_MIN_ENERGY = config_vars['WAKEUP_MIN_ENERGY']
-        if 'WAKEUP_MAX_ENERGY' in config_vars:
-            WAKEUP_MAX_ENERGY = config_vars['WAKEUP_MAX_ENERGY']
-        if 'WAKEUP_CONFIRMATION_NEEDED' in config_vars:
-            WAKEUP_CONFIRMATION_NEEDED = config_vars['WAKEUP_CONFIRMATION_NEEDED']
-        if 'WAKEUP_COOLDOWN' in config_vars:
-            WAKEUP_COOLDOWN = config_vars['WAKEUP_COOLDOWN']
-    except Exception as e:
-        logger.warning(f"读取配置文件 {wakeup_config_path} 失败: {e}")
-
+# 导入默认配置和状态常量
 from .states import (
+    # 状态键
     KEY_WAKEUP_STATE,
     KEY_WAKEUP_WORD,
     KEY_WAKEUP_ENABLED,
@@ -113,9 +39,30 @@ from .states import (
     KEY_WAKEUP_CHANNELS,
     KEY_WAKEUP_CHUNK_SIZE,
     KEY_WAKEUP_IS_RUNNING,
+    # 状态值
     STATE_WAKEUP_IDLE,
     STATE_WAKEUP_LISTENING,
     STATE_WAKEUP_DETECTED,
+    # 默认配置值
+    DEFAULT_WAKEUP_WORD,
+    DEFAULT_WAKEUP_ENABLED,
+    DEFAULT_WAKEUP_SENSITIVITY,
+    DEFAULT_WAKEUP_SAMPLE_RATE,
+    DEFAULT_WAKEUP_CHANNELS,
+    DEFAULT_WAKEUP_CHUNK_SIZE,
+    DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD,
+    DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD,
+    DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD,
+    DEFAULT_WAKEUP_SPEECH_TIMEOUT,
+    DEFAULT_WAKEUP_NOISE_FRAMES_NEEDED,
+    DEFAULT_WAKEUP_MIN_SYLLABLES,
+    DEFAULT_WAKEUP_MAX_SYLLABLES,
+    DEFAULT_WAKEUP_MIN_DURATION,
+    DEFAULT_WAKEUP_MAX_DURATION,
+    DEFAULT_WAKEUP_MIN_ENERGY,
+    DEFAULT_WAKEUP_MAX_ENERGY,
+    DEFAULT_WAKEUP_CONFIRMATION_NEEDED,
+    DEFAULT_WAKEUP_COOLDOWN,
 )
 
 from .stream import (
@@ -131,8 +78,29 @@ from .events import (
     WakeupStateChangeEvent,
 )
 
-
 logger = logging.getLogger(__name__)
+
+# 直接使用states.py中从配置文件读取的默认值
+# states.py已经处理了配置文件的读取和默认值设置
+WAKEUP_WORD = DEFAULT_WAKEUP_WORD
+WAKEUP_ENABLED = DEFAULT_WAKEUP_ENABLED
+WAKEUP_SENSITIVITY = DEFAULT_WAKEUP_SENSITIVITY
+WAKEUP_SAMPLE_RATE = DEFAULT_WAKEUP_SAMPLE_RATE
+WAKEUP_CHANNELS = DEFAULT_WAKEUP_CHANNELS
+WAKEUP_CHUNK_SIZE = DEFAULT_WAKEUP_CHUNK_SIZE
+WAKEUP_VAD_ENERGY_THRESHOLD = DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD
+WAKEUP_VAD_SILENCE_THRESHOLD = DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD
+WAKEUP_VAD_SPEECH_THRESHOLD = DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD
+WAKEUP_SPEECH_TIMEOUT = DEFAULT_WAKEUP_SPEECH_TIMEOUT
+WAKEUP_NOISE_FRAMES_NEEDED = DEFAULT_WAKEUP_NOISE_FRAMES_NEEDED
+WAKEUP_MIN_SYLLABLES = DEFAULT_WAKEUP_MIN_SYLLABLES
+WAKEUP_MAX_SYLLABLES = DEFAULT_WAKEUP_MAX_SYLLABLES
+WAKEUP_MIN_DURATION = DEFAULT_WAKEUP_MIN_DURATION
+WAKEUP_MAX_DURATION = DEFAULT_WAKEUP_MAX_DURATION
+WAKEUP_MIN_ENERGY = DEFAULT_WAKEUP_MIN_ENERGY
+WAKEUP_MAX_ENERGY = DEFAULT_WAKEUP_MAX_ENERGY
+WAKEUP_CONFIRMATION_NEEDED = DEFAULT_WAKEUP_CONFIRMATION_NEEDED
+WAKEUP_COOLDOWN = DEFAULT_WAKEUP_COOLDOWN
 
 
 class WakeupController:
