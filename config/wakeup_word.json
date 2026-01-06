@@ -1,5 +1,5 @@
 {
-  "WAKEUP_WORD": "小车",
+  "WAKEUP_WORD": ["小车", "小狗"],
   "WAKEUP_ENABLED": true,
   "WAKEUP_THRESHOLD": 500,
   "WAKEUP_SENSITIVITY": 1.5,
