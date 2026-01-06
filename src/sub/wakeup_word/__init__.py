@@ -22,38 +22,15 @@ if TYPE_CHECKING:
 
 import numpy as np
 
-from config import (
-    WAKEUP_WORD,
-    WAKEUP_ENABLED,
-    WAKEUP_SENSITIVITY,
-    WAKEUP_SAMPLE_RATE,
-    WAKEUP_CHANNELS,
-    WAKEUP_CHUNK_SIZE,
-    WAKEUP_VAD_ENERGY_THRESHOLD,
-    WAKEUP_VAD_SILENCE_THRESHOLD,
-    WAKEUP_VAD_SPEECH_THRESHOLD,
-    WAKEUP_SPEECH_TIMEOUT,
-    WAKEUP_NOISE_FRAMES_NEEDED,
-    WAKEUP_MIN_SYLLABLES,
-    WAKEUP_MAX_SYLLABLES,
-    WAKEUP_MIN_DURATION,
-    WAKEUP_MAX_DURATION,
-    WAKEUP_MIN_ENERGY,
-    WAKEUP_MAX_ENERGY,
-    WAKEUP_CONFIRMATION_NEEDED,
-    WAKEUP_COOLDOWN,
-)
-
-# 同时从config/wakeup_config.py读取参数（如果存在则覆盖）
 import sys
 import os
 from pathlib import Path
 
-# 获取项目根目录
-PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
+from ...config import CONFIG_PATH
 
-# 构建wakeup_config.py的绝对路径
-wakeup_config_path = os.path.join(PROJECT_ROOT, "config", "wakeup_config.py")
+logger = logging.getLogger(__name__)
+
+wakeup_config_path = CONFIG_PATH / 'wakeup_word.py'
 
 # 如果配置文件存在，则读取并覆盖默认参数
 if os.path.exists(wakeup_config_path):
@@ -130,9 +107,6 @@ from .events import (
     WakeupStopEvent,
     WakeupStateChangeEvent,
 )
-
-
-logger = logging.getLogger(__name__)
 
 
 class WakeupController:
