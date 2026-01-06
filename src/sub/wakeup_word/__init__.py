@@ -273,8 +273,14 @@ class WakeupController:
         '''
         :brief 设置唤醒词检测模式
         '''
+        # 如果唤醒词是单个字符串，转换为列表
+        if isinstance(self._wakeup_word, str):
+            self._wakeup_words = [self._wakeup_word]
+        else:
+            self._wakeup_words = self._wakeup_word
+        
         self._wakeup_pattern = {
-            'name': self._wakeup_word,
+            'names': self._wakeup_words,
             'min_syllables': WAKEUP_MIN_SYLLABLES,
             'max_syllables': WAKEUP_MAX_SYLLABLES,
             'min_duration': WAKEUP_MIN_DURATION,
@@ -515,7 +521,9 @@ class WakeupController:
             self._speech_active = False
 
             if self._detect_wakeup_word(audio_data):
-                self._on_wakeup_detected(self._wakeup_word)
+                # 检测到唤醒词，使用第一个唤醒词作为识别结果
+                detected_word = self._wakeup_words[0]
+                self._on_wakeup_detected(detected_word)
 
         except Exception as e:
             logger.error(f"处理音频数据错误: {e}")
