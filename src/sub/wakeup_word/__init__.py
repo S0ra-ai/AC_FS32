@@ -44,6 +44,66 @@ from config import (
     WAKEUP_COOLDOWN,
 )
 
+# 同时从config/wakeup_config.py读取参数（如果存在则覆盖）
+import sys
+import os
+from pathlib import Path
+
+# 获取项目根目录
+PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
+
+# 构建wakeup_config.py的绝对路径
+wakeup_config_path = os.path.join(PROJECT_ROOT, "config", "wakeup_config.py")
+
+# 如果配置文件存在，则读取并覆盖默认参数
+if os.path.exists(wakeup_config_path):
+    try:
+        # 读取配置文件内容
+        config_vars = {}
+        exec(open(wakeup_config_path, encoding='utf-8').read(), config_vars)
+        
+        # 覆盖参数
+        if 'WAKEUP_WORD' in config_vars:
+            WAKEUP_WORD = config_vars['WAKEUP_WORD']
+        if 'WAKEUP_ENABLED' in config_vars:
+            WAKEUP_ENABLED = config_vars['WAKEUP_ENABLED']
+        if 'WAKEUP_SENSITIVITY' in config_vars:
+            WAKEUP_SENSITIVITY = config_vars['WAKEUP_SENSITIVITY']
+        if 'WAKEUP_SAMPLE_RATE' in config_vars:
+            WAKEUP_SAMPLE_RATE = config_vars['WAKEUP_SAMPLE_RATE']
+        if 'WAKEUP_CHANNELS' in config_vars:
+            WAKEUP_CHANNELS = config_vars['WAKEUP_CHANNELS']
+        if 'WAKEUP_CHUNK_SIZE' in config_vars:
+            WAKEUP_CHUNK_SIZE = config_vars['WAKEUP_CHUNK_SIZE']
+        if 'WAKEUP_VAD_ENERGY_THRESHOLD' in config_vars:
+            WAKEUP_VAD_ENERGY_THRESHOLD = config_vars['WAKEUP_VAD_ENERGY_THRESHOLD']
+        if 'WAKEUP_VAD_SILENCE_THRESHOLD' in config_vars:
+            WAKEUP_VAD_SILENCE_THRESHOLD = config_vars['WAKEUP_VAD_SILENCE_THRESHOLD']
+        if 'WAKEUP_VAD_SPEECH_THRESHOLD' in config_vars:
+            WAKEUP_VAD_SPEECH_THRESHOLD = config_vars['WAKEUP_VAD_SPEECH_THRESHOLD']
+        if 'WAKEUP_SPEECH_TIMEOUT' in config_vars:
+            WAKEUP_SPEECH_TIMEOUT = config_vars['WAKEUP_SPEECH_TIMEOUT']
+        if 'WAKEUP_NOISE_FRAMES_NEEDED' in config_vars:
+            WAKEUP_NOISE_FRAMES_NEEDED = config_vars['WAKEUP_NOISE_FRAMES_NEEDED']
+        if 'WAKEUP_MIN_SYLLABLES' in config_vars:
+            WAKEUP_MIN_SYLLABLES = config_vars['WAKEUP_MIN_SYLLABLES']
+        if 'WAKEUP_MAX_SYLLABLES' in config_vars:
+            WAKEUP_MAX_SYLLABLES = config_vars['WAKEUP_MAX_SYLLABLES']
+        if 'WAKEUP_MIN_DURATION' in config_vars:
+            WAKEUP_MIN_DURATION = config_vars['WAKEUP_MIN_DURATION']
+        if 'WAKEUP_MAX_DURATION' in config_vars:
+            WAKEUP_MAX_DURATION = config_vars['WAKEUP_MAX_DURATION']
+        if 'WAKEUP_MIN_ENERGY' in config_vars:
+            WAKEUP_MIN_ENERGY = config_vars['WAKEUP_MIN_ENERGY']
+        if 'WAKEUP_MAX_ENERGY' in config_vars:
+            WAKEUP_MAX_ENERGY = config_vars['WAKEUP_MAX_ENERGY']
+        if 'WAKEUP_CONFIRMATION_NEEDED' in config_vars:
+            WAKEUP_CONFIRMATION_NEEDED = config_vars['WAKEUP_CONFIRMATION_NEEDED']
+        if 'WAKEUP_COOLDOWN' in config_vars:
+            WAKEUP_COOLDOWN = config_vars['WAKEUP_COOLDOWN']
+    except Exception as e:
+        logger.warning(f"读取配置文件 {wakeup_config_path} 失败: {e}")
+
 from .states import (
     KEY_WAKEUP_STATE,
     KEY_WAKEUP_WORD,
