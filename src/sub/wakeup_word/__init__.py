@@ -1,276 +1,640 @@
+'''
+:brief 唤醒词检测模块
+:description
+    提供唤醒词检测功能，支持唤醒词"小车"的识别。
+    采用事件驱动架构，与系统其他模块解耦。
 
-from typing import *
-import time
+:author s0ra
+:date 2026/01/06
+:version 0.1.0
+:history
+    0.1.0 - 2026/01/06
+        :brief First Commit
+'''
+from __future__ import annotations
 import logging
-from pathlib import Path
+import threading
+import time
+from typing import TYPE_CHECKING, Any, Optional
 
-# 导入事件和状态
-from .events import WakeupWordDetectedEvent, WakeupWordConfigEvent
-from .states import (
-    KEY_WAKEUP_WORD_ENABLED,
-    KEY_WAKEUP_WORD_LIST,
-    KEY_WAKEUP_WORD_SENSITIVITY,
-    KEY_WAKEUP_WORD_LAST_DETECTED,
-    KEY_WAKEUP_WORD_LAST_TIME
+if TYPE_CHECKING:
+    pass
+
+import numpy as np
+
+from config import (
+    WAKEUP_WORD,
+    WAKEUP_ENABLED,
+    WAKEUP_SENSITIVITY,
+    WAKEUP_SAMPLE_RATE,
+    WAKEUP_CHANNELS,
+    WAKEUP_CHUNK_SIZE,
+    WAKEUP_VAD_ENERGY_THRESHOLD,
+    WAKEUP_VAD_SILENCE_THRESHOLD,
+    WAKEUP_VAD_SPEECH_THRESHOLD,
+    WAKEUP_SPEECH_TIMEOUT,
+    WAKEUP_NOISE_FRAMES_NEEDED,
+    WAKEUP_MIN_SYLLABLES,
+    WAKEUP_MAX_SYLLABLES,
+    WAKEUP_MIN_DURATION,
+    WAKEUP_MAX_DURATION,
+    WAKEUP_MIN_ENERGY,
+    WAKEUP_MAX_ENERGY,
+    WAKEUP_CONFIRMATION_NEEDED,
+    WAKEUP_COOLDOWN,
 )
+
+from .states import (
+    KEY_WAKEUP_STATE,
+    KEY_WAKEUP_WORD,
+    KEY_WAKEUP_ENABLED,
+    KEY_WAKEUP_SENSITIVITY,
+    KEY_WAKEUP_SAMPLE_RATE,
+    KEY_WAKEUP_CHANNELS,
+    KEY_WAKEUP_CHUNK_SIZE,
+    KEY_WAKEUP_IS_RUNNING,
+    STATE_WAKEUP_IDLE,
+    STATE_WAKEUP_LISTENING,
+    STATE_WAKEUP_DETECTED,
+)
+
+from .stream import (
+    AudioStreamChannel,
+    AudioStreamPublisher,
+    AudioStreamSubscriber,
+)
+
+from .events import (
+    WakeupDetectedEvent,
+    WakeupStartEvent,
+    WakeupStopEvent,
+    WakeupStateChangeEvent,
+)
+
 
 logger = logging.getLogger(__name__)
 
-class WakeupWord:
+
+class WakeupController:
     '''
-    :brief 唤醒词检测模块
-    :desc
-        负责检测音频流中的唤醒词，基于core模块的事件驱动架构设计。
-        支持动态配置、音频流订阅和唤醒词检测结果发布。
-    
-    :attention
-        架构约束：
-            1. 仅订阅并处理audio_input流通道的数据
-            2. 检测到唤醒词时发布WakeupWordDetectedEvent事件
-            3. 大数据对象（如音频数据）通过DataBuffer存储和管理
-            4. 状态变更通过StateStore持久化
+    :brief 唤醒词检测控制器
+
+    :desc 负责唤醒词的检测、管理和事件发布。
+    支持配置唤醒词、灵敏度等参数。
+
+    :example 使用示例
+        ```python
+        wakeup = WakeupController(
+            eventBus=event_bus,
+            stateStore=state_store,
+            dataBuffer=data_buffer,
+            streamChannel=stream_channel
+        )
+        wakeup.initialize()
+        wakeup.start()
+        # ... 使用完毕后
+        wakeup.shutdown()
+        ```
     '''
-    
-    def __init__(self, event_bus, state_store, data_buffer, stream_channel):
-        '''
-        :brief 唤醒词模块构造函数
-        
-        :args
-            event_bus: 事件总线实例，用于发布和订阅事件
-            state_store: 状态存储实例，用于管理模块状态
-            data_buffer: 数据缓冲区实例，用于存储音频数据
-            stream_channel: 音频输入流通道实例
-        '''
-        self.event_bus = event_bus
-        self.state_store = state_store
-        self.data_buffer = data_buffer
-        self.audio_stream_channel = stream_channel
-        
-        # 初始化参数
-        self.enabled = True
-        self.wakeup_words = []
-        self.sensitivity = 0.5
-        self.running = False
-        
-        # 音频流订阅状态
-        self.audio_subscribed = False
-    
-    def initialize(self, wakeup_words: List[str] = None, sensitivity: float = 0.5, enabled: bool = True):
+
+    def __init__(
+        self,
+        eventBus,
+        stateStore,
+        dataBuffer,
+        streamChannel: AudioStreamChannel
+    ):
         '''
         :brief 初始化唤醒词检测模块
-        
-        :param wakeup_words: 唤醒词列表，默认为空列表
-        :param sensitivity: 检测灵敏度 (0.0 - 1.0)，默认0.5
-        :param enabled: 是否启用唤醒词检测，默认True
+
+        :param eventBus: 事件总线
+        :param stateStore: 状态存储
+        :param dataBuffer: 数据缓冲区
+        :param streamChannel: 流通道
         '''
-        # 设置默认唤醒词
-        if wakeup_words is None:
-            wakeup_words = ["小车小车"]
-        
-        # 验证参数
-        self.wakeup_words = [word.strip() for word in wakeup_words if word.strip()]
-        self.sensitivity = max(0.0, min(1.0, sensitivity))
-        self.enabled = enabled
-        
-        # 初始化状态
-        self.state_store.set(KEY_WAKEUP_WORD_ENABLED, self.enabled)
-        self.state_store.set(KEY_WAKEUP_WORD_LIST, self.wakeup_words)
-        self.state_store.set(KEY_WAKEUP_WORD_SENSITIVITY, self.sensitivity)
-        self.state_store.set(KEY_WAKEUP_WORD_LAST_DETECTED, "")
-        self.state_store.set(KEY_WAKEUP_WORD_LAST_TIME, 0.0)
-        
-        # 订阅配置事件
-        self.event_bus.subscribe(WakeupWordConfigEvent, self._on_config_change)
-        
-        # 订阅音频流
-        if self.enabled:
-            self._subscribe_audio_stream()
-        
-        logger.info(
-            f"WakeupWord module initialized. Words: {self.wakeup_words}, "
-            f"Sensitivity: {self.sensitivity}, Enabled: {self.enabled}"
-        )
-    
-    def _subscribe_audio_stream(self):
+        self.eventBus = eventBus
+        self.stateStore = stateStore
+        self.dataBuffer = dataBuffer
+        self.streamChannel = streamChannel
+        self.module_name = "WakeupController"
+
+        self._wakeup_word: str = WAKEUP_WORD
+        self._enabled: bool = WAKEUP_ENABLED
+        self._sensitivity: float = WAKEUP_SENSITIVITY
+        self._sample_rate: int = WAKEUP_SAMPLE_RATE
+        self._channels: int = WAKEUP_CHANNELS
+        self._chunk_size: int = WAKEUP_CHUNK_SIZE
+
+        self._running: bool = False
+        self._detect_thread: Optional[threading.Thread] = None
+        self._audio_buffer: list = []
+        self._speech_active: bool = False
+        self._speech_start_time: float = 0.0
+        self._speech_timeout: float = WAKEUP_SPEECH_TIMEOUT
+
+        self._vad_energy_threshold: float = WAKEUP_VAD_ENERGY_THRESHOLD
+        self._vad_silence_count: int = 0
+        self._vad_speech_count: int = 0
+        self._vad_silence_threshold: int = WAKEUP_VAD_SILENCE_THRESHOLD
+        self._vad_speech_threshold: int = WAKEUP_VAD_SPEECH_THRESHOLD
+
+        self._noise_estimated: bool = False
+        self._noise_spectrum: Optional[np.ndarray] = None
+        self._noise_frames_collected: int = 0
+        self._noise_frames_needed: int = WAKEUP_NOISE_FRAMES_NEEDED
+        self._noise_profile: np.ndarray = np.zeros(1024)
+
+        self._confirmation_frames: int = 0
+        self._confirmation_needed: int = WAKEUP_CONFIRMATION_NEEDED
+        self._last_detection_time: float = 0.0
+        self._cooldown: float = WAKEUP_COOLDOWN
+        self._energy_history: list = []
+        self._energy_history_size: int = 5
+
+        self._wakeup_pattern: dict[str, Any] = {}
+        self._pyaudio = None
+        self._stream = None
+
+    def initialize(self, **kwargs) -> None:
         '''
-        :brief 订阅音频流
+        :brief 初始化模块
+
+        :param kwargs: 可选配置参数
+        :raises Exception: 初始化失败时抛出异常
         '''
-        if self.audio_subscribed:
-            return
-        
-        self.audio_stream_channel.subscribe(self._on_audio_data)
-        self.audio_subscribed = True
-        logger.info("WakeupWord: Subscribed to audio input stream")
-    
-    def _unsubscribe_audio_stream(self):
-        '''
-        :brief 取消订阅音频流
-        '''
-        if not self.audio_subscribed:
-            return
-        
-        self.audio_stream_channel.unsubscribe(self._on_audio_data)
-        self.audio_subscribed = False
-        logger.info("WakeupWord: Unsubscribed from audio input stream")
-    
-    def _on_audio_data(self, data):
-        '''
-        :brief 处理音频数据流
-        
-        :param data: 音频数据字节流
-        '''
-        if not self.enabled:
-            return
-        
         try:
-            # 调用唤醒词检测方法
-            self.detect_wakeup_word(data)
+            self._load_config()
+            self._setup_wakeup_pattern()
+            self._setup_audio_system()
+            self._init_states()
+            self.subscribe_events()
+
+            self._initialized = True
+            self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
+
+            logger.info(f"唤醒词检测模块初始化完成 (唤醒词: '{self._wakeup_word}')")
+
+            auto_start = kwargs.get('auto_start', False)
+            if self._enabled and auto_start:
+                self.start()
+
         except Exception as e:
-            logger.error(f"WakeupWord: Error processing audio data: {e}")
-    
-    def detect_wakeup_word(self, audio_data: bytes, audio_text: str = None) -> bool:
+            logger.error(f"唤醒词检测模块初始化失败: {e}")
+            self._initialized = False
+            raise
+
+    def shutdown(self) -> None:
         '''
-        :brief 检测音频数据中是否包含唤醒词
-        
-        :args
-            audio_data: 音频数据字节流
-            audio_text: 可选的音频文本转录结果
-        
-        :returns
-            bool: 是否检测到唤醒词
-        
-        :desc
-            支持两种检测模式：
-            1. 基于文本的检测（如果提供audio_text）
-            2. 基于音频能量的初步检测（可扩展为更复杂的音频分析）
+        :brief 关闭模块
         '''
-        if not self.enabled or not self.wakeup_words:
-            return False
-        
+        if not self._initialized:
+            return
+
         try:
-            # 如果有文本转录结果，直接检测文本（不需要音频数据）
-            if audio_text:
-                detected_word = self._detect_word_in_text(audio_text)
-                if detected_word:
-                    self._on_wakeup_word_detected(detected_word, 0.9, audio_data)
-                    return True
-            
-            # 基于音频数据的检测（需要实际音频数据）
-            if not audio_data:
-                return False
-            
-            # 这里可以添加更复杂的语音识别逻辑
-            # 例如：使用MFCC特征提取 + 机器学习模型进行唤醒词检测
-            
-            return False
-            
-        except (ValueError, TypeError) as e:
-            logger.error(f"WakeupWord: Error in wakeup word detection: {e}")
-            return False
-    
-    def _detect_word_in_text(self, text: str) -> str:
+            self.stop()
+            self.unsubscribe_events()
+            self._cleanup_audio()
+
+            self._initialized = False
+            self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
+
+            logger.info("唤醒词检测模块已关闭")
+
+        except Exception as e:
+            logger.error(f"关闭唤醒词检测模块时出错: {e}")
+
+    def restart(self, **kwargs) -> None:
         '''
-        :brief 在文本中检测唤醒词
-        
-        :param text: 要检测的文本
-        :return: 检测到的唤醒词，如果没有检测到则返回空字符串
+        :brief 重启模块
+
+        :param kwargs: 可选配置参数
         '''
-        if not text or not self.wakeup_words:
-            return ""
-        
-        text_lower = text.lower()
-        for word in self.wakeup_words:
-            if word.lower() in text_lower:
-                return word
-        
-        return ""
-    
-    def _on_wakeup_word_detected(self, wakeup_word: str, confidence: float, audio_data: bytes):
+        logger.info("正在重启唤醒词检测模块...")
+        self.shutdown()
+        self.initialize(**kwargs)
+
+    def subscribe_events(self) -> None:
         '''
-        :brief 处理唤醒词检测事件
-        
-        :param wakeup_word: 检测到的唤醒词
-        :param confidence: 检测置信度
-        :param audio_data: 检测到唤醒词的音频数据
+        :brief 订阅事件
         '''
-        # 更新状态
-        self.state_store.set(KEY_WAKEUP_WORD_LAST_DETECTED, wakeup_word)
-        self.state_store.set(KEY_WAKEUP_WORD_LAST_TIME, time.time())
-        
-        # 存储音频数据到DataBuffer（如果有）
-        audio_data_id = None
-        if audio_data:
-            try:
-                metadata = {
-                    "source": "wakeup_word",
-                    "timestamp": time.time(),
-                    "wakeup_word": wakeup_word,
-                    "confidence": confidence
-                }
-                audio_data_id = self.data_buffer.put(audio_data, metadata)
-            except Exception as e:
-                logger.error(f"WakeupWord: Failed to store audio data: {e}")
-        
-        # 发布唤醒词检测事件，只传递数据ID而不是原始数据
-        event = WakeupWordDetectedEvent(
-            source="wakeup_word",
-            wakeup_word=wakeup_word,
-            confidence=confidence,
-            audio_data_id=audio_data_id
-        )
-        self.event_bus.publish(event)
-        
-        logger.info(f"Wakeup word detected: {wakeup_word} (confidence: {confidence:.2f})")
-    
-    def _on_config_change(self, event: WakeupWordConfigEvent):
+        self.eventBus.subscribe(WakeupStartEvent, self._on_start_event)
+        self.eventBus.subscribe(WakeupStopEvent, self._on_stop_event)
+
+    def unsubscribe_events(self) -> None:
         '''
-        :brief 处理唤醒词配置变更事件
-        
-        :param event: 配置更新事件
+        :brief 取消订阅事件
         '''
-        # 更新配置
-        if event.wakeup_words is not None:
-            self.wakeup_words = [word.strip() for word in event.wakeup_words if word.strip()]
-            self.state_store.set(KEY_WAKEUP_WORD_LIST, self.wakeup_words)
-        
-        if 0.0 <= event.sensitivity <= 1.0:
-            self.sensitivity = event.sensitivity
-            self.state_store.set(KEY_WAKEUP_WORD_SENSITIVITY, self.sensitivity)
-        
-        if hasattr(event, 'enabled'):
-            # 如果启用状态改变，订阅或取消订阅音频流
-            if event.enabled != self.enabled:
-                self.enabled = event.enabled
-                self.state_store.set(KEY_WAKEUP_WORD_ENABLED, self.enabled)
-                
-                if self.enabled:
-                    self._subscribe_audio_stream()
-                else:
-                    self._unsubscribe_audio_stream()
-        
-        logger.info(
-            f"Wakeup word config updated: words={self.wakeup_words}, "
-            f"sensitivity={self.sensitivity}, enabled={self.enabled}"
-        )
-    
-    def get_status(self) -> Dict[str, Any]:
+        self.eventBus.unsubscribe(WakeupStartEvent, self._on_start_event)
+        self.eventBus.unsubscribe(WakeupStopEvent, self._on_stop_event)
+
+    def _load_config(self) -> None:
         '''
-        :brief 获取当前唤醒词模块状态
-        
-        :return: 包含当前状态的字典
+        :brief 加载配置参数
         '''
-        return {
-            "enabled": self.enabled,
-            "wakeup_words": self.wakeup_words,
-            "sensitivity": self.sensitivity,
-            "running": self.running,
-            "last_detected": self.state_store.get(KEY_WAKEUP_WORD_LAST_DETECTED, ""),
-            "last_time": self.state_store.get(KEY_WAKEUP_WORD_LAST_TIME, 0.0)
+        self._wakeup_word = self.stateStore.get(KEY_WAKEUP_WORD, WAKEUP_WORD)
+        self._enabled = self.stateStore.get(KEY_WAKEUP_ENABLED, WAKEUP_ENABLED)
+        self._sensitivity = self.stateStore.get(KEY_WAKEUP_SENSITIVITY, WAKEUP_SENSITIVITY)
+        self._sample_rate = self.stateStore.get(KEY_WAKEUP_SAMPLE_RATE, WAKEUP_SAMPLE_RATE)
+        self._channels = self.stateStore.get(KEY_WAKEUP_CHANNELS, WAKEUP_CHANNELS)
+        self._chunk_size = self.stateStore.get(KEY_WAKEUP_CHUNK_SIZE, WAKEUP_CHUNK_SIZE)
+
+        logger.debug(f"唤醒词配置: word={self._wakeup_word}, enabled={self._enabled}")
+
+    def _setup_wakeup_pattern(self) -> None:
+        '''
+        :brief 设置唤醒词检测模式
+        '''
+        self._wakeup_pattern = {
+            'name': self._wakeup_word,
+            'min_syllables': WAKEUP_MIN_SYLLABLES,
+            'max_syllables': WAKEUP_MAX_SYLLABLES,
+            'min_duration': WAKEUP_MIN_DURATION,
+            'max_duration': WAKEUP_MAX_DURATION,
+            'min_energy': WAKEUP_MIN_ENERGY,
+            'max_energy': WAKEUP_MAX_ENERGY
         }
-    
-    def shutdown(self):
+
+    def _setup_audio_system(self) -> None:
         '''
-        :brief 关闭唤醒词模块
+        :brief 设置音频系统
         '''
-        self._unsubscribe_audio_stream()
-        logger.info("WakeupWord module shutdown completed")
+        import pyaudio
+        self._pyaudio = pyaudio.PyAudio()
+
+    def _init_states(self) -> None:
+        '''
+        :brief 初始化状态存储
+        '''
+        self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
+        self.stateStore.set(KEY_WAKEUP_WORD, self._wakeup_word)
+        self.stateStore.set(KEY_WAKEUP_ENABLED, self._enabled)
+        self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
+
+    def _cleanup_audio(self) -> None:
+        '''
+        :brief 清理音频资源
+        '''
+        if self._pyaudio:
+            self._pyaudio.terminate()
+            self._pyaudio = None
+
+    def start(self) -> bool:
+        '''
+        :brief 开始唤醒词检测
+
+        :return: 是否成功启动
+        '''
+        if not self._enabled:
+            logger.warning("唤醒词检测未启用")
+            return False
+
+        if self._running:
+            logger.warning("唤醒词检测已在运行")
+            return True
+
+        try:
+            import pyaudio
+            self._stream = self._pyaudio.open(
+                format=pyaudio.paInt16,
+                channels=self._channels,
+                rate=self._sample_rate,
+                input=True,
+                frames_per_buffer=self._chunk_size
+            )
+
+            self._running = True
+            self._detect_thread = threading.Thread(target=self._detect_loop)
+            self._detect_thread.daemon = True
+            self._detect_thread.start()
+
+            self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_LISTENING)
+            self.stateStore.set(KEY_WAKEUP_IS_RUNNING, True)
+            logger.info("唤醒词检测已启动")
+
+            return True
+
+        except Exception as e:
+            logger.error(f"启动唤醒词检测失败: {e}")
+            return False
+
+    def stop(self) -> bool:
+        '''
+        :brief 停止唤醒词检测
+
+        :return: 是否成功停止
+        '''
+        if not self._running:
+            return True
+
+        try:
+            self._running = False
+            if self._detect_thread:
+                self._detect_thread.join(timeout=1.0)
+
+            if self._stream:
+                self._stream.stop_stream()
+                self._stream.close()
+                self._stream = None
+
+            self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
+            self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
+            logger.info("唤醒词检测已停止")
+
+            return True
+
+        except Exception as e:
+            logger.error(f"停止唤醒词检测失败: {e}")
+            return False
+
+    def _detect_loop(self) -> None:
+        '''
+        :brief 唤醒词检测主循环
+        '''
+        import pyaudio
+
+        logger.info(f"开始监听唤醒词: '{self._wakeup_word}'")
+
+        while self._running:
+            try:
+                data = self._stream.read(self._chunk_size, exception_on_overflow=False)
+
+                is_speech = self._energy_vad_detect(data)
+
+                if is_speech:
+                    if not self._speech_active:
+                        self._speech_active = True
+                        self._speech_start_time = time.time()
+                        self._audio_buffer = [data]
+                        self._vad_silence_count = 0
+                    else:
+                        self._audio_buffer.append(data)
+                        self._vad_silence_count = 0
+
+                    if time.time() - self._speech_start_time > self._speech_timeout:
+                        self._process_audio()
+                else:
+                    if self._speech_active:
+                        self._vad_silence_count += 1
+                        if self._vad_silence_count >= self._vad_silence_threshold:
+                            self._process_audio()
+
+            except Exception as e:
+                logger.error(f"检测循环错误: {e}")
+                time.sleep(0.1)
+
+    def _energy_vad_detect(self, audio_data: bytes) -> bool:
+        '''
+        :brief 基于能量的VAD检测（带降噪）
+
+        :param audio_data: 音频数据
+        :return: 是否为语音
+        '''
+        audio_np = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32)
+        energy = np.mean(np.abs(audio_np))
+
+        if not self._noise_estimated:
+            if energy < self._vad_energy_threshold * 0.5:
+                self._noise_frames_collected += 1
+                self._update_noise_profile(audio_np)
+
+                if self._noise_frames_collected >= self._noise_frames_needed:
+                    self._noise_estimated = True
+                    logger.info("噪声估计完成，开始降噪处理")
+            return False
+
+        if self._noise_estimated:
+            audio_np = self._spectral_subtraction(audio_np)
+            energy = np.mean(np.abs(audio_np))
+
+        if energy > self._vad_energy_threshold:
+            self._vad_speech_count += 1
+            self._vad_silence_count = 0
+        else:
+            self._vad_speech_count = 0
+            self._vad_silence_count += 1
+
+        return self._vad_speech_count >= self._vad_speech_threshold
+
+    def _update_noise_profile(self, audio_np: np.ndarray) -> None:
+        '''
+        :brief 更新噪声谱估计
+
+        :param audio_np: 音频数据
+        '''
+        frame_size = len(audio_np)
+        if frame_size % 2 == 0:
+            spectrum = np.fft.rfft(audio_np, n=frame_size)
+            power_spectrum = np.abs(spectrum) ** 2
+        else:
+            spectrum = np.fft.rfft(audio_np, n=frame_size + 1)
+            power_spectrum = np.abs(spectrum) ** 2
+
+        if self._noise_spectrum is None:
+            self._noise_spectrum = power_spectrum
+        else:
+            self._noise_spectrum = self._noise_spectrum * 0.9 + power_spectrum * 0.1
+
+    def _spectral_subtraction(self, audio_np: np.ndarray) -> np.ndarray:
+        '''
+        :brief 谱减法降噪
+
+        :param audio_np: 带噪音频数据
+        :return: 降噪后的音频数据
+        '''
+        frame_size = len(audio_np)
+        fft_size = 1
+        while fft_size < frame_size * 2:
+            fft_size *= 2
+
+        spectrum = np.fft.rfft(audio_np, n=fft_size)
+        magnitude = np.abs(spectrum)
+        phase = np.angle(spectrum)
+
+        noise_spectrum = np.zeros(fft_size // 2 + 1)
+        if self._noise_spectrum is not None:
+            min_len = min(len(self._noise_spectrum), len(noise_spectrum))
+            noise_spectrum[:min_len] = self._noise_spectrum[:min_len]
+
+        magnitude_cleaned = np.maximum(magnitude - noise_spectrum * 2.0, 0.01)
+
+        snr = magnitude / (noise_spectrum + 1e-10)
+        weight = np.minimum(1.0, np.power(snr, 0.3))
+        magnitude_cleaned = magnitude_cleaned * weight + magnitude * (1 - weight) * 0.3
+
+        spectrum_cleaned = magnitude_cleaned * np.exp(1j * phase)
+        audio_cleaned = np.fft.irfft(spectrum_cleaned, n=fft_size)
+
+        audio_cleaned = audio_cleaned[:frame_size]
+
+        max_val = np.max(np.abs(audio_cleaned))
+        if max_val > 32767:
+            audio_cleaned = audio_cleaned * 32767 / max_val
+
+        return audio_cleaned
+
+    def _process_audio(self) -> None:
+        '''
+        :brief 处理收集到的音频数据
+        '''
+        if not self._audio_buffer:
+            self._speech_active = False
+            return
+
+        try:
+            audio_data = b''.join(self._audio_buffer)
+            self._audio_buffer = []
+            self._speech_active = False
+
+            if self._detect_wakeup_word(audio_data):
+                self._on_wakeup_detected(self._wakeup_word)
+
+        except Exception as e:
+            logger.error(f"处理音频数据错误: {e}")
+
+    def _detect_wakeup_word(self, audio_data: bytes) -> bool:
+        '''
+        :brief 基于音频特征检测唤醒词
+
+        :param audio_data: 音频数据
+        :return: 是否检测到唤醒词
+        '''
+        audio_np = np.frombuffer(audio_data, dtype=np.int16)
+        duration = len(audio_np) / self._sample_rate
+        energy = np.mean(np.abs(audio_np))
+
+        self._energy_history.append(energy)
+        if len(self._energy_history) > self._energy_history_size:
+            self._energy_history.pop(0)
+        smoothed_energy = np.mean(self._energy_history) if self._energy_history else energy
+
+        syllable_count = self._detect_syllables(audio_np)
+
+        pattern = self._wakeup_pattern
+
+        if not (pattern['min_duration'] < duration < pattern['max_duration']):
+            self._confirmation_frames = 0
+            return False
+
+        if not (pattern['min_energy'] < smoothed_energy < pattern['max_energy']):
+            self._confirmation_frames = 0
+            return False
+
+        if not (pattern['min_syllables'] <= syllable_count <= pattern['max_syllables']):
+            self._confirmation_frames = 0
+            return False
+
+        self._confirmation_frames += 1
+
+        if self._confirmation_frames >= self._confirmation_needed:
+            current_time = time.time()
+            if current_time - self._last_detection_time < self._cooldown:
+                self._confirmation_frames = 0
+                return False
+
+            self._last_detection_time = current_time
+            self._confirmation_frames = 0
+
+            logger.info(f"唤醒词检测成功: 音节数={syllable_count}, 时长={duration:.2f}s")
+            return True
+
+        return False
+
+    def _detect_syllables(self, audio_np: np.ndarray) -> int:
+        '''
+        :brief 检测音频中的音节数量
+
+        :param audio_np: 音频数据
+        :return: 音节数
+        '''
+        frame_size = int(self._sample_rate * 0.02)
+        hop_size = int(frame_size * 0.5)
+
+        frames = []
+        for i in range(0, len(audio_np) - frame_size, hop_size):
+            frame = audio_np[i:i + frame_size]
+            frames.append(frame)
+
+        if not frames:
+            return 0
+
+        frame_energies = [np.mean(np.abs(frame)) for frame in frames]
+        noise_threshold = np.mean(frame_energies[:10]) if len(frame_energies) > 10 else 0
+        speech_threshold = noise_threshold * 3.0
+
+        peaks = []
+        for i in range(1, len(frame_energies) - 1):
+            if (frame_energies[i] > frame_energies[i - 1] and
+                frame_energies[i] > frame_energies[i + 1] and
+                frame_energies[i] > speech_threshold):
+                peaks.append(i)
+
+        filtered_peaks = []
+        for peak in peaks:
+            if not filtered_peaks or peak - filtered_peaks[-1] > 2:
+                filtered_peaks.append(peak)
+
+        return len(filtered_peaks)
+
+    def _on_wakeup_detected(self, text: str) -> None:
+        '''
+        :brief 唤醒词检测成功回调
+
+        :param text: 识别文本
+        '''
+        old_state = self.stateStore.get(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
+        self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_DETECTED)
+
+        self.eventBus.publish(WakeupDetectedEvent(
+            wakeup_word=text,
+            source="wakeup_word"
+        ))
+
+        self.eventBus.publish(WakeupStateChangeEvent(
+            old_state=old_state,
+            new_state=STATE_WAKEUP_DETECTED
+        ))
+
+        logger.info(f"唤醒成功! 检测到唤醒词: '{text}'")
+
+        time.sleep(0.5)
+        if self._running:
+            self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_LISTENING)
+
+    def _on_start_event(self, event: WakeupStartEvent) -> None:
+        '''
+        :brief 处理启动事件
+
+        :param event: 启动事件
+        '''
+        self.start()
+
+    def _on_stop_event(self, event: WakeupStopEvent) -> None:
+        '''
+        :brief 处理停止事件
+
+        :param event: 停止事件
+        '''
+        self.stop()
+
+
+__all__ = [
+    'WakeupController',
+    'AudioStreamChannel',
+    'AudioStreamPublisher',
+    'AudioStreamSubscriber',
+    'KEY_WAKEUP_ENABLED',
+    'KEY_WAKEUP_WORD',
+    'KEY_WAKEUP_SENSITIVITY',
+    'KEY_WAKEUP_SAMPLE_RATE',
+    'KEY_WAKEUP_CHANNELS',
+    'KEY_WAKEUP_CHUNK_SIZE',
+    'KEY_WAKEUP_STATE',
+    'KEY_WAKEUP_IS_RUNNING',
+    'STATE_WAKEUP_IDLE',
+    'STATE_WAKEUP_LISTENING',
+    'STATE_WAKEUP_DETECTED',
+    'WakeupDetectedEvent',
+    'WakeupStartEvent',
+    'WakeupStopEvent',
+    'WakeupStateChangeEvent',
+]
