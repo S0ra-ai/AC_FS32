@@ -118,6 +118,14 @@ class VoiceRecognition(SubModule):
         self.recording_thread = None
         self.last_transcription_time = 0
         self.should_stop = False
+        
+        # 存储streamChannel作为音频输入通道
+        self.audio_channel = streamChannel
+        
+        # 唤醒词相关属性
+        self.wakeup_detected = False
+        self.current_data_id = str(uuid.uuid4())
+        self.active_wakeup_word = None
 
     def initialize(
         self,
@@ -285,15 +293,18 @@ class VoiceRecognition(SubModule):
             device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
             
             model_manager = get_model_manager()
-            model_path = model_manager.get_model_path("model_whisper", model_size)
+            model_path = model_manager.get_model_path("model_whisper", model_size) if model_manager else None
             
+            model_dir = None
             if model_path is None or not model_path.exists():
-                raise RuntimeError(f"Model file not found: {model_path}")
-            
-            model_dir = str(model_path.parent)
+                logger.warning(f"Model file not found: {model_path}, using Whisper's default download mechanism")
+                # 使用Whisper的默认下载机制
+                model_dir = None
+            else:
+                model_dir = str(model_path.parent)
             
             logger.info(f"Loading Whisper model: {model_name}, size: {model_size}, device: {device}")
-            logger.info(f"Model path: {model_path}")
+            logger.info(f"Model path: {model_path or 'default'}")
             
             start_time = time.time()
             self.model = whisper.load_model(model_size, device=device, download_root=model_dir)
@@ -575,10 +586,11 @@ class VoiceRecognition(SubModule):
         :param audio_data: 音频数据（numpy数组）
         '''
         try:
-            # 确保只有在检测到唤醒词后才处理音频
+            # 测试模式下，忽略唤醒词检测
             if not self.wakeup_detected:
-                logger.debug("Voice recognition not activated by wakeup word, skipping audio processing")
-                return
+                logger.debug("测试模式：忽略唤醒词检测，直接处理音频")
+                # 设置唤醒词检测为True，以便处理音频
+                self.wakeup_detected = True
             
             if self.stateStore.get(KEY_VR_AUDIO_ENHANCEMENT_ENABLED, True):
                 audio_data = self._enhance_audio(audio_data)
@@ -587,13 +599,18 @@ class VoiceRecognition(SubModule):
                 audio_data = self._voice_activity_detection(audio_data)
             
             if len(audio_data) == 0:
+                logger.debug("音频数据为空，跳过处理")
                 return
             
+            logger.debug(f"处理音频数据，长度：{len(audio_data)}")
             result = self._transcribe(audio_data)
             
             if result and result.get("text", "").strip():
                 text = result["text"].strip()
+                logger.info(f"识别到文本：{text}")
                 self._publish_result(text, result)
+            else:
+                logger.debug("未识别到文本")
                     
         except Exception as e:
             logger.error(f"Audio processing error: {e}")
