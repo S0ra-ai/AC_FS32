@@ -1,0 +1,7 @@
+whisper-openai
+pyaudio
+numpy>=2.0,<2.3.0
+librosa
+scipy
+opencc
+matplotlib

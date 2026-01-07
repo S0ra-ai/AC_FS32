@@ -1,0 +1,11 @@
+{
+    "model_name": "base",
+    "model_size": "base",
+    "device": "cpu",
+    "language": "zh",
+    "sample_rate": 16000,
+    "channels": 1,
+    "transcription_interval": 3.0,
+    "audio_enhancement_enabled": true,
+    "vad_enabled": true
+}

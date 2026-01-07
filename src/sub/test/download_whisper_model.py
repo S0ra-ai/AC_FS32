@@ -1,7 +1,7 @@
 '''
 :brief Whisper模型下载和初始化脚本
 :desc 下载Whisper模型并验证
-:author s0ra
+:author xwj
 :date 2026/01/06
 :version 0.1.0
 '''
