@@ -11,6 +11,16 @@ from .errors import (
     ControllerErrorEvent,
     ExternalErrorEvent,
 )
+from .lifecycle import (
+    SystemLifecycleEvent,
+    SystemStartingEvent,
+    SystemStartedEvent,
+    SystemStoppingEvent,
+    SystemStoppedEvent,
+    SystemRestartingEvent,
+    SystemRestartedEvent,
+    SystemShutdownRequestEvent,
+)
 
 __all__ = [
     'HardwareControlEvent',
@@ -22,4 +32,12 @@ __all__ = [
     'FatalSubsystemErrorEvent',
     'ControllerErrorEvent',
     'ExternalErrorEvent',
+    'SystemLifecycleEvent',
+    'SystemStartingEvent',
+    'SystemStartedEvent',
+    'SystemStoppingEvent',
+    'SystemStoppedEvent',
+    'SystemRestartingEvent',
+    'SystemRestartedEvent',
+    'SystemShutdownRequestEvent',
 ]

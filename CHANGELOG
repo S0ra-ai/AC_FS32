@@ -5,7 +5,60 @@
 
 :history
 
-    Unreleased - 2026/01/05
+    0.4.0 - 2026/01/07
+        :added
+            核心架构重构
+                - 主控制器模块化：将 MainController 从 main.py 迁移到 core/MainController.py
+                - main.py 精简为纯入口文件（21行），职责更清晰
+                - core/__init__.py 导出 MainController，支持 from core import MainController
+            
+            系统生命周期事件系统
+                - 新增 core/pub/event/lifecycle.py 生命周期事件模块
+                  · SystemStartingEvent: 系统启动中
+                  · SystemStartedEvent: 系统已启动
+                  · SystemStoppingEvent: 系统停止中（支持多种原因）
+                  · SystemStoppedEvent: 系统已停止
+                  · SystemRestartingEvent: 系统重启中
+                  · SystemRestartedEvent: 系统已重启
+                  · SystemShutdownRequestEvent: 系统关闭请求
+                - 主控根据关闭原因广播不同事件，子模块可据此采取不同清理策略
+                - 支持的停止原因：normal, restart, fatal_error, user_request, exception
+            
+            Debug 日志增强
+                - 在 MainController 所有关键方法中添加 DEBUG 级别日志
+                - 覆盖初始化、硬件设置、启动、停止、事件处理等全流程
+                - 日志内容：状态初始化、事件订阅、HAL可用性、设备数量、线程管理等
+            
+            开发文档重构
+                - 创建 doc/dev/DeveloperGuide.md 子模块开发者完整指南
+                - 整合核心架构、事件系统、状态管理、日志系统等所有开发要点
+                - 提供快速开始、完整示例和最佳实践
+                - 保留 LifecycleEvents.md 作为生命周期事件专项文档
+                - 删除 SubmoduleDevelopment.md（内容已整合到 DeveloperGuide.md）
+        
+        :changed
+            循环导入修复
+                - MainController.py 使用相对导入避免循环依赖
+                - 本地化可用性检查标志（_HAL_AVAILABLE, _MODEL_MANAGER_AVAILABLE等）
+                - 使用 TYPE_CHECKING 优化类型注解
+            
+            错误处理优化
+                - main.py 捕获 KeyboardInterrupt，优雅关闭
+                - 所有异常均传递停止原因，触发相应生命周期事件
+                - 改进异常日志记录
+        
+        :removed
+            - 删除 main.py 中的旧 MainController 类定义（已迁移到 core/）
+            - 删除冗余的导入代码
+        
+        :doc
+            开发文档结构
+                - doc/dev/DeveloperGuide.md: 子模块开发完整指南（核心文档）
+                - doc/dev/LifecycleEvents.md: 生命周期事件专项文档
+                - doc/dev/ModelDevelopment.md: 模型开发专项指南
+                - doc/dev/CommentStyle.txt: 代码注释规范
+    
+    0.3.0 - 2026/01/05
         :added
             核心架构优化
                 - 创建 core/pub/states/ 包结构，按功能模块组织公共状态键
@@ -48,7 +101,7 @@
                 - 修复 setup_hardware() 方法中的异常处理
                 - 修复 Logger 初始化的类型问题
     
-    v0.2.0 - 2026/01/04
+    0.2.0 - 2026/01/04
         :added
             目录重组
                 - 创建 core/pub/ 公共模块目录
@@ -92,7 +145,7 @@
             - 保留 core/states.py 和 core/pub_event/__init__.py 作为向后兼容重定向
             - 旧的导入路径仍然有效
     
-    v0.1.0 - 2025/12/14
+    0.1.0 - 2025/12/14
         :added
             初始版本发布
                 - 基础项目结构
@@ -114,18 +167,5 @@
             - 原始代码存放在 bak/ 目录下
             - 建立基础文档结构
 
-:changelog_format
-    :version <版本号> - <日期>
-        :added 新增功能
-        :changed 功能变更
-        :deprecated 即将废弃
-        :removed 已移除功能
-        :fixed Bug修复
-        :security 安全性修复
-        :compatibility 兼容性说明
-        :doc 文档更新
-
-:last_update 2026/01/05
-'''
-
+:last_update 2026/01/07
 

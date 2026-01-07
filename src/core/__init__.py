@@ -83,6 +83,13 @@ except ImportError as e:
     discover_and_register_models = None
     MODEL_REGISTRY = None
 
+# 主控制器
+try:
+    from .MainController import MainController
+except ImportError as e:
+    logger.warning(f"MainController not available: {e}")
+    MainController = None
+
 
 def is_model_manager_available() -> bool:
     return _MODEL_MANAGER_AVAILABLE
@@ -138,6 +145,7 @@ __all__ = [
     'register_model',
     'discover_and_register_models',
     'MODEL_REGISTRY',
+    'MainController',
     'is_model_manager_available',
     'is_hal_available',
     'is_init_system_available',
