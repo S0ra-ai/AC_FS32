@@ -1,9 +1,6 @@
 ###
 bak/
-<<<<<<< HEAD
-=======
 *.pt
->>>>>>> develop
 
 ### Python ###
 # Byte-compiled / optimized / DLL files

@@ -58,7 +58,6 @@ from sub.wakeup_word import (
     WAKEUP_VAD_SILENCE_THRESHOLD,
     WAKEUP_VAD_SPEECH_THRESHOLD,
     WAKEUP_SPEECH_TIMEOUT,
-    WAKEUP_NOISE_FRAMES_NEEDED,
     WAKEUP_MIN_SYLLABLES,
     WAKEUP_MAX_SYLLABLES,
     WAKEUP_MIN_DURATION,
@@ -104,11 +103,6 @@ class VADWakeupTester:
         self._vad_speech_count = 0
         self._vad_silence_threshold = WAKEUP_VAD_SILENCE_THRESHOLD
         self._vad_speech_threshold = WAKEUP_VAD_SPEECH_THRESHOLD
-
-        self._noise_estimated = False
-        self._noise_spectrum = None
-        self._noise_frames_collected = 0
-        self._noise_frames_needed = WAKEUP_NOISE_FRAMES_NEEDED
 
         self._confirmation_frames = 0
         self._confirmation_needed = WAKEUP_CONFIRMATION_NEEDED
@@ -225,26 +219,12 @@ class VADWakeupTester:
 
     def _energy_vad_detect(self, audio_data: bytes) -> bool:
         '''
-        :brief 基于能量的VAD检测（带降噪）
+        :brief 基于能量的VAD检测
         :param audio_data: 音频数据
         :return: 是否为语音
         '''
         audio_np = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32)
         energy = np.mean(np.abs(audio_np))
-
-        if not self._noise_estimated:
-            if energy < self._vad_energy_threshold * 0.5:
-                self._noise_frames_collected += 1
-                self._update_noise_profile(audio_np)
-
-                if self._noise_frames_collected >= self._noise_frames_needed:
-                    self._noise_estimated = True
-                    logger.info("噪声估计完成，开始降噪处理")
-            return False
-
-        if self._noise_estimated:
-            audio_np = self._spectral_subtraction(audio_np)
-            energy = np.mean(np.abs(audio_np))
 
         if energy > self._vad_energy_threshold:
             self._vad_speech_count += 1
@@ -254,61 +234,6 @@ class VADWakeupTester:
             self._vad_silence_count += 1
 
         return self._vad_speech_count >= self._vad_speech_threshold
-
-    def _update_noise_profile(self, audio_np: np.ndarray):
-        '''
-        :brief 更新噪声谱估计
-        :param audio_np: 音频数据
-        '''
-        frame_size = len(audio_np)
-        if frame_size % 2 == 0:
-            spectrum = np.fft.rfft(audio_np, n=frame_size)
-            power_spectrum = np.abs(spectrum) ** 2
-        else:
-            spectrum = np.fft.rfft(audio_np, n=frame_size + 1)
-            power_spectrum = np.abs(spectrum) ** 2
-
-        if self._noise_spectrum is None:
-            self._noise_spectrum = power_spectrum
-        else:
-            self._noise_spectrum = self._noise_spectrum * 0.9 + power_spectrum * 0.1
-
-    def _spectral_subtraction(self, audio_np: np.ndarray) -> np.ndarray:
-        '''
-        :brief 谱减法降噪
-        :param audio_np: 带噪音频数据
-        :return: 降噪后的音频数据
-        '''
-        frame_size = len(audio_np)
-        fft_size = 1
-        while fft_size < frame_size * 2:
-            fft_size *= 2
-
-        spectrum = np.fft.rfft(audio_np, n=fft_size)
-        magnitude = np.abs(spectrum)
-        phase = np.angle(spectrum)
-
-        noise_spectrum = np.zeros(fft_size // 2 + 1)
-        if self._noise_spectrum is not None:
-            min_len = min(len(self._noise_spectrum), len(noise_spectrum))
-            noise_spectrum[:min_len] = self._noise_spectrum[:min_len]
-
-        magnitude_cleaned = np.maximum(magnitude - noise_spectrum * 2.0, 0.01)
-
-        snr = magnitude / (noise_spectrum + 1e-10)
-        weight = np.minimum(1.0, np.power(snr, 0.3))
-        magnitude_cleaned = magnitude_cleaned * weight + magnitude * (1 - weight) * 0.3
-
-        spectrum_cleaned = magnitude_cleaned * np.exp(1j * phase)
-        audio_cleaned = np.fft.irfft(spectrum_cleaned, n=fft_size)
-
-        audio_cleaned = audio_cleaned[:frame_size]
-
-        max_val = np.max(np.abs(audio_cleaned))
-        if max_val > 32767:
-            audio_cleaned = audio_cleaned * 32767 / max_val
-
-        return audio_cleaned
 
     def _process_audio(self):
         '''
@@ -400,8 +325,7 @@ class VADWakeupTester:
             return 0
 
         frame_energies = [np.mean(np.abs(frame)) for frame in frames]
-        noise_threshold = np.mean(frame_energies[:10]) if len(frame_energies) > 10 else 0
-        speech_threshold = noise_threshold * 3.0
+        speech_threshold = self._vad_energy_threshold * 1.5
 
         peaks = []
         for i in range(1, len(frame_energies) - 1):
@@ -577,7 +501,6 @@ def test_config_loading(main_ctrl: TestMainController):
         logger.info(f"VAD静音阈值: {WAKEUP_VAD_SILENCE_THRESHOLD}")
         logger.info(f"VAD语音阈值: {WAKEUP_VAD_SPEECH_THRESHOLD}")
         logger.info(f"语音超时: {WAKEUP_SPEECH_TIMEOUT} s")
-        logger.info(f"噪声帧数: {WAKEUP_NOISE_FRAMES_NEEDED}")
         logger.info(f"最小音节数: {WAKEUP_MIN_SYLLABLES}")
         logger.info(f"最大音节数: {WAKEUP_MAX_SYLLABLES}")
         logger.info(f"最小时长: {WAKEUP_MIN_DURATION} s")
@@ -631,49 +554,12 @@ def test_vad_detection(main_ctrl: TestMainController):
         logger.error(traceback.format_exc())
 
 
-def test_noise_reduction(main_ctrl: TestMainController):
-    '''
-    :brief 测试降噪功能
-    '''
-    logger.info("=" * 60)
-    logger.info("测试4: 降噪功能")
-    logger.info("=" * 60)
-
-    if not main_ctrl:
-        logger.warning("主控未初始化，跳过测试")
-        return
-
-    try:
-        vad_tester = VADWakeupTester(main_ctrl.audio_stream_channel)
-
-        result = main_ctrl.start_audio_stream()
-        if not result:
-            logger.warning("音频流启动失败，跳过降噪测试")
-            return
-
-        vad_tester.start()
-        time.sleep(2.0)
-
-        logger.info(f"噪声估计状态: {'已完成' if vad_tester._noise_estimated else '进行中'}")
-        logger.info(f"收集的噪声帧数: {vad_tester._noise_frames_collected}")
-
-        vad_tester.stop()
-        main_ctrl.stop_audio_stream()
-
-        logger.info("✓ 降噪功能测试通过")
-
-    except Exception as e:
-        logger.error(f"降噪功能测试失败: {e}")
-        import traceback
-        logger.error(traceback.format_exc())
-
-
 def test_syllable_detection(main_ctrl: TestMainController):
     '''
     :brief 测试音节检测功能
     '''
     logger.info("=" * 60)
-    logger.info("测试5: 音节检测功能")
+    logger.info("测试4: 音节检测功能")
     logger.info("=" * 60)
 
     if not main_ctrl:
@@ -706,7 +592,7 @@ def test_start_stop(main_ctrl: TestMainController):
     :brief 测试启动和停止功能
     '''
     logger.info("=" * 60)
-    logger.info("测试6: 启动和停止功能")
+    logger.info("测试5: 启动和停止功能")
     logger.info("=" * 60)
 
     if not main_ctrl:
@@ -751,7 +637,7 @@ def test_shutdown(main_ctrl: TestMainController):
     :brief 测试关闭功能
     '''
     logger.info("=" * 60)
-    logger.info("测试7: 关闭功能")
+    logger.info("测试6: 关闭功能")
     logger.info("=" * 60)
 
     if not main_ctrl:
@@ -772,7 +658,7 @@ def test_wakeup_detection(main_ctrl: TestMainController):
     :desc 使用真实麦克风进行唤醒词检测测试
     '''
     logger.info("=" * 60)
-    logger.info("测试8: 实际麦克风唤醒词检测")
+    logger.info("测试7: 实际麦克风唤醒词检测")
     logger.info("=" * 60)
 
     if not main_ctrl:
@@ -844,7 +730,6 @@ def main():
     if main_ctrl:
         test_config_loading(main_ctrl)
         test_vad_detection(main_ctrl)
-        test_noise_reduction(main_ctrl)
         test_syllable_detection(main_ctrl)
         test_start_stop(main_ctrl)
         test_shutdown(main_ctrl)

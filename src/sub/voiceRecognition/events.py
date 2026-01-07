@@ -41,11 +41,13 @@ class VoiceRecognitionResultEvent(Event):
     :param language: 语言代码
     :param confidence: 识别置信度
     :param processing_time: 处理时间（秒）
+    :param data_id: 数据ID，与唤醒词检测事件对应
     '''
     text: str = ""
     language: str = ""
     confidence: float = 0.0
     processing_time: float = 0.0
+    data_id: str = ""
 
 
 @dataclass

@@ -4,10 +4,8 @@
 
 :author yy
 :date 2026/01/05
-:version 0.4.0
+:version 0.3.0
 :history
-    0.4.0 - 2026/01/06
-        :brief 添加实际底盘运动测试功能
     0.3.0 - 2026/01/05
         :brief 改为使用简化的测试控制器，避免完整系统初始化
     0.2.0 - 2026/01/05
@@ -47,7 +45,6 @@ from sub.controller import (
     DEFAULT_WHEELBASE,
     DEFAULT_TRACK_WIDTH,
 )
-from sub.controller.ackermann import AckermannChassisController, AckermannConfig
 
 # 获取 logger 实例
 logger = Logger.get_logger("TestController")
@@ -356,150 +353,6 @@ def test_shutdown(main_ctrl: TestMainController):
         logger.error(f"✗ 关闭测试失败: {e}")
 
 
-def test_ackermann_chassis_movement():
-    '''
-    :brief 测试阿克曼底盘实际运动控制
-    :desc 测试前进、后退、转弯等实际运动功能
-    '''
-    logger.info("=" * 60)
-    logger.info("测试9: 阿克曼底盘实际运动控制")
-    logger.info("=" * 60)
-    
-    try:
-        # 创建阿克曼底盘配置
-        config = AckermannConfig(
-            wheelbase=0.145,
-            track_width=0.133,
-            wheel_diameter=0.067,
-            max_linear_speed=0.6,
-            max_angular_speed=1.0,
-            left_rear_motor_id=3,
-            right_rear_motor_id=4,
-            max_steering_angle=29.0,
-            steering_servo_id=1,
-            servo_neutral=1500,
-            servo_range=1000,
-            serial_port="COM3",  # 根据实际硬件修改
-            baud_rate=1000000
-        )
-        
-        # 创建控制器实例
-        controller = AckermannChassisController(config)
-        
-        # 初始化控制器
-        logger.info("正在初始化阿克曼底盘控制器...")
-        success = controller.initialize()
-        if not success:
-            logger.error("✗ 控制器初始化失败")
-            return False
-        
-        logger.info("✓ 控制器初始化成功")
-        
-        # 测试1: 前进
-        logger.info("\n测试1: 前进")
-        logger.info("发送前进命令: 线速度=0.2 m/s, 角速度=0.0 rad/s")
-        success = controller.move(linear_speed=0.2, angular_speed=0.0)
-        if success:
-            logger.info("✓ 前进命令执行成功")
-        else:
-            logger.error("✗ 前进命令执行失败")
-        
-        # 等待2秒
-        time.sleep(2)
-        
-        # 测试2: 左转
-        logger.info("\n测试2: 左转")
-        logger.info("发送左转命令: 线速度=0.1 m/s, 角速度=0.5 rad/s")
-        success = controller.move(linear_speed=0.1, angular_speed=0.5)
-        if success:
-            logger.info("✓ 左转命令执行成功")
-        else:
-            logger.error("✗ 左转命令执行失败")
-        
-        # 等待2秒
-        time.sleep(2)
-        
-        # 测试3: 右转
-        logger.info("\n测试3: 右转")
-        logger.info("发送右转命令: 线速度=0.1 m/s, 角速度=-0.5 rad/s")
-        success = controller.move(linear_speed=0.1, angular_speed=-0.5)
-        if success:
-            logger.info("✓ 右转命令执行成功")
-        else:
-            logger.error("✗ 右转命令执行失败")
-        
-        # 等待2秒
-        time.sleep(2)
-        
-        # 测试4: 后退
-        logger.info("\n测试4: 后退")
-        logger.info("发送后退命令: 线速度=-0.2 m/s, 角速度=0.0 rad/s")
-        success = controller.move(linear_speed=-0.2, angular_speed=0.0)
-        if success:
-            logger.info("✓ 后退命令执行成功")
-        else:
-            logger.error("✗ 后退命令执行失败")
-        
-        # 等待2秒
-        time.sleep(2)
-        
-        # 测试5: 停止
-        logger.info("\n测试5: 停止")
-        logger.info("发送停止命令")
-        success = controller.stop()
-        if success:
-            logger.info("✓ 停止命令执行成功")
-        else:
-            logger.error("✗ 停止命令执行失败")
-        
-        # 测试6: 紧急停止
-        logger.info("\n测试6: 紧急停止")
-        logger.info("发送紧急停止命令")
-        success = controller.emergency_stop()
-        if success:
-            logger.info("✓ 紧急停止命令执行成功")
-        else:
-            logger.error("✗ 紧急停止命令执行失败")
-        
-        # 测试7: 恢复
-        logger.info("\n测试7: 恢复")
-        logger.info("发送恢复命令")
-        success = controller.resume()
-        if success:
-            logger.info("✓ 恢复命令执行成功")
-        else:
-            logger.error("✗ 恢复命令执行失败")
-        
-        # 测试8: 获取状态
-        logger.info("\n测试8: 获取底盘状态")
-        status = controller.get_chassis_status()
-        if status:
-            logger.info(f"✓ 底盘状态: {status}")
-        else:
-            logger.error("✗ 获取底盘状态失败")
-        
-        # 测试9: 获取通信状态
-        logger.info("\n测试9: 获取通信状态")
-        comm_status = controller.get_communication_status()
-        if comm_status:
-            logger.info(f"✓ 通信状态: {comm_status}")
-        else:
-            logger.error("✗ 获取通信状态失败")
-        
-        # 关闭控制器
-        logger.info("\n关闭控制器")
-        controller.shutdown()
-        logger.info("✓ 控制器关闭成功")
-        
-        return True
-        
-    except Exception as e:
-        logger.error(f"✗ 阿克曼底盘运动测试失败: {e}")
-        import traceback
-        logger.error(traceback.format_exc())
-        return False
-
-
 def main():
     '''
     :brief 主测试函数
@@ -520,13 +373,6 @@ def main():
         test_recovery(main_ctrl)
         test_config_update(main_ctrl)
         test_shutdown(main_ctrl)
-    
-    # 运行阿克曼底盘实际运动测试
-    logger.info("\n" + "=" * 60)
-    logger.info("开始阿克曼底盘实际运动测试")
-    logger.info("=" * 60)
-    
-    test_ackermann_chassis_movement()
     
     logger.info("=" * 60)
     logger.info("测试完成")

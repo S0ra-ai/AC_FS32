@@ -31,8 +31,11 @@ from sub.voiceRecognition.events import (
 )
 from config import CONFIG_PATH
 
-# 获取 logger 实例
-logger = Logger.get_logger("TestVoiceRecognition")
+# 直接使用logging模块获取logger实例
+import logging
+# 设置日志级别为DEBUG，以便看到更多调试信息
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger("TestVoiceRecognition")
 
 
 def load_config():
@@ -181,11 +184,11 @@ def print_section(text):
 def test_voice_recognition(duration=10):
     '''
     :brief 测试语音识别功能
-    :desc 初始化主控制器和语音识别模块，进行实时语音识别测试
+    :desc 初始化核心组件和语音识别模块，进行实时语音识别测试
     :param duration: 测试持续时间（秒）
     :return: 是否测试成功
     '''
-    print_header("VoiceRecognition 主控制器流程测试")
+    print_header("VoiceRecognition 模块测试")
     
     config = load_config()
     
@@ -195,31 +198,68 @@ def test_voice_recognition(duration=10):
     logger.info(f"  - 语言: {config.get('language', 'zh')} (中文)")
     logger.info(f"  - 设备: {config.get('device', 'cpu')}")
     
-    print_section("步骤 1: 初始化主控制器")
+    print_section("步骤 1: 初始化核心组件")
     
     try:
-        logger.info(">>> Initializing MainController...")
-        controller = MainController()
-        logger.info("✓ 主控制器初始化成功")
+        logger.info(">>> Initializing core components...")
+        
+        # 直接从core模块导入并初始化核心组件
+        from core.EventBus import EventBus
+        from core.StateStore import StateStore
+        from core.DataBuffer import DataBuffer
+        from core.StreamChannel import StreamChannel
+        
+        event_bus = EventBus()
+        state_store = StateStore()
+        data_buffer = DataBuffer()
+        
+        # 创建音频输入流通道
+        audio_channel = StreamChannel("audio_input", maxsize=10)
+        
+        logger.info("✓ 核心组件初始化成功")
         
     except Exception as e:
-        logger.error(f"✗ 主控制器初始化失败: {e}")
+        logger.error(f"✗ 核心组件初始化失败: {e}")
         import traceback
         traceback.print_exc()
         return False
     
-    print_section("步骤 1.5: 初始化语音识别模块")
+    print_section("步骤 2: 初始化模型系统")
+    
+    try:
+        logger.info(">>> Initializing Model System...")
+        
+        # 导入模型初始化函数
+        from core.init.model import discover_and_register_models, initialize_models
+        
+        # 发现并注册模型
+        discover_and_register_models()
+        
+        # 初始化模型
+        initialize_models(event_bus=event_bus)
+        
+        # 获取模型管理器实例并检查已注册的模型
+        from core.ModelManager import get_model_manager
+        model_manager = get_model_manager()
+        registered_models = model_manager.get_model_list()
+        logger.info(f"✓ 模型系统初始化成功，已注册 {len(registered_models)} 个模型: {registered_models}")
+        
+    except Exception as e:
+        logger.warning(f"✗ 模型系统初始化失败: {e}")
+        logger.warning("继续测试，语音识别可能会失败，因为模型未注册")
+        # 不抛出异常，继续测试
+        import traceback
+        traceback.print_exc()
+    
+    print_section("步骤 3: 初始化语音识别模块")
     
     try:
         logger.info(">>> Initializing VoiceRecognition module...")
-        audio_channel = controller.channels.get("audio_input")
-        if audio_channel is None:
-            raise RuntimeError("Audio input channel not available")
         
         voice_recognition = VoiceRecognition(
-            controller.event_bus,
-            controller.state_store,
-            controller.data_buffer,
+            event_bus,
+            state_store,
+            data_buffer,
             audio_channel
         )
         voice_recognition.initialize()
@@ -231,10 +271,10 @@ def test_voice_recognition(duration=10):
         traceback.print_exc()
         return False
     
-    print_section("步骤 2: 初始化语音识别查看器")
+    print_section("步骤 4: 初始化语音识别查看器")
     
     try:
-        viewer = VoiceRecognitionViewer(controller.event_bus)
+        viewer = VoiceRecognitionViewer(event_bus)
         logger.info("✓ 语音识别查看器初始化成功")
         
     except Exception as e:
@@ -243,31 +283,20 @@ def test_voice_recognition(duration=10):
         traceback.print_exc()
         return False
     
-    print_section("步骤 3: 发送启动语音识别指令")
+    print_section("步骤 5: 启动语音识别")
     
     try:
-        logger.info(">>> Requesting Voice Recognition Start...")
-        controller.event_bus.publish(VoiceRecognitionControlEvent(
-            action="start",
-            model_name=config.get("model_name", "base"),
-            model_size=config.get("model_size", "base"),
-            device=config.get("device", "cpu"),
-            language=config.get("language", "zh"),
-            sample_rate=config.get("sample_rate", 16000),
-            channels=config.get("channels", 1),
-            transcription_interval=config.get("transcription_interval", 3.0),
-            audio_enhancement_enabled=config.get("audio_enhancement_enabled", True),
-            vad_enabled=config.get("vad_enabled", True)
-        ))
-        logger.info("✓ 启动指令已发送")
+        logger.info(">>> Starting Voice Recognition...")
+        voice_recognition.start_recording()
+        logger.info("✓ 语音识别已启动")
         
     except Exception as e:
-        logger.error(f"✗ 发送启动指令失败: {e}")
+        logger.error(f"✗ 启动语音识别失败: {e}")
         import traceback
         traceback.print_exc()
         return False
     
-    print_section("步骤 4: 运行识别测试")
+    print_section("步骤 6: 运行识别测试")
     
     try:
         results = viewer.run_display(duration=duration)
@@ -282,20 +311,20 @@ def test_voice_recognition(duration=10):
         traceback.print_exc()
         results = []
     
-    print_section("步骤 5: 发送停止语音识别指令")
+    print_section("步骤 7: 停止语音识别")
     
     try:
-        logger.info(">>> Requesting Voice Recognition Stop...")
-        controller.event_bus.publish(VoiceRecognitionControlEvent(action="stop"))
-        logger.info("✓ 停止指令已发送")
+        logger.info(">>> Stopping Voice Recognition...")
+        voice_recognition.stop_recording()
+        logger.info("✓ 语音识别已停止")
         time.sleep(1)
         
     except Exception as e:
-        logger.error(f"✗ 发送停止指令失败: {e}")
+        logger.error(f"✗ 停止语音识别失败: {e}")
         import traceback
         traceback.print_exc()
     
-    print_section("步骤 6: 显示识别结果")
+    print_section("步骤 8: 显示识别结果")
     
     if results:
         logger.info(f"\n识别结果 ({len(results)} 条):")
@@ -307,16 +336,16 @@ def test_voice_recognition(duration=10):
     else:
         logger.info(f"\n未识别到语音")
     
-    print_section("步骤 7: 清理资源")
+    print_section("步骤 9: 清理资源")
     
     try:
-        logger.info(">>> Stopping system...")
+        logger.info(">>> Cleaning up resources...")
         viewer.running = False
         voice_recognition.shutdown()
-        logger.info("✓ 系统已停止")
+        logger.info("✓ 资源清理完成")
         
     except Exception as e:
-        logger.error(f"✗ 停止系统失败: {e}")
+        logger.error(f"✗ 资源清理失败: {e}")
         import traceback
         traceback.print_exc()
         return False

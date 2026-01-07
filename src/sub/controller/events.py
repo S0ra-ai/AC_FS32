@@ -4,12 +4,9 @@
 所有事件类都继承自core.EventBus.Event基类，并使用dataclass装饰器简化定义。
 
 :author yy
-:date 2026/1/6
-:version 0.3.0
+:date 2026/1/5
+:version 0.2.0
 :history
-    0.3.0 - 2026/1/6
-        :brief 增加硬件控制相关事件
-        :details 添加与硬件交互相关的事件类型
     0.2.0 - 2026/1/5
         :brief 修复dataclass字段顺序和类型声明
     0.1.1 - 2026/1/5

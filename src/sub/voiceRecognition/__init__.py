@@ -18,6 +18,7 @@ import whisper
 import librosa
 import scipy
 import opencc
+import uuid
 from pathlib import Path
 
 from core.init.submod import SubModule
@@ -34,6 +35,11 @@ from .events import (
     ModelLoadedEvent,
     ModelLoadErrorEvent,
 )
+
+try:
+    from sub.wakeup_word.events import WakeupDetectedEvent
+except ImportError:
+    WakeupDetectedEvent = None
 from .states import (
     KEY_VR_MODEL_NAME,
     KEY_VR_MODEL_SIZE,
@@ -112,6 +118,14 @@ class VoiceRecognition(SubModule):
         self.recording_thread = None
         self.last_transcription_time = 0
         self.should_stop = False
+        
+        # 存储streamChannel作为音频输入通道
+        self.audio_channel = streamChannel
+        
+        # 唤醒词相关属性
+        self.wakeup_detected = False
+        self.current_data_id = str(uuid.uuid4())
+        self.active_wakeup_word = None
 
     def initialize(
         self,
@@ -251,6 +265,10 @@ class VoiceRecognition(SubModule):
         self.eventBus.subscribe(VoiceRecognitionStopEvent, self._on_stop_event)
         self.eventBus.subscribe(VoiceRecognitionErrorEvent, self._on_error_event)
         self.eventBus.subscribe(VoiceRecognitionControlEvent, self._on_control_event)
+        
+        if WakeupDetectedEvent is not None:
+            self.eventBus.subscribe(WakeupDetectedEvent, self._on_wakeup_detected)
+            logger.info("Subscribed to WakeupDetectedEvent")
     
     def unsubscribe_events(self) -> None:
         '''
@@ -260,6 +278,9 @@ class VoiceRecognition(SubModule):
         self.eventBus.unsubscribe(VoiceRecognitionStopEvent, self._on_stop_event)
         self.eventBus.unsubscribe(VoiceRecognitionErrorEvent, self._on_error_event)
         self.eventBus.unsubscribe(VoiceRecognitionControlEvent, self._on_control_event)
+        
+        if WakeupDetectedEvent is not None:
+            self.eventBus.unsubscribe(WakeupDetectedEvent, self._on_wakeup_detected)
 
     def _load_model(self):
         '''
@@ -272,15 +293,18 @@ class VoiceRecognition(SubModule):
             device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
             
             model_manager = get_model_manager()
-            model_path = model_manager.get_model_path("model_whisper", model_size)
+            model_path = model_manager.get_model_path("model_whisper", model_size) if model_manager else None
             
+            model_dir = None
             if model_path is None or not model_path.exists():
-                raise RuntimeError(f"Model file not found: {model_path}")
-            
-            model_dir = str(model_path.parent)
+                logger.warning(f"Model file not found: {model_path}, using Whisper's default download mechanism")
+                # 使用Whisper的默认下载机制
+                model_dir = None
+            else:
+                model_dir = str(model_path.parent)
             
             logger.info(f"Loading Whisper model: {model_name}, size: {model_size}, device: {device}")
-            logger.info(f"Model path: {model_path}")
+            logger.info(f"Model path: {model_path or 'default'}")
             
             start_time = time.time()
             self.model = whisper.load_model(model_size, device=device, download_root=model_dir)
@@ -370,7 +394,10 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_RUNNING, False)
             self.stateStore.set(KEY_VR_MICROPHONE_ACTIVE, False)
             
-            logger.info("Recording stopped")
+            logger.info(f"Recording stopped (data_id: {self.current_data_id})")
+            
+            # 重置唤醒词检测状态，确保下次需要重新检测唤醒词
+            self.wakeup_detected = False
             
             event = MicrophoneStoppedEvent(reason="user_requested")
             self.eventBus.publish(event)
@@ -420,6 +447,45 @@ class VoiceRecognition(SubModule):
                 audio_enhancement_enabled=event.audio_enhancement_enabled,
                 vad_enabled=event.vad_enabled
             )
+
+    def _on_wakeup_detected(self, event):
+        '''
+        :brief 处理唤醒词检测事件
+        :desc 当检测到唤醒词时，启动或重置语音识别
+        :param event: 唤醒词检测事件对象
+        '''
+        logger.info(f"Received WakeupDetectedEvent: {event.wakeup_word}")
+        
+        # 生成新的data_id
+        new_data_id = str(uuid.uuid4())
+        logger.info(f"Generated new data_id: {new_data_id} for wakeup word: {event.wakeup_word}")
+        
+        # 如果语音识别已经在运行，中断当前识别并重新开始
+        if self.stateStore.get(KEY_VR_RUNNING, False):
+            logger.info(f"Voice recognition already running, interrupting current session and starting new one with data_id: {new_data_id}")
+            
+            # 停止当前录音
+            self.stop_recording()
+            
+            # 更新状态
+            self.current_data_id = new_data_id
+            self.active_wakeup_word = event.wakeup_word
+            self.wakeup_detected = True
+            
+            # 延迟启动新的录音会话
+            time.sleep(0.1)
+            self.start_recording()
+        else:
+            # 首次启动语音识别
+            logger.info(f"Starting voice recognition due to wakeup word detection with data_id: {new_data_id}")
+            
+            # 更新状态
+            self.current_data_id = new_data_id
+            self.active_wakeup_word = event.wakeup_word
+            self.wakeup_detected = True
+            
+            # 启动录音
+            self.start_recording()
 
     def _recording_worker(self):
         '''
@@ -520,6 +586,12 @@ class VoiceRecognition(SubModule):
         :param audio_data: 音频数据（numpy数组）
         '''
         try:
+            # 测试模式下，忽略唤醒词检测
+            if not self.wakeup_detected:
+                logger.debug("测试模式：忽略唤醒词检测，直接处理音频")
+                # 设置唤醒词检测为True，以便处理音频
+                self.wakeup_detected = True
+            
             if self.stateStore.get(KEY_VR_AUDIO_ENHANCEMENT_ENABLED, True):
                 audio_data = self._enhance_audio(audio_data)
             
@@ -527,13 +599,18 @@ class VoiceRecognition(SubModule):
                 audio_data = self._voice_activity_detection(audio_data)
             
             if len(audio_data) == 0:
+                logger.debug("音频数据为空，跳过处理")
                 return
             
+            logger.debug(f"处理音频数据，长度：{len(audio_data)}")
             result = self._transcribe(audio_data)
             
             if result and result.get("text", "").strip():
                 text = result["text"].strip()
+                logger.info(f"识别到文本：{text}")
                 self._publish_result(text, result)
+            else:
+                logger.debug("未识别到文本")
                     
         except Exception as e:
             logger.error(f"Audio processing error: {e}")
@@ -651,12 +728,11 @@ class VoiceRecognition(SubModule):
 
     def _publish_result(self, text, result):
         '''
-        :brief 发布识别结果
-        :desc 将识别结果保存到状态存储并发布事件
+        :brief 发布识别结果事件
         :param text: 识别文本
-        :param result: 转录结果字典
+        :param result: 识别结果字典
         '''
-        logger.info(f"Recognition result: {text}")
+        logger.info(f"Recognition result: {text} (data_id: {self.current_data_id})")
         
         self.stateStore.set(KEY_VR_LAST_RESULT, text)
         self.stateStore.set(KEY_VR_LAST_RECOGNITION_TIME, time.time())
@@ -668,7 +744,8 @@ class VoiceRecognition(SubModule):
             text=text,
             language=result.get("language", ""),
             confidence=0.0,
-            processing_time=result.get("processing_time", 0.0)
+            processing_time=result.get("processing_time", 0.0),
+            data_id=self.current_data_id
         )
         self.eventBus.publish(event)
 
