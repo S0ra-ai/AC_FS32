@@ -121,3 +121,33 @@ class VoiceRecognitionControlEvent(Event):
     transcription_interval: float = 3.0
     audio_enhancement_enabled: bool = True
     vad_enabled: bool = True
+
+
+@dataclass
+class ASRInterruptedEvent(Event):
+    '''
+    :brief 语音识别被打断事件
+    :desc 当语音识别被新的唤醒词打断时发布此事件
+    :param data_id: 当前识别会话的数据ID
+    '''
+    data_id: str = ""
+
+
+@dataclass
+class ASRTimeoutEvent(Event):
+    '''
+    :brief 语音识别超时事件
+    :desc 当语音识别超时无输入时发布此事件
+    :param data_id: 当前识别会话的数据ID
+    '''
+    data_id: str = ""
+
+
+@dataclass
+class ASRTextAvailableEvent(Event):
+    '''
+    :brief 语音识别文本可用事件
+    :desc 当语音识别完成并生成文本时发布此事件
+    :param data_id: 指向data_buffer中文本的ID
+    '''
+    data_id: str = ""

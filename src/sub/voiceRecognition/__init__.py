@@ -5,7 +5,7 @@
 :date 2026/01/04
 :version 1.0.0
 '''
-from typing import * # type: ignore
+from typing import Any, Callable, Dict, List, Optional, Union
 import time
 import threading
 import logging
@@ -34,6 +34,9 @@ from .events import (
     VoiceRecognitionControlEvent,
     ModelLoadedEvent,
     ModelLoadErrorEvent,
+    ASRInterruptedEvent,
+    ASRTimeoutEvent,
+    ASRTextAvailableEvent,
 )
 
 try:
@@ -124,8 +127,11 @@ class VoiceRecognition(SubModule):
         
         # 唤醒词相关属性
         self.wakeup_detected = False
-        self.current_data_id = str(uuid.uuid4())
+        self.current_data_id = None  # 由DataBuffer生成
         self.active_wakeup_word = None
+        self.recognizing = False
+        self.last_audio_time = time.time()
+        self.recognize_timeout = 5.0  # 5秒超时
 
     def initialize(
         self,
@@ -354,6 +360,11 @@ class VoiceRecognition(SubModule):
             self.should_stop = False
             self.audio_queue = queue.Queue()
             self.last_transcription_time = 0
+            self.last_audio_time = time.time()  # 重置超时计时器
+            
+            # 生成新的data_id
+            self.current_data_id = str(uuid.uuid4())
+            logger.info(f"Generated new data_id: {self.current_data_id} for recording session")
             
             self.recording_thread = threading.Thread(target=self._recording_worker)
             self.recording_thread.daemon = True
@@ -362,7 +373,7 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_RUNNING, True)
             self.stateStore.set(KEY_VR_MICROPHONE_ACTIVE, True)
             
-            logger.info("Recording started")
+            logger.info(f"Recording started with data_id: {self.current_data_id}")
             
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
             channels = self.stateStore.get(KEY_VR_CHANNELS, 1)
@@ -456,36 +467,28 @@ class VoiceRecognition(SubModule):
         '''
         logger.info(f"Received WakeupDetectedEvent: {event.wakeup_word}")
         
-        # 生成新的data_id
-        new_data_id = str(uuid.uuid4())
-        logger.info(f"Generated new data_id: {new_data_id} for wakeup word: {event.wakeup_word}")
-        
         # 如果语音识别已经在运行，中断当前识别并重新开始
         if self.stateStore.get(KEY_VR_RUNNING, False):
-            logger.info(f"Voice recognition already running, interrupting current session and starting new one with data_id: {new_data_id}")
+            logger.info(f"Voice recognition already running, interrupting current session")
+            
+            # 发布被打断事件
+            interrupted_event = ASRInterruptedEvent(data_id=self.current_data_id)
+            self.eventBus.publish(interrupted_event)
+            logger.info(f"Published ASRInterruptedEvent for data_id: {self.current_data_id}")
             
             # 停止当前录音
             self.stop_recording()
-            
-            # 更新状态
-            self.current_data_id = new_data_id
-            self.active_wakeup_word = event.wakeup_word
-            self.wakeup_detected = True
-            
-            # 延迟启动新的录音会话
-            time.sleep(0.1)
-            self.start_recording()
-        else:
-            # 首次启动语音识别
-            logger.info(f"Starting voice recognition due to wakeup word detection with data_id: {new_data_id}")
-            
-            # 更新状态
-            self.current_data_id = new_data_id
-            self.active_wakeup_word = event.wakeup_word
-            self.wakeup_detected = True
-            
-            # 启动录音
-            self.start_recording()
+        
+        # 首次启动语音识别
+        logger.info(f"Starting voice recognition due to wakeup word detection")
+        
+        # 更新状态
+        self.active_wakeup_word = event.wakeup_word
+        self.wakeup_detected = True
+        self.last_audio_time = time.time()  # 重置超时计时器
+        
+        # 启动录音
+        self.start_recording()
 
     def _recording_worker(self):
         '''
@@ -523,9 +526,21 @@ class VoiceRecognition(SubModule):
                         audio_buffer.append(audio_chunk)
                         buffer_duration += len(audio_chunk) / (4 * sample_rate)
                         chunk_count += 1
+                        self.last_audio_time = time.time()  # 更新最后音频时间
                         if chunk_count % 100 == 0:
                             logger.debug(f"Buffer duration: {buffer_duration:.2f}s, chunks: {chunk_count}")
                     except queue.Empty:
+                        # 检查超时
+                        current_time = time.time()
+                        if current_time - self.last_audio_time > self.recognize_timeout:
+                            logger.info(f"ASR timeout detected, no audio input for {current_time - self.last_audio_time:.1f}s")
+                            # 发布超时事件
+                            timeout_event = ASRTimeoutEvent(data_id=self.current_data_id)
+                            self.eventBus.publish(timeout_event)
+                            logger.info(f"Published ASRTimeoutEvent for data_id: {self.current_data_id}")
+                            # 停止录音
+                            self.stop_recording()
+                            break
                         pass
                     
                     current_time = time.time()
@@ -600,6 +615,13 @@ class VoiceRecognition(SubModule):
             
             if len(audio_data) == 0:
                 logger.debug("音频数据为空，跳过处理")
+                return
+            
+            # 检查音频数据长度，确保至少有1秒的有效音频（16000采样率下为16000个样本）
+            sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
+            min_samples = sample_rate  # 至少1秒
+            if len(audio_data) < min_samples:
+                logger.debug(f"音频数据过短（{len(audio_data)}样本），小于最小要求（{min_samples}样本），跳过处理")
                 return
             
             logger.debug(f"处理音频数据，长度：{len(audio_data)}")
@@ -694,7 +716,8 @@ class VoiceRecognition(SubModule):
                 fp16=(device == "cuda"),
                 temperature=0.0,
                 best_of=5,
-                beam_size=5
+                beam_size=5,
+                condition_on_previous_text=False  # 禁用基于之前文本的条件生成，减少张量不匹配问题
             )
             
             text = result["text"].strip()
@@ -707,8 +730,17 @@ class VoiceRecognition(SubModule):
                 "processing_time": 0.0
             }
             
+        except RuntimeError as e:
+            # 捕获特定的张量尺寸不匹配错误
+            if "size of tensor a" in str(e) and "must match" in str(e):
+                logger.warning(f"跳过处理：Whisper模型出现张量尺寸不匹配错误: {e}")
+                return None
+            else:
+                logger.error(f"转录错误: {e}")
+                self.handle_error(e, fatal=False)
+                return None
         except Exception as e:
-            logger.error(f"Transcription error: {e}")
+            logger.error(f"转录错误: {e}")
             self.handle_error(e, fatal=False)
             return None
 
@@ -734,20 +766,30 @@ class VoiceRecognition(SubModule):
         '''
         logger.info(f"Recognition result: {text} (data_id: {self.current_data_id})")
         
+        # 将识别结果存储到data_buffer中，使用DataBuffer生成的data_id
+        data_id = self.dataBuffer.put(text)
+        logger.info(f"Stored recognition result in data_buffer with data_id: {data_id}")
+        
         self.stateStore.set(KEY_VR_LAST_RESULT, text)
         self.stateStore.set(KEY_VR_LAST_RECOGNITION_TIME, time.time())
         
         count = self.stateStore.get(KEY_VR_RECOGNITION_COUNT, 0) + 1
         self.stateStore.set(KEY_VR_RECOGNITION_COUNT, count)
         
-        event = VoiceRecognitionResultEvent(
+        # 发布ASRTextAvailableEvent事件，携带DataBuffer生成的data_id
+        event = ASRTextAvailableEvent(data_id=data_id)
+        self.eventBus.publish(event)
+        logger.info(f"Published ASRTextAvailableEvent for data_id: {data_id}")
+        
+        # 也可以保留原来的事件，用于向后兼容
+        legacy_event = VoiceRecognitionResultEvent(
             text=text,
             language=result.get("language", ""),
             confidence=0.0,
             processing_time=result.get("processing_time", 0.0),
             data_id=self.current_data_id
         )
-        self.eventBus.publish(event)
+        self.eventBus.publish(legacy_event)
 
     def transcribe_file(self, audio_path):
         '''

@@ -1,7 +1,7 @@
 '''
 :brief 唤醒词和语音识别联调测试
 :desc 测试唤醒词检测模块和语音识别模块的联动功能
-:author xwj
+:author s0ra
 :date 2026/01/06
 :version 0.1.0
 :history
@@ -50,6 +50,9 @@ from sub.voiceRecognition.events import (
     MicrophoneStoppedEvent,
     ModelLoadedEvent,
     VoiceRecognitionStopEvent,
+    ASRInterruptedEvent,
+    ASRTimeoutEvent,
+    ASRTextAvailableEvent,
 )
 
 logger = Logger.get_logger("TestWakeupVoiceIntegration")
@@ -82,6 +85,9 @@ class IntegrationTester:
         self.event_bus.subscribe(MicrophoneStartedEvent, self._on_microphone_started)
         self.event_bus.subscribe(MicrophoneStoppedEvent, self._on_microphone_stopped)
         self.event_bus.subscribe(ModelLoadedEvent, self._on_model_loaded)
+        self.event_bus.subscribe(ASRInterruptedEvent, self._on_asr_interrupted)
+        self.event_bus.subscribe(ASRTimeoutEvent, self._on_asr_timeout)
+        self.event_bus.subscribe(ASRTextAvailableEvent, self._on_asr_text_available)
 
         self.wakeup_controller = None
         self.voice_recognition = None
@@ -141,6 +147,33 @@ class IntegrationTester:
         '''
         self.received_events.append(('model_loaded', event))
         logger.info(f"模型加载完成: {event.model_name} ({event.model_size}), 耗时={event.load_time:.2f}s")
+
+    def _on_asr_interrupted(self, event: ASRInterruptedEvent):
+        '''
+        :brief 接收语音识别被打断事件
+        :param event: 语音识别被打断事件
+        '''
+        self.received_events.append(('asr_interrupted', event))
+        logger.info(f"✓ 语音识别被打断，data_id: {event.data_id}")
+
+    def _on_asr_timeout(self, event: ASRTimeoutEvent):
+        '''
+        :brief 接收语音识别超时事件
+        :param event: 语音识别超时事件
+        '''
+        self.received_events.append(('asr_timeout', event))
+        logger.info(f"✓ 语音识别超时，data_id: {event.data_id}")
+
+    def _on_asr_text_available(self, event: ASRTextAvailableEvent):
+        '''
+        :brief 接收语音识别文本可用事件
+        :param event: 语音识别文本可用事件
+        '''
+        self.received_events.append(('asr_text_available', event))
+        # 从data_buffer中获取识别结果
+        text = self.data_buffer.get(event.data_id)
+        logger.info(f"✓ 语音识别文本可用，data_id: {event.data_id}, 文本: '{text}'")
+        self.voice_recognition_count += 1
 
     def initialize_modules(self):
         '''

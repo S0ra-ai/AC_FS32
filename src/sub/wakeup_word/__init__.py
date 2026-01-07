@@ -8,6 +8,9 @@
 :date 2026/01/06
 :version 0.2.0
 :history
+    0.3.0 - 2026/01/07
+        :brief 联调适配
+        :details 去除噪声模块，并将唤醒词改为更宽松的判定
     0.2.0 - 2026/01/06
         :brief 优化配置读取逻辑
         :details 移除硬编码配置，所有配置从JSON文件读取；修复相对导入错误；优化代码结构；添加完善的日志记录。
@@ -27,6 +30,9 @@ if TYPE_CHECKING:
     pass
 
 import numpy as np
+
+# 导入SubModule基类
+from core.init.submod import SubModule
 
 # 导入默认配置和状态常量
 from .states import (
@@ -102,7 +108,7 @@ WAKEUP_CONFIRMATION_NEEDED = DEFAULT_WAKEUP_CONFIRMATION_NEEDED
 WAKEUP_COOLDOWN = DEFAULT_WAKEUP_COOLDOWN
 
 
-class WakeupController:
+class WakeupController(SubModule):
     '''
     :brief 唤醒词检测控制器
 
@@ -139,10 +145,8 @@ class WakeupController:
         :param dataBuffer: 数据缓冲区
         :param streamChannel: 流通道
         '''
-        self.eventBus = eventBus
-        self.stateStore = stateStore
-        self.dataBuffer = dataBuffer
-        self.streamChannel = streamChannel
+        # 调用父类构造函数
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
         self.module_name = "WakeupController"
 
         self._wakeup_word: str = WAKEUP_WORD
@@ -200,7 +204,7 @@ class WakeupController:
                 self.start()
 
         except Exception as e:
-            logger.error(f"唤醒词检测模块初始化失败: {e}")
+            self.handle_error(e, fatal=True)
             self._initialized = False
             raise
 
@@ -222,7 +226,7 @@ class WakeupController:
             logger.info("唤醒词检测模块已关闭")
 
         except Exception as e:
-            logger.error(f"关闭唤醒词检测模块时出错: {e}")
+            self.handle_error(e, fatal=False)
 
     def restart(self, **kwargs) -> None:
         '''
@@ -341,7 +345,7 @@ class WakeupController:
             return True
 
         except Exception as e:
-            logger.error(f"启动唤醒词检测失败: {e}")
+            self.handle_error(e, fatal=False)
             return False
 
     def stop(self) -> bool:
@@ -370,7 +374,7 @@ class WakeupController:
             return True
 
         except Exception as e:
-            logger.error(f"停止唤醒词检测失败: {e}")
+            self.handle_error(e, fatal=False)
             return False
 
     def _detect_loop(self) -> None:
@@ -406,7 +410,7 @@ class WakeupController:
                             self._process_audio()
 
             except Exception as e:
-                logger.error(f"检测循环错误: {e}")
+                self.handle_error(e, fatal=False)
                 time.sleep(0.1)
 
     def _energy_vad_detect(self, audio_data: bytes) -> bool:
@@ -450,7 +454,7 @@ class WakeupController:
                 self._on_wakeup_detected(detected_word)
 
         except Exception as e:
-            logger.error(f"处理音频数据错误: {e}")
+            self.handle_error(e, fatal=False)
 
     def _detect_wakeup_word(self, audio_data: bytes) -> bool:
         '''
@@ -559,24 +563,28 @@ class WakeupController:
     def _on_wakeup_detected(self, text: str) -> None:
         '''
         :brief 唤醒词检测成功回调
-
         :param text: 识别文本
         '''
         old_state = self.stateStore.get(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
         self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_DETECTED)
 
-        self.eventBus.publish(WakeupDetectedEvent(
+        # 发布唤醒词检测事件
+        wakeup_event = WakeupDetectedEvent(
             wakeup_word=text,
             source="wakeup_word"
-        ))
+        )
+        self.eventBus.publish(wakeup_event)
 
-        self.eventBus.publish(WakeupStateChangeEvent(
+        # 发布状态变更事件
+        state_event = WakeupStateChangeEvent(
             old_state=old_state,
             new_state=STATE_WAKEUP_DETECTED
-        ))
+        )
+        self.eventBus.publish(state_event)
 
         logger.info(f"唤醒成功! 检测到唤醒词: '{text}'")
 
+        # 延迟后恢复监听状态
         time.sleep(0.5)
         if self._running:
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_LISTENING)
