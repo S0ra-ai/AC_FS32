@@ -1,0 +1,757 @@
+"""
+:brief 主控模块
+
+:author k1d
+:date 2026/01/07
+:version 0.1.0
+:history
+    0.1.0 - 2026/01/07
+        :brief First Commit
+"""
+
+import time
+import threading
+import traceback
+from queue import Queue
+from typing import Dict, Optional, TYPE_CHECKING, Any
+
+# 核心基础设施
+from .EventBus import EventBus
+from .StateStore import StateStore
+from .DataBuffer import DataBuffer
+from .StreamChannel import StreamChannel
+
+# HAL (硬件抽象层)
+_HAL_AVAILABLE = False
+if TYPE_CHECKING:
+    from .hal import (
+        VideoDeviceManager,
+        Camera,
+        AudioDeviceManager,
+        AudioInput,
+        AudioOutput,
+    )
+else:
+    try:
+        from .hal import (
+            VideoDeviceManager,
+            Camera,
+            AudioDeviceManager,
+            AudioInput,
+            AudioOutput,
+        )
+        _HAL_AVAILABLE = True
+    except ImportError:
+        VideoDeviceManager = None  # type: ignore
+        Camera = None  # type: ignore
+        AudioDeviceManager = None  # type: ignore
+        AudioInput = None  # type: ignore
+        AudioOutput = None  # type: ignore
+        _HAL_AVAILABLE = False
+
+# 模型管理器 - 可选导入
+_MODEL_MANAGER_AVAILABLE = False
+try:
+    from .ModelManager import get_model_manager
+    _MODEL_MANAGER_AVAILABLE = True
+except ImportError:
+    get_model_manager = None  # type: ignore
+    _MODEL_MANAGER_AVAILABLE = False
+
+# 初始化系统 - 可选导入
+_INIT_SYSTEM_AVAILABLE = False
+try:
+    from .init import initialize_all
+    _INIT_SYSTEM_AVAILABLE = True
+except ImportError:
+    initialize_all = None  # type: ignore
+    _INIT_SYSTEM_AVAILABLE = False
+
+# 公共状态键 - 子模块也可访问
+from .pub.states import (
+    KEY_SYSTEM_INITIALIZED,
+    KEY_SYSTEM_RUNNING,
+    KEY_SYSTEM_VIDEO_ENABLED,
+    KEY_SYSTEM_AUDIO_IN_ENABLED,
+    KEY_SYSTEM_AUDIO_OUT_ENABLED,
+    KEY_MODEL_MANAGER_INITIALIZED,
+    KEY_MODEL_MANAGER_AVAILABLE,
+    KEY_MODEL_MANAGER_MODELS_COUNT,
+    KEY_HAL_CAMERA_AVAILABLE,
+    KEY_HAL_MICROPHONE_AVAILABLE,
+    KEY_HAL_SPEAKER_AVAILABLE,
+)
+
+# 公共事件 - 子模块也可发布/订阅
+from .pub.event import (
+    VideoStreamControlEvent,
+    AudioInputStreamControlEvent,
+    AudioOutputStreamControlEvent,
+    SubsystemErrorEvent,
+    FatalSubsystemErrorEvent,
+    ControllerErrorEvent,
+    ExternalErrorEvent,
+    SystemLifecycleEvent,
+    SystemStartingEvent,
+    SystemStartedEvent,
+    SystemStoppingEvent,
+    SystemStoppedEvent,
+    SystemRestartingEvent,
+    SystemRestartedEvent,
+    SystemShutdownRequestEvent,
+)
+
+# 私有状态键 - 仅主控使用
+from .private.states import (
+    KEY_MAIN_SHUTDOWN_REQUESTED,
+    KEY_MAIN_RESTART_REQUESTED,
+    KEY_MAIN_FATAL_ERROR_COUNT,
+    KEY_MAIN_LAST_ERROR_TIME,
+    KEY_INTERNAL_SUBMODULES_STATUS,
+    KEY_INTERNAL_RESTART_ATTEMPTS,
+    KEY_INTERNAL_UPTIME,
+)
+
+# 私有事件 - 仅主控使用
+from .private.event import (
+    MainControllerShutdownEvent,
+    SubmoduleRestartRequestEvent,
+)
+
+from sub.logger import Logger
+
+
+class MainController:
+    '''
+    :brief 主控类
+    :desc
+        负责系统初始化、资源调度及硬件生命周期管理
+    '''
+    
+    # 子模块最大重启尝试次数
+    MAX_RESTART_ATTEMPTS = 3
+    
+    def __init__(self):
+        # 记录启动时间
+        self._start_time = time.time()
+        
+        # 1. 初始化核心基础设施
+        self.event_bus = EventBus()
+        self.state_store = StateStore()
+        self.data_buffer = DataBuffer()
+        
+        # 2. 初始化日志系统（StreamChannel 暂时为 None）
+        # type: ignore - Logger 接受 None 作为 StreamChannel 参数
+        self.logger_mod = Logger(self.event_bus, self.state_store, self.data_buffer, None)  # type: ignore
+        self.logger_mod.initialize(default_level="INFO")
+        self.logger = Logger.get_logger("MainController")
+        
+        self.logger.info("Initializing System...")
+        
+        # 3. 初始化私有状态（需要在 logger 之后）
+        self._init_private_states()
+        
+        self._subscribe_events()
+        self._run_initializers()
+
+        # 4. 创建实时数据流通道 (Topics)
+        self.channels: Dict[str, StreamChannel] = {
+            "video_stream": StreamChannel("video_stream", maxsize=2),
+            "audio_input": StreamChannel("audio_input", maxsize=10),
+            "audio_output": StreamChannel("audio_output", maxsize=10)
+        }
+        
+        # 硬件实例
+        self.camera: Optional[Camera] = None
+        self.mic: Optional[AudioInput] = None
+        self.speaker: Optional[AudioOutput] = None
+        
+        # 线程控制
+        self.running = False
+        self.threads = []
+        self._restart_lock = threading.Lock()
+        self._fatal_queue: "Queue[FatalSubsystemErrorEvent]" = Queue()
+        self._fatal_monitor_running = True
+        self._fatal_monitor = threading.Thread(
+            target=self._fatal_monitor_loop,
+            name="FatalErrorMonitor",
+            daemon=True,
+        )
+        
+        # 硬件状态标志
+        self.video_enabled = False
+        self.audio_in_enabled = False
+        self.audio_out_enabled = False
+
+        self._fatal_monitor.start()
+
+    def _init_private_states(self):
+        '''
+        :brief 初始化主控私有状态
+        '''
+        self.logger.debug("Initializing private states...")
+        self.state_store.set(KEY_MAIN_SHUTDOWN_REQUESTED, False)
+        self.state_store.set(KEY_MAIN_RESTART_REQUESTED, False)
+        self.state_store.set(KEY_MAIN_FATAL_ERROR_COUNT, 0)
+        self.state_store.set(KEY_MAIN_LAST_ERROR_TIME, 0.0)
+        self.state_store.set(KEY_INTERNAL_SUBMODULES_STATUS, {})
+        self.state_store.set(KEY_INTERNAL_RESTART_ATTEMPTS, {})
+        self.state_store.set(KEY_INTERNAL_UPTIME, 0.0)
+        self.logger.debug("Private states initialized successfully")
+
+    def _subscribe_events(self):
+        '''
+        :brief 订阅所有事件
+        '''
+        self.logger.debug("Subscribing to events...")
+        # 公共事件 - 错误处理
+        self.event_bus.subscribe(SubsystemErrorEvent, self._on_subsystem_error)
+        self.event_bus.subscribe(FatalSubsystemErrorEvent, self._on_fatal_error)
+        self.event_bus.subscribe(ControllerErrorEvent, self._on_controller_error)
+        self.event_bus.subscribe(ExternalErrorEvent, self._on_external_error)
+        
+        # 公共事件 - 硬件控制
+        self.event_bus.subscribe(VideoStreamControlEvent, self._on_video_control)
+        self.event_bus.subscribe(AudioInputStreamControlEvent, self._on_audio_in_control)
+        self.event_bus.subscribe(AudioOutputStreamControlEvent, self._on_audio_out_control)
+        
+        # 公共事件 - 生命周期控制
+        self.event_bus.subscribe(SystemShutdownRequestEvent, self._on_shutdown_request)
+        
+        # 私有事件 - 内部控制
+        self.event_bus.subscribe(SubmoduleRestartRequestEvent, self._on_submodule_restart_request)
+        self.logger.debug("Event subscriptions completed")
+
+    def _run_initializers(self):
+        '''
+        :brief 运行核心初始化流程
+        '''
+        self.logger.info("Running core initializers...")
+        if _INIT_SYSTEM_AVAILABLE and initialize_all:
+            initialize_all(
+                event_bus=self.event_bus,
+                state_store=self.state_store,
+                data_buffer=self.data_buffer,
+            )
+            self.logger.info("Core initializers completed.")
+        else:
+            self.logger.warning("Init system not available, skipping initialization.")
+        
+        # 设置系统初始化状态
+        self.state_store.set(KEY_SYSTEM_INITIALIZED, True)
+        self.logger.debug("System initialization flag set to True")
+        
+        # 检查并记录模型管理器状态
+        if _MODEL_MANAGER_AVAILABLE and get_model_manager:
+            model_manager = get_model_manager()
+            registered_models = model_manager.get_model_list()
+            models_count = len(registered_models)
+            
+            self.state_store.set(KEY_MODEL_MANAGER_AVAILABLE, True)
+            self.state_store.set(KEY_MODEL_MANAGER_INITIALIZED, True)
+            self.state_store.set(KEY_MODEL_MANAGER_MODELS_COUNT, models_count)
+            self.logger.debug(f"Model manager available, {models_count} models registered")
+            
+            if registered_models:
+                self.logger.info(f"Registered models: {', '.join(registered_models)}")
+            else:
+                self.logger.info("No models registered yet.")
+        else:
+            self.logger.warning("Model Manager not available")
+            self.state_store.set(KEY_MODEL_MANAGER_AVAILABLE, False)
+            self.state_store.set(KEY_MODEL_MANAGER_INITIALIZED, False)
+            self.state_store.set(KEY_MODEL_MANAGER_MODELS_COUNT, 0)
+    
+    def setup_hardware(self):
+        '''
+        :brief 初始化硬件设备
+        :desc 检测并初始化摄像头、麦克风、扬声器等硬件设备
+        '''
+        self.logger.info("Setting up hardware devices...")
+        self.logger.debug(f"HAL available: {_HAL_AVAILABLE}")
+        
+        # 检查硬件抽象层是否可用
+        if not _HAL_AVAILABLE:
+            self.logger.error("Hardware Abstraction Layer (HAL) not available")
+            self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
+            self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
+            self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
+            return
+        
+        audio_mgr = None
+        try:
+            # --- 视频设备 ---
+            cameras = VideoDeviceManager.list_devices()
+            self.logger.debug(f"Found {len(cameras)} camera device(s)")
+            if cameras:
+                cam_info = cameras[0]
+                self.logger.info(f"Selected Camera: {cam_info['name']}")
+                self.camera = Camera(device_id=cam_info['id'])
+                self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, True)
+            else:
+                self.logger.warning("No camera found.")
+                self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
+
+            # --- 音频设备 ---
+            audio_mgr = AudioDeviceManager()
+            input_devices = audio_mgr.list_input_devices()
+            output_devices = audio_mgr.list_output_devices()
+            self.logger.debug(f"Found {len(input_devices)} input device(s), {len(output_devices)} output device(s)")
+            
+            if input_devices:
+                mic_info = input_devices[0]
+                self.logger.info(f"Selected Mic: {mic_info['name']}")
+                # 使用默认采样率 44100，如果设备不支持，可能需要动态获取
+                rate = int(mic_info.get('rate', 44100))
+                self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
+                self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, True)
+            else:
+                self.logger.warning("No microphone found.")
+                self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
+                
+            if output_devices:
+                spk_info = output_devices[0]
+                self.logger.info(f"Selected Speaker: {spk_info['name']}")
+                rate = int(spk_info.get('rate', 44100))
+                self.speaker = AudioOutput(device_id=spk_info['id'], rate=rate)
+                self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
+            else:
+                self.logger.warning("No speaker found.")
+                self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
+        except Exception as exc:
+            self._publish_controller_error("setup_hardware", exc)
+        finally:
+            if audio_mgr:
+                audio_mgr.terminate()
+
+    def set_camera(self, device_id):
+        '''
+        :brief 切换摄像头
+        '''
+        if self.camera:
+            self.camera.close()
+        self.camera = Camera(device_id=device_id)
+        self.logger.info(f"Switched to Camera ID: {device_id}")
+
+    def set_microphone(self, device_id, rate=44100):
+        '''
+        :brief 切换麦克风
+        '''
+        if self.mic:
+            self.mic.close()
+        self.mic = AudioInput(device_id=device_id, rate=rate)
+        self.logger.info(f"Switched to Mic ID: {device_id} (Rate: {rate})")
+
+    def set_log_level(self, level: str):
+        '''
+        :brief 切换日志等级
+        :param level: 日志等级，可选值：DEBUG, INFO, WARNING, ERROR, CRITICAL
+        '''
+        from sub.logger.events import LogLevelChangeEvent
+        self.event_bus.publish(LogLevelChangeEvent(level=level.upper()))
+
+    def start(self):
+        '''
+        :brief 启动系统主循环
+        :desc 启动后台硬件工作线程，等待控制事件。
+        '''
+        self.logger.debug("Starting system main loop...")
+        # 发布系统启动中事件
+        self.event_bus.publish(SystemStartingEvent(reason="main_controller_start"))
+        
+        self.running = True
+        self.state_store.set(KEY_SYSTEM_RUNNING, True)
+        self.logger.info("System Started. Waiting for control events...")
+        
+        # 绑定音频输出流消费者
+        self.channels["audio_output"].subscribe(self._play_audio_callback)
+
+        # 启动后台线程来处理硬件IO
+        if self.camera:
+            self.logger.debug("Starting camera worker thread...")
+            t = threading.Thread(target=self._video_worker, name="HAL-Camera", daemon=True)
+            self.threads.append(t)
+            t.start()
+            
+        if self.mic:
+            self.logger.debug("Starting microphone worker thread...")
+            t = threading.Thread(target=self._audio_in_worker, name="HAL-Mic", daemon=True)
+            self.threads.append(t)
+            t.start()
+            
+        if self.speaker:
+            self.logger.debug("Starting speaker worker thread...")
+            t = threading.Thread(target=self._audio_out_worker, name="HAL-Speaker", daemon=True)
+            self.threads.append(t)
+            t.start()
+        
+        # 发布系统已启动事件
+        self.event_bus.publish(SystemStartedEvent(reason="main_controller_started"))
+        self.logger.debug(f"System started with {len(self.threads)} worker thread(s)")
+
+    def stop(self, reason: str = "normal", detail: str = ""):
+        '''
+        :brief 停止系统
+        :desc 关闭所有硬件设备和线程。
+        :param reason: 停止原因 (normal, restart, fatal_error, user_request, exception)
+        :param detail: 详细信息
+        '''
+        self.logger.debug(f"Stopping system... Reason: {reason}, Detail: {detail}")
+        # 发布系统停止中事件
+        self.event_bus.publish(SystemStoppingEvent(reason=reason, detail=detail))
+        
+        self.running = False
+        self.video_enabled = False
+        self.audio_in_enabled = False
+        self.audio_out_enabled = False
+        
+        # 解绑音频输出流消费者
+        self.channels["audio_output"].unsubscribe(self._play_audio_callback)
+        self.logger.debug("Unsubscribed audio output callback")
+
+        self.logger.debug(f"Waiting for {len(self.threads)} worker thread(s) to stop...")
+        for t in self.threads:
+            t.join(timeout=1.0)
+        
+        self.logger.debug("Closing hardware devices...")
+        if self.camera: self.camera.close()
+        if self.mic: self.mic.close()
+        if self.speaker: self.speaker.close()
+        self.camera = None
+        self.mic = None
+        self.speaker = None
+        self.threads = []
+        
+        # 更新系统状态
+        self.state_store.set(KEY_SYSTEM_RUNNING, False)
+        self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, False)
+        self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, False)
+        self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, False)
+        
+        self.logger.info(f"System Stopped. Reason: {reason}")
+        
+        # 发布系统已停止事件
+        self.event_bus.publish(SystemStoppedEvent(reason=reason, detail=detail))
+
+    # --- Event Handlers ---
+
+    def _publish_controller_error(self, context: str, exc: Exception):
+        '''
+        :brief 统一发布主控错误事件
+        '''
+        detail = traceback.format_exc()
+        try:
+            self.event_bus.publish(
+                ControllerErrorEvent(
+                    source="MainController",
+                    context=context,
+                    message=str(exc),
+                    detail=detail,
+                )
+            )
+        except Exception:
+            self.logger.exception("Failed to publish ControllerErrorEvent")
+
+    def _on_fatal_error(self, event: FatalSubsystemErrorEvent):
+        '''
+        :brief 接收致命错误事件，交由专用线程处理
+        '''
+        # 更新错误计数和时间
+        error_count = self.state_store.get(KEY_MAIN_FATAL_ERROR_COUNT, 0) + 1
+        self.state_store.set(KEY_MAIN_FATAL_ERROR_COUNT, error_count)
+        self.state_store.set(KEY_MAIN_LAST_ERROR_TIME, time.time())
+        
+        self._fatal_queue.put(event)
+
+    def _on_submodule_restart_request(self, event: SubmoduleRestartRequestEvent):
+        '''
+        :brief 处理子模块重启请求
+        '''
+        module_name = event.module_name
+        attempt = event.attempt
+        
+        self.logger.warning(f"Restart request for module '{module_name}' (attempt {attempt})")
+        
+        # 更新重启尝试次数
+        restart_attempts = self.state_store.get(KEY_INTERNAL_RESTART_ATTEMPTS, {})
+        restart_attempts[module_name] = attempt
+        self.state_store.set(KEY_INTERNAL_RESTART_ATTEMPTS, restart_attempts)
+        
+        # 检查是否超过最大重启次数
+        if attempt > self.MAX_RESTART_ATTEMPTS:
+            self.logger.error(f"Module '{module_name}' exceeded max restart attempts ({self.MAX_RESTART_ATTEMPTS})")
+            self._update_submodule_status(module_name, "failed")
+            return
+        
+        # TODO: 实际的子模块重启逻辑
+        self._update_submodule_status(module_name, "restarting")
+
+    def _update_submodule_status(self, module_name: str, status: str):
+        '''
+        :brief 更新子模块状态
+        :param module_name: 模块名称
+        :param status: 状态 (running, stopped, error, restarting, failed)
+        '''
+        submodules_status = self.state_store.get(KEY_INTERNAL_SUBMODULES_STATUS, {})
+        submodules_status[module_name] = status
+        self.state_store.set(KEY_INTERNAL_SUBMODULES_STATUS, submodules_status)
+
+    def get_uptime(self) -> float:
+        '''
+        :brief 获取系统运行时间
+        :return: 运行时间（秒）
+        '''
+        uptime = time.time() - self._start_time
+        self.state_store.set(KEY_INTERNAL_UPTIME, uptime)
+        return uptime
+
+    def _on_subsystem_error(self, event: SubsystemErrorEvent):
+        '''
+        :brief 处理子模块错误事件
+        '''
+        self.logger.error(
+            f"[SubsystemError] Module: {event.module} | "
+            f"Message: {event.message}"
+        )
+        if event.detail:
+            self.logger.debug(f"Error detail:\n{event.detail}")
+
+    def _on_controller_error(self, event: ControllerErrorEvent):
+        '''
+        :brief 处理主控错误事件
+        '''
+        self.logger.error(
+            f"[ControllerError] Source: {event.source} | "
+            f"Context: {event.context} | "
+            f"Message: {event.message}"
+        )
+        if event.detail:
+            self.logger.debug(f"Error detail:\n{event.detail}")
+
+    def _on_external_error(self, event: ExternalErrorEvent):
+        '''
+        :brief 处理外部依赖错误事件
+        '''
+        self.logger.error(
+            f"[ExternalError] Provider: {event.provider} | "
+            f"Message: {event.message}"
+        )
+        if event.detail:
+            self.logger.debug(f"Error detail:\n{event.detail}")
+
+    def _on_shutdown_request(self, event: SystemShutdownRequestEvent):
+        '''
+        :brief 处理系统关闭请求事件
+        '''
+        self.logger.debug(f"Processing shutdown request: graceful={event.graceful}, timeout={event.timeout}s")
+        self.logger.info(
+            f"Received shutdown request. Reason: {event.reason} | "
+            f"Graceful: {event.graceful} | Timeout: {event.timeout}s"
+        )
+        
+        # 设置关闭标志
+        self.state_store.set(KEY_MAIN_SHUTDOWN_REQUESTED, True)
+        
+        if event.graceful:
+            # 优雅关闭：给子模块时间清理
+            self.stop(reason="user_request", detail=event.detail)
+        else:
+            # 强制关闭
+            self.running = False
+            self.stop(reason="user_request", detail="Force shutdown")
+
+    def _fatal_monitor_loop(self):
+        '''
+        :brief 专用线程处理致命错误：记录并重启系统
+        '''
+        while self._fatal_monitor_running:
+            event = self._fatal_queue.get()
+            if event is None:
+                continue
+
+            self.logger.critical(
+                f"Fatal subsystem error [{event.module}] {event.message} | {event.detail}"
+            )
+            self._restart_system()
+
+    def _restart_system(self):
+        '''
+        :brief 停止并重启系统
+        '''
+        if not self._restart_lock.acquire(blocking=False):
+            self.logger.warning("Restart already in progress; skipping duplicate request.")
+            return
+
+        try:
+            error_count = self.state_store.get(KEY_MAIN_FATAL_ERROR_COUNT, 0)
+            restart_attempts = self.state_store.get(KEY_INTERNAL_RESTART_ATTEMPTS, {})
+            total_restarts = sum(restart_attempts.values())
+            
+            # 发布系统重启中事件
+            self.event_bus.publish(SystemRestartingEvent(
+                reason="fatal_error",
+                detail="System restarting due to fatal error",
+                error_count=error_count,
+                restart_attempt=total_restarts + 1
+            ))
+            
+            self.logger.warning("Restarting system due to fatal error...")
+            self.stop(reason="restart", detail="Fatal error triggered restart")
+            self.threads = []
+            self.camera = None
+            self.mic = None
+            self.speaker = None
+            self.setup_hardware()
+            self.start()
+            self.logger.info("System restart completed.")
+            
+            # 发布系统已重启事件
+            self.event_bus.publish(SystemRestartedEvent(
+                reason="fatal_error",
+                detail="System successfully restarted",
+                success=True
+            ))
+        except Exception as exc:
+            self.logger.exception(f"System restart failed: {exc}")
+            # 发布重启失败事件
+            self.event_bus.publish(SystemRestartedEvent(
+                reason="fatal_error",
+                detail=f"System restart failed: {exc}",
+                success=False
+            ))
+        finally:
+            self._restart_lock.release()
+
+    def _on_video_control(self, event: VideoStreamControlEvent):
+        '''
+        :brief 处理视频流控制事件
+        '''
+        self.logger.debug(f"Received video control event: action={event.action}")
+        if event.action == "start":
+            self.logger.info(f"Starting Video Stream ({event.width}x{event.height} @ {event.fps}fps)")
+            # 可以在这里重新配置摄像头参数
+            if self.camera:
+                self.camera.width = event.width
+                self.camera.height = event.height
+                self.camera.fps = event.fps
+            self.video_enabled = True
+            self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, True)
+        elif event.action == "stop":
+            self.logger.info("Stopping Video Stream")
+            self.video_enabled = False
+            self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, False)
+
+    def _on_audio_in_control(self, event: AudioInputStreamControlEvent):
+        '''
+        :brief 处理音频输入流控制事件
+        '''
+        self.logger.debug(f"Received audio input control event: action={event.action}")
+        if event.action == "start":
+            self.logger.info("Starting Audio Input")
+            self.audio_in_enabled = True
+            self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, True)
+        elif event.action == "stop":
+            self.logger.info("Stopping Audio Input")
+            self.audio_in_enabled = False
+            self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, False)
+
+    def _on_audio_out_control(self, event: AudioOutputStreamControlEvent):
+        '''
+        :brief 处理音频输出流控制事件
+        '''
+        self.logger.debug(f"Received audio output control event: action={event.action}")
+        if event.action == "start":
+            self.logger.info("Starting Audio Output")
+            self.audio_out_enabled = True
+            self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, True)
+        elif event.action == "stop":
+            self.logger.info("Stopping Audio Output")
+            self.audio_out_enabled = False
+            self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, False)
+
+    # --- Workers ---
+
+    def _video_worker(self):
+        '''
+        :brief 视频采集工作线程
+        '''
+        channel = self.channels["video_stream"]
+        camera = self.camera
+        if not camera:
+            return
+
+        try:
+            while self.running:
+                if self.video_enabled:
+                    if not camera._is_open:
+                        if not camera.open():
+                            time.sleep(1)
+                            continue
+                    
+                    ret, frame = camera.read()
+                    if ret:
+                        channel.publish(frame)
+                    time.sleep(0.03)
+                else:
+                    if camera._is_open:
+                        camera.close()
+                    time.sleep(0.1)
+        except Exception as exc:
+            self._publish_controller_error("video_worker", exc)
+
+    def _audio_in_worker(self):
+        '''
+        :brief 音频采集工作线程
+        '''
+        channel = self.channels["audio_input"]
+        mic = self.mic
+        if not mic:
+            return
+
+        try:
+            while self.running:
+                if self.audio_in_enabled:
+                    if not mic._is_open:
+                        if not mic.open():
+                            time.sleep(1)
+                            continue
+                    
+                    data = mic.read()
+                    if data:
+                        channel.publish(data)
+                else:
+                    if mic._is_open:
+                        mic.close()
+                    time.sleep(0.1)
+        except Exception as exc:
+            self._publish_controller_error("audio_in_worker", exc)
+
+    def _audio_out_worker(self):
+        '''
+        :brief 音频播放工作线程
+        '''
+        speaker = self.speaker
+        if not speaker:
+            return
+        
+        try:
+            while self.running:
+                if self.audio_out_enabled:
+                    if not speaker._is_open:
+                        speaker.open()
+                else:
+                    if speaker._is_open:
+                        speaker.close()
+                time.sleep(0.1)
+        except Exception as exc:
+            self._publish_controller_error("audio_out_worker", exc)
+
+    def _play_audio_callback(self, data):
+        '''
+        :brief 音频播放回调
+        '''
+        try:
+            if self.audio_out_enabled and self.speaker and self.speaker._is_open:
+                self.speaker.write(data)
+        except Exception as exc:
+            self._publish_controller_error("play_audio_callback", exc)
