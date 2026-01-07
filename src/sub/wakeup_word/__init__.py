@@ -54,7 +54,6 @@ from .states import (
     DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD,
     DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD,
     DEFAULT_WAKEUP_SPEECH_TIMEOUT,
-    DEFAULT_WAKEUP_NOISE_FRAMES_NEEDED,
     DEFAULT_WAKEUP_MIN_SYLLABLES,
     DEFAULT_WAKEUP_MAX_SYLLABLES,
     DEFAULT_WAKEUP_MIN_DURATION,
@@ -93,7 +92,6 @@ WAKEUP_VAD_ENERGY_THRESHOLD = DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD
 WAKEUP_VAD_SILENCE_THRESHOLD = DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD
 WAKEUP_VAD_SPEECH_THRESHOLD = DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD
 WAKEUP_SPEECH_TIMEOUT = DEFAULT_WAKEUP_SPEECH_TIMEOUT
-WAKEUP_NOISE_FRAMES_NEEDED = DEFAULT_WAKEUP_NOISE_FRAMES_NEEDED
 WAKEUP_MIN_SYLLABLES = DEFAULT_WAKEUP_MIN_SYLLABLES
 WAKEUP_MAX_SYLLABLES = DEFAULT_WAKEUP_MAX_SYLLABLES
 WAKEUP_MIN_DURATION = DEFAULT_WAKEUP_MIN_DURATION
@@ -413,7 +411,7 @@ class WakeupController:
 
     def _energy_vad_detect(self, audio_data: bytes) -> bool:
         '''
-        :brief 基于能量的VAD检测（去除噪声处理）
+        :brief 基于能量的VAD检测
 
         :param audio_data: 音频数据
         :return: 是否为语音
@@ -536,11 +534,11 @@ class WakeupController:
 
         frame_energies = [np.mean(np.abs(frame)) for frame in frames]
         
-        # 计算噪声阈值，使用更灵敏的方式
-        noise_threshold = np.mean(frame_energies[:5]) if len(frame_energies) > 5 else np.mean(frame_energies)
+        # 直接计算语音阈值，不使用噪声估计
+        avg_energy = np.mean(frame_energies) if frame_energies else 0
         
         # 应用灵敏度系数调整语音阈值
-        speech_threshold = noise_threshold * (3.0 / self._sensitivity)
+        speech_threshold = max(100, avg_energy * (2.0 / self._sensitivity))
         
         peaks = []
         for i in range(1, len(frame_energies) - 1):
