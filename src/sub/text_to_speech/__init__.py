@@ -1,6 +1,6 @@
-'''
-:brief 文字转语音模块
-:desc 提供基于Edge TTS的文字转语音功能，支持高质量语音合成、实时音频播放等
+'''文字转语音模块
+:brief 提供基于Piper TTS的文字转语音功能
+:desc 实现了离线语音合成，支持自动模型下载和管理，采用事件驱动架构
 :author xwj
 :date 2026/01/09
 :version 1.0.0
@@ -11,21 +11,24 @@ import threading
 from typing import TYPE_CHECKING, Any, Optional
 import uuid
 import time
+from pathlib import Path
 
-if TYPE_CHECKING:
-    pass
+# 第三方库
+import numpy as np
 
-# 导入核心组件
+# 核心组件
 from core import EventBus, StateStore, DataBuffer, StreamChannel
 from core.pub.event import SystemStoppingEvent
-
-# 导入SubModule基类
 from core.init.submod import SubModule
+from core.ModelManager import get_model_manager
 
-# 导入日志系统
+# 日志系统
 from sub.logger import Logger
 
-# 导入本模块定义
+# 注册初始化器
+from core.init import register_initializer
+
+# 本模块定义
 from .states import (
     KEY_TTS_ENABLED,
     KEY_TTS_ENGINE,
@@ -46,6 +49,7 @@ from .states import (
     STATE_TTS_SPEAKING,
     STATE_TTS_ERROR,
     DEFAULT_TTS_ENABLED,
+    DEFAULT_TTS_ENGINE,
     DEFAULT_TTS_RATE,
     DEFAULT_TTS_VOLUME,
     DEFAULT_TTS_MODEL,
@@ -67,6 +71,15 @@ from .events import (
     TTSEngineConfigEvent,
 )
 
+# Piper TTS相关导入
+from piper.voice import PiperVoice
+
+# 模型加载器
+from src.model.piper import PiperModelLoader
+
+if TYPE_CHECKING:
+    pass
+
 logger = logging.getLogger(__name__)
 
 class TextToSpeechController(SubModule):
@@ -77,10 +90,10 @@ class TextToSpeechController(SubModule):
         self.module_name = "TextToSpeechController"
 
         self._enabled = DEFAULT_TTS_ENABLED
-        self._engine = "edge"  # 强制使用Edge TTS
+        self._engine = "piper"  # 强制使用Piper TTS
         self._rate = DEFAULT_TTS_RATE
         self._volume = DEFAULT_TTS_VOLUME
-        self._model = DEFAULT_TTS_MODEL
+        self._model = "zh_CN-huayan-medium"  # 强制使用指定模型
         self._sample_rate = DEFAULT_TTS_SAMPLE_RATE
         self._channels = DEFAULT_TTS_CHANNELS
         self._chunk_size = DEFAULT_TTS_CHUNK_SIZE
@@ -181,25 +194,47 @@ class TextToSpeechController(SubModule):
         '''
         :brief 加载配置参数
         '''
-        self._enabled = self.stateStore.get(KEY_TTS_ENABLED, DEFAULT_TTS_ENABLED)
-        # 始终使用Edge TTS，忽略配置
-        self._rate = self.stateStore.get(KEY_TTS_RATE, DEFAULT_TTS_RATE)
-        self._volume = self.stateStore.get(KEY_TTS_VOLUME, DEFAULT_TTS_VOLUME)
-        self._model = self.stateStore.get(KEY_TTS_MODEL, DEFAULT_TTS_MODEL)
-        self._sample_rate = self.stateStore.get(KEY_TTS_SAMPLE_RATE, DEFAULT_TTS_SAMPLE_RATE)
-        self._channels = self.stateStore.get(KEY_TTS_CHANNELS, DEFAULT_TTS_CHANNELS)
-        self._chunk_size = self.stateStore.get(KEY_TTS_CHUNK_SIZE, DEFAULT_TTS_CHUNK_SIZE)
-        self._buffer_size = self.stateStore.get(KEY_TTS_BUFFER_SIZE, DEFAULT_TTS_BUFFER_SIZE)
-        self._language = self.stateStore.get(KEY_TTS_LANGUAGE, DEFAULT_TTS_LANGUAGE)
-        self._voice = self.stateStore.get(KEY_TTS_VOICE, DEFAULT_TTS_VOICE)
-        self._pitch = self.stateStore.get(KEY_TTS_PITCH, DEFAULT_TTS_PITCH)
-        self._speed = self.stateStore.get(KEY_TTS_SPEED, DEFAULT_TTS_SPEED)
+        # 从配置文件加载配置
+        import json
+        from pathlib import Path
         
-        logger.debug(f"TTS配置: enabled={self._enabled}, engine=edge, model={self._model}, sample_rate={self._sample_rate}")
+        config_path = Path(__file__).parent.parent.parent.parent / "config" / "text_to_speech.json"
+        config_data = {}
+        
+        # 检查配置文件是否存在
+        if config_path.exists():
+            try:
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    config_data = json.load(f)
+                logger.info(f"成功从 {config_path} 加载TTS配置")
+            except Exception as e:
+                logger.error(f"加载TTS配置文件失败: {e}")
+                config_data = {}
+        else:
+            logger.warning(f"TTS配置文件 {config_path} 不存在，使用默认配置")
+        
+        # 从配置文件或默认值设置参数
+        self._enabled = config_data.get("TTS_ENABLED", DEFAULT_TTS_ENABLED)
+        # 始终使用Piper TTS
+        self._engine = "piper"
+        self._rate = config_data.get("TTS_RATE", DEFAULT_TTS_RATE)
+        self._volume = config_data.get("TTS_VOLUME", DEFAULT_TTS_VOLUME)
+        # 始终使用指定的中文模型
+        self._model = "zh_CN-huayan-medium"
+        self._sample_rate = config_data.get("TTS_SAMPLE_RATE", DEFAULT_TTS_SAMPLE_RATE)
+        self._channels = config_data.get("TTS_CHANNELS", DEFAULT_TTS_CHANNELS)
+        self._chunk_size = config_data.get("TTS_CHUNK_SIZE", DEFAULT_TTS_CHUNK_SIZE)
+        self._buffer_size = config_data.get("TTS_BUFFER_SIZE", DEFAULT_TTS_BUFFER_SIZE)
+        self._language = config_data.get("TTS_LANGUAGE", DEFAULT_TTS_LANGUAGE)
+        self._voice = config_data.get("TTS_VOICE", DEFAULT_TTS_VOICE)
+        self._pitch = config_data.get("TTS_PITCH", DEFAULT_TTS_PITCH)
+        self._speed = config_data.get("TTS_SPEED", DEFAULT_TTS_SPEED)
+        
+        logger.debug(f"TTS配置: enabled={self._enabled}, engine={self._engine}, model={self._model}, sample_rate={self._sample_rate}")
 
     def _init_states(self):
         self.stateStore.set(KEY_TTS_ENABLED, self._enabled)
-        self.stateStore.set(KEY_TTS_ENGINE, "edge")  # 始终使用Edge TTS
+        self.stateStore.set(KEY_TTS_ENGINE, self._engine)
         self.stateStore.set(KEY_TTS_RATE, self._rate)
         self.stateStore.set(KEY_TTS_VOLUME, self._volume)
         self.stateStore.set(KEY_TTS_MODEL, self._model)
@@ -232,23 +267,23 @@ class TextToSpeechController(SubModule):
     def _initialize_engine(self):
         with self._tts_engine_lock:
             try:
-                logger.info("初始化Edge TTS引擎")
-                # Edge TTS不需要预初始化，直接使用即可
-                self._tts_engine_instance = "edge_tts_stub"
-                logger.info(f"Edge TTS引擎初始化成功，语音: {self._voice}")
+                logger.info(f"初始化Piper TTS引擎 (模型: {self._model})")
+                # Piper TTS不需要预初始化，直接使用即可
+                self._tts_engine_instance = "piper_tts_stub"
+                logger.info(f"Piper TTS引擎初始化成功")
             except Exception as e:
-                logger.error(f"初始化Edge TTS引擎失败: {e}")
+                logger.error(f"初始化TTS引擎失败: {e}")
                 raise
 
     def _cleanup_engine(self):
         with self._tts_engine_lock:
             if self._tts_engine_instance is not None:
                 try:
-                    # Edge TTS没有特殊的清理需求
+                    # Piper TTS没有特殊的清理需求
                     self._tts_engine_instance = None
-                    logger.info("Edge TTS引擎资源已清理")
+                    logger.info("Piper TTS引擎资源已清理")
                 except Exception as e:
-                    logger.error(f"清理Edge TTS引擎资源失败: {e}")
+                    logger.error(f"清理TTS引擎资源失败: {e}")
                     # 强制设置为None，确保资源释放
                     self._tts_engine_instance = None
 
@@ -257,43 +292,91 @@ class TextToSpeechController(SubModule):
             if self._tts_engine_instance is None:
                 self._initialize_engine()
             try:
-                logger.info(f"Edge TTS合成语音: {text}")
-                import asyncio
-                import edge_tts
+                logger.info(f"Piper TTS合成语音: {text}")
                 
                 # 智能计算超时时间：根据文本长度动态调整
                 text_length = len(text)
-                estimated_time = text_length / 3 + 8.0
+                estimated_time = text_length / 3 + 3.0
                 logger.debug(f"文本长度: {text_length} 汉字，预计播放时间: {estimated_time:.1f}秒")
                 
-                async def synthesize_and_play():
-                    try:
-                        # 创建Edge TTS声音对象
-                        voice = self._voice if self._voice else "zh-CN-XiaoyiNeural"
-                        communicate = edge_tts.Communicate(text, voice)
+                try:
+                    # 通过ModelManager获取模型路径
+                    model_manager = get_model_manager()
+                    
+                    # 尝试获取模型路径
+                    model_path = None
+                    config_path = None
+                    
+                    if model_manager and model_manager.is_registered("model_piper"):
+                        model_path = model_manager.get_model_path("model_piper", self._model, ".onnx")
+                        config_path = model_manager.get_model_path("model_piper", self._model, ".onnx.json")
+                    
+                    # 如果ModelManager不可用或模型未注册，使用默认路径
+                    if model_path is None or config_path is None:
+                        model_dir = Path(__file__).parent.parent.parent / "model" / "piper"
+                        model_path = model_dir / f"{self._model}.onnx"
+                        config_path = model_dir / f"{self._model}.onnx.json"
+                    
+                    # 检查模型文件是否存在
+                    if not model_path.exists() or not config_path.exists():
+                        logger.warning(f"Piper TTS模型文件不存在: {model_path} 或 {config_path}")
+                        logger.info("尝试自动下载模型...")
                         
-                        # 生成音频数据
-                        audio_data = b""
-                        async for chunk in communicate.stream():
-                            if chunk["type"] == "audio":
-                                audio_data += chunk["data"]
-                        
-                        logger.info(f"Edge TTS合成的音频数据大小: {len(audio_data)} bytes")
-                        return audio_data
-                    except Exception as e:
-                        logger.error(f"Edge TTS合成失败: {e}")
+                        # 尝试自动下载模型
+                        try:
+                            # 创建模型加载器并下载模型
+                            model_loader = PiperModelLoader(model_path.parent)
+                            _, success = model_loader.install(self._model)
+                            
+                            if success:
+                                logger.info("模型下载成功")
+                                # 重新获取模型路径
+                                model_path = model_path.parent / f"{self._model}.onnx"
+                                config_path = model_path.parent / f"{self._model}.onnx.json"
+                            else:
+                                logger.error("模型自动下载失败")
+                                return b""
+                        except Exception as e:
+                            logger.error(f"自动下载模型失败: {e}")
+                            logger.error(f"请手动将模型文件下载到 {model_dir} 目录下")
+                            logger.error(f"模型名称: {self._model}.onnx 和 {self._model}.onnx.json")
+                            return b""
+                    
+                    # 再次检查模型文件是否存在
+                    if not model_path.exists() or not config_path.exists():
+                        logger.error(f"Piper TTS模型文件不存在: {model_path} 或 {config_path}")
                         return b""
-                
-                # 运行异步函数
-                loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(loop)
-                audio_data = loop.run_until_complete(synthesize_and_play())
-                
-                if audio_data:
-                    logger.info("Edge TTS语音合成完成")
-                    return audio_data
-                else:
-                    logger.error("Edge TTS语音合成失败")
+                    
+                    # 初始化PiperVoice
+                    voice = PiperVoice.load(model_path, config_path)
+                    
+                    # 生成音频数据
+                    audio_bytes_list = []
+                    for audio_chunk in voice.synthesize(text):
+                        # 获取int16字节数据
+                        audio_bytes_list.append(audio_chunk.audio_int16_bytes)
+                    
+                    # 合并所有音频字节
+                    audio_bytes = b''.join(audio_bytes_list)
+                    
+                    # 转换为float32格式（范围[-1, 1]）
+                    audio_int16 = np.frombuffer(audio_bytes, dtype=np.int16)
+                    audio_data = audio_int16.astype(np.float32) / 32768.0
+                    
+                    logger.info(f"Piper TTS合成的音频数据大小: {len(audio_data)} samples")
+                    logger.info(f"Piper TTS合成的音频采样率: {voice.config.sample_rate} Hz")
+                    
+                    # 转换为float32的bytes格式
+                    audio_bytes = audio_data.tobytes()
+                    
+                    logger.info("Piper TTS语音合成完成")
+                    return audio_bytes
+                except ImportError as e:
+                    logger.error(f"Piper模块导入失败: {e}")
+                    logger.error("请运行 pip install piper-tts")
+                    return b""
+                except Exception as e:
+                    logger.error(f"Piper TTS合成失败: {e}")
                     return b""
             except Exception as e:
                 logger.exception(f"语音合成失败: {e}")
@@ -373,7 +456,7 @@ class TextToSpeechController(SubModule):
             self._set_speaking(False)
             self._set_state(STATE_TTS_IDLE, "说话结束")
             # 确保事件被发布
-            self.eventBus.publish(TTSSpeakEndEvent(text=text, request_id=request_id, success=success, error=error))
+            self.eventBus.publish(TTSSpeakEndEvent(text=self._current_text, request_id=self._current_request_id, success=success, error=error))
             self._current_request_id = None
             self._current_text = ""
     
@@ -391,7 +474,7 @@ class TextToSpeechController(SubModule):
     def _on_engine_config(self, event):
         logger.debug(f"收到引擎配置变更请求")
         config_changed = False
-        # 忽略引擎变更请求，始终使用Edge TTS
+        # 忽略引擎变更请求，始终使用Piper TTS
         if event.rate is not None and event.rate != self._rate:
             self._rate = event.rate
             self.stateStore.set(KEY_TTS_RATE, self._rate)
@@ -400,10 +483,7 @@ class TextToSpeechController(SubModule):
             self._volume = event.volume
             self.stateStore.set(KEY_TTS_VOLUME, self._volume)
             config_changed = True
-        if event.model and event.model != self._model:
-            self._model = event.model
-            self.stateStore.set(KEY_TTS_MODEL, self._model)
-            config_changed = True
+        # 忽略模型变更请求，始终使用指定模型
 
 # 注册初始化器
 from core.init import register_initializer

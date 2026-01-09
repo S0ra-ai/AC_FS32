@@ -1,101 +1,115 @@
-'''TTS模块状态键定义'''
+'''TTS模块状态键定义
+:brief TTS模块的状态键和默认值定义
+:desc 定义了TTS模块使用的所有状态键、默认值和常量
+:author xwj
+:date 2026/01/09
+:version 1.0.0
+'''
 from typing import Literal
-import json
-import logging
-from pathlib import Path
 
-# 配置日志
-logger = logging.getLogger(__name__)
+# 默认配置常量
+DEFAULT_TTS_ENABLED = True
+DEFAULT_TTS_ENGINE = "piper"
+DEFAULT_TTS_RATE = 1.0
+DEFAULT_TTS_VOLUME = 0.8
+DEFAULT_TTS_MODEL = "zh_CN-huayan-medium"
+DEFAULT_TTS_SAMPLE_RATE = 22050
+DEFAULT_TTS_CHANNELS = 1
+DEFAULT_TTS_CHUNK_SIZE = 1024
+DEFAULT_TTS_BUFFER_SIZE = 4096
+DEFAULT_TTS_LANGUAGE = "zh-cn"
+DEFAULT_TTS_VOICE = "zh-CN-HuayanNeural"
+DEFAULT_TTS_PITCH = 0.0
+DEFAULT_TTS_SPEED = 1.0
 
-# 配置文件路径
-config_path = Path(__file__).parent.parent.parent.parent / "config" / "text_to_speech.json"
-
-# 从配置文件读取默认值
-config_data = {}
-
-# 检查配置文件是否存在
-if not config_path.exists():
-    logger.error(f"配置文件 {config_path} 不存在，无法加载TTS配置")
-    # 使用默认配置
-    config_data = {
-        "TTS_ENABLED": True,
-        "TTS_ENGINE": "piper",
-        "TTS_RATE": 1.0,
-        "TTS_VOLUME": 0.8,
-        "TTS_MODEL": "zh-cn-huayan-medium",
-        "TTS_SAMPLE_RATE": 22050
-    }
-else:
-    try:
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config_data = json.load(f)
-        logger.info(f"成功从 {config_path} 加载TTS配置")
-    except json.JSONDecodeError as e:
-        logger.error(f"解析配置文件 {config_path} 失败: {e}")
-        # 使用默认配置
-        config_data = {
-            "TTS_ENABLED": True,
-            "TTS_ENGINE": "piper",
-            "TTS_RATE": 1.0,
-            "TTS_VOLUME": 0.8,
-            "TTS_MODEL": "zh-cn-huayan-medium",
-            "TTS_SAMPLE_RATE": 22050
-        }
-    except Exception as e:
-        logger.error(f"读取配置文件 {config_path} 失败: {e}")
-        # 使用默认配置
-        config_data = {
-            "TTS_ENABLED": True,
-            "TTS_ENGINE": "piper",
-            "TTS_RATE": 1.0,
-            "TTS_VOLUME": 0.8,
-            "TTS_MODEL": "zh-cn-huayan-medium",
-            "TTS_SAMPLE_RATE": 22050
-        }
-
-# TTS模块启用状态
+'''TTS模块启用状态
+:type bool
+:values True（启用），False（禁用）
+'''  
 KEY_TTS_ENABLED = "tts.enabled"
 
-# 当前使用的TTS引擎
+'''当前使用的TTS引擎
+:type str
+:values 引擎名称，如 "edge"（Edge TTS）
+'''  
 KEY_TTS_ENGINE = "tts.engine"
 
-# TTS语音速率
+'''TTS语音速率
+:type float
+:values 语速值，如 1.0（正常）
+'''  
 KEY_TTS_RATE = "tts.rate"
 
-# TTS语音音量
+'''TTS语音音量
+:type float
+:values 音量值，范围 0.0-1.0
+'''  
 KEY_TTS_VOLUME = "tts.volume"
 
-# 当前使用的语音模型
+'''当前使用的语音模型
+:type str
+:values 模型名称，如 "zh-cn-xiaoyi-medium"
+'''  
 KEY_TTS_MODEL = "tts.model"
 
-# TTS模块运行状态
+'''TTS模块运行状态
+:type str
+:values IDLE（空闲），SPEAKING（说话中），ERROR（错误）
+'''  
 KEY_TTS_STATE = "tts.state"
 
-# TTS是否正在说话
+'''TTS是否正在说话
+:type bool
+:values True（正在说话），False（未说话）
+'''  
 KEY_TTS_IS_SPEAKING = "tts.is_speaking"
 
-# 默认音频采样率
+'''默认音频采样率
+:type int
+:values 音频采样率，如 24000
+'''  
 KEY_TTS_SAMPLE_RATE = "tts.sample_rate"
 
-# 音频通道数
+'''音频通道数
+:type int
+:values 音频声道数，如 1（单声道），2（立体声）
+'''  
 KEY_TTS_CHANNELS = "tts.channels"
 
-# 音频块大小
+'''音频块大小
+:type int
+:values 音频块大小，如 1024
+'''  
 KEY_TTS_CHUNK_SIZE = "tts.chunk_size"
 
-# 音频缓冲区大小
+'''音频缓冲区大小
+:type int
+:values 音频缓冲区大小，如 4096
+'''  
 KEY_TTS_BUFFER_SIZE = "tts.buffer_size"
 
-# TTS语言
+'''TTS语言
+:type str
+:values 语言代码，如 "zh-cn"（中文）
+'''  
 KEY_TTS_LANGUAGE = "tts.language"
 
-# TTS语音
+'''TTS语音
+:type str
+:values 语音名称，如 "zh-CN-XiaoyiNeural"
+'''  
 KEY_TTS_VOICE = "tts.voice"
 
-# TTS音调
+'''TTS音调
+:type float
+:values 音调值，范围 -1.0-1.0
+'''  
 KEY_TTS_PITCH = "tts.pitch"
 
-# TTS语速
+'''TTS语速
+:type float
+:values 语速值，如 1.0（正常）
+'''  
 KEY_TTS_SPEED = "tts.speed"
 
 # TTS运行状态常量
@@ -105,22 +119,7 @@ STATE_TTS_ERROR = "ERROR"
 
 TTSState = Literal["IDLE", "SPEAKING", "ERROR"]
 
-# 从配置文件设置默认值常量
-defaults = config_data
 
-DEFAULT_TTS_ENABLED = defaults["TTS_ENABLED"]
-DEFAULT_TTS_ENGINE = defaults["TTS_ENGINE"]
-DEFAULT_TTS_RATE = defaults["TTS_RATE"]
-DEFAULT_TTS_VOLUME = defaults["TTS_VOLUME"]
-DEFAULT_TTS_MODEL = defaults["TTS_MODEL"]
-DEFAULT_TTS_SAMPLE_RATE = defaults["TTS_SAMPLE_RATE"]
-DEFAULT_TTS_CHANNELS = defaults.get("TTS_CHANNELS", 1)
-DEFAULT_TTS_CHUNK_SIZE = defaults.get("TTS_CHUNK_SIZE", 1024)
-DEFAULT_TTS_BUFFER_SIZE = defaults.get("TTS_BUFFER_SIZE", 4096)
-DEFAULT_TTS_LANGUAGE = defaults.get("TTS_LANGUAGE", "zh-cn")
-DEFAULT_TTS_VOICE = defaults.get("TTS_VOICE", "zh-CN-HuayanNeural")
-DEFAULT_TTS_PITCH = defaults.get("TTS_PITCH", 0.0)
-DEFAULT_TTS_SPEED = defaults.get("TTS_SPEED", 1.0)
 
 __all__ = [
     'KEY_TTS_ENABLED',

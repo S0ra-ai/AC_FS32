@@ -105,33 +105,25 @@ class SimpleTTSTest:
             # 播放音频数据
             logger.info("开始播放音频...")
             
-            # Edge TTS生成的是MP3格式的音频，需要先保存为文件，再使用soundfile读取
-            logger.info("将Edge TTS音频数据保存为临时文件...")
-            import tempfile
-            import soundfile as sf
+            # Piper TTS生成的是原始PCM音频数据，直接转换为numpy数组播放
+            import numpy as np
             
-            # 创建临时文件
-            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
-                f.write(audio_data)
-                temp_filename = f.name
+            # 将bytes转换为numpy数组（float32格式）
+            audio_array = np.frombuffer(audio_data, dtype=np.float32)
+            logger.info(f"音频数据转换完成，长度: {len(audio_array)}")
             
-            try:
-                # 使用soundfile读取MP3文件
-                logger.info(f"使用soundfile读取MP3文件: {temp_filename}")
-                audio_array, sample_rate = sf.read(temp_filename, dtype='float32')
-                logger.info(f"MP3文件读取完成，采样率: {sample_rate}, 形状: {audio_array.shape}")
-                
-                # 播放音频
-                sd.play(audio_array, samplerate=sample_rate)
-                # 等待播放完成
-                sd.wait()
-                logger.info("音频播放完成")
-                self.audio_played = True
-            finally:
-                # 删除临时文件
-                import os
-                os.remove(temp_filename)
-                logger.info(f"临时文件已删除: {temp_filename}")
+            # 检查音频数据是否有效
+            if len(audio_array) == 0:
+                logger.error("音频数据为空，无法播放")
+                return
+            
+            # 播放音频（使用22050采样率，这是Piper TTS的默认采样率）
+            sample_rate = 22050
+            sd.play(audio_array, samplerate=sample_rate)
+            # 等待播放完成
+            sd.wait()
+            logger.info("音频播放完成")
+            self.audio_played = True
         except Exception as e:
             logger.exception(f"播放音频失败: {e}")
     
