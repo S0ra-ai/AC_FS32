@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.1.0
+:version 0.2.0
 :history
+    0.2.0 - 2026/01/09
+        :brief 添加统一子模块管理机制
     0.1.0 - 2026/01/07
         :brief First Commit
 """
@@ -12,8 +14,10 @@
 import time
 import threading
 import traceback
+import json
 from queue import Queue
-from typing import Dict, Optional, TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Dict, Optional, TYPE_CHECKING, Any, List
 
 # 核心基础设施
 from .EventBus import EventBus
@@ -66,6 +70,15 @@ try:
 except ImportError:
     initialize_all = None  # type: ignore
     _INIT_SYSTEM_AVAILABLE = False
+
+# 监控服务器 - 可选导入
+_MONITOR_SERVER_AVAILABLE = False
+try:
+    from .MonitorServer import MonitorServer
+    _MONITOR_SERVER_AVAILABLE = True
+except ImportError:
+    MonitorServer = None  # type: ignore
+    _MONITOR_SERVER_AVAILABLE = False
 
 # 公共状态键 - 子模块也可访问
 from .pub.states import (
@@ -125,7 +138,7 @@ class MainController:
     '''
     :brief 主控类
     :desc
-        负责系统初始化、资源调度及硬件生命周期管理
+        负责系统初始化、资源调度、硬件生命周期管理及子模块统一管理
     '''
     
     # 子模块最大重启尝试次数
@@ -146,7 +159,10 @@ class MainController:
         self.logger_mod.initialize(default_level="INFO")
         self.logger = Logger.get_logger("MainController")
         
-        self.logger.info("Initializing System...")
+        self.logger.info("System initializing...")
+        
+        # 输出系统环境信息
+        self._log_system_info()
         
         # 3. 初始化私有状态（需要在 logger 之后）
         self._init_private_states()
@@ -160,6 +176,10 @@ class MainController:
             "audio_input": StreamChannel("audio_input", maxsize=10),
             "audio_output": StreamChannel("audio_output", maxsize=10)
         }
+        
+        # 5. 子模块管理
+        self.submodules: Dict[str, Any] = {}
+        self.submodule_configs: Dict[str, Dict] = {}
         
         # 硬件实例
         self.camera: Optional[Camera] = None
@@ -182,8 +202,305 @@ class MainController:
         self.video_enabled = False
         self.audio_in_enabled = False
         self.audio_out_enabled = False
+        
+        # 6. 监控服务器（根据配置启用）
+        self.monitor_server: Optional[Any] = None
+        self._init_monitor_server()
 
         self._fatal_monitor.start()
+    
+    def _init_monitor_server(self):
+        '''
+        :brief 初始化监控服务器
+        :desc 根据配置文件决定是否启用监控服务
+        '''
+        from config import CONFIG_PATH
+        
+        config_file = CONFIG_PATH / "system.json"
+        if not config_file.exists():
+            self.logger.debug("System config not found, monitor server disabled")
+            return
+        
+        try:
+            with open(config_file, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+            
+            monitor_config = config.get("monitor", {})
+            if not monitor_config.get("enabled", False):
+                self.logger.info("Monitor server disabled by config")
+                return
+            
+            if not _MONITOR_SERVER_AVAILABLE:
+                self.logger.warning("Monitor server not available (websockets not installed)")
+                return
+            
+            # 创建监控服务器实例
+            self.monitor_server = MonitorServer(
+                event_bus=self.event_bus,
+                state_store=self.state_store,
+                data_buffer=self.data_buffer,
+                channels=self.channels,
+                host=monitor_config.get("host", "127.0.0.1"),
+                port=monitor_config.get("port", 8765),
+                update_interval=monitor_config.get("update_interval", 0.5)
+            )
+            
+            self.logger.info(
+                f"Monitor server initialized: "
+                f"ws://{monitor_config.get('host', '127.0.0.1')}:{monitor_config.get('port', 8765)}"
+            )
+            
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize monitor server: {e}")
+    
+    def _log_system_info(self):
+        '''
+        :brief 输出系统环境信息
+        :desc 记录操作系统、Python版本、GPU信息等
+        '''
+        import platform
+        import sys
+        
+        self.logger.info("=" * 60)
+        self.logger.info("System Environment Information")
+        self.logger.info("=" * 60)
+        
+        # 操作系统信息
+        self.logger.info(f"OS: {platform.system()} {platform.release()} ({platform.version()})")
+        self.logger.info(f"Platform: {platform.platform()}")
+        self.logger.info(f"Architecture: {platform.machine()}")
+        self.logger.info(f"Processor: {platform.processor()}")
+        
+        # Python信息
+        self.logger.info(f"Python: {sys.version.split()[0]} ({platform.python_implementation()})")
+        self.logger.info(f"Python Executable: {sys.executable}")
+        
+        # CUDA/GPU信息
+        try:
+            import torch
+            self.logger.info(f"PyTorch: {torch.__version__}")
+            
+            if torch.cuda.is_available():
+                self.logger.info(f"CUDA Available: Yes")
+                self.logger.info(f"CUDA Version: {torch.version.cuda}")
+                self.logger.info(f"GPU Count: {torch.cuda.device_count()}")
+                
+                for i in range(torch.cuda.device_count()):
+                    gpu_name = torch.cuda.get_device_name(i)
+                    gpu_memory = torch.cuda.get_device_properties(i).total_memory / 1024**3
+                    self.logger.info(f"  GPU {i}: {gpu_name} ({gpu_memory:.2f} GB)")
+                
+                current_device = torch.cuda.current_device()
+                self.logger.info(f"Current Device: cuda:{current_device}")
+            else:
+                self.logger.info(f"CUDA Available: No (using CPU)")
+                self.logger.info(f"Inference Device: CPU")
+        except ImportError:
+            self.logger.warning("PyTorch not installed, GPU information unavailable")
+        except Exception as e:
+            self.logger.warning(f"Failed to get GPU info: {e}")
+        
+        # 内存信息
+        try:
+            import psutil
+            mem = psutil.virtual_memory()
+            self.logger.info(f"System Memory: {mem.total / 1024**3:.2f} GB (Available: {mem.available / 1024**3:.2f} GB)")
+        except ImportError:
+            pass
+        except Exception as e:
+            self.logger.debug(f"Failed to get memory info: {e}")
+        
+        self.logger.info("=" * 60)
+    
+    def _load_submodule_config(self) -> Dict[str, Any]:
+        '''
+        :brief 加载子模块配置
+        :desc 从 config/submodules.json 读取子模块配置
+        :return: 配置字典
+        '''
+        from config import CONFIG_PATH
+        
+        config_file = CONFIG_PATH / "submodules.json"
+        default_config = {
+            "enabled_modules": [],
+            "modules": {}
+        }
+        
+        if config_file.exists():
+            try:
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                    default_config.update(config)
+                    self.logger.info(f"Loaded submodule config from {config_file}")
+            except Exception as e:
+                self.logger.warning(f"Failed to load submodule config: {e}, using defaults")
+        else:
+            self.logger.warning(f"Submodule config file not found: {config_file}")
+        
+        return default_config
+    
+    def initialize_submodules(self):
+        '''
+        :brief 初始化所有已启用的子模块
+        :desc 根据配置文件加载并初始化子模块，支持自动启动
+        '''
+        self.logger.info("Initializing submodules...")
+        
+        config = self._load_submodule_config()
+        enabled_modules = config.get("enabled_modules", [])
+        modules_config = config.get("modules", {})
+        
+        for module_name in enabled_modules:
+            if module_name == "logger":
+                # Logger 已在 __init__ 中初始化
+                continue
+            
+            module_cfg = modules_config.get(module_name, {})
+            if not module_cfg.get("enabled", True):
+                self.logger.info(f"Module '{module_name}' is disabled, skipping")
+                continue
+            
+            try:
+                self._load_and_init_submodule(module_name, module_cfg)
+            except Exception as e:
+                self.logger.error(f"Failed to initialize module '{module_name}': {e}")
+                self._publish_controller_error(f"initialize_submodule_{module_name}", e)
+        
+        self.logger.info(f"Initialized {len(self.submodules)} submodule(s)")
+    
+    def _load_and_init_submodule(self, module_name: str, module_cfg: Dict[str, Any]):
+        '''
+        :brief 加载并初始化单个子模块
+        :desc 动态导入子模块类，实例化并调用 initialize()
+        
+        :param module_name: 模块名称（如 "voice_recognition"）
+        :param module_cfg: 模块配置字典
+        '''
+        self.logger.info(f"Loading module: {module_name}")
+        
+        # 动态导入模块
+        try:
+            module = __import__(f"sub.{module_name}", fromlist=[''])
+            
+            # 优先使用配置中指定的类名
+            explicit_class_name = module_cfg.get("class_name")
+            
+            if explicit_class_name:
+                module_class = getattr(module, explicit_class_name, None)
+                if module_class:
+                    self.logger.debug(f"Found explicit class '{explicit_class_name}' for module '{module_name}'")
+                else:
+                    self.logger.warning(f"Configured class '{explicit_class_name}' not found for module '{module_name}', trying auto-detect")
+            else:
+                module_class = None
+            
+            # 如果没有显式指定或找不到，尝试自动检测
+            if module_class is None:
+                # 获取模块主类（尝试多种命名规范）
+                class_name = ''.join(word.capitalize() for word in module_name.split('_'))
+                
+                # 尝试的命名规范列表
+                possible_names = [
+                    class_name,                          # WakeupWord
+                    f"{class_name}Controller",           # WakeupWordController
+                    f"{class_name}Module",               # WakeupWordModule
+                    module_name.replace('_', '').title() # wakeupword
+                ]
+                
+                for name in possible_names:
+                    module_class = getattr(module, name, None)
+                    if module_class:
+                        self.logger.debug(f"Auto-detected class '{name}' for module '{module_name}'")
+                        break
+            
+            if module_class is None:
+                raise AttributeError(f"Cannot find main class for module '{module_name}'")
+            
+            # 实例化模块
+            instance = module_class(
+                self.event_bus,
+                self.state_store,
+                self.data_buffer,
+                self.channels.get("audio_input")  # 默认使用 audio_input 通道
+            )
+            
+            # 加载模块配置
+            init_config = self._load_module_init_config(module_name, module_cfg)
+            
+            # 调用 initialize()
+            instance.initialize(**init_config)
+            
+            # 保存实例
+            self.submodules[module_name] = instance
+            self.submodule_configs[module_name] = module_cfg
+            
+            # 更新状态
+            self._update_submodule_status(module_name, "initialized")
+            
+            self.logger.info(f"Module '{module_name}' initialized successfully")
+            
+            # 自动启动（如果配置）
+            auto_start = module_cfg.get("auto_start", False)
+            if auto_start and hasattr(instance, 'start'):
+                try:
+                    instance.start()
+                    self.logger.info(f"Module '{module_name}' auto-started")
+                    self._update_submodule_status(module_name, "running")
+                except Exception as e:
+                    self.logger.warning(f"Failed to auto-start module '{module_name}': {e}")
+            
+        except ImportError as e:
+            self.logger.error(f"Failed to import module '{module_name}': {e}")
+            raise
+        except Exception as e:
+            self.logger.error(f"Failed to load module '{module_name}': {e}")
+            raise
+    
+    def _load_module_init_config(self, module_name: str, module_cfg: Dict[str, Any]) -> Dict[str, Any]:
+        '''
+        :brief 加载模块初始化配置
+        :desc 从模块配置文件或配置字典中读取初始化参数
+        
+        :param module_name: 模块名称
+        :param module_cfg: 模块配置字典
+        :return: 初始化参数字典
+        '''
+        from config import CONFIG_PATH
+        
+        # 如果指定了配置文件，从文件加载
+        config_file_name = module_cfg.get("config_file")
+        if config_file_name:
+            config_file = CONFIG_PATH / config_file_name
+            if config_file.exists():
+                try:
+                    with open(config_file, 'r', encoding='utf-8') as f:
+                        return json.load(f)
+                except Exception as e:
+                    self.logger.warning(f"Failed to load config file '{config_file}': {e}")
+        
+        # 否则使用配置字典中的 config 部分
+        return module_cfg.get("config", {})
+    
+    def shutdown_submodules(self):
+        '''
+        :brief 关闭所有子模块
+        :desc 按初始化的逆序关闭所有子模块
+        '''
+        self.logger.info("Shutting down submodules...")
+        
+        # 逆序关闭
+        for module_name in reversed(list(self.submodules.keys())):
+            try:
+                instance = self.submodules[module_name]
+                if hasattr(instance, 'shutdown'):
+                    instance.shutdown()
+                    self.logger.info(f"Module '{module_name}' shut down")
+                    self._update_submodule_status(module_name, "stopped")
+            except Exception as e:
+                self.logger.error(f"Error shutting down module '{module_name}': {e}")
+        
+        self.submodules.clear()
+        self.logger.info("All submodules shut down")
 
     def _init_private_states(self):
         '''
@@ -385,9 +702,27 @@ class MainController:
             self.threads.append(t)
             t.start()
         
+        # 启动监控服务器
+        if self.monitor_server:
+            try:
+                self.monitor_server.start()
+            except Exception as e:
+                self.logger.warning(f"Failed to start monitor server: {e}")
+        
         # 发布系统已启动事件
         self.event_bus.publish(SystemStartedEvent(reason="main_controller_started"))
         self.logger.debug(f"System started with {len(self.threads)} worker thread(s)")
+    
+    def run(self):
+        '''
+        :brief 主循环
+        :desc 维持系统运行，处理事件和监控状态
+        '''
+        try:
+            while self.running:
+                time.sleep(0.1)
+        except KeyboardInterrupt:
+            self.logger.info("Keyboard interrupt in main loop")
 
     def stop(self, reason: str = "normal", detail: str = ""):
         '''
@@ -404,6 +739,13 @@ class MainController:
         self.video_enabled = False
         self.audio_in_enabled = False
         self.audio_out_enabled = False
+        
+        # 停止监控服务器
+        if self.monitor_server:
+            try:
+                self.monitor_server.stop()
+            except Exception as e:
+                self.logger.warning(f"Failed to stop monitor server: {e}")
         
         # 解绑音频输出流消费者
         self.channels["audio_output"].unsubscribe(self._play_audio_callback)
