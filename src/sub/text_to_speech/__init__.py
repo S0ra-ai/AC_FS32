@@ -80,14 +80,13 @@ from src.model.piper import PiperModelLoader
 if TYPE_CHECKING:
     pass
 
-logger = logging.getLogger(__name__)
-
 class TextToSpeechController(SubModule):
     '''文字转语音控制器'''
 
-    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
-        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+    def __init__(self, event_bus, state_store, data_buffer, stream_channels):
+        super().__init__(event_bus, state_store, data_buffer, stream_channels)
         self.module_name = "TextToSpeechController"
+        self.logger = Logger.get_logger(self.module_name)
 
         self._enabled = DEFAULT_TTS_ENABLED
         self._engine = "piper"  # 强制使用Piper TTS
@@ -113,7 +112,7 @@ class TextToSpeechController(SubModule):
         self._speak_thread = None
         self._shutdown_event = threading.Event()
 
-        self._audio_output_channel = streamChannel.get("audio_output")
+        self._audio_output_channel = stream_channels.get("audio_output")
 
     def initialize(self, **kwargs):
         try:
@@ -122,12 +121,12 @@ class TextToSpeechController(SubModule):
             self._init_states()
             self.subscribe_events()
             self._initialized = True
-            logger.info(f"TTS模块初始化完成 (引擎: {self._engine}, 模型: {self._model})")
+            self.logger.info(f"TTS模块初始化完成 (引擎: {self._engine}, 模型: {self._model})")
             return True
         except Exception as e:
             self.handle_error(e, fatal=True)
             self._initialized = False
-            logger.exception("TTS模块初始化失败")
+            self.logger.exception("TTS模块初始化失败")
             return False
 
     def shutdown(self):
@@ -139,37 +138,37 @@ class TextToSpeechController(SubModule):
             self._cleanup_engine()
             self._reset_states()
             self._initialized = False
-            logger.info("TTS模块已关闭")
+            self.logger.info("TTS模块已关闭")
         except Exception as e:
             self.handle_error(e, fatal=False)
-            logger.exception("TTS模块关闭异常")
+            self.logger.exception("TTS模块关闭异常")
 
     def restart(self, **kwargs):
-        logger.info("正在重启TTS模块...")
+        self.logger.info("正在重启TTS模块...")
         self.shutdown()
         self.initialize(**kwargs)
 
     def subscribe_events(self):
-        self.eventBus.subscribe(SystemStoppingEvent, self._on_system_stopping)
-        self.eventBus.subscribe(TTSRequestEvent, self._on_tts_request)
-        self.eventBus.subscribe(TTSEngineConfigEvent, self._on_engine_config)
-
+        self.event_bus.subscribe(SystemStoppingEvent, self._on_system_stopping)
+        self.event_bus.subscribe(TTSRequestEvent, self._on_tts_request)
+        self.event_bus.subscribe(TTSEngineConfigEvent, self._on_engine_config)
+    
     def unsubscribe_events(self):
-        self.eventBus.unsubscribe(SystemStoppingEvent, self._on_system_stopping)
-        self.eventBus.unsubscribe(TTSRequestEvent, self._on_tts_request)
-        self.eventBus.unsubscribe(TTSEngineConfigEvent, self._on_engine_config)
+        self.event_bus.unsubscribe(SystemStoppingEvent, self._on_system_stopping)
+        self.event_bus.unsubscribe(TTSRequestEvent, self._on_tts_request)
+        self.event_bus.unsubscribe(TTSEngineConfigEvent, self._on_engine_config)
 
     def start(self):
         if not self._enabled:
-            logger.warning("TTS模块未启用")
+            self.logger.warning("TTS模块未启用")
             return False
         if self._running:
-            logger.warning("TTS模块已在运行")
+            self.logger.warning("TTS模块已在运行")
             return True
         try:
             self._running = True
             self._set_state(STATE_TTS_IDLE, "模块启动")
-            logger.info("TTS模块已启动")
+            self.logger.info("TTS模块已启动")
             return True
         except Exception as e:
             self.handle_error(e, fatal=False)
@@ -206,12 +205,12 @@ class TextToSpeechController(SubModule):
             try:
                 with open(config_path, 'r', encoding='utf-8') as f:
                     config_data = json.load(f)
-                logger.info(f"成功从 {config_path} 加载TTS配置")
+                self.logger.info(f"成功从 {config_path} 加载TTS配置")
             except Exception as e:
-                logger.error(f"加载TTS配置文件失败: {e}")
+                self.logger.error(f"加载TTS配置文件失败: {e}")
                 config_data = {}
         else:
-            logger.warning(f"TTS配置文件 {config_path} 不存在，使用默认配置")
+            self.logger.warning(f"TTS配置文件 {config_path} 不存在，使用默认配置")
         
         # 从配置文件或默认值设置参数
         self._enabled = config_data.get("TTS_ENABLED", DEFAULT_TTS_ENABLED)
@@ -230,49 +229,49 @@ class TextToSpeechController(SubModule):
         self._pitch = config_data.get("TTS_PITCH", DEFAULT_TTS_PITCH)
         self._speed = config_data.get("TTS_SPEED", DEFAULT_TTS_SPEED)
         
-        logger.debug(f"TTS配置: enabled={self._enabled}, engine={self._engine}, model={self._model}, sample_rate={self._sample_rate}")
+        self.logger.debug(f"TTS配置: enabled={self._enabled}, engine={self._engine}, model={self._model}, sample_rate={self._sample_rate}")
 
     def _init_states(self):
-        self.stateStore.set(KEY_TTS_ENABLED, self._enabled)
-        self.stateStore.set(KEY_TTS_ENGINE, self._engine)
-        self.stateStore.set(KEY_TTS_RATE, self._rate)
-        self.stateStore.set(KEY_TTS_VOLUME, self._volume)
-        self.stateStore.set(KEY_TTS_MODEL, self._model)
-        self.stateStore.set(KEY_TTS_SAMPLE_RATE, self._sample_rate)
-        self.stateStore.set(KEY_TTS_CHANNELS, self._channels)
-        self.stateStore.set(KEY_TTS_CHUNK_SIZE, self._chunk_size)
-        self.stateStore.set(KEY_TTS_BUFFER_SIZE, self._buffer_size)
-        self.stateStore.set(KEY_TTS_LANGUAGE, self._language)
-        self.stateStore.set(KEY_TTS_VOICE, self._voice)
-        self.stateStore.set(KEY_TTS_PITCH, self._pitch)
-        self.stateStore.set(KEY_TTS_SPEED, self._speed)
+        self.state_store.set(KEY_TTS_ENABLED, self._enabled)
+        self.state_store.set(KEY_TTS_ENGINE, self._engine)
+        self.state_store.set(KEY_TTS_RATE, self._rate)
+        self.state_store.set(KEY_TTS_VOLUME, self._volume)
+        self.state_store.set(KEY_TTS_MODEL, self._model)
+        self.state_store.set(KEY_TTS_SAMPLE_RATE, self._sample_rate)
+        self.state_store.set(KEY_TTS_CHANNELS, self._channels)
+        self.state_store.set(KEY_TTS_CHUNK_SIZE, self._chunk_size)
+        self.state_store.set(KEY_TTS_BUFFER_SIZE, self._buffer_size)
+        self.state_store.set(KEY_TTS_LANGUAGE, self._language)
+        self.state_store.set(KEY_TTS_VOICE, self._voice)
+        self.state_store.set(KEY_TTS_PITCH, self._pitch)
+        self.state_store.set(KEY_TTS_SPEED, self._speed)
         self._set_state(STATE_TTS_IDLE, "初始化")
 
     def _reset_states(self):
-        self.stateStore.set(KEY_TTS_ENABLED, False)
-        self.stateStore.set(KEY_TTS_IS_SPEAKING, False)
+        self.state_store.set(KEY_TTS_ENABLED, False)
+        self.state_store.set(KEY_TTS_IS_SPEAKING, False)
         self._set_state(STATE_TTS_IDLE, "重置")
 
     def _set_state(self, new_state, reason):
         old_state = self._state
         self._state = new_state
-        self.stateStore.set(KEY_TTS_STATE, new_state)
-        self.eventBus.publish(TTSStateChangeEvent(old_state=old_state, new_state=new_state, reason=reason))
-        logger.debug(f"TTS状态变更: {old_state} -> {new_state} (原因: {reason})")
+        self.state_store.set(KEY_TTS_STATE, new_state)
+        self.event_bus.publish(TTSStateChangeEvent(old_state=old_state, new_state=new_state, reason=reason))
+        self.logger.debug(f"TTS状态变更: {old_state} -> {new_state} (原因: {reason})")
 
     def _set_speaking(self, is_speaking):
         self._is_speaking = is_speaking
-        self.stateStore.set(KEY_TTS_IS_SPEAKING, is_speaking)
+        self.state_store.set(KEY_TTS_IS_SPEAKING, is_speaking)
 
     def _initialize_engine(self):
         with self._tts_engine_lock:
             try:
-                logger.info(f"初始化Piper TTS引擎 (模型: {self._model})")
+                self.logger.info(f"初始化Piper TTS引擎 (模型: {self._model})")
                 # Piper TTS不需要预初始化，直接使用即可
-                self._tts_engine_instance = "piper_tts_stub"
-                logger.info(f"Piper TTS引擎初始化成功")
+                self._tts_engine_instance = None  # 不需要存根，直接在使用时加载
+                self.logger.info(f"Piper TTS引擎初始化完成")
             except Exception as e:
-                logger.error(f"初始化TTS引擎失败: {e}")
+                self.logger.error(f"初始化TTS引擎失败: {e}")
                 raise
 
     def _cleanup_engine(self):
@@ -281,9 +280,9 @@ class TextToSpeechController(SubModule):
                 try:
                     # Piper TTS没有特殊的清理需求
                     self._tts_engine_instance = None
-                    logger.info("Piper TTS引擎资源已清理")
+                    self.logger.info("Piper TTS引擎资源已清理")
                 except Exception as e:
-                    logger.error(f"清理TTS引擎资源失败: {e}")
+                    self.logger.error(f"清理TTS引擎资源失败: {e}")
                     # 强制设置为None，确保资源释放
                     self._tts_engine_instance = None
 
@@ -292,12 +291,12 @@ class TextToSpeechController(SubModule):
             if self._tts_engine_instance is None:
                 self._initialize_engine()
             try:
-                logger.info(f"Piper TTS合成语音: {text}")
+                self.logger.info(f"Piper TTS合成语音: {text}")
                 
                 # 智能计算超时时间：根据文本长度动态调整
                 text_length = len(text)
                 estimated_time = text_length / 3 + 3.0
-                logger.debug(f"文本长度: {text_length} 汉字，预计播放时间: {estimated_time:.1f}秒")
+                self.logger.debug(f"文本长度: {text_length} 汉字，预计播放时间: {estimated_time:.1f}秒")
                 
                 try:
                     # 通过ModelManager获取模型路径
@@ -319,8 +318,8 @@ class TextToSpeechController(SubModule):
                     
                     # 检查模型文件是否存在
                     if not model_path.exists() or not config_path.exists():
-                        logger.warning(f"Piper TTS模型文件不存在: {model_path} 或 {config_path}")
-                        logger.info("尝试自动下载模型...")
+                        self.logger.warning(f"Piper TTS模型文件不存在: {model_path} 或 {config_path}")
+                        self.logger.info("尝试自动下载模型...")
                         
                         # 尝试自动下载模型
                         try:
@@ -329,22 +328,22 @@ class TextToSpeechController(SubModule):
                             _, success = model_loader.install(self._model)
                             
                             if success:
-                                logger.info("模型下载成功")
+                                self.logger.info("模型下载成功")
                                 # 重新获取模型路径
                                 model_path = model_path.parent / f"{self._model}.onnx"
                                 config_path = model_path.parent / f"{self._model}.onnx.json"
                             else:
-                                logger.error("模型自动下载失败")
+                                self.logger.error("模型自动下载失败")
                                 return b""
                         except Exception as e:
-                            logger.error(f"自动下载模型失败: {e}")
-                            logger.error(f"请手动将模型文件下载到 {model_dir} 目录下")
-                            logger.error(f"模型名称: {self._model}.onnx 和 {self._model}.onnx.json")
+                            self.logger.error(f"自动下载模型失败: {e}")
+                            self.logger.error(f"请手动将模型文件下载到 {model_dir} 目录下")
+                            self.logger.error(f"模型名称: {self._model}.onnx 和 {self._model}.onnx.json")
                             return b""
                     
                     # 再次检查模型文件是否存在
                     if not model_path.exists() or not config_path.exists():
-                        logger.error(f"Piper TTS模型文件不存在: {model_path} 或 {config_path}")
+                        self.logger.error(f"Piper TTS模型文件不存在: {model_path} 或 {config_path}")
                         return b""
                     
                     # 初始化PiperVoice
@@ -363,35 +362,35 @@ class TextToSpeechController(SubModule):
                     audio_int16 = np.frombuffer(audio_bytes, dtype=np.int16)
                     audio_data = audio_int16.astype(np.float32) / 32768.0
                     
-                    logger.info(f"Piper TTS合成的音频数据大小: {len(audio_data)} samples")
-                    logger.info(f"Piper TTS合成的音频采样率: {voice.config.sample_rate} Hz")
+                    self.logger.info(f"Piper TTS合成的音频数据大小: {len(audio_data)} samples")
+                    self.logger.info(f"Piper TTS合成的音频采样率: {voice.config.sample_rate} Hz")
                     
                     # 转换为float32的bytes格式
                     audio_bytes = audio_data.tobytes()
                     
-                    logger.info("Piper TTS语音合成完成")
+                    self.logger.info("Piper TTS语音合成完成")
                     return audio_bytes
                 except ImportError as e:
-                    logger.error(f"Piper模块导入失败: {e}")
-                    logger.error("请运行 pip install piper-tts")
+                    self.logger.error(f"Piper模块导入失败: {e}")
+                    self.logger.error("请运行 pip install piper-tts")
                     return b""
                 except Exception as e:
-                    logger.error(f"Piper TTS合成失败: {e}")
+                    self.logger.error(f"Piper TTS合成失败: {e}")
                     return b""
             except Exception as e:
-                logger.exception(f"语音合成失败: {e}")
+                self.logger.exception(f"语音合成失败: {e}")
                 return b""
 
     def _play_audio(self, audio_data):
         if not self._audio_output_channel:
-            logger.error("音频输出通道不可用")
+            self.logger.error("音频输出通道不可用")
             return False
         try:
             self._audio_output_channel.publish(audio_data)
-            logger.debug(f"已发布音频数据到输出通道，大小: {len(audio_data)} bytes")
+            self.logger.debug(f"已发布音频数据到输出通道，大小: {len(audio_data)} bytes")
             return True
         except Exception as e:
-            logger.exception("播放音频失败")
+            self.logger.exception("播放音频失败")
             return False
 
     def _stop_speaking(self):
@@ -422,18 +421,18 @@ class TextToSpeechController(SubModule):
         try:
             # 检查是否已关闭
             if self._shutdown_event.is_set():
-                logger.warning("TTS模块已关闭，跳过说话请求")
+                self.logger.warning("TTS模块已关闭，跳过说话请求")
                 return
                 
             self._current_request_id = request_id
             self._current_text = text
             self._set_state(STATE_TTS_SPEAKING, "开始说话")
             self._set_speaking(True)
-            self.eventBus.publish(TTSSpeakStartEvent(text=text, request_id=request_id))
+            self.event_bus.publish(TTSSpeakStartEvent(text=text, request_id=request_id))
             
             # 检查是否已关闭
             if self._shutdown_event.is_set():
-                logger.warning("TTS模块已关闭，取消说话请求")
+                self.logger.warning("TTS模块已关闭，取消说话请求")
                 return
                 
             # 生成音频数据并播放
@@ -441,14 +440,14 @@ class TextToSpeechController(SubModule):
             
             # 检查是否已关闭
             if self._shutdown_event.is_set():
-                logger.warning("TTS模块已关闭，取消音频播放")
+                self.logger.warning("TTS模块已关闭，取消音频播放")
                 return
                 
             if audio_data:
                 self._play_audio(audio_data)
                 success = True
         except Exception as e:
-            logger.exception(f"异步说话失败: {text}")
+            self.logger.exception(f"异步说话失败: {text}")
             error = str(e)
             self._set_state(STATE_TTS_ERROR, f"错误: {error}")
         finally:
@@ -456,32 +455,32 @@ class TextToSpeechController(SubModule):
             self._set_speaking(False)
             self._set_state(STATE_TTS_IDLE, "说话结束")
             # 确保事件被发布
-            self.eventBus.publish(TTSSpeakEndEvent(text=self._current_text, request_id=self._current_request_id, success=success, error=error))
+            self.event_bus.publish(TTSSpeakEndEvent(text=self._current_text, request_id=self._current_request_id, success=success, error=error))
             self._current_request_id = None
             self._current_text = ""
     
     def _on_system_stopping(self, event):
-        logger.info(f"收到系统停止事件: {event.reason}")
+        self.logger.info(f"收到系统停止事件: {event.reason}")
         self.shutdown()
     
     def _on_tts_request(self, event):
-        logger.debug(f"收到TTS请求: {event.text}")
+        self.logger.debug(f"收到TTS请求: {event.text}")
         text = event.text
         rate = event.rate
         volume = event.volume
         self.speak(text, rate=rate, volume=volume)
     
     def _on_engine_config(self, event):
-        logger.debug(f"收到引擎配置变更请求")
+        self.logger.debug(f"收到引擎配置变更请求")
         config_changed = False
         # 忽略引擎变更请求，始终使用Piper TTS
         if event.rate is not None and event.rate != self._rate:
             self._rate = event.rate
-            self.stateStore.set(KEY_TTS_RATE, self._rate)
+            self.state_store.set(KEY_TTS_RATE, self._rate)
             config_changed = True
         if event.volume is not None and event.volume != self._volume:
             self._volume = event.volume
-            self.stateStore.set(KEY_TTS_VOLUME, self._volume)
+            self.state_store.set(KEY_TTS_VOLUME, self._volume)
             config_changed = True
         # 忽略模型变更请求，始终使用指定模型
 
@@ -492,6 +491,7 @@ def initialize(event_bus, state_store, data_buffer):
     channels = data_buffer.get("system.channels", {})
     tts_module = TextToSpeechController(event_bus, state_store, data_buffer, channels)
     data_buffer.put("text_to_speech_instance", tts_module)
+    logger = Logger.get_logger("text_to_speech")
     logger.info("TTS模块初始化器已注册")
 
 # 注册初始化函数

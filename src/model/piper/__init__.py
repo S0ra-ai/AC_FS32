@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""
+'''
 Piper TTS模型加载器
 :brief 用于管理Piper TTS模型的下载、验证和路径管理
 :desc 实现了模型的自动下载、验证和路径管理，符合项目的ModelLoader接口规范
 :author xwj
 :date 2026/01/09
 :version 1.0.0
-"""
+'''
 import logging
 import os
 import requests
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 from core.init.model import ModelLoader
+from sub.logger import Logger
 
 # 配置日志
-logger = logging.getLogger("model.piper")
+logger = Logger.get_logger("model.piper")
 
 # 支持的模型列表
 SUPPORTED_MODELS = [
@@ -23,19 +24,19 @@ SUPPORTED_MODELS = [
 ]
 
 class PiperModelLoader(ModelLoader):
-    """
+    '''
     :brief Piper TTS模型加载器
     :desc 用于管理Piper TTS模型的下载、验证和路径管理
-    """
+    '''
     
     model_name = "model_piper"
     default_size = "zh_CN-huayan-medium"
     
     def __init__(self, model_dir: Optional[Path] = None):
-        """
+        '''
         :brief 初始化模型加载器
         :param model_dir: 模型存储目录
-        """
+        '''
         # 设置模型目录
         if model_dir is None:
             self.model_dir = Path(__file__).parent
@@ -48,18 +49,18 @@ class PiperModelLoader(ModelLoader):
         logger.info(f"PiperModelLoader initialized, model_dir: {self.model_dir}")
     
     def get_allSizes(self) -> List[str]:
-        """
+        '''
         :brief 获取支持的所有模型尺寸
         :return: 模型尺寸列表
-        """
+        '''
         return SUPPORTED_MODELS
     
     def install(self, size: Optional[str] = None) -> tuple[str, bool]:
-        """
+        '''
         :brief 下载/安装模型
         :param size: 模型尺寸，None 表示安装所有
         :return: (模型尺寸, 是否成功)
-        """
+        '''
         # 如果没有指定尺寸，使用默认尺寸
         if size is None:
             size = self.default_size
@@ -90,12 +91,13 @@ class PiperModelLoader(ModelLoader):
             try:
                 logger.info(f"Downloading: {url} -> {save_path}")
                 
-                # 下载文件
+                # 下载文件，添加超时处理
                 response = requests.get(url, stream=True, timeout=60)
                 response.raise_for_status()
                 
                 total_size = int(response.headers.get('content-length', 0))
                 downloaded_size = 0
+                last_progress = 0
                 
                 with open(save_path, 'wb') as f:
                     for chunk in response.iter_content(chunk_size=8192):
@@ -104,10 +106,19 @@ class PiperModelLoader(ModelLoader):
                             downloaded_size += len(chunk)
                             
                             if total_size > 0:
-                                progress = (downloaded_size / total_size) * 100
-                                logger.debug(f"Download progress: {progress:.1f}%")
+                                progress = int((downloaded_size / total_size) * 100)
+                                # 每10%更新一次日志，避免日志过多
+                                if progress >= last_progress + 10:
+                                    logger.info(f"Download progress: {progress}%")
+                                    last_progress = progress
                 
                 logger.info(f"Download completed: {save_path}")
+            except requests.exceptions.Timeout:
+                logger.error(f"Failed to download {filename}: Request timed out")
+                success = False
+            except requests.exceptions.HTTPError as e:
+                logger.error(f"Failed to download {filename}: HTTP error {e.response.status_code}")
+                success = False
             except Exception as e:
                 logger.error(f"Failed to download {filename}: {e}")
                 success = False
@@ -115,12 +126,12 @@ class PiperModelLoader(ModelLoader):
         return size, success
     
     def verify(self, size: Optional[str] = None, load: bool = False) -> tuple[str, bool]:
-        """
+        '''
         :brief 验证模型是否有效
         :param size: 模型尺寸，None 则使用默认尺寸
         :param load: 是否通过加载模型来验证（较慢但更可靠）
         :return: (模型尺寸, 是否有效)
-        """
+        '''
         # 如果没有指定尺寸，使用默认尺寸
         if size is None:
             size = self.default_size
@@ -160,23 +171,23 @@ class PiperModelLoader(ModelLoader):
         return size, True
     
     def get_model_path(self, size: Optional[str] = None, extension: str = ".onnx") -> Optional[Path]:
-        """
+        '''
         :brief 获取模型文件路径
         :param size: 模型尺寸，None 则使用默认尺寸
         :param extension: 文件扩展名
         :return: 模型文件路径
-        """
+        '''
         if size is None:
             size = self.default_size
         
         return self.model_dir / f"{size}{extension}"
     
     def get_config_path(self, size: Optional[str] = None) -> Optional[Path]:
-        """
+        '''
         :brief 获取模型配置文件路径
         :param size: 模型尺寸，None 则使用默认尺寸
         :return: 配置文件路径
-        """
+        '''
         if size is None:
             size = self.default_size
         

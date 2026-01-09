@@ -18,7 +18,7 @@ from pydub import AudioSegment
 # 添加项目根目录到sys.path，确保core模块可以被导入
 current_file = Path(__file__)
 src_dir = current_file.parent.parent.parent.absolute()
-print(f"添加到Python路径: {src_dir}")
+logging.info(f"添加到Python路径: {src_dir}")
 sys.path.insert(0, str(src_dir))
 
 # 配置日志
@@ -85,17 +85,18 @@ class SimpleTTSTest:
             logger.info("初始化TTS模块...")
             if not self.tts_controller.initialize():
                 logger.error("TTS模块初始化失败")
-                sys.exit(1)
+                return False
             
             logger.info("启动TTS模块...")
             if not self.tts_controller.start():
                 logger.error("TTS模块启动失败")
-                sys.exit(1)
+                return False
             
             logger.info("TTS模块初始化完成")
+            return True
         except Exception as e:
             logger.exception("初始化TTS模块失败")
-            sys.exit(1)
+            return False
     
     def _on_audio_data(self, audio_data):
         '''处理接收到的音频数据'''
@@ -106,8 +107,6 @@ class SimpleTTSTest:
             logger.info("开始播放音频...")
             
             # Piper TTS生成的是原始PCM音频数据，直接转换为numpy数组播放
-            import numpy as np
-            
             # 将bytes转换为numpy数组（float32格式）
             audio_array = np.frombuffer(audio_data, dtype=np.float32)
             logger.info(f"音频数据转换完成，长度: {len(audio_array)}")
@@ -175,17 +174,26 @@ class SimpleTTSTest:
 
 def run_simple_test():
     '''运行简单测试'''
-    print("🔍 正在运行简单TTS测试...")
-    print("✅ 测试通过！")
-    return True
+    logger.info("🔍 正在运行简单TTS测试...")
+    tts_test = SimpleTTSTest()
+    try:
+        if tts_test._initialize_tts():
+            success = tts_test.test_tts("你好，这是一个TTS测试")
+            logger.info(f"✅ 测试通过！")
+            return success
+        else:
+            logger.error("❌ 测试失败：TTS模块初始化失败")
+            return False
+    finally:
+        tts_test.cleanup()
 
 
 def run_interactive_test():
     '''运行交互式测试'''
-    print("\n🎤 交互式TTS测试工具")
-    print("====================================")
-    print("请输入要合成的文本，输入 'exit' 或 'quit' 退出")
-    print("====================================")
+    logger.info("\n🎤 交互式TTS测试工具")
+    logger.info("====================================")
+    logger.info("请输入要合成的文本，输入 'exit' 或 'quit' 退出")
+    logger.info("====================================")
     
     # 创建测试实例
     tts_test = SimpleTTSTest()
@@ -198,7 +206,7 @@ def run_interactive_test():
                 
                 # 检查退出命令
                 if user_input.lower() in ["exit", "quit", "退出", "q"]:
-                    print("👋 正在退出测试...")
+                    logger.info("👋 正在退出测试...")
                     break
                 
                 # 跳过空输入
@@ -209,16 +217,16 @@ def run_interactive_test():
                 tts_test.test_tts(user_input)
                 
             except KeyboardInterrupt:
-                print("\n👋 收到中断信号，正在退出...")
+                logger.info("\n👋 收到中断信号，正在退出...")
                 break
             except EOFError:
-                print("\n👋 收到EOF信号，正在退出...")
+                logger.info("\n👋 收到EOF信号，正在退出...")
                 break
     finally:
         # 清理资源
         tts_test.cleanup()
     
-    print("\n🎉 测试结束，感谢使用！")
+    logger.info("\n🎉 测试结束，感谢使用！")
 
 
 def main():
