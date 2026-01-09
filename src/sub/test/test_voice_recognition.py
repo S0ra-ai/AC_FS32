@@ -21,8 +21,8 @@ sys.path.append(str(SRC_PATH))
 
 from sub.logger import Logger
 from main import MainController
-from sub.voiceRecognition import VoiceRecognition
-from sub.voiceRecognition.events import (
+from sub.voice_recognition import VoiceRecognition
+from sub.voice_recognition.events import (
     VoiceRecognitionControlEvent,
     VoiceRecognitionResultEvent,
     MicrophoneStartedEvent,

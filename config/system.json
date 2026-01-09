@@ -1,0 +1,26 @@
+{
+  "_comment": "系统配置文件 - 控制系统级功能",
+  
+  "monitor": {
+    "_comment": "监控服务配置",
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8765,
+    "update_interval": 0.5,
+    "_comment_update_interval": "数据推送间隔（秒），建议 0.5-2 秒"
+  },
+  
+  "logging": {
+    "_comment": "日志配置",
+    "default_level": "INFO",
+    "log_dir": "logs"
+  },
+  
+  "hardware": {
+    "_comment": "硬件设备配置",
+    "auto_detect": true,
+    "camera_enabled": true,
+    "microphone_enabled": true,
+    "speaker_enabled": true
+  }
+}

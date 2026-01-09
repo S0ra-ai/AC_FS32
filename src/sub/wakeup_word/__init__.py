@@ -135,7 +135,7 @@ class WakeupController(SubModule):
         eventBus,
         stateStore,
         dataBuffer,
-        streamChannel: AudioStreamChannel
+        streamChannel
     ):
         '''
         :brief 初始化唤醒词检测模块
@@ -177,8 +177,8 @@ class WakeupController(SubModule):
         self._energy_history_size: int = 5
 
         self._wakeup_pattern: dict[str, Any] = {}
-        self._pyaudio = None
-        self._stream = None
+        self._pyaudio = None  # type: ignore
+        self._stream = None  # type: ignore
 
     def initialize(self, **kwargs) -> None:
         '''
@@ -197,7 +197,8 @@ class WakeupController(SubModule):
             self._initialized = True
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
 
-            logger.info(f"唤醒词检测模块初始化完成 (唤醒词: '{self._wakeup_word}')")
+            logger.info(f"[Wakeup] 模块初始化完成: word='{self._wakeup_word}'")
+            logger.debug(f"[Config] 唤醒词配置: enabled={self._enabled}, auto_start={kwargs.get('auto_start', False)}")
 
             auto_start = kwargs.get('auto_start', False)
             if self._enabled and auto_start:
@@ -223,7 +224,7 @@ class WakeupController(SubModule):
             self._initialized = False
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
 
-            logger.info("唤醒词检测模块已关闭")
+            logger.info("[Wakeup] 模块已关闭")
 
         except Exception as e:
             self.handle_error(e, fatal=False)
@@ -255,6 +256,7 @@ class WakeupController(SubModule):
     def _load_config(self) -> None:
         '''
         :brief 加载配置参数
+        :desc 从 StateStore 加载唤醒词相关配置，使用默认值作为回退
         '''
         self._wakeup_word = self.stateStore.get(KEY_WAKEUP_WORD, WAKEUP_WORD)
         self._enabled = self.stateStore.get(KEY_WAKEUP_ENABLED, WAKEUP_ENABLED)
@@ -263,11 +265,13 @@ class WakeupController(SubModule):
         self._channels = self.stateStore.get(KEY_WAKEUP_CHANNELS, WAKEUP_CHANNELS)
         self._chunk_size = self.stateStore.get(KEY_WAKEUP_CHUNK_SIZE, WAKEUP_CHUNK_SIZE)
 
-        logger.debug(f"唤醒词配置: word={self._wakeup_word}, enabled={self._enabled}")
+        logger.debug(f"[Config] 唤醒词配置: word={self._wakeup_word}, enabled={self._enabled}, sensitivity={self._sensitivity}")
+        logger.debug(f"[Config] 音频参数: rate={self._sample_rate}, channels={self._channels}, chunk={self._chunk_size}")
 
     def _setup_wakeup_pattern(self) -> None:
         '''
         :brief 设置唤醒词检测模式
+        :desc 初始化唤醒词特征模式，包括音节数、时长、能量等参数
         '''
         # 如果唤醒词是单个字符串，转换为列表
         if isinstance(self._wakeup_word, str):
@@ -288,6 +292,7 @@ class WakeupController(SubModule):
     def _setup_audio_system(self) -> None:
         '''
         :brief 设置音频系统
+        :desc 初始化 PyAudio 实例，准备音频采集
         '''
         import pyaudio
         self._pyaudio = pyaudio.PyAudio()
@@ -295,6 +300,7 @@ class WakeupController(SubModule):
     def _init_states(self) -> None:
         '''
         :brief 初始化状态存储
+        :desc 设置模块相关的 StateStore 状态键值
         '''
         self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
         self.stateStore.set(KEY_WAKEUP_WORD, self._wakeup_word)
@@ -304,6 +310,7 @@ class WakeupController(SubModule):
     def _cleanup_audio(self) -> None:
         '''
         :brief 清理音频资源
+        :desc 释放 PyAudio 实例，关闭音频设备
         '''
         if self._pyaudio:
             self._pyaudio.terminate()
@@ -312,20 +319,20 @@ class WakeupController(SubModule):
     def start(self) -> bool:
         '''
         :brief 开始唤醒词检测
-
-        :return: 是否成功启动
+        :desc 打开音频输入流，启动检测线程，开始监听唤醒词
+        :return: 是否成功启动 (bool)
         '''
         if not self._enabled:
-            logger.warning("唤醒词检测未启用")
+            logger.warning("[Wakeup] 检测未启用")
             return False
 
         if self._running:
-            logger.warning("唤醒词检测已在运行")
+            logger.warning("[Wakeup] 检测已在运行")
             return True
 
         try:
             import pyaudio
-            self._stream = self._pyaudio.open(
+            self._stream = self._pyaudio.open(  # type: ignore
                 format=pyaudio.paInt16,
                 channels=self._channels,
                 rate=self._sample_rate,
@@ -340,7 +347,8 @@ class WakeupController(SubModule):
 
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_LISTENING)
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, True)
-            logger.info("唤醒词检测已启动")
+            logger.info("[Wakeup] 检测已启动")
+            logger.debug(f"[State] 运行状态: running=True, state={STATE_WAKEUP_LISTENING}")
 
             return True
 
@@ -351,8 +359,8 @@ class WakeupController(SubModule):
     def stop(self) -> bool:
         '''
         :brief 停止唤醒词检测
-
-        :return: 是否成功停止
+        :desc 停止检测线程，关闭音频流，重置检测状态
+        :return: 是否成功停止 (bool)
         '''
         if not self._running:
             return True
@@ -369,7 +377,8 @@ class WakeupController(SubModule):
 
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
-            logger.info("唤醒词检测已停止")
+            logger.info("[Wakeup] 检测已停止")
+            logger.debug(f"[State] 运行状态: running=False, state={STATE_WAKEUP_IDLE}")
 
             return True
 
@@ -380,14 +389,16 @@ class WakeupController(SubModule):
     def _detect_loop(self) -> None:
         '''
         :brief 唤醒词检测主循环
+        :desc 持续读取音频数据，进行 VAD 检测和唤醒词识别
         '''
         import pyaudio
 
-        logger.info(f"开始监听唤醒词: '{self._wakeup_word}'")
+        logger.info(f"[Wakeup] 开始监听唤醒词: '{self._wakeup_word}'")
+        logger.debug(f"[Audio] 音频参数: rate={self._sample_rate}, channels={self._channels}, chunk={self._chunk_size}")
 
         while self._running:
             try:
-                data = self._stream.read(self._chunk_size, exception_on_overflow=False)
+                data = self._stream.read(self._chunk_size, exception_on_overflow=False)  # type: ignore
 
                 is_speech = self._energy_vad_detect(data)
 
@@ -416,9 +427,9 @@ class WakeupController(SubModule):
     def _energy_vad_detect(self, audio_data: bytes) -> bool:
         '''
         :brief 基于能量的VAD检测
-
-        :param audio_data: 音频数据
-        :return: 是否为语音
+        :desc 计算音频帧的能量并与阈值比较，判断是否为语音
+        :param audio_data: 音频数据 (bytes)
+        :return: 是否为语音 (bool)
         '''
         audio_np = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32)
         energy = np.mean(np.abs(audio_np))
@@ -438,6 +449,7 @@ class WakeupController(SubModule):
     def _process_audio(self) -> None:
         '''
         :brief 处理收集到的音频数据
+        :desc 对缓冲区中的音频数据进行唤醒词检测，如检测成功则发布事件
         '''
         if not self._audio_buffer:
             self._speech_active = False
@@ -459,9 +471,9 @@ class WakeupController(SubModule):
     def _detect_wakeup_word(self, audio_data: bytes) -> bool:
         '''
         :brief 基于音频特征检测唤醒词
-
-        :param audio_data: 音频数据
-        :return: 是否检测到唤醒词
+        :desc 分析音频的时长、能量和音节数，判断是否匹配唤醒词模式
+        :param audio_data: 音频数据 (bytes)
+        :return: 是否检测到唤醒词 (bool)
         '''
         audio_np = np.frombuffer(audio_data, dtype=np.int16)
         duration = len(audio_np) / self._sample_rate
@@ -513,7 +525,8 @@ class WakeupController(SubModule):
             self._last_detection_time = current_time
             self._confirmation_frames = 0
 
-            logger.info(f"唤醒词检测成功: 音节数={syllable_count}, 时长={duration:.2f}s")
+            logger.info(f"[Wakeup] 检测成功: 音节数={syllable_count}, 时长={duration:.2f}s")
+            logger.debug(f"[Audio] 音频特征: energy={smoothed_energy:.2f}, syllables={syllable_count}")
             return True
 
         return False
@@ -521,9 +534,9 @@ class WakeupController(SubModule):
     def _detect_syllables(self, audio_np: np.ndarray) -> int:
         '''
         :brief 检测音频中的音节数量
-
-        :param audio_np: 音频数据
-        :return: 音节数
+        :desc 通过检测能量峰值来估计音节数
+        :param audio_np: 音频数据 (np.ndarray)
+        :return: 音节数 (int)
         '''
         frame_size = int(self._sample_rate * 0.02)
         hop_size = int(frame_size * 0.5)
@@ -563,10 +576,13 @@ class WakeupController(SubModule):
     def _on_wakeup_detected(self, text: str) -> None:
         '''
         :brief 唤醒词检测成功回调
-        :param text: 识别文本
+        :desc 发布唤醒词检测事件和状态变更事件，并恢复监听状态
+        :param text: 识别文本 (str)
         '''
         old_state = self.stateStore.get(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
         self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_DETECTED)
+
+        logger.debug(f"唤醒词检测流程: 状态变更 {old_state} -> {STATE_WAKEUP_DETECTED}")
 
         # 发布唤醒词检测事件
         wakeup_event = WakeupDetectedEvent(
@@ -574,6 +590,7 @@ class WakeupController(SubModule):
             source="wakeup_word"
         )
         self.eventBus.publish(wakeup_event)
+        logger.debug(f"[Event] → WakeupDetectedEvent, word='{text}', 触发ASR介入")
 
         # 发布状态变更事件
         state_event = WakeupStateChangeEvent(
@@ -582,7 +599,7 @@ class WakeupController(SubModule):
         )
         self.eventBus.publish(state_event)
 
-        logger.info(f"唤醒成功! 检测到唤醒词: '{text}'")
+        logger.info(f"[Wakeup] 成功! 检测到唤醒词: '{text}'")
 
         # 延迟后恢复监听状态
         time.sleep(0.5)
@@ -592,16 +609,16 @@ class WakeupController(SubModule):
     def _on_start_event(self, event: WakeupStartEvent) -> None:
         '''
         :brief 处理启动事件
-
-        :param event: 启动事件
+        :desc 接收到 WakeupStartEvent 后启动唤醒词检测
+        :param event: 启动事件 (WakeupStartEvent)
         '''
         self.start()
 
     def _on_stop_event(self, event: WakeupStopEvent) -> None:
         '''
         :brief 处理停止事件
-
-        :param event: 停止事件
+        :desc 接收到 WakeupStopEvent 后停止唤醒词检测
+        :param event: 停止事件 (WakeupStopEvent)
         '''
         self.stop()
 

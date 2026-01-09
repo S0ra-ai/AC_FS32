@@ -216,7 +216,7 @@ def load_init_config(registry: ModelRegistry) -> Dict[str, Any]:
 
     if INIT_CONFIG_FILE.exists():
         try:
-            disk_config = json.loads(INIT_CONFIG_FILE.read_text())
+            disk_config = json.loads(INIT_CONFIG_FILE.read_text(encoding='utf-8'))
             if isinstance(disk_config, dict):
                 for key, value in disk_config.items():
                     if key == "models":
@@ -224,8 +224,8 @@ def load_init_config(registry: ModelRegistry) -> Dict[str, Any]:
                             models_cfg.update(value)
                     else:
                         config[key] = value
-        except json.JSONDecodeError:
-            logger.warning("Init config is invalid JSON, recreating with defaults.")
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            logger.warning(f"Init config read/parse error: {e}, recreating with defaults.")
             changed = True
     else:
         changed = True

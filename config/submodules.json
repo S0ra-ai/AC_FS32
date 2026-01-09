@@ -1,0 +1,29 @@
+{
+  "enabled_modules": [
+    "logger",
+    "voice_recognition",
+    "wakeup_word"
+  ],
+  "modules": {
+    "logger": {
+      "enabled": true,
+      "auto_start": true,
+      "config": {
+        "log_dir": "logs",
+        "default_level": "INFO"
+      }
+    },
+    "voice_recognition": {
+      "enabled": true,
+      "auto_start": false,
+      "class_name": "VoiceRecognition",
+      "config_file": "voice_recognition.json"
+    },
+    "wakeup_word": {
+      "enabled": true,
+      "auto_start": true,
+      "class_name": "WakeupController",
+      "config_file": "wakeup_word.json"
+    }
+  }
+}

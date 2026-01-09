@@ -43,8 +43,8 @@ from sub.wakeup_word import (
     STATE_WAKEUP_LISTENING,
     STATE_WAKEUP_DETECTED,
 )
-from sub.voiceRecognition import VoiceRecognition
-from sub.voiceRecognition.events import (
+from sub.voice_recognition import VoiceRecognition
+from sub.voice_recognition.events import (
     VoiceRecognitionResultEvent,
     MicrophoneStartedEvent,
     MicrophoneStoppedEvent,
@@ -188,7 +188,7 @@ class IntegrationTester:
                 self.event_bus,
                 self.state_store,
                 self.data_buffer,
-                self.audio_stream_channel
+                self.audio_stream_channel  # type: ignore
             )
             self.wakeup_controller.initialize()
 
@@ -217,7 +217,7 @@ class IntegrationTester:
                 self.event_bus,
                 self.state_store,
                 self.data_buffer,
-                self.audio_stream_channel
+                self.audio_stream_channel  # type: ignore
             )
             self.voice_recognition.initialize()
 
