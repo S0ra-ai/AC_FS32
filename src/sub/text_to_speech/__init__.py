@@ -1,4 +1,10 @@
-'''文字转语音模块'''
+'''
+:brief 文字转语音模块
+:desc 提供基于Edge TTS的文字转语音功能，支持高质量语音合成、实时音频播放等
+:author xwj
+:date 2026/01/09
+:version 1.0.0
+'''
 from __future__ import annotations
 import logging
 import threading
