@@ -1,9 +1,16 @@
-'''TTS模块状态键定义
-:brief TTS模块的状态键和默认值定义
-:desc 定义了TTS模块使用的所有状态键、默认值和常量
+'''
+:brief TTS模块状态键定义
+
+:desc
+    定义了TTS模块使用的所有状态键、默认值和常量
+
 :author xwj
 :date 2026/01/09
 :version 1.0.0
+:history
+    1.0.0 - 2026/01/09
+        :brief 初始版本
+        :details 定义TTS模块的状态键和默认值
 '''
 from typing import Literal
 
@@ -26,91 +33,91 @@ DEFAULT_TTS_SPEED = 1.0
 :type bool
 :values True（启用），False（禁用）
 '''  
-KEY_TTS_ENABLED = "tts.enabled"
+KEY_TTS_ENABLED = "text_to_speech.enabled"
 
 '''当前使用的TTS引擎
 :type str
 :values 引擎名称，如 "edge"（Edge TTS）
 '''  
-KEY_TTS_ENGINE = "tts.engine"
+KEY_TTS_ENGINE = "text_to_speech.engine"
 
 '''TTS语音速率
 :type float
 :values 语速值，如 1.0（正常）
 '''  
-KEY_TTS_RATE = "tts.rate"
+KEY_TTS_RATE = "text_to_speech.rate"
 
 '''TTS语音音量
 :type float
 :values 音量值，范围 0.0-1.0
 '''  
-KEY_TTS_VOLUME = "tts.volume"
+KEY_TTS_VOLUME = "text_to_speech.volume"
 
 '''当前使用的语音模型
 :type str
 :values 模型名称，如 "zh-cn-xiaoyi-medium"
 '''  
-KEY_TTS_MODEL = "tts.model"
+KEY_TTS_MODEL = "text_to_speech.model"
 
 '''TTS模块运行状态
 :type str
 :values IDLE（空闲），SPEAKING（说话中），ERROR（错误）
 '''  
-KEY_TTS_STATE = "tts.state"
+KEY_TTS_STATE = "text_to_speech.state"
 
 '''TTS是否正在说话
 :type bool
 :values True（正在说话），False（未说话）
 '''  
-KEY_TTS_IS_SPEAKING = "tts.is_speaking"
+KEY_TTS_IS_SPEAKING = "text_to_speech.is_speaking"
 
 '''默认音频采样率
 :type int
 :values 音频采样率，如 24000
 '''  
-KEY_TTS_SAMPLE_RATE = "tts.sample_rate"
+KEY_TTS_SAMPLE_RATE = "text_to_speech.sample_rate"
 
 '''音频通道数
 :type int
 :values 音频声道数，如 1（单声道），2（立体声）
 '''  
-KEY_TTS_CHANNELS = "tts.channels"
+KEY_TTS_CHANNELS = "text_to_speech.channels"
 
 '''音频块大小
 :type int
 :values 音频块大小，如 1024
 '''  
-KEY_TTS_CHUNK_SIZE = "tts.chunk_size"
+KEY_TTS_CHUNK_SIZE = "text_to_speech.chunk_size"
 
 '''音频缓冲区大小
 :type int
 :values 音频缓冲区大小，如 4096
 '''  
-KEY_TTS_BUFFER_SIZE = "tts.buffer_size"
+KEY_TTS_BUFFER_SIZE = "text_to_speech.buffer_size"
 
 '''TTS语言
 :type str
 :values 语言代码，如 "zh-cn"（中文）
 '''  
-KEY_TTS_LANGUAGE = "tts.language"
+KEY_TTS_LANGUAGE = "text_to_speech.language"
 
 '''TTS语音
 :type str
 :values 语音名称，如 "zh-CN-XiaoyiNeural"
 '''  
-KEY_TTS_VOICE = "tts.voice"
+KEY_TTS_VOICE = "text_to_speech.voice"
 
 '''TTS音调
 :type float
 :values 音调值，范围 -1.0-1.0
 '''  
-KEY_TTS_PITCH = "tts.pitch"
+KEY_TTS_PITCH = "text_to_speech.pitch"
 
 '''TTS语速
 :type float
 :values 语速值，如 1.0（正常）
 '''  
-KEY_TTS_SPEED = "tts.speed"
+KEY_TTS_SPEED = "text_to_speech.speed"
 
 # TTS运行状态常量
 STATE_TTS_IDLE = "IDLE"

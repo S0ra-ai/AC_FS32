@@ -79,7 +79,7 @@ class SimpleTTSTest:
                 self.event_bus,
                 self.state_store,
                 self.data_buffer,
-                {"audio_output": self.audio_output_channel}
+                self.audio_output_channel
             )
             
             logger.info("初始化TTS模块...")

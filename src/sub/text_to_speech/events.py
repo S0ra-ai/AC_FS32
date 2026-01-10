@@ -1,9 +1,16 @@
-'''TTS模块事件定义
-:brief TTS模块使用的事件类定义
-:desc 定义了TTS模块的所有事件，用于模块间通信
+'''
+:brief TTS模块事件定义
+
+:desc
+    定义了TTS模块的所有事件，用于模块间通信
+
 :author xwj
 :date 2026/01/09
 :version 1.0.0
+:history
+    1.0.0 - 2026/01/09
+        :brief 初始版本
+        :details 定义TTS模块的事件类
 '''
 from dataclasses import dataclass
 from core.EventBus import Event
