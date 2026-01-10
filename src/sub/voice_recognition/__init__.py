@@ -5,7 +5,7 @@
 :date 2026/01/04
 :version 1.0.0
 '''
-from typing import * # type: ignore
+from typing import Any, Callable, Dict, List, Optional, Union
 import time
 import threading
 import logging
@@ -34,6 +34,11 @@ from .events import (
     VoiceRecognitionControlEvent,
     ModelLoadedEvent,
     ModelLoadErrorEvent,
+    ASRInterruptedEvent,
+    ASRTimeoutEvent,
+    ASRTextAvailableEvent,
+    ASRCompletedEvent,
+    ASRNoSpeechDetectedEvent,
 )
 
 try:
@@ -66,6 +71,7 @@ logger = logging.getLogger("VoiceRecognition")
 def _load_config():
     '''
     :brief 加载语音识别配置文件
+    :desc 从 config/voice_recognition.json 读取配置，如文件不存在则使用默认值
     :return: 配置字典
     '''
     config_file = CONFIG_PATH / "voice_recognition.json"
@@ -78,7 +84,11 @@ def _load_config():
         "channels": 1,
         "transcription_interval": 3.0,
         "audio_enhancement_enabled": True,
-        "vad_enabled": True
+        "vad_enabled": True,
+        "recognize_timeout": 5.0,
+        "silence_timeout": 2.0,
+        "min_audio_length": 1.0,
+        "max_audio_length": 30.0
     }
     
     if config_file.exists():
@@ -86,7 +96,7 @@ def _load_config():
             with open(config_file, 'r', encoding='utf-8') as f:
                 config = json.load(f)
                 default_config.update(config)
-                logger.info(f"Loaded config from {config_file}")
+                logger.debug(f"Loaded config from {config_file}")
         except Exception as e:
             logger.warning(f"Failed to load config file: {e}, using defaults")
     else:
@@ -124,8 +134,16 @@ class VoiceRecognition(SubModule):
         
         # 唤醒词相关属性
         self.wakeup_detected = False
-        self.current_data_id = str(uuid.uuid4())
+        self.current_data_id = None
         self.active_wakeup_word = None
+        self.recognizing = False
+        self.last_audio_time = time.time()
+        
+        # 配置相关属性（在initialize中加载）
+        self.recognize_timeout = 5.0
+        self.silence_timeout = 2.0
+        self.min_audio_length = 1.0
+        self.max_audio_length = 30.0
 
     def initialize(
         self,
@@ -166,6 +184,15 @@ class VoiceRecognition(SubModule):
             transcription_interval = transcription_interval or config.get("transcription_interval", 3.0)
             audio_enhancement_enabled = audio_enhancement_enabled if audio_enhancement_enabled is not None else config.get("audio_enhancement_enabled", True)
             vad_enabled = vad_enabled if vad_enabled is not None else config.get("vad_enabled", True)
+            
+            # 加载新增配置项
+            self.recognize_timeout = kwargs.get('recognize_timeout') or config.get("recognize_timeout", 5.0)
+            self.silence_timeout = kwargs.get('silence_timeout') or config.get("silence_timeout", 2.0)
+            self.min_audio_length = kwargs.get('min_audio_length') or config.get("min_audio_length", 1.0)
+            self.max_audio_length = kwargs.get('max_audio_length') or config.get("max_audio_length", 30.0)
+            
+            logger.debug(f"[Config] recognize_timeout={self.recognize_timeout}s, silence_timeout={self.silence_timeout}s")
+            logger.debug(f"[Config] min_audio={self.min_audio_length}s, max_audio={self.max_audio_length}s")
             
             self.stateStore.set(KEY_VR_MODEL_NAME, model_name)
             self.stateStore.set(KEY_VR_MODEL_SIZE, model_size)
@@ -262,30 +289,44 @@ class VoiceRecognition(SubModule):
         :brief 订阅需要处理的事件
         :desc 订阅停止事件、错误事件和控制事件
         '''
+        logger.debug("[Event] 订阅事件...")
+        
         self.eventBus.subscribe(VoiceRecognitionStopEvent, self._on_stop_event)
+        logger.debug("[Event] ✓ Subscribed: VoiceRecognitionStopEvent")
+        
         self.eventBus.subscribe(VoiceRecognitionErrorEvent, self._on_error_event)
+        logger.debug("[Event] ✓ Subscribed: VoiceRecognitionErrorEvent")
+        
         self.eventBus.subscribe(VoiceRecognitionControlEvent, self._on_control_event)
+        logger.debug("[Event] ✓ Subscribed: VoiceRecognitionControlEvent")
         
         if WakeupDetectedEvent is not None:
             self.eventBus.subscribe(WakeupDetectedEvent, self._on_wakeup_detected)
-            logger.info("Subscribed to WakeupDetectedEvent")
+            logger.debug("[Event] ✓ Subscribed: WakeupDetectedEvent")
+        
+        logger.debug("[Event] 事件订阅完成")
     
     def unsubscribe_events(self) -> None:
         '''
         :brief 取消订阅事件
         :desc 取消订阅停止事件、错误事件和控制事件
         '''
+        logger.debug("[Event] 取消订阅事件...")
+        
         self.eventBus.unsubscribe(VoiceRecognitionStopEvent, self._on_stop_event)
         self.eventBus.unsubscribe(VoiceRecognitionErrorEvent, self._on_error_event)
         self.eventBus.unsubscribe(VoiceRecognitionControlEvent, self._on_control_event)
         
         if WakeupDetectedEvent is not None:
             self.eventBus.unsubscribe(WakeupDetectedEvent, self._on_wakeup_detected)
+        
+        logger.debug("[Event] 事件取消订阅完成")
 
     def _load_model(self):
         '''
         :brief 加载Whisper模型
         :desc 通过ModelManager获取模型路径并加载Whisper模型，发布模型加载完成事件
+        :raises Exception: 模型加载失败时抛出异常
         '''
         try:
             model_name = self.stateStore.get(KEY_VR_MODEL_NAME, "base")
@@ -304,10 +345,11 @@ class VoiceRecognition(SubModule):
                 model_dir = str(model_path.parent)
             
             logger.info(f"Loading Whisper model: {model_name}, size: {model_size}, device: {device}")
-            logger.info(f"Model path: {model_path or 'default'}")
+            logger.debug(f"Model path: {model_path or 'default'}")
             
             start_time = time.time()
-            self.model = whisper.load_model(model_size, device=device, download_root=model_dir)
+            # model_dir 可能为 None，whisper.load_model 接受 Optional[str]
+            self.model = whisper.load_model(model_size, device=device, download_root=model_dir)  # type: ignore
             load_time = time.time() - start_time
             
             self.stateStore.set(KEY_VR_MODEL_LOADED, True)
@@ -339,7 +381,7 @@ class VoiceRecognition(SubModule):
         '''
         :brief 开始录音和识别
         :desc 启动录音线程，开始音频采集和语音识别
-        :return: 是否成功启动
+        :return: 是否成功启动 (bool)
         '''
         if not self._initialized:
             logger.error("Voice Recognition not initialized")
@@ -354,6 +396,11 @@ class VoiceRecognition(SubModule):
             self.should_stop = False
             self.audio_queue = queue.Queue()
             self.last_transcription_time = 0
+            self.last_audio_time = time.time()  # 重置超时计时器
+            
+            # 生成新的data_id
+            self.current_data_id = str(uuid.uuid4())
+            logger.debug(f"Generated new data_id: {self.current_data_id} for recording session")
             
             self.recording_thread = threading.Thread(target=self._recording_worker)
             self.recording_thread.daemon = True
@@ -362,12 +409,14 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_RUNNING, True)
             self.stateStore.set(KEY_VR_MICROPHONE_ACTIVE, True)
             
-            logger.info("Recording started")
+            logger.info(f"Recording started with data_id: {self.current_data_id}")
+            logger.debug(f"[Session] 录音线程已启动, data_id: {self.current_data_id}")
             
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
             channels = self.stateStore.get(KEY_VR_CHANNELS, 1)
             event = MicrophoneStartedEvent(sample_rate=sample_rate, channels=channels)
             self.eventBus.publish(event)
+            logger.debug(f"[Event] → MicrophoneStartedEvent, rate={sample_rate}, ch={channels}")
             
             return True
             
@@ -379,7 +428,7 @@ class VoiceRecognition(SubModule):
     def stop_recording(self):
         '''
         :brief 停止录音
-        :desc 停止录音线程，关闭音频流
+        :desc 停止录音线程，关闭音频流，重置唤醒词检测状态
         '''
         if not self.is_recording:
             return
@@ -394,13 +443,15 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_RUNNING, False)
             self.stateStore.set(KEY_VR_MICROPHONE_ACTIVE, False)
             
-            logger.info(f"Recording stopped (data_id: {self.current_data_id})")
+            logger.info(f"[Recording] 已停止 (data_id: {self.current_data_id})")
+            logger.debug(f"[State] VR_RUNNING=False, VR_MICROPHONE_ACTIVE=False")
             
             # 重置唤醒词检测状态，确保下次需要重新检测唤醒词
             self.wakeup_detected = False
             
             event = MicrophoneStoppedEvent(reason="user_requested")
             self.eventBus.publish(event)
+            logger.debug(f"[Event] → MicrophoneStoppedEvent, reason=user_requested")
             
         except Exception as e:
             logger.error(f"Error stopping recording: {e}")
@@ -409,14 +460,16 @@ class VoiceRecognition(SubModule):
     def _on_stop_event(self, event: VoiceRecognitionStopEvent):
         '''
         :brief 处理停止事件
+        :desc 接收到停止事件后停止录音
         :param event: 停止事件对象
         '''
-        logger.info(f"Received stop event: {event.reason}")
+        logger.debug(f"Received stop event: {event.reason}")
         self.stop_recording()
 
     def _on_error_event(self, event: VoiceRecognitionErrorEvent):
         '''
         :brief 处理错误事件
+        :desc 接收到错误事件后，根据严重程度调用 handle_error
         :param event: 错误事件对象
         '''
         logger.error(f"Received error event: {event.error_type} - {event.error_message}")
@@ -429,7 +482,7 @@ class VoiceRecognition(SubModule):
         :desc 根据action参数执行start、stop或restart操作
         :param event: 控制事件对象
         '''
-        logger.info(f"Received control event: {event.action}")
+        logger.debug(f"Received control event: {event.action}")
         
         if event.action == "start":
             self.start_recording()
@@ -454,43 +507,38 @@ class VoiceRecognition(SubModule):
         :desc 当检测到唤醒词时，启动或重置语音识别
         :param event: 唤醒词检测事件对象
         '''
-        logger.info(f"Received WakeupDetectedEvent: {event.wakeup_word}")
-        
-        # 生成新的data_id
-        new_data_id = str(uuid.uuid4())
-        logger.info(f"Generated new data_id: {new_data_id} for wakeup word: {event.wakeup_word}")
+        logger.info(f"[Wakeup] 检测到唤醒词: '{event.wakeup_word}'")
+        logger.debug(f"[Event] ← WakeupDetectedEvent, word='{event.wakeup_word}', source={event.source}")
         
         # 如果语音识别已经在运行，中断当前识别并重新开始
         if self.stateStore.get(KEY_VR_RUNNING, False):
-            logger.info(f"Voice recognition already running, interrupting current session and starting new one with data_id: {new_data_id}")
+            logger.warning(f"[ASR] 正在运行中，被新唤醒词中断")
+            logger.debug(f"[Session] 被中断的data_id: {self.current_data_id}")
+            
+            # 发布被打断事件
+            interrupted_event = ASRInterruptedEvent(data_id=self.current_data_id or "")
+            self.eventBus.publish(interrupted_event)
+            logger.debug(f"[Event] → ASRInterruptedEvent, data_id: {self.current_data_id}")
             
             # 停止当前录音
             self.stop_recording()
-            
-            # 更新状态
-            self.current_data_id = new_data_id
-            self.active_wakeup_word = event.wakeup_word
-            self.wakeup_detected = True
-            
-            # 延迟启动新的录音会话
-            time.sleep(0.1)
-            self.start_recording()
-        else:
-            # 首次启动语音识别
-            logger.info(f"Starting voice recognition due to wakeup word detection with data_id: {new_data_id}")
-            
-            # 更新状态
-            self.current_data_id = new_data_id
-            self.active_wakeup_word = event.wakeup_word
-            self.wakeup_detected = True
-            
-            # 启动录音
-            self.start_recording()
+        
+        # 首次启动语音识别
+        logger.debug(f"[ASR] 准备介入: 启动语音识别会话")
+        
+        # 更新状态
+        self.active_wakeup_word = event.wakeup_word
+        self.wakeup_detected = True
+        self.last_audio_time = time.time()
+        logger.debug(f"[State] wakeup_detected=True, word='{event.wakeup_word}'")
+        
+        # 启动录音
+        self.start_recording()
 
     def _recording_worker(self):
         '''
         :brief 录音工作线程
-        :desc 持续采集音频数据，定期进行语音识别
+        :desc 持续采集音频数据，定期进行语音识别，检测超时
         '''
         p = pyaudio.PyAudio()
         stream = None
@@ -515,6 +563,8 @@ class VoiceRecognition(SubModule):
             audio_buffer = []
             buffer_duration = 0
             chunk_count = 0
+            silence_start_time = None
+            has_speech = False
             
             while self.is_recording and not self.should_stop:
                 try:
@@ -523,16 +573,54 @@ class VoiceRecognition(SubModule):
                         audio_buffer.append(audio_chunk)
                         buffer_duration += len(audio_chunk) / (4 * sample_rate)
                         chunk_count += 1
+                        self.last_audio_time = time.time()
+                        has_speech = True
+                        silence_start_time = None  # 重置静默计时
+                        
                         if chunk_count % 100 == 0:
-                            logger.debug(f"Buffer duration: {buffer_duration:.2f}s, chunks: {chunk_count}")
+                            logger.debug(f"[Audio] Buffer: {buffer_duration:.2f}s, chunks: {chunk_count}")
+                            
                     except queue.Empty:
+                        current_time = time.time()
+                        
+                        # 检查是否有有效语音
+                        if not has_speech and current_time - self.last_audio_time > self.recognize_timeout:
+                            silence_duration = current_time - self.last_audio_time
+                            logger.info(f"[ASR] 未检测到语音: {silence_duration:.1f}s")
+                            logger.debug(f"[Event] 发布 ASRNoSpeechDetectedEvent, data_id: {self.current_data_id}")
+                            
+                            # 发布无语音检测事件
+                            no_speech_event = ASRNoSpeechDetectedEvent(
+                                data_id=self.current_data_id or "",
+                                duration=silence_duration
+                            )
+                            self.eventBus.publish(no_speech_event)
+                            self.stop_recording()
+                            break
+                        
+                        # 检查静默超时（说话完毕）
+                        if has_speech and buffer_duration > self.min_audio_length:
+                            if silence_start_time is None:
+                                silence_start_time = current_time
+                            elif current_time - silence_start_time > self.silence_timeout:
+                                logger.info(f"[ASR] 检测到静默，用户已说完")
+                                logger.debug(f"[Audio] 总时长: {buffer_duration:.2f}s, 静默: {current_time - silence_start_time:.1f}s")
+                                # 处理最后的音频缓冲
+                                if audio_buffer:
+                                    audio_data = b''.join(audio_buffer)
+                                    audio_np = np.frombuffer(audio_data, dtype=np.float32)
+                                    self._process_audio(audio_np)
+                                
+                                self.stop_recording()
+                                break
                         pass
                     
                     current_time = time.time()
+                    # 定期转录处理
                     if (buffer_duration >= 2.0 and 
                         current_time - self.last_transcription_time >= transcription_interval):
                         
-                        logger.info(f"Processing audio buffer: {buffer_duration:.2f}s")
+                        logger.debug(f"[Process] 处理音频缓冲: {buffer_duration:.2f}s")
                         audio_data = b''.join(audio_buffer)
                         audio_np = np.frombuffer(audio_data, dtype=np.float32)
                         
@@ -543,9 +631,16 @@ class VoiceRecognition(SubModule):
                         buffer_duration = 0
                         chunk_count = 0
                     
-                    if buffer_duration > 10.0:
+                    # 检查最大时长
+                    if buffer_duration > self.max_audio_length:
+                        logger.warning(f"[Audio] 超过最大时长 {self.max_audio_length}s，强制处理")
+                        audio_data = b''.join(audio_buffer)
+                        audio_np = np.frombuffer(audio_data, dtype=np.float32)
+                        self._process_audio(audio_np)
+                        
                         audio_buffer = []
                         buffer_duration = 0
+                        chunk_count = 0
                     
                     time.sleep(0.05)
                     
@@ -573,7 +668,7 @@ class VoiceRecognition(SubModule):
         :param frame_count: 帧数
         :param time_info: 时间信息
         :param status: 状态
-        :return: (输出数据, 继续标志)
+        :return: (输出数据, 继续标志) (tuple)
         '''
         if self.is_recording:
             self.audio_queue.put(in_data)
@@ -582,7 +677,7 @@ class VoiceRecognition(SubModule):
     def _process_audio(self, audio_data):
         '''
         :brief 处理音频数据
-        :desc 对音频数据进行增强、VAD和转录
+        :desc 对音频数据进行增强、VAD和转录，发布识别结果
         :param audio_data: 音频数据（numpy数组）
         '''
         try:
@@ -602,15 +697,23 @@ class VoiceRecognition(SubModule):
                 logger.debug("音频数据为空，跳过处理")
                 return
             
+            # 检查音频数据长度，确保至少有1秒的有效音频（16000采样率下为16000个样本）
+            sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
+            min_samples = sample_rate  # 至少1秒
+            if len(audio_data) < min_samples:
+                logger.debug(f"音频数据过短（{len(audio_data)}样本），小于最小要求（{min_samples}样本），跳过处理")
+                return
+            
             logger.debug(f"处理音频数据，长度：{len(audio_data)}")
             result = self._transcribe(audio_data)
             
             if result and result.get("text", "").strip():
                 text = result["text"].strip()
                 logger.info(f"识别到文本：{text}")
+                logger.debug(f"ASR识别成功: text='{text}', language={result.get('language', 'unknown')}")
                 self._publish_result(text, result)
             else:
-                logger.debug("未识别到文本")
+                logger.debug("未识别到文本或文本为空")
                     
         except Exception as e:
             logger.error(f"Audio processing error: {e}")
@@ -620,8 +723,8 @@ class VoiceRecognition(SubModule):
         '''
         :brief 音频增强
         :desc 对音频进行归一化、高通滤波和预加重处理
-        :param audio_data: 原始音频数据
-        :return: 增强后的音频数据
+        :param audio_data: 原始音频数据 (np.ndarray)
+        :return: 增强后的音频数据 (np.ndarray)
         '''
         try:
             audio_data = librosa.util.normalize(audio_data).astype(np.float32)
@@ -635,18 +738,19 @@ class VoiceRecognition(SubModule):
             pre_emphasis = 0.97
             audio_data = np.append(audio_data[0], audio_data[1:] - pre_emphasis * audio_data[:-1]).astype(np.float32)
             
+            logger.debug(f"[Process] 音频增强完成: shape={audio_data.shape}")
             return audio_data
             
         except Exception as e:
-            logger.warning(f"Audio enhancement failed: {e}")
+            logger.warning(f"[Process] 音频增强失败: {e}")
             return audio_data
 
     def _voice_activity_detection(self, audio_data):
         '''
         :brief 语音活动检测
         :desc 检测音频中的语音片段，去除静音部分
-        :param audio_data: 音频数据
-        :return: 包含语音的音频片段
+        :param audio_data: 音频数据 (np.ndarray)
+        :return: 包含语音的音频片段 (np.ndarray)
         '''
         try:
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
@@ -677,12 +781,15 @@ class VoiceRecognition(SubModule):
     def _transcribe(self, audio_data):
         '''
         :brief 转录音频
-        :desc 使用Whisper模型将音频转换为文本
-        :param audio_data: 音频数据
-        :return: 转录结果字典，包含text、language等信息
+        :desc 使用Whisper模型将音频转换为文本，并转换为简体中文
+        :param audio_data: 音频数据 (np.ndarray)
+        :return: 转录结果字典，包含text、language等信息 (dict)
         '''
         if not self.model:
             return None
+        
+        duration = len(audio_data)/16000
+        logger.debug(f"[ASR] 转录开始: 音频长度={len(audio_data)}样本, 时长={duration:.2f}s")
         
         try:
             language = self.stateStore.get(KEY_VR_LANGUAGE, "zh")
@@ -694,11 +801,14 @@ class VoiceRecognition(SubModule):
                 fp16=(device == "cuda"),
                 temperature=0.0,
                 best_of=5,
-                beam_size=5
+                beam_size=5,
+                condition_on_previous_text=False  # 禁用基于之前文本的条件生成，减少张量不匹配问题
             )
             
-            text = result["text"].strip()
+            text = str(result["text"]).strip()
             simplified_text = self._convert_to_simplified(text)
+            
+            logger.debug(f"[ASR] 转录完成: text='{simplified_text[:50]}{'...' if len(simplified_text) > 50 else ''}', lang={result.get('language', 'unknown')}")
             
             return {
                 "text": simplified_text,
@@ -707,8 +817,17 @@ class VoiceRecognition(SubModule):
                 "processing_time": 0.0
             }
             
+        except RuntimeError as e:
+            # 捕获特定的张量尺寸不匹配错误
+            if "size of tensor a" in str(e) and "must match" in str(e):
+                logger.warning(f"[ASR] 跳过处理: Whisper张量尺寸不匹配错误")
+                return None
+            else:
+                logger.error(f"[ASR] 转录错误: {e}")
+                self.handle_error(e, fatal=False)
+                return None
         except Exception as e:
-            logger.error(f"Transcription error: {e}")
+            logger.error(f"[ASR] 转录错误: {e}")
             self.handle_error(e, fatal=False)
             return None
 
@@ -716,8 +835,8 @@ class VoiceRecognition(SubModule):
         '''
         :brief 转换为简体中文
         :desc 使用OpenCC将繁体中文转换为简体中文
-        :param text: 原始文本
-        :return: 简体中文文本
+        :param text: 原始文本 (str)
+        :return: 简体中文文本 (str)
         '''
         try:
             converter = opencc.OpenCC('t2s.json')
@@ -729,10 +848,16 @@ class VoiceRecognition(SubModule):
     def _publish_result(self, text, result):
         '''
         :brief 发布识别结果事件
-        :param text: 识别文本
-        :param result: 识别结果字典
+        :desc 将识别结果存储到DataBuffer并发布相关事件，包括完成事件
+        :param text: 识别文本 (str)
+        :param result: 识别结果字典 (dict)
         '''
-        logger.info(f"Recognition result: {text} (data_id: {self.current_data_id})")
+        logger.info(f"[ASR] 识别结果: {text}")
+        logger.debug(f"[ASR] data_id: {self.current_data_id}, language: {result.get('language', 'unknown')}")
+        
+        # 将识别结果存储到data_buffer中
+        data_id = self.dataBuffer.put(text)
+        logger.debug(f"[Data] 结果已存储, buffer_id: {data_id}")
         
         self.stateStore.set(KEY_VR_LAST_RESULT, text)
         self.stateStore.set(KEY_VR_LAST_RECOGNITION_TIME, time.time())
@@ -740,18 +865,36 @@ class VoiceRecognition(SubModule):
         count = self.stateStore.get(KEY_VR_RECOGNITION_COUNT, 0) + 1
         self.stateStore.set(KEY_VR_RECOGNITION_COUNT, count)
         
-        event = VoiceRecognitionResultEvent(
+        # 发布文本可用事件
+        text_event = ASRTextAvailableEvent(data_id=data_id)
+        self.eventBus.publish(text_event)
+        logger.debug(f"[Event] → ASRTextAvailableEvent, buffer_id: {data_id}")
+        
+        # 发布完成事件
+        completed_event = ASRCompletedEvent(
+            data_id=self.current_data_id or "",
+            has_result=True,
+            text=text
+        )
+        self.eventBus.publish(completed_event)
+        logger.debug(f"[Event] → ASRCompletedEvent, has_result=True, text='{text[:20]}...'")
+        
+        # 向后兼容的事件
+        legacy_event = VoiceRecognitionResultEvent(
             text=text,
             language=result.get("language", ""),
             confidence=0.0,
             processing_time=result.get("processing_time", 0.0),
-            data_id=self.current_data_id
+            data_id=self.current_data_id or ""
         )
-        self.eventBus.publish(event)
+        self.eventBus.publish(legacy_event)
 
     def transcribe_file(self, audio_path):
         '''
         :brief 转录音频文件
+        :desc 从文件加载音频并进行转录
+        :param audio_path: 音频文件路径 (str)
+        :return: 转录结果或错误信息 (dict)
         '''
         if not self.model:
             logger.error("Model not loaded")
