@@ -1,6 +1,8 @@
 ###
 bak/
 *.pt
+*.onnx
+*.onnx.json
 
 ### Python ###
 # Byte-compiled / optimized / DLL files
