@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 # coding=utf-8
 
-"""
+'''
 :brief 小车状态实时监测模块
-:desc 读取并记录底盘运行状态（电压、温度、电流等），集成错误处理功能
+:desc 读取并记录底盘运行状态（电压、IMU、按键等），集成错误处理功能
 
 :author yy
-:date 2026/01/07
-:version 0.1.0
+:date 2026/01/09
+:version 0.2.0
 :history
+    0.2.0 - 2026/01/09
+        :brief 优化传感器数据读取
+        :details 集成所有sdk.py支持的传感器数据读取
     0.1.0 - 2026/01/07
         :brief First Commit
 '''
@@ -50,33 +53,58 @@ class ChassisStatusMonitor:
         """
 
         voltage = None
-        temperature = None
-        current = None
+        imu_data = None
+        button_data = None
+        gamepad_data = None
+        sbus_data = None
 
-        # ---------- Voltage ----------
+        # ---------- Battery Voltage ----------
         try:
-            voltage = self.board.get_voltage()
+            voltage = self.board.get_battery()
         except Exception as e:
-            self._report("READ_VOLTAGE_FAIL", "读取电压失败", e)
+            self._report("READ_VOLTAGE_FAIL", "读取电池电压失败", e)
 
-        # ---------- Temperature ----------
+        # ---------- IMU Data ----------
         try:
-            temperature = self.board.get_temperature()
+            imu_data = self.board.get_imu()
         except Exception as e:
-            self._report("READ_TEMPERATURE_FAIL", "读取温度失败", e)
+            self._report("READ_IMU_FAIL", "读取IMU数据失败", e)
 
-        # ---------- Current ----------
+        # ---------- Button Status ----------
         try:
-            current = self.board.get_current()
+            button_data = self.board.get_button()
         except Exception as e:
-            self._report("READ_CURRENT_FAIL", "读取电流失败", e)
+            self._report("READ_BUTTON_FAIL", "读取按键状态失败", e)
 
-        logger.info(f"[STATUS] Voltage={voltage} V, Temp={temperature} °C, Current={current} A")
+        # ---------- Gamepad Data ----------
+        try:
+            gamepad_data = self.board.get_gamepad()
+        except Exception as e:
+            self._report("READ_GAMEPAD_FAIL", "读取手柄数据失败", e)
+
+        # ---------- SBUS Data ----------
+        try:
+            sbus_data = self.board.get_sbus()
+        except Exception as e:
+            self._report("READ_SBUS_FAIL", "读取SBUS数据失败", e)
+
+        # 构建状态信息字符串
+        status_info = f"[STATUS] Voltage={voltage} mAh"
+        
+        if imu_data:
+            status_info += f", IMU=({imu_data[0]:.2f}, {imu_data[1]:.2f}, {imu_data[2]:.2f})"
+        
+        if button_data:
+            status_info += f", Button={button_data}"
+        
+        logger.info(status_info)
 
         return {
             "voltage": voltage,
-            "temperature": temperature,
-            "current": current,
+            "imu_data": imu_data,
+            "button_data": button_data,
+            "gamepad_data": gamepad_data,
+            "sbus_data": sbus_data,
         }
 
     def monitor_during_motion(self, duration: float, interval: float = 0.3):
@@ -88,3 +116,15 @@ class ChassisStatusMonitor:
         while time.time() - start < duration:
             self.read_once()
             time.sleep(interval)
+    
+    def get_comprehensive_status(self) -> dict:
+        """
+        :brief 获取综合状态信息
+        :return: dict 包含所有传感器数据的综合状态
+        """
+        status = self.read_once()
+        
+        # 添加时间戳
+        status["timestamp"] = time.time()
+        
+        return status

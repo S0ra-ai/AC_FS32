@@ -22,3 +22,7 @@ class AckermannConfig(ChassisConfig):
     servo_neutral: int = 1500           # 舵机中立位置 (μs)
     servo_range: int = 1000             # 舵机脉冲范围 (μs)
     steering_rate: float = 30.0         # 转向速率 (deg/s)
+    
+    # 电机配置
+    left_front_motor_id: int = 1        # 左前轮电机ID
+    right_front_motor_id: int = 2       # 右前轮电机ID

@@ -1,11 +1,13 @@
 '''
 :brief 底盘控制模块状态键定义
-:desc 定义底盘控制模块使用的所有状态键和默认值
-
+:desc 定义底盘控制模块使用的所有状态键和默认值，支持阿克曼转向底盘控制
 :author yy
-:date 2026/01/05
-:version 0.2.0
+:date 2026/01/09
+:version 0.3.0
 :history
+    0.3.0 - 2026/01/09
+        :brief 更新版本与控制器保持一致，支持阿克曼转向控制
+        :details 优化状态定义，增加运动状态和错误状态枚举
     0.2.0 - 2026/01/05
         :brief 统一注释风格，添加默认值常量
     0.1.1 - 2026/01/05
@@ -156,47 +158,71 @@ KEY_CHASSIS_STEERING_RATE = "chassis.steering_rate"
 '''
 KEY_CHASSIS_EMERGENCY_STOP_FLAG = "chassis.emergency_stop_flag"
 
-'''
-底盘运行状态
+'''底盘运行状态
 :type bool
 :values True - 底盘运行中 | False - 底盘已停止
 '''
 KEY_CHASSIS_IS_RUNNING = "chassis.is_running"
 
-'''
-通信状态标志
+'''通信状态标志
 :type bool
 :values True - 通信正常 | False - 通信异常
 '''
 KEY_CHASSIS_COMMUNICATION_OK = "chassis.communication_ok"
 
-'''
-最后一次成功通信时间
+'''最后一次成功通信时间
 :type float
 :values 时间戳（秒）
 '''
 KEY_CHASSIS_LAST_SUCCESS_TIME = "chassis.last_success_time"
 
-'''
-错误计数
+'''错误计数
 :type int
 :values 非负整数
 '''
 KEY_CHASSIS_ERROR_COUNT = "chassis.error_count"
 
-'''
-最大错误计数阈值
+'''最大错误计数阈值
 :type int
 :values 非负整数
 '''
 KEY_CHASSIS_MAX_ERROR_COUNT = "chassis.max_error_count"
 
-'''
-通信超时时间
+'''通信超时时间
 :type float
 :values 浮点数，单位：秒
 '''
 KEY_CHASSIS_COMMUNICATION_TIMEOUT = "chassis.communication_timeout"
+
+'''当前转向角度
+:type float
+:values 浮点数，单位：度
+'''
+KEY_CHASSIS_CURRENT_STEERING_ANGLE = "chassis.current_steering_angle"
+
+'''目标转向角度
+:type float
+:values 浮点数，单位：度
+'''
+KEY_CHASSIS_TARGET_STEERING_ANGLE = "chassis.target_steering_angle"
+
+'''目标运动持续时间
+:type float
+:values 浮点数，单位：秒
+'''
+KEY_CHASSIS_TARGET_DURATION = "chassis.target_duration"
+
+'''运动状态
+:type str
+:values IDLE | MOVING | COMPLETED | ERROR
+'''
+KEY_CHASSIS_MOTION_STATUS = "chassis.motion_status"
+
+'''运动错误信息
+:type dict
+:values 包含error_type、error_message和fatal字段的字典
+'''
+KEY_CHASSIS_MOTION_ERROR = "chassis.motion_error"
 
 
 # 状态值枚举
@@ -217,6 +243,9 @@ ALL_CHASSIS_STATES = [
 ChassisState = Literal["IDLE", "MOVING", "TURNING", "BRAKING", "EMERGENCY_STOP"]
 
 
+
+
+
 # 默认值常量
 DEFAULT_WHEELBASE = 0.145           # 默认轴距 (m)
 DEFAULT_TRACK_WIDTH = 0.133         # 默认轮距 (m)
@@ -229,3 +258,19 @@ DEFAULT_DECELERATION = 0.8          # 默认减速度 (m/s²)
 DEFAULT_STEERING_RATE = 30.0        # 默认转向速率 (deg/s)
 DEFAULT_SERVO_NEUTRAL = 1500        # 默认舵机中立位置 (μs)
 DEFAULT_SERVO_RANGE = 1000          # 默认舵机脉冲范围 (μs)
+
+
+# 运动状态值枚举
+STATE_CHASSIS_MOTION_IDLE = "IDLE"
+STATE_CHASSIS_MOTION_MOVING = "MOVING"
+STATE_CHASSIS_MOTION_COMPLETED = "COMPLETED"
+STATE_CHASSIS_MOTION_ERROR = "ERROR"
+
+ALL_CHASSIS_MOTION_STATES = [
+    STATE_CHASSIS_MOTION_IDLE,
+    STATE_CHASSIS_MOTION_MOVING,
+    STATE_CHASSIS_MOTION_COMPLETED,
+    STATE_CHASSIS_MOTION_ERROR,
+]
+
+ChassisMotionState = Literal["IDLE", "MOVING", "COMPLETED", "ERROR"]

@@ -43,7 +43,10 @@ from .events import (
     ChassisStateChangeEvent,
     ChassisCommunicationEvent,
     ChassisErrorEvent,
-    ChassisParameterValidationEvent
+    ChassisParameterValidationEvent,
+    MotionEvent,
+    MotionCompleteEvent,
+    MotionErrorEvent
 )
 from .states import (
     KEY_CHASSIS_STATE,
@@ -78,6 +81,16 @@ from .states import (
     KEY_CHASSIS_ERROR_COUNT,
     KEY_CHASSIS_MAX_ERROR_COUNT,
     KEY_CHASSIS_COMMUNICATION_TIMEOUT,
+    KEY_CHASSIS_CURRENT_STEERING_ANGLE,
+    KEY_CHASSIS_TARGET_STEERING_ANGLE,
+    KEY_CHASSIS_TARGET_DURATION,
+    KEY_CHASSIS_MOTION_STATUS,
+    KEY_CHASSIS_MOTION_ERROR,
+    STATE_CHASSIS_MOTION_IDLE,
+    STATE_CHASSIS_MOTION_MOVING,
+    STATE_CHASSIS_MOTION_COMPLETED,
+    STATE_CHASSIS_MOTION_ERROR,
+    ALL_CHASSIS_MOTION_STATES,
     DEFAULT_WHEELBASE,
     DEFAULT_TRACK_WIDTH,
     DEFAULT_WHEEL_DIAMETER,

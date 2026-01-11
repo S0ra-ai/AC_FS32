@@ -4,9 +4,11 @@
 所有事件类都继承自core.EventBus.Event基类，并使用dataclass装饰器简化定义。
 
 :author yy
-:date 2026/1/5
-:version 0.2.0
+:date 2026/1/9
+:version 0.3.0
 :history
+    0.3.0 - 2026/1/9
+        :brief 重构事件定义，统一命名规范，删除重复事件
     0.2.0 - 2026/1/5
         :brief 修复dataclass字段顺序和类型声明
     0.1.1 - 2026/1/5
@@ -153,3 +155,38 @@ class ChassisStateChangeEvent(Event):
     """
     old_state: str = ""  # 旧状态
     new_state: str = ""  # 新状态
+
+
+@dataclass
+class MotionEvent(Event):
+    """运动事件
+    
+    用于触发小车按照指定参数进行运动
+    """
+    steering_angle: float = 0.0  # 转向角度 (单位: 度，正数表示右转，负数表示左转)
+    speed: float = 0.0  # 速度 (单位: m/s，正数表示前进，负数表示后退)
+    duration: float = 0.0  # 运动持续时间 (单位: 秒)
+
+
+@dataclass
+class MotionCompleteEvent(Event):
+    """运动完成事件
+    
+    运动完成时发布
+    """
+    success: bool = True  # 运动是否成功完成
+    actual_angle: float = 0.0  # 实际转向角度 (单位: 度)
+    actual_duration: float = 0.0  # 实际运动持续时间 (单位: 秒)
+
+
+@dataclass
+class MotionErrorEvent(Event):
+    """运动错误事件
+    
+    运动过程中发生错误时发布
+    """
+    error_type: str = ""  # 错误类型
+    error_message: str = ""  # 错误消息
+    fatal: bool = False  # 是否为致命错误
+
+
