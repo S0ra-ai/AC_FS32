@@ -121,3 +121,59 @@ class VoiceRecognitionControlEvent(Event):
     transcription_interval: float = 3.0
     audio_enhancement_enabled: bool = True
     vad_enabled: bool = True
+
+
+@dataclass
+class ASRInterruptedEvent(Event):
+    '''
+    :brief 语音识别被打断事件
+    :desc 当语音识别被新的唤醒词打断时发布此事件
+    :param data_id: 当前识别会话的数据ID
+    '''
+    data_id: str = ""
+
+
+@dataclass
+class ASRTimeoutEvent(Event):
+    '''
+    :brief 语音识别超时事件
+    :desc 当语音识别超时无输入时发布此事件
+    :param data_id: 当前识别会话的数据ID
+    '''
+    data_id: str = ""
+
+
+@dataclass
+class ASRTextAvailableEvent(Event):
+    '''
+    :brief 语音识别文本可用事件
+    :desc 当语音识别完成并生成文本时发布此事件
+    :param data_id: 指向data_buffer中文本的ID
+    '''
+    data_id: str = ""
+
+
+@dataclass
+class ASRCompletedEvent(Event):
+    '''
+    :brief 语音识别完成事件
+    :desc 用户说完一句话，识别流程正常完成
+    :param data_id: 识别会话的数据ID
+    :param has_result: 是否有识别结果
+    :param text: 识别文本（如果有）
+    '''
+    data_id: str = ""
+    has_result: bool = False
+    text: str = ""
+
+
+@dataclass
+class ASRNoSpeechDetectedEvent(Event):
+    '''
+    :brief 未检测到语音事件
+    :desc 超时时间内未检测到有效语音输入
+    :param data_id: 识别会话的数据ID
+    :param duration: 静默持续时间（秒）
+    '''
+    data_id: str = ""
+    duration: float = 0.0

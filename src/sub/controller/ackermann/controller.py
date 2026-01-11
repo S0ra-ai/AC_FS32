@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 #!/usr/bin/env python3
 # coding=utf-8
 
@@ -21,15 +22,27 @@
         :details 实现了初始化、移动、停止、紧急停止、恢复等硬件控制功能
     0.1.0 - 2026/01/05
         :brief First Commit
+=======
 '''
+:brief 阿克曼底盘控制器
+:desc 实现阿克曼转向底盘的控制逻辑
 
+:author yy
+:date 2026/01/05
+:version 0.1.0
+>>>>>>> develop
+'''
 import logging
+<<<<<<< HEAD
 import math
+=======
+>>>>>>> develop
 from typing import Dict, Any, Optional
 from core import EventBus
 from ..base import BaseChassisController
 from .config import AckermannConfig
 from .kinematics import AckermannKinematics
+<<<<<<< HEAD
 from .status_monitor import ChassisStatusMonitor
 from ..sdk import Board  
 from ..events import MotionEvent, MotionCompleteEvent, MotionErrorEvent   
@@ -59,10 +72,30 @@ class AckermannChassisController(BaseChassisController):
     def __init__(self, config: AckermannConfig, event_bus: EventBus = None):
         super().__init__(config)
         self.config = config
+=======
+
+logger = logging.getLogger(__name__)
+
+
+class AckermannChassisController(BaseChassisController):
+    '''
+    :brief 阿克曼底盘控制器
+    :desc 继承基类，实现阿克曼转向底盘的控制接口
+    '''
+    
+    def __init__(self, config: AckermannConfig):
+        '''
+        :brief 初始化控制器
+        :param config: 阿克曼配置对象
+        '''
+        super().__init__(config)
+        self.config: AckermannConfig = config
+>>>>>>> develop
         self.kinematics = AckermannKinematics(config)
         self.current_linear_speed = 0.0
         self.current_angular_speed = 0.0
         self.steering_angle = 0.0
+<<<<<<< HEAD
         self.board = None
         self.monitor = None
         self.event_bus = event_bus
@@ -70,6 +103,8 @@ class AckermannChassisController(BaseChassisController):
         # 订阅运动事件
         if self.event_bus:
             self.event_bus.subscribe(MotionEvent, self._handle_motion_event)
+=======
+>>>>>>> develop
     
     def initialize(self) -> bool:
         '''
@@ -77,6 +112,7 @@ class AckermannChassisController(BaseChassisController):
         :return 初始化是否成功
         '''
         try:
+<<<<<<< HEAD
             # 初始化硬件连接
             # 使用sdk.py的默认串口配置
             logger.info("正在初始化硬件，使用默认串口配置")
@@ -137,6 +173,10 @@ class AckermannChassisController(BaseChassisController):
         if not self._initialized or not self.board:
             logger.error("控制器未初始化或硬件未连接")
             return False
+=======
+            # TODO: 在此处添加实际硬件初始化代码
+            # 例如: 连接串口、初始化电机驱动、舵机控制器等
+>>>>>>> develop
             
         try:
             self.board.set_motor_speed([
@@ -190,7 +230,10 @@ class AckermannChassisController(BaseChassisController):
             if steering_angle is None:
                 steering_angle = 0.0
             
+<<<<<<< HEAD
             # 计算轮速
+=======
+>>>>>>> develop
             wheel_speeds = self.kinematics.calculate_wheel_speeds(
                 linear_speed, angular_speed
             )
@@ -233,6 +276,7 @@ class AckermannChassisController(BaseChassisController):
         except Exception as e:
             logger.error(f"移动命令失败: {e}")
             return False
+<<<<<<< HEAD
 
     def drive(self, linear_speed: float, angular_speed: float) -> bool:
         """
@@ -272,6 +316,57 @@ class AckermannChassisController(BaseChassisController):
         '''
         return self.stop()
 
+=======
+    
+    def stop(self) -> bool:
+        '''
+        :brief 停止底盘
+        :return 命令是否成功执行
+        '''
+        if not self._initialized:
+            logger.error("控制器未初始化")
+            return False
+        
+        try:
+            # TODO: 在此处添加停止硬件的代码
+            # 例如: 停止电机、舵机回中等
+            
+            self.current_linear_speed = 0.0
+            self.current_angular_speed = 0.0
+            self.steering_angle = 0.0
+            
+            logger.info("底盘已停止")
+            return True
+            
+        except Exception as e:
+            logger.error(f"停止命令失败: {e}")
+            return False
+    
+    def emergency_stop(self) -> bool:
+        '''
+        :brief 紧急停止
+        :return 命令是否成功执行
+        '''
+        if not self._initialized:
+            logger.error("控制器未初始化")
+            return False
+        
+        try:
+            # TODO: 紧急停止硬件
+            # 例如: 立即切断电机电源
+            
+            self.current_linear_speed = 0.0
+            self.current_angular_speed = 0.0
+            self.steering_angle = 0.0
+            
+            logger.warning("紧急停止！")
+            return True
+            
+        except Exception as e:
+            logger.error(f"紧急停止失败: {e}")
+            return False
+    
+>>>>>>> develop
     def resume(self) -> bool:
         '''
         :brief 从紧急停止状态恢复
@@ -496,6 +591,7 @@ class AckermannChassisController(BaseChassisController):
                 'error': '控制器未初始化'
             }
         
+<<<<<<< HEAD
         try:
             # 检查硬件连接状态（致命错误检查）
             if not self.board:
@@ -554,3 +650,12 @@ class AckermannChassisController(BaseChassisController):
                 'chassis_type': 'ackermann',
                 'fatal': False
             }
+=======
+        # TODO: 在此处添加实际的通信状态检查
+        # 例如: 检查串口连接状态
+        
+        return {
+            'connected': self._initialized,
+            'chassis_type': 'ackermann'
+        }
+>>>>>>> develop

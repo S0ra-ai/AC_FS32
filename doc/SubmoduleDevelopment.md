@@ -1,25 +1,35 @@
-# 子模块开发者规范
+# AC_FS32 子模块开发指南
 
-> **AC_FS32 智能机器人控制系统** - 子模块开发完整指南
+> **AC_FS32 智能机器人控制系统** - 完整子模块开发文档
 
-本文档面向子模块开发者，提供核心架构、开发规范、API 使用和最佳实践。
-
-## 📑 目录
-
-1. [项目结构](#项目结构)
-2. [快速开始](#快速开始)
-3. [核心架构](#核心架构)
-4. [事件系统](#事件系统)
-5. [状态管理](#状态管理)
-6. [数据流通道](#数据流通道)
-7. [日志系统](#日志系统)
-8. [开发规范](#开发规范)
-9. [完整示例](#完整示例)
-10. [常见问题](#常见问题)
+本文档面向子模块开发者，提供核心架构、开发规范、管理机制和最佳实践。
 
 ---
 
-## 项目结构
+## 📑 目录
+
+1. [快速开始](#快速开始)
+2. [核心架构](#核心架构)
+3. [子模块管理](#子模块管理)
+4. [事件系统](#事件系统)
+5. [状态管理](#状态管理)
+6. [数据流通道](#数据流通道)
+7. [数据缓冲](#数据缓冲)
+8. [模型管理](#模型管理)
+9. [日志系统](#日志系统)
+10. [配置管理](#配置管理)
+11. [调试与测试](#调试与测试)
+12. [性能优化](#性能优化)
+13. [开发规范](#开发规范)
+14. [完整示例](#完整示例)
+15. [常见问题](#常见问题)
+16. [API参考](#api参考)
+
+---
+
+## 快速开始
+
+### 项目结构
 
 ```
 AC_FS32/
@@ -31,131 +41,94 @@ AC_FS32/
 │   │   ├── DataBuffer.py      # 数据缓冲
 │   │   ├── StreamChannel.py   # 流通道
 │   │   ├── MainController.py  # 主控制器
-│   │   ├── ModelManager.py    # 模型管理器
-│   │   ├── hal/               # 硬件抽象层
-│   │   ├── init/              # 初始化系统
 │   │   ├── pub/               # 公共模块（子模块可用）
 │   │   │   ├── event/        # 公共事件
 │   │   │   └── states/       # 公共状态键
-│   │   └── private/          # 私有模块（主控专用）
-│   ├── sub/                   # 子模块目录（你的代码在这里）
+│   │   └── init/             # 初始化系统
+│   ├── sub/                   # 子模块目录
 │   │   ├── logger/           # 日志模块
 │   │   └── your_module/      # 你的子模块
-│   └── model/                # AI 模型模块
-│       └── model_*/         # 具体模型实现
+│   └── model/                # AI 模型
 ├── config/                    # 配置文件
-├── doc/                       # 文档
-│   └── SubmoduleDevelopment.md  # 本文档
-└── CHANGELOG                  # 变更日志
+│   ├── submodules.json       # 子模块管理配置
+│   └── *.json                # 各模块配置
+└── doc/                       # 文档
 ```
 
----
+### 创建子模块三步走
 
-## 快速开始
-
-### 创建子模块
-
-1. **在 `src/sub/` 目录下创建模块包**
+#### 1. 创建模块目录
 
 ```
-src/sub/
-├── your_module/
-│   ├── __init__.py      # 必须导出主类
-│   ├── events.py        # 模块私有事件（可选）
-│   ├── states.py        # 模块私有状态键（可选）
-│   └── ...
+src/sub/your_module/
+├── __init__.py       # 主类实现
+├── events.py         # 模块私有事件（可选）
+└── states.py         # 模块私有状态键（可选）
 ```
 
-2. **实现子模块类**
+#### 2. 实现主类
 
 ```python
 # src/sub/your_module/__init__.py
-from core import EventBus, StateStore, DataBuffer, StreamChannel
-from core.pub.event import SystemStartingEvent, SystemStoppingEvent
+from core.init.submod import SubModule
 from sub.logger import Logger
 
-
-class YourModule:
+class YourModule(SubModule):
     """你的子模块"""
-    
-    def __init__(
-        self, 
-        event_bus: EventBus,
-        state_store: StateStore,
-        data_buffer: DataBuffer,
-        channels: dict[str, StreamChannel]
-    ):
-        self.event_bus = event_bus
-        self.state_store = state_store
-        self.data_buffer = data_buffer
-        self.channels = channels
-        
-        # 初始化日志
+  
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+        self.module_name = "YourModule"
         self.logger = Logger.get_logger("YourModule")
-        
-        # 订阅系统生命周期事件
-        self.event_bus.subscribe(SystemStartingEvent, self._on_system_starting)
-        self.event_bus.subscribe(SystemStoppingEvent, self._on_system_stopping)
-        
+  
+    def initialize(self, param1="default", **kwargs):
+        """初始化模块，接收配置参数"""
+        self.param1 = param1
+        # 你的初始化逻辑
+        self._initialized = True
         self.logger.info("YourModule initialized")
-    
-    def _on_system_starting(self, event: SystemStartingEvent):
-        """系统启动中 - 准备资源"""
-        self.logger.info("System is starting, preparing resources...")
-        # 初始化资源
-    
-    def _on_system_stopping(self, event: SystemStoppingEvent):
-        """系统停止中 - 清理资源"""
-        self.logger.info(f"System stopping, reason: {event.reason}")
-        # 根据停止原因采取不同的清理策略
-        if event.reason == "normal":
-            self._save_state()
-        elif event.reason == "restart":
-            self._keep_temp_data()
-    
-    def _save_state(self):
-        """保存状态"""
-        pass
-    
-    def _keep_temp_data(self):
-        """保留临时数据"""
-        pass
+  
+    def shutdown(self):
+        """清理资源"""
+        # 你的清理逻辑
+        self._initialized = False
+        self.logger.info("YourModule shutdown")
+  
+    def restart(self, **kwargs):
+        """重启模块"""
+        self.shutdown()
+        self.initialize(**kwargs)
 ```
 
-3. **注册为初始化器（可选）**
+#### 3. 注册到配置文件
 
-如果需要在系统启动时自动初始化：
+编辑 `config/submodules.json`：
 
-```python
-# src/sub/your_module/__init__.py
-from core.init import register_initializer
-
-@register_initializer(priority=100)
-def initialize(event_bus, state_store, data_buffer):
-    """
-    初始化器函数
-    
-    :param event_bus: 事件总线
-    :param state_store: 状态存储
-    :param data_buffer: 数据缓冲
-    """
-    channels = {
-        "video_stream": ...,
-        "audio_input": ...,
-        "audio_output": ...
+```json
+{
+  "enabled_modules": [
+    "logger",
+    "your_module"
+  ],
+  "modules": {
+    "your_module": {
+      "enabled": true,
+      "auto_start": false,
+      "config": {
+        "param1": "custom_value"
+      }
     }
-    module = YourModule(event_bus, state_store, data_buffer, channels)
-    # 存储模块实例供后续使用
-    data_buffer.put("your_module_instance", module)
+  }
+}
 ```
 
 ---
 
 ## 核心架构
 
-### 核心组件
+### 四大核心组件
 
-AC_FS32 提供四大核心组件，所有子模块必须使用：
+所有子模块通过构造函数接收四个核心组件：
 
 ```python
 from core import EventBus, StateStore, DataBuffer, StreamChannel
@@ -163,134 +136,150 @@ from core import EventBus, StateStore, DataBuffer, StreamChannel
 
 #### 1. EventBus - 事件总线
 
-用于模块间异步通信，发布-订阅模式。
-
-**基本用法**
+发布-订阅模式的异步通信机制。
 
 ```python
-from core import EventBus
-from core.pub.event import SystemStoppingEvent
-
 # 订阅事件
-event_bus.subscribe(SystemStoppingEvent, self._handle_stopping)
+self.event_bus.subscribe(SomeEvent, self._handler)
 
 # 发布事件
-event_bus.publish(SystemStoppingEvent(reason="normal", detail="User shutdown"))
-```
-
-**自定义事件**
-
-```python
-# your_module/events.py
-from dataclasses import dataclass
-from core.EventBus import Event
-
-@dataclass
-class YourModuleEvent(Event):
-    """你的模块事件"""
-    module_name: str = "your_module"
-    message: str = ""
-    data: dict = None
+self.event_bus.publish(SomeEvent(data="value"))
 ```
 
 #### 2. StateStore - 状态存储
 
-线程安全的全局状态存储，支持键值对存储和查询。
-
-**基本用法**
+线程安全的全局状态键值存储。
 
 ```python
-from core import StateStore
-
 # 设置状态
-state_store.set("your_module.status", "running")
-state_store.set("your_module.counter", 0)
+self.state_store.set("your_module.status", "running")
 
 # 获取状态
-status = state_store.get("your_module.status", default="stopped")
-
-# 更新状态
-counter = state_store.get("your_module.counter", 0)
-state_store.set("your_module.counter", counter + 1)
+status = self.state_store.get("your_module.status", default="stopped")
 ```
-
-**状态键命名规范**
-
-```
-<模块>.<功能>.<属性>
-```
-
-示例：
-- `logger.level`: 日志级别
-- `your_module.processing.enabled`: 处理开关
-- `your_module.worker.count`: 工作线程数量
 
 #### 3. DataBuffer - 数据缓冲
 
-用于模块间共享大数据对象或临时数据。
-
-**基本用法**
+用于模块间共享大数据对象。
 
 ```python
-from core import DataBuffer, DataStatus
-
 # 存储数据
-data_buffer.put("your_module.result", result_data)
+self.data_buffer.put("your_module.result", result_data)
 
 # 获取数据
-result = data_buffer.get("your_module.result")
-
-# 检查数据状态
-status = data_buffer.check("your_module.result")
-# 返回 DataStatus: NOT_EXISTS, VALID, EXPIRED, ERROR
-
-# 设置过期时间（秒）
-data_buffer.put("temp_data", data, ttl=60)
-
-# 删除数据
-data_buffer.remove("your_module.result")
+result = self.data_buffer.get("your_module.result")
 ```
 
 #### 4. StreamChannel - 流通道
 
-用于实时数据流传输（如视频帧、音频数据）。
-
-**基本用法**
+用于实时数据流传输（视频帧、音频）。
 
 ```python
-from core import StreamChannel
+# 订阅数据流
+stream_channel["video_stream"].subscribe(self._process_frame)
 
-# 创建通道
-channel = StreamChannel("your_stream", maxsize=10)
-
-# 发布数据（生产者）
-channel.publish(data)
-
-# 订阅数据（消费者）
-def process_data(data):
-    # 处理数据
-    print(f"Received: {data}")
-
-channel.subscribe(process_data)
-
-# 取消订阅
-channel.unsubscribe(process_data)
+# 发布数据流
+stream_channel["audio_output"].publish(audio_bytes)
 ```
 
-**使用主控提供的通道**
+---
+
+## 子模块管理
+
+### 配置文件结构
+
+#### config/submodules.json
+
+```json
+{
+  "enabled_modules": ["logger", "voice_recognition", "wakeup_word"],
+  "modules": {
+    "voice_recognition": {
+      "enabled": true,
+      "auto_start": false,
+      "class_name": "VoiceRecognition",
+      "config_file": "voice_recognition.json"
+    }
+  }
+}
+```
+
+#### 配置字段说明
+
+| 字段            | 类型   | 说明                              |
+| --------------- | ------ | --------------------------------- |
+| `enabled`     | bool   | 是否启用该模块                    |
+| `auto_start`  | bool   | 初始化后是否自动调用 `start()`  |
+| `class_name`  | string | 显式指定主类名（可选）            |
+| `config`      | object | 直接嵌入的配置参数                |
+| `config_file` | string | 独立配置文件名（从 config/ 加载） |
+
+### 类名查找规则
+
+1. 优先使用 `class_name`（如果指定）
+2. 否则尝试以下命名规范：
+   - `{ModuleName}` - 如 `VoiceRecognition`
+   - `{ModuleName}Controller` - 如 `WakeupController`
+   - `{ModuleName}Module` - 如 `LoggerModule`
+
+### 命名规范
+
+- **模块目录**：小写+下划线 `voice_recognition`
+- **主类名**：驼峰命名 `VoiceRecognition`
+- **配置文件**：小写+下划线 `voice_recognition.json`
+
+### 初始化流程
 
 ```python
-class YourModule:
-    def __init__(self, event_bus, state_store, data_buffer, channels):
-        # 使用视频流
-        self.video_channel = channels.get("video_stream")
-        if self.video_channel:
-            self.video_channel.subscribe(self._process_video_frame)
-    
-    def _process_video_frame(self, frame):
-        """处理视频帧"""
-        # 处理逻辑
-        pass
+# 主程序
+main = MainController()
+main.initialize_submodules()
+```
+
+**内部流程**：
+
+1. 加载 `config/submodules.json`
+2. 按 `enabled_modules` 顺序遍历
+3. 对每个模块：
+   - 动态导入：`from sub.{module_name} import {ClassName}`
+   - 实例化：`instance = ClassName(eventBus, stateStore, dataBuffer, streamChannel)`
+   - 加载配置：从 `config_file` 或 `config` 字段
+   - 调用 `initialize(**config)`
+   - 如果 `auto_start=true` 且有 `start()` 方法，则调用
+
+### SubModule 基类
+
+所有子模块应继承 `SubModule` 基类：
+
+```python
+from core.init.submod import SubModule
+
+class YourModule(SubModule):
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+        self.module_name = "YourModule"
+        self._initialized = False
+  
+    def initialize(self, **kwargs):
+        """必须实现：初始化模块"""
+        # 你的初始化逻辑
+        self._initialized = True
+  
+    def shutdown(self):
+        """必须实现：清理资源"""
+        # 你的清理逻辑
+        self._initialized = False
+  
+    def restart(self, **kwargs):
+        """必须实现：重启模块"""
+        self.shutdown()
+        self.initialize(**kwargs)
+  
+    def handle_error(self, error: Exception, fatal: bool = False):
+        """可选：错误处理"""
+        if fatal:
+            # 发布致命错误事件
+            pass
 ```
 
 ---
@@ -299,7 +288,7 @@ class YourModule:
 
 ### 公共事件
 
-所有子模块可以订阅和发布的标准事件。
+位于 `core.pub.event`，所有子模块可订阅/发布。
 
 #### 系统生命周期事件
 
@@ -315,53 +304,31 @@ from core.pub.event import (
 )
 ```
 
-**停止原因**
+**SystemStoppingEvent 停止原因**：
 
-`SystemStoppingEvent` 提供 `reason` 参数，告诉子模块为什么停止：
-
-| 原因 | 说明 | 建议操作 |
-|------|------|----------|
-| `"normal"` | 正常关闭 | 保存所有数据 |
-| `"restart"` | 系统重启 | 保留临时数据 |
-| `"fatal_error"` | 致命错误 | 紧急保存关键数据 |
+| reason             | 说明     | 建议操作           |
+| ------------------ | -------- | ------------------ |
+| `"normal"`       | 正常关闭 | 保存所有数据       |
+| `"restart"`      | 系统重启 | 保留临时数据       |
+| `"fatal_error"`  | 致命错误 | 紧急保存关键数据   |
 | `"user_request"` | 用户请求 | 完成当前任务后退出 |
-| `"exception"` | 异常 | 快速清理 |
-
-**示例：根据原因采取不同操作**
 
 ```python
-def _on_system_stopping(self, event: SystemStoppingEvent):
+def _on_stopping(self, event: SystemStoppingEvent):
     if event.reason == "normal":
-        # 正常关闭：完整保存
         self._save_all_data()
-        self._cleanup_resources()
     elif event.reason == "restart":
-        # 重启：保留内存数据
         self._save_critical_data()
-    elif event.reason == "fatal_error":
-        # 致命错误：快速保存
-        self._emergency_save()
 ```
 
 #### 硬件控制事件
 
 ```python
 from core.pub.event import (
-    VideoStreamControlEvent,       # 视频流控制
-    AudioInputStreamControlEvent,  # 音频输入控制
-    AudioOutputStreamControlEvent  # 音频输出控制
+    VideoStreamControlEvent,
+    AudioInputStreamControlEvent,
+    AudioOutputStreamControlEvent
 )
-
-# 订阅视频流控制
-event_bus.subscribe(VideoStreamControlEvent, self._on_video_control)
-
-def _on_video_control(self, event: VideoStreamControlEvent):
-    if event.action == "start":
-        # 视频流启动
-        self.logger.info(f"Video: {event.width}x{event.height} @ {event.fps}fps")
-    elif event.action == "stop":
-        # 视频流停止
-        pass
 ```
 
 #### 错误事件
@@ -374,34 +341,32 @@ from core.pub.event import (
     ExternalErrorEvent        # 外部依赖错误
 )
 
-# 发布错误事件
-event_bus.publish(SubsystemErrorEvent(
+# 发布错误
+self.event_bus.publish(SubsystemErrorEvent(
     module="your_module",
     level="ERROR",
-    message="Processing failed",
-    detail=traceback.format_exc()
+    message="Processing failed"
 ))
 
-# 发布致命错误（会触发系统重启）
-event_bus.publish(FatalSubsystemErrorEvent(
+# 发布致命错误（触发重启）
+self.event_bus.publish(FatalSubsystemErrorEvent(
     module="your_module",
-    message="Critical failure",
-    detail="Cannot recover"
+    message="Critical failure"
 ))
 ```
 
-### 请求系统关闭
+### 自定义事件
 
 ```python
-from core.pub.event import SystemShutdownRequestEvent
+# your_module/events.py
+from dataclasses import dataclass
+from core.EventBus import Event
 
-# 优雅关闭
-event_bus.publish(SystemShutdownRequestEvent(
-    reason="user_request",
-    detail="User clicked shutdown",
-    graceful=True,
-    timeout=5.0
-))
+@dataclass
+class YourModuleEvent(Event):
+    """你的模块事件"""
+    module_name: str = "your_module"
+    data: dict = None
 ```
 
 ---
@@ -410,70 +375,52 @@ event_bus.publish(SystemShutdownRequestEvent(
 
 ### 公共状态键
 
-系统提供的公共状态，所有子模块可读。
+位于 `core.pub.states`，所有子模块可读。
 
 ```python
 from core.pub.states import (
-    # 系统状态
     KEY_SYSTEM_INITIALIZED,
     KEY_SYSTEM_RUNNING,
     KEY_SYSTEM_VIDEO_ENABLED,
     KEY_SYSTEM_AUDIO_IN_ENABLED,
-    KEY_SYSTEM_AUDIO_OUT_ENABLED,
-    
-    # 硬件状态
     KEY_HAL_CAMERA_AVAILABLE,
     KEY_HAL_MICROPHONE_AVAILABLE,
-    KEY_HAL_SPEAKER_AVAILABLE,
-    
-    # 模型管理器状态
-    KEY_MODEL_MANAGER_AVAILABLE,
-    KEY_MODEL_MANAGER_INITIALIZED,
-    KEY_MODEL_MANAGER_MODELS_COUNT,
 )
 
-# 使用示例
-if state_store.get(KEY_SYSTEM_RUNNING):
+# 检查系统状态
+if self.state_store.get(KEY_SYSTEM_RUNNING):
     # 系统正在运行
-    pass
-
-if state_store.get(KEY_HAL_CAMERA_AVAILABLE):
-    # 摄像头可用
     pass
 ```
 
 ### 定义私有状态键
 
-为你的模块定义专用状态键：
-
 ```python
 # your_module/states.py
 
-'''
-:brief 你的模块状态键定义
-'''
-
-# === 模块运行状态 ===
-
-'''
-模块是否已初始化
+'''模块是否已初始化
 :type bool
 '''
 KEY_YOUR_MODULE_INITIALIZED = "your_module.initialized"
 
-'''
-模块当前状态
+'''模块当前状态
 :type str
 :values running, stopped, error, paused
 '''
 KEY_YOUR_MODULE_STATUS = "your_module.status"
-
-'''
-工作线程数量
-:type int
-'''
-KEY_YOUR_MODULE_WORKER_COUNT = "your_module.worker.count"
 ```
+
+**状态键命名规范**：
+
+```
+<模块>.<功能>.<属性>
+```
+
+示例：
+
+- `logger.level`
+- `your_module.processing.enabled`
+- `your_module.worker.count`
 
 ---
 
@@ -481,50 +428,285 @@ KEY_YOUR_MODULE_WORKER_COUNT = "your_module.worker.count"
 
 ### 标准通道
 
-主控提供三个标准流通道：
+MainController 提供三个标准流通道：
 
-| 通道名 | 用途 | 数据类型 | 队列大小 |
-|--------|------|----------|----------|
-| `video_stream` | 视频帧 | numpy.ndarray | 2 |
-| `audio_input` | 音频输入 | bytes | 10 |
-| `audio_output` | 音频输出 | bytes | 10 |
+| 通道名           | 用途     | 数据类型      | 队列大小 |
+| ---------------- | -------- | ------------- | -------- |
+| `video_stream` | 视频帧   | numpy.ndarray | 2        |
+| `audio_input`  | 音频输入 | bytes         | 10       |
+| `audio_output` | 音频输出 | bytes         | 10       |
 
 ### 订阅数据流
 
 ```python
-class YourModule:
-    def __init__(self, event_bus, state_store, data_buffer, channels):
+class YourModule(SubModule):
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+      
         # 订阅视频流
-        if "video_stream" in channels:
-            channels["video_stream"].subscribe(self._process_video)
-        
-        # 订阅音频输入
-        if "audio_input" in channels:
-            channels["audio_input"].subscribe(self._process_audio_input)
-    
+        if "video_stream" in streamChannel:
+            streamChannel["video_stream"].subscribe(self._process_video)
+  
     def _process_video(self, frame):
         """处理视频帧"""
-        # frame 是 numpy 数组
         height, width = frame.shape[:2]
-        # 你的处理逻辑
-    
-    def _process_audio_input(self, audio_data):
-        """处理音频数据"""
-        # audio_data 是 bytes
         # 你的处理逻辑
 ```
 
 ### 发布数据流
 
 ```python
-class YourModule:
-    def __init__(self, event_bus, state_store, data_buffer, channels):
-        self.audio_out_channel = channels.get("audio_output")
+def play_audio(self, audio_bytes):
+    """播放音频"""
+    if "audio_output" in self.streamChannel:
+        self.streamChannel["audio_output"].publish(audio_bytes)
+```
+
+---
+
+## 数据缓冲
+
+### DataBuffer 用法
+
+`DataBuffer` 用于存储和管理大数据对象（图像、音频、点云等），提供显式的生命周期管理。
+
+#### 存储数据
+
+```python
+# 存储图像数据
+data_id = self.dataBuffer.put(
+    payload=image_array,
+    metadata={
+        "source": "camera_front",
+        "width": 1920,
+        "height": 1080,
+        "timestamp": time.time()
+    }
+)
+self.logger.debug(f"[Data] Stored image with ID: {data_id}")
+```
+
+#### 获取数据
+
+```python
+try:
+    # 获取数据
+    image = self.dataBuffer.get(data_id)
     
-    def play_audio(self, audio_bytes):
-        """播放音频"""
-        if self.audio_out_channel:
-            self.audio_out_channel.publish(audio_bytes)
+    # 获取元数据
+    metadata = self.dataBuffer.get_metadata(data_id)
+    self.logger.debug(f"[Data] Retrieved image: {metadata['width']}x{metadata['height']}")
+    
+except KeyError:
+    self.logger.error(f"[Data] Data not found: {data_id}")
+except RuntimeError:
+    self.logger.error(f"[Data] Data already released: {data_id}")
+```
+
+#### 检查数据存在
+
+```python
+if self.dataBuffer.exists(data_id):
+    # 数据可用
+    image = self.dataBuffer.get(data_id)
+```
+
+#### 释放数据
+
+```python
+# 数据使用完毕后释放内存
+self.dataBuffer.release(data_id)
+self.logger.debug(f"[Data] Released: {data_id}")
+```
+
+#### 最佳实践
+
+1. **及时释放**：数据使用完毕立即调用 `release()`
+2. **存储元数据**：包含 source、timestamp、format 等信息
+3. **异常处理**：始终捕获 `KeyError` 和 `RuntimeError`
+4. **检查存在性**：使用前先 `exists()` 检查
+
+#### 完整示例
+
+```python
+class ImageProcessor(SubModule):
+    def process_image(self, image_array):
+        """处理图像并存储结果"""
+        try:
+            # 处理图像
+            result = self._do_processing(image_array)
+            
+            # 存储结果
+            data_id = self.dataBuffer.put(
+                payload=result,
+                metadata={
+                    "source": self.module_name,
+                    "timestamp": time.time(),
+                    "format": "processed_image"
+                }
+            )
+            
+            # 发布事件通知其他模块
+            self.eventBus.publish(ImageProcessedEvent(
+                data_id=data_id,
+                width=result.shape[1],
+                height=result.shape[0]
+            ))
+            
+            return data_id
+            
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+            return None
+    
+    def _on_image_processed(self, event: ImageProcessedEvent):
+        """处理其他模块的图像结果"""
+        if not self.dataBuffer.exists(event.data_id):
+            self.logger.warning(f"[Data] Image not available: {event.data_id}")
+            return
+        
+        try:
+            # 获取并使用数据
+            image = self.dataBuffer.get(event.data_id)
+            self._use_image(image)
+            
+        except RuntimeError:
+            self.logger.error(f"[Data] Image already released: {event.data_id}")
+        finally:
+            # 使用完毕释放
+            if self.dataBuffer.exists(event.data_id):
+                self.dataBuffer.release(event.data_id)
+```
+
+---
+
+## 模型管理
+
+### ModelManager 使用
+
+系统提供统一的模型管理接口，支持模型注册、查询、验证和路径管理。
+
+#### 获取模型管理器
+
+```python
+from core.ModelManager import get_model_manager
+
+class YourModule(SubModule):
+    def initialize(self, model_name="model_whisper", model_size="base", **kwargs):
+        # 获取模型管理器
+        model_manager = get_model_manager()
+        
+        # 检查模型是否已注册
+        if not model_manager.is_registered(model_name):
+            self.logger.error(f"[Model] Model not registered: {model_name}")
+            return
+        
+        # 获取模型路径
+        model_path = model_manager.get_model_path(model_name, size=model_size)
+        if not model_path or not model_path.exists():
+            self.logger.error(f"[Model] Model file not found: {model_path}")
+            return
+        
+        # 加载模型
+        self.model = self._load_model(model_path)
+        self.logger.info(f"[Model] Loaded: {model_name}/{model_size}")
+```
+
+#### 查询模型信息
+
+```python
+model_manager = get_model_manager()
+
+# 获取所有已注册的模型
+models = model_manager.get_model_list()
+self.logger.debug(f"[Model] Registered models: {models}")
+
+# 获取模型详细信息
+info = model_manager.get_model_info("model_whisper")
+# {
+#     'name': 'model_whisper',
+#     'dir': Path('src/model/model_whisper'),
+#     'default_size': 'base',
+#     'supported_sizes': ['tiny', 'base', 'small', 'medium', 'large'],
+#     'default_path': Path('src/model/model_whisper/base.pt')
+# }
+
+# 获取支持的模型尺寸
+sizes = model_manager.get_supported_sizes("model_whisper")
+# ['tiny', 'base', 'small', 'medium', 'large']
+
+# 获取默认尺寸
+default_size = model_manager.get_default_size("model_whisper")
+# 'base'
+```
+
+#### 验证模型
+
+```python
+# 快速验证（检查文件是否存在）
+is_valid = model_manager.verify_model("model_whisper", size="base", load=False)
+
+# 完整验证（实际加载模型）
+is_valid = model_manager.verify_model("model_whisper", size="base", load=True)
+```
+
+#### 注册自定义模型
+
+如果需要添加新的模型：
+
+1. 在 `src/model/` 下创建模型目录：
+
+```
+src/model/
+├── model_whisper/      # 已有模型
+│   ├── base.pt
+│   └── small.pt
+└── your_model/         # 新模型
+    ├── v1.pt
+    └── v2.pt
+```
+
+2. 创建模型加载器（在 `src/model/your_model/` 下）：
+
+```python
+# src/model/your_model/__init__.py
+from core.init.model import ModelLoader, register_model_loader
+
+class YourModelLoader(ModelLoader):
+    def __init__(self):
+        super().__init__(
+            model_name="your_model",
+            model_dir=Path(__file__).parent,
+            default_size="v1"
+        )
+    
+    def get_allSizes(self) -> List[str]:
+        return ["v1", "v2"]
+    
+    def load(self, size: str = None):
+        size = size or self.default_size
+        model_path = self.model_dir / f"{size}.pt"
+        # 加载模型逻辑
+        return load_your_model(model_path)
+    
+    def verify(self, size: str = None, load: bool = False):
+        # 验证逻辑
+        return super().verify(size, load)
+
+# 注册模型
+register_model_loader(YourModelLoader())
+```
+
+3. 在 `config/models.json` 中配置：
+
+```json
+{
+    "models": {
+        "your_model": {
+            "default_size": "v1"
+        }
+    }
+}
 ```
 
 ---
@@ -536,17 +718,16 @@ class YourModule:
 ```python
 from sub.logger import Logger
 
-class YourModule:
-    def __init__(self, event_bus, state_store, data_buffer, channels):
-        # 获取模块专用 logger
+class YourModule(SubModule):
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
         self.logger = Logger.get_logger("YourModule")
-        
+      
         self.logger.debug("Debug message")
         self.logger.info("Info message")
         self.logger.warning("Warning message")
         self.logger.error("Error message")
-        self.logger.critical("Critical message")
-        
+      
         # 异常日志
         try:
             risky_operation()
@@ -554,30 +735,435 @@ class YourModule:
             self.logger.exception("Operation failed")
 ```
 
-### 日志级别
+### 日志格式规范
 
-默认级别为 `INFO`，可通过主控或事件动态调整：
+使用 `[Category]` 前缀分类：
 
 ```python
-# 方法1：通过主控
-main_controller.set_log_level("DEBUG")
+# 事件相关
+self.logger.debug(f"[Event] ✓ Subscribed: WakeupDetectedEvent")
+self.logger.debug(f"[Event] → SystemStartedEvent")
+self.logger.debug(f"[Event] ← WakeupDetectedEvent received")
 
-# 方法2：发布事件
+# 配置加载
+self.logger.debug(f"[Config] model_size=base, device=cuda")
+self.logger.info(f"[Config] Loaded from {config_file}")
+
+# 音频/视频处理
+self.logger.debug(f"[Audio] Buffer: {duration:.2f}s")
+self.logger.debug(f"[Video] Frame: {width}x{height}")
+
+# 处理流程
+self.logger.debug(f"[Process] 处理音频增强")
+self.logger.info(f"[Process] 处理完成")
+
+# ASR/识别
+self.logger.debug(f"[ASR] 转录开始")
+self.logger.info(f"[ASR] 识别结果: '{text}'")
+
+# 数据操作
+self.logger.debug(f"[Data] 存储结果: data_id={data_id}")
+self.logger.debug(f"[Data] 释放: {data_id}")
+
+# 状态更新
+self.logger.debug(f"[State] VR_RUNNING=True")
+
+# 会话管理
+self.logger.debug(f"[Session] 录音线程启动, data_id={data_id}")
+```
+
+### 日志级别规范
+
+#### INFO - 关键操作
+
+- 模块初始化/关闭
+- 重要状态变更
+- 识别结果
+- 模型加载成功
+
+```python
+self.logger.info("[Wakeup] 模块初始化完成")
+self.logger.info(f"[Wakeup] 检测到唤醒词: '{word}'")
+self.logger.info(f"[ASR] 识别完成: '{text}'")
+```
+
+#### DEBUG - 详细信息
+
+- 配置加载
+- 事件订阅/发布
+- 数据流状态
+- 中间处理步骤
+
+```python
+self.logger.debug(f"[Config] recognize_timeout=5.0")
+self.logger.debug(f"[Event] ✓ Subscribed: WakeupDetectedEvent")
+self.logger.debug(f"[Audio] Buffer: 3.2s, has_speech=True")
+```
+
+#### WARNING - 可恢复问题
+
+- 配置文件不存在（使用默认值）
+- 可选功能不可用
+- 数据已释放
+
+```python
+self.logger.warning("[Wakeup] 检测未启用")
+self.logger.warning(f"[Data] Image not available: {data_id}")
+```
+
+#### ERROR - 错误但不致命
+
+- 操作失败但模块可继续运行
+- 数据处理错误
+
+```python
+self.logger.error(f"[ASR] 转录失败: {e}")
+self.logger.error(f"[Data] Data not found: {data_id}")
+```
+
+### 动态调整日志级别
+
+```python
+from sub.logger.events import LogLevelChangeEvent
+
+# 发布日志级别变更事件
+self.eventBus.publish(LogLevelChangeEvent(level="DEBUG"))
+```
+
+---
+
+## 配置管理
+
+### 配置文件位置
+
+```
+config/
+├── submodules.json           # 子模块管理配置
+├── models.json              # 模型管理配置
+├── voice_recognition.json   # 语音识别配置
+├── wakeup_word.json         # 唤醒词配置
+└── your_module.json         # 你的模块配置
+```
+
+### 配置加载方式
+
+#### 方式1：使用 config 字段
+
+```json
+{
+  "modules": {
+    "your_module": {
+      "enabled": true,
+      "config": {
+        "param1": "value1",
+        "param2": 123
+      }
+    }
+  }
+}
+```
+
+#### 方式2：使用 config_file
+
+```json
+{
+  "modules": {
+    "your_module": {
+      "enabled": true,
+      "config_file": "your_module.json"
+    }
+  }
+}
+```
+
+然后创建 `config/your_module.json`：
+
+```json
+{
+    "_comment": "你的模块配置",
+    "param1": "value1",
+    "param2": 123,
+    "_comment_param1": "参数1说明"
+}
+```
+
+### 在模块中读取配置
+
+```python
+class YourModule(SubModule):
+    def initialize(self, param1="default", param2=100, **kwargs):
+        """初始化时接收配置参数"""
+        self.param1 = param1
+        self.param2 = param2
+        
+        self.logger.debug(f"[Config] param1={param1}, param2={param2}")
+        self.logger.info(f"[Config] 配置加载完成")
+```
+
+### 配置注释规范
+
+JSON 使用 `"_comment"` 字段添加注释：
+
+```json
+{
+    "_comment": "模块总体说明",
+    
+    "param1": "value1",
+    "_comment_param1": "参数1的简短说明",
+    
+    "timeout": 5.0,
+    "_comment_timeout": "超时时间(秒), 推荐3-10"
+}
+```
+
+---
+
+## 调试与测试
+
+### 单元测试
+
+创建测试文件 `src/sub/test/test_your_module.py`：
+
+```python
+import sys
+from pathlib import Path
+
+# 添加项目路径
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+
+from core import EventBus, StateStore, DataBuffer
+from sub.your_module import YourModule
+
+def test_module_init():
+    """测试模块初始化"""
+    event_bus = EventBus()
+    state_store = StateStore()
+    data_buffer = DataBuffer()
+    stream_channel = {}
+    
+    module = YourModule(event_bus, state_store, data_buffer, stream_channel)
+    module.initialize(param1="test_value")
+    
+    assert module._initialized
+    assert module.param1 == "test_value"
+    
+    module.shutdown()
+    assert not module._initialized
+    
+    print("✓ 测试通过: 模块初始化")
+
+def test_event_handling():
+    """测试事件处理"""
+    event_bus = EventBus()
+    state_store = StateStore()
+    data_buffer = DataBuffer()
+    stream_channel = {}
+    
+    module = YourModule(event_bus, state_store, data_buffer, stream_channel)
+    module.initialize()
+    
+    # 发布测试事件
+    from sub.your_module.events import YourEvent
+    event_bus.publish(YourEvent(data="test"))
+    
+    # 验证处理结果
+    # ...
+    
+    module.shutdown()
+    print("✓ 测试通过: 事件处理")
+
+if __name__ == "__main__":
+    test_module_init()
+    test_event_handling()
+    print("\n所有测试通过!")
+```
+
+### 调试技巧
+
+#### 1. 启用 DEBUG 日志
+
+临时修改 `src/main.py`：
+
+```python
+main.set_log_level("DEBUG")
+```
+
+或发布事件：
+
+```python
 from sub.logger.events import LogLevelChangeEvent
 event_bus.publish(LogLevelChangeEvent(level="DEBUG"))
 ```
 
-### 日志最佳实践
+#### 2. 使用 Python Debugger
 
 ```python
-# ✅ 好的做法
-self.logger.info("Processing started")
-self.logger.debug(f"Processing frame {frame_id} with size {size}")
-self.logger.error(f"Failed to load model: {model_name}")
+def process_data(self, data):
+    # 设置断点
+    import pdb; pdb.set_trace()
+    
+    # 或使用 breakpoint() (Python 3.7+)
+    breakpoint()
+    
+    result = self._complex_operation(data)
+    return result
+```
 
-# ❌ 避免
-print("Debug info")  # 不要使用 print
-self.logger.debug("x=" + str(x))  # 使用 f-string 替代字符串拼接
+#### 3. 状态检查工具
+
+```python
+def dump_state(self):
+    """打印模块状态（调试用）"""
+    state = {
+        "initialized": self._initialized,
+        "param1": self.param1,
+        "state_keys": self.stateStore.keys()
+    }
+    self.logger.debug(f"[Debug] Module state: {state}")
+```
+
+#### 4. 模拟主控环境
+
+```python
+# src/sub/test/mock_controller.py
+from core import EventBus, StateStore, DataBuffer, StreamChannel
+
+class MockController:
+    """模拟主控环境用于测试"""
+    
+    def __init__(self):
+        self.event_bus = EventBus()
+        self.state_store = StateStore()
+        self.data_buffer = DataBuffer()
+        self.channels = {
+            "video_stream": StreamChannel("video", maxsize=2),
+            "audio_input": StreamChannel("audio_in", maxsize=10),
+        }
+    
+    def test_module(self, ModuleClass, config=None):
+        """测试模块"""
+        config = config or {}
+        
+        module = ModuleClass(
+            self.event_bus,
+            self.state_store,
+            self.data_buffer,
+            self.channels
+        )
+        
+        module.initialize(**config)
+        return module
+```
+
+使用：
+
+```python
+from sub.test.mock_controller import MockController
+from sub.your_module import YourModule
+
+mock = MockController()
+module = mock.test_module(YourModule, {"param1": "test"})
+
+# 测试功能
+# ...
+
+module.shutdown()
+```
+
+---
+
+## 性能优化
+
+### 1. 避免阻塞主线程
+
+**❌ 错误示例**：
+
+```python
+def _on_event(self, event):
+    # 长时间操作阻塞事件处理
+    result = self._heavy_computation()  # 5秒
+    self.stateStore.set("result", result)
+```
+
+**✅ 正确做法**：
+
+```python
+def _on_event(self, event):
+    # 提交到后台线程处理
+    threading.Thread(
+        target=self._process_in_background,
+        args=(event,),
+        daemon=True
+    ).start()
+
+def _process_in_background(self, event):
+    result = self._heavy_computation()
+    self.stateStore.set("result", result)
+```
+
+### 2. StreamChannel 消费者优化
+
+```python
+def _process_frame(self, frame):
+    """快速处理，避免阻塞流通道"""
+    try:
+        # ✓ 快速操作
+        self._fast_detection(frame)
+        
+        # ✓ 或提交到队列
+        self.work_queue.put(frame)
+        
+    except queue.Full:
+        # 丢弃帧而不是阻塞
+        pass
+```
+
+### 3. DataBuffer 及时释放
+
+```python
+def process_data(self, data_id):
+    """处理完立即释放"""
+    try:
+        data = self.dataBuffer.get(data_id)
+        result = self._process(data)
+        return result
+    finally:
+        # 确保释放
+        if self.dataBuffer.exists(data_id):
+            self.dataBuffer.release(data_id)
+```
+
+### 4. 批处理优化
+
+```python
+class BatchProcessor(SubModule):
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.batch = []
+        self.batch_size = 10
+    
+    def add_item(self, item):
+        self.batch.append(item)
+        
+        if len(self.batch) >= self.batch_size:
+            self._process_batch()
+    
+    def _process_batch(self):
+        """批量处理提高效率"""
+        results = self._batch_operation(self.batch)
+        self.batch.clear()
+```
+
+### 5. 缓存优化
+
+```python
+from functools import lru_cache
+
+class YourModule(SubModule):
+    @lru_cache(maxsize=128)
+    def _compute_feature(self, data_hash):
+        """缓存计算结果"""
+        return expensive_computation(data_hash)
 ```
 
 ---
@@ -586,87 +1172,7 @@ self.logger.debug("x=" + str(x))  # 使用 f-string 替代字符串拼接
 
 ### 代码注释
 
-采用项目统一的注释风格（参见 `doc/dev/CommentStyle.txt`）：
-
-```python
-'''
-:brief 模块/类/函数的简要说明
-:desc 详细说明（可选）
-:param 参数名: 参数说明
-:return 返回值说明
-:raises 异常类型: 异常说明
-'''
-```
-
-### Git 提交规范
-
-遵循 Conventional Commits：
-
-```
-<type>(<scope>): <subject>
-
-[optional body]
-```
-
-**Type 类型**
-
-- `feat`: 新功能
-- `fix`: Bug 修复
-- `docs`: 文档更新
-- `refactor`: 代码重构
-- `perf`: 性能优化
-- `test`: 测试相关
-- `chore`: 构建/工具变动
-
-**示例**
-
-```bash
-git commit -m "feat(speech): 添加语音识别功能"
-git commit -m "fix(logger): 修复日志文件路径错误"
-git commit -m "refactor(event): 优化事件订阅机制"
-```
-
-### 异常处理
-
-```python
-# ✅ 正确的异常处理
-try:
-    result = risky_operation()
-except SpecificError as e:
-    self.logger.error(f"Operation failed: {e}")
-    # 发布错误事件
-    self.event_bus.publish(SubsystemErrorEvent(
-        module="your_module",
-        message=str(e),
-        detail=traceback.format_exc()
-    ))
-except Exception as e:
-    self.logger.exception("Unexpected error")
-    # 致命错误
-    self.event_bus.publish(FatalSubsystemErrorEvent(
-        module="your_module",
-        message="Critical failure"
-    ))
-```
-
----
-
-## 开发规范
-
-### 代码注释规范
-
-#### 模块级注释
-
-```python
-'''
-:brief 模块简要说明
-:desc 详细说明（可选）
-:author 作者名 (可选)
-:date 创建日期 (可选)
-'''
-```
-
-#### 函数/方法注释
+采用项目统一注释风格：
 
 ```python
 '''
@@ -678,52 +1184,23 @@ except Exception as e:
 '''
 ```
 
-#### 类注释
-
-```python
-'''
-:brief 类的简要说明
-:desc 详细说明（可选）
-'''
-```
-
-#### 状态键注释
-
-```python
-'''
-状态键说明
-:type 数据类型
-:values 可能的值（可选）
-'''
-KEY_MODULE_STATUS = "module.status"
-```
-
 ### Git 提交规范
 
-采用 **Conventional Commits** 规范：
+遵循 **Conventional Commits**：
 
 ```
 <type>(<scope>): <subject>
 ```
 
-#### Type 类型
+**Type 类型**：
 
-| Type | 说明 | 示例 |
-|------|------|------|
-| **feat** | 新功能 | `feat(logger): 添加日志轮转功能` |
-| **fix** | Bug 修复 | `fix(model): 修复模型加载内存泄漏` |
-| **docs** | 文档更新 | `docs(readme): 更新安装说明` |
-| **refactor** | 重构 | `refactor(event): 重构事件总线实现` |
-| **perf** | 性能优化 | `perf(stream): 优化音频流处理性能` |
-| **test** | 测试相关 | `test(model): 添加模型加载单元测试` |
-
-#### Scope 范围
-
-- **core**: 核心模块
-- **model**: 模型模块
-- **sub**: 子模块
-- **logger**: 日志模块
-- **event**: 事件系统
+| Type         | 说明     | 示例                              |
+| ------------ | -------- | --------------------------------- |
+| `feat`     | 新功能   | `feat(speech): 添加语音识别`    |
+| `fix`      | Bug修复  | `fix(logger): 修复路径错误`     |
+| `docs`     | 文档     | `docs(readme): 更新安装说明`    |
+| `refactor` | 重构     | `refactor(event): 优化事件总线` |
+| `perf`     | 性能优化 | `perf(stream): 优化音频流`      |
 
 ### 异常处理
 
@@ -733,15 +1210,12 @@ try:
     result = risky_operation()
 except SpecificError as e:
     self.logger.error(f"Operation failed: {e}")
-    # 发布错误事件
     self.event_bus.publish(SubsystemErrorEvent(
         module="your_module",
-        message=str(e),
-        detail=traceback.format_exc()
+        message=str(e)
     ))
 except Exception as e:
     self.logger.exception("Unexpected error")
-    # 致命错误
     self.event_bus.publish(FatalSubsystemErrorEvent(
         module="your_module",
         message="Critical failure"
@@ -752,80 +1226,64 @@ except Exception as e:
 
 ## 完整示例
 
-### 示例1：简单的数据处理模块
+### 示例1：简单数据处理模块
 
 ```python
 # src/sub/data_processor/__init__.py
-from core import EventBus, StateStore, DataBuffer, StreamChannel
-from core.pub.event import SystemStoppingEvent
+from core.init.submod import SubModule
 from sub.logger import Logger
 
-
-class DataProcessor:
-    """数据处理模块示例"""
-    
-    def __init__(
-        self, 
-        event_bus: EventBus,
-        state_store: StateStore,
-        data_buffer: DataBuffer,
-        channels: dict[str, StreamChannel]
-    ):
-        self.event_bus = event_bus
-        self.state_store = state_store
-        self.data_buffer = data_buffer
+class DataProcessor(SubModule):
+    """数据处理模块"""
+  
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+        self.module_name = "DataProcessor"
         self.logger = Logger.get_logger("DataProcessor")
-        
+  
+    def initialize(self, **kwargs):
+        """初始化模块"""
         # 订阅视频流
-        video_channel = channels.get("video_stream")
-        if video_channel:
-            video_channel.subscribe(self._process_frame)
+        if "video_stream" in self.streamChannel:
+            self.streamChannel["video_stream"].subscribe(self._process_frame)
             self.logger.info("Subscribed to video stream")
-        
-        # 订阅停止事件
-        self.event_bus.subscribe(SystemStoppingEvent, self._on_stopping)
-        
+      
         # 初始化状态
         self.state_store.set("data_processor.frames_processed", 0)
+        self._initialized = True
         self.logger.info("DataProcessor initialized")
-    
+  
     def _process_frame(self, frame):
         """处理视频帧"""
         try:
-            # 你的处理逻辑
-            processed_frame = self._do_processing(frame)
-            
+            # 处理逻辑
+            processed = self._do_processing(frame)
+          
             # 更新计数
             count = self.state_store.get("data_processor.frames_processed", 0)
             self.state_store.set("data_processor.frames_processed", count + 1)
-            
+          
             # 存储结果
-            self.data_buffer.put("data_processor.last_result", processed_frame)
-            
+            self.data_buffer.put("data_processor.result", processed)
+          
         except Exception as e:
             self.logger.error(f"Frame processing failed: {e}")
-    
+  
     def _do_processing(self, frame):
-        """实际的处理逻辑"""
-        # 你的算法
+        """实际处理逻辑"""
         return frame
-    
-    def _on_stopping(self, event: SystemStoppingEvent):
-        """系统停止时的清理"""
-        frames_count = self.state_store.get("data_processor.frames_processed", 0)
-        self.logger.info(f"Stopping. Processed {frames_count} frames. Reason: {event.reason}")
-
-
-# 注册初始化器
-from core.init import register_initializer
-
-@register_initializer(priority=100)
-def initialize(event_bus, state_store, data_buffer):
-    """初始化数据处理模块"""
-    # 假设 channels 已经在其他地方创建
-    channels = data_buffer.get("system.channels", {})
-    processor = DataProcessor(event_bus, state_store, data_buffer, channels)
-    data_buffer.put("data_processor.instance", processor)
+  
+    def shutdown(self):
+        """清理资源"""
+        if "video_stream" in self.streamChannel:
+            self.streamChannel["video_stream"].unsubscribe(self._process_frame)
+        self._initialized = False
+        self.logger.info("DataProcessor shutdown")
+  
+    def restart(self, **kwargs):
+        """重启模块"""
+        self.shutdown()
+        self.initialize(**kwargs)
 ```
 
 ### 示例2：带工作线程的模块
@@ -834,34 +1292,30 @@ def initialize(event_bus, state_store, data_buffer):
 # src/sub/background_worker/__init__.py
 import threading
 import time
-from core import EventBus, StateStore, DataBuffer
-from core.pub.event import SystemStoppingEvent
+from core.init.submod import SubModule
 from sub.logger import Logger
 
-
-class BackgroundWorker:
-    """后台工作模块示例"""
-    
-    def __init__(self, event_bus: EventBus, state_store: StateStore, data_buffer: DataBuffer):
-        self.event_bus = event_bus
-        self.state_store = state_store
-        self.data_buffer = data_buffer
+class BackgroundWorker(SubModule):
+    """后台工作模块"""
+  
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+        self.module_name = "BackgroundWorker"
         self.logger = Logger.get_logger("BackgroundWorker")
-        
         self.running = False
         self.worker_thread = None
-        
-        # 订阅停止事件
-        self.event_bus.subscribe(SystemStoppingEvent, self._on_stopping)
-        
+  
+    def initialize(self, interval=1.0, **kwargs):
+        """初始化模块"""
+        self.interval = interval
+        self._initialized = True
         self.logger.info("BackgroundWorker initialized")
-    
+  
     def start(self):
-        """启动后台工作线程"""
+        """启动后台线程"""
         if self.running:
-            self.logger.warning("Worker already running")
             return
-        
+      
         self.running = True
         self.worker_thread = threading.Thread(
             target=self._worker_loop,
@@ -870,43 +1324,40 @@ class BackgroundWorker:
         )
         self.worker_thread.start()
         self.logger.info("Worker thread started")
-    
+  
     def stop(self):
-        """停止后台工作线程"""
+        """停止后台线程"""
         if not self.running:
             return
-        
-        self.logger.info("Stopping worker thread...")
+      
         self.running = False
-        
         if self.worker_thread:
             self.worker_thread.join(timeout=2.0)
-            self.logger.info("Worker thread stopped")
-    
+        self.logger.info("Worker thread stopped")
+  
     def _worker_loop(self):
         """工作线程主循环"""
-        self.logger.debug("Worker loop started")
-        
         while self.running:
             try:
-                # 执行周期性任务
                 self._do_work()
-                time.sleep(1.0)
-                
+                time.sleep(self.interval)
             except Exception as e:
                 self.logger.error(f"Worker error: {e}")
-        
-        self.logger.debug("Worker loop ended")
-    
+  
     def _do_work(self):
         """执行实际工作"""
-        # 你的业务逻辑
         pass
-    
-    def _on_stopping(self, event: SystemStoppingEvent):
-        """响应系统停止"""
-        self.logger.info(f"Received stop signal: {event.reason}")
+  
+    def shutdown(self):
+        """清理资源"""
         self.stop()
+        self._initialized = False
+        self.logger.info("BackgroundWorker shutdown")
+  
+    def restart(self, **kwargs):
+        """重启模块"""
+        self.shutdown()
+        self.initialize(**kwargs)
 ```
 
 ---
@@ -917,70 +1368,459 @@ class BackgroundWorker:
 
 **A:** 根据数据类型选择：
 
-- **配置/状态数据**: 使用 `StateStore`
-- **大对象/临时数据**: 使用 `DataBuffer`
-- **实时流数据**: 使用 `StreamChannel`
-- **通知/事件**: 使用 `EventBus`
+- **配置/状态数据**: `StateStore`
+- **大对象/临时数据**: `DataBuffer`
+- **实时流数据**: `StreamChannel`
+- **通知/事件**: `EventBus`
 
 ### Q: 如何确保线程安全？
 
-**A:** 核心组件都是线程安全的：
+**A:** 核心组件都是线程安全的（使用锁保护）。自己的数据需要自己加锁。
 
-- `EventBus`、`StateStore`、`DataBuffer` 使用锁保护
-- `StreamChannel` 使用队列实现
-- 自己的数据需要自己加锁
+### Q: 模块加载失败怎么办？
 
-### Q: 如何调试子模块？
+**A:** 检查：
 
-**A:**
-1. 设置日志级别为 DEBUG: `main.set_log_level("DEBUG")`
-2. 在关键位置添加 `self.logger.debug()` 日志
-3. 使用 VSCode 调试器断点调试
+1. 模块目录名是否正确（小写+下划线）
+2. 主类名是否符合命名规范或配置了 `class_name`
+3. `initialize()` 方法是否正确实现
+4. 查看日志文件中的错误信息
 
-### Q: 模块初始化失败怎么办？
+### Q: 配置未生效？
 
-**A:**
-1. 检查导入是否正确
-2. 检查核心组件是否传递
-3. 查看日志文件中的错误信息
-4. 使用 try-except 捕获并记录初始化异常
+**A:** 检查：
+
+1. `config_file` 路径是否正确
+2. JSON 格式是否有效
+3. `initialize(**kwargs)` 是否正确接收参数
 
 ### Q: 如何测试子模块？
 
 **A:**
 
 ```python
-# test_your_module.py
 from core import EventBus, StateStore, DataBuffer, StreamChannel
 from sub.your_module import YourModule
 
-def test_your_module():
-    # 创建核心组件
+def test_module():
     event_bus = EventBus()
     state_store = StateStore()
     data_buffer = DataBuffer()
-    channels = {
-        "video_stream": StreamChannel("video", maxsize=2)
-    }
-    
-    # 创建模块实例
-    module = YourModule(event_bus, state_store, data_buffer, channels)
-    
-    # 测试功能
-    assert module is not None
-    # 更多测试...
+    stream_channel = {}
+  
+    module = YourModule(event_bus, state_store, data_buffer, stream_channel)
+    module.initialize(param1="test")
+  
+    assert module._initialized
+    module.shutdown()
 ```
 
 ---
 
-## 参考文档
+## 最佳实践
 
-- [生命周期事件详细文档](LifecycleEvents.md)
-- [模型开发指南](ModelDevelopment.md)
-- [代码注释规范](CommentStyle.txt)
-- 项目 CHANGELOG
+1. **配置优先**：所有可调参数都应在配置文件中定义
+2. **日志分级**：严格按照 INFO/DEBUG/WARNING/ERROR 使用
+3. **错误处理**：使用 `handle_error(e, fatal=True/False)` 发布错误事件
+4. **资源清理**：在 `shutdown()` 中释放所有资源
+5. **状态更新**：关键状态变化要更新 `StateStore`
+6. **事件驱动**：模块间通信使用事件，避免直接调用
 
 ---
 
-**最后更新**: 2026/01/07  
-**文档版本**: 1.0.0
+## API参考
+
+### SubModule 基类
+
+```python
+class SubModule(ABC):
+    """所有子模块必须继承的基类"""
+    
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        """构造函数
+        
+        Args:
+            eventBus: 事件总线实例
+            stateStore: 状态存储实例
+            dataBuffer: 数据缓冲实例
+            streamChannel: 流通道字典
+        """
+    
+    @abstractmethod
+    def initialize(self, **kwargs) -> None:
+        """初始化模块（必须实现）
+        
+        Args:
+            **kwargs: 配置参数
+        
+        Raises:
+            Exception: 初始化失败时抛出
+        """
+    
+    @abstractmethod
+    def shutdown(self) -> None:
+        """关闭模块（必须实现）"""
+    
+    @abstractmethod
+    def restart(self, **kwargs) -> None:
+        """重启模块（必须实现）
+        
+        Args:
+            **kwargs: 重启时的配置参数
+        """
+    
+    def is_initialized(self) -> bool:
+        """检查模块是否已初始化"""
+    
+    def handle_error(self, error: Exception, fatal: bool = False) -> None:
+        """处理错误
+        
+        Args:
+            error: 异常对象
+            fatal: 是否为致命错误
+        """
+```
+
+### EventBus API
+
+```python
+class EventBus:
+    """事件总线"""
+    
+    def subscribe(self, event_type: Type[Event], handler: Callable) -> None:
+        """订阅事件
+        
+        Args:
+            event_type: 事件类型
+            handler: 回调函数
+        """
+    
+    def unsubscribe(self, event_type: Type[Event], handler: Callable) -> None:
+        """取消订阅
+        
+        Args:
+            event_type: 事件类型
+            handler: 回调函数
+        """
+    
+    def publish(self, event: Event) -> None:
+        """发布事件
+        
+        Args:
+            event: 事件实例
+        """
+```
+
+### StateStore API
+
+```python
+class StateStore:
+    """状态存储"""
+    
+    def set(self, key: str, value: Any) -> None:
+        """设置状态值
+        
+        Args:
+            key: 状态键
+            value: 状态值
+        """
+    
+    def get(self, key: str, default: Any = None) -> Any:
+        """获取状态值
+        
+        Args:
+            key: 状态键
+            default: 默认值
+        
+        Returns:
+            状态值或默认值
+        """
+    
+    def exists(self, key: str) -> bool:
+        """检查状态键是否存在
+        
+        Args:
+            key: 状态键
+        
+        Returns:
+            是否存在
+        """
+    
+    def delete(self, key: str) -> None:
+        """删除状态
+        
+        Args:
+            key: 状态键
+        """
+    
+    def keys(self) -> List[str]:
+        """获取所有状态键
+        
+        Returns:
+            键列表
+        """
+    
+    def add_observer(self, key: str, callback: Callable) -> None:
+        """添加状态观察者
+        
+        Args:
+            key: 状态键
+            callback: 回调函数 (key, value) -> None
+        """
+    
+    def remove_observer(self, key: str, callback: Callable) -> None:
+        """移除状态观察者
+        
+        Args:
+            key: 状态键
+            callback: 回调函数
+        """
+```
+
+### DataBuffer API
+
+```python
+class DataBuffer:
+    """数据缓冲"""
+    
+    def put(self, payload: Any, metadata: Optional[dict] = None) -> str:
+        """存储数据
+        
+        Args:
+            payload: 数据对象
+            metadata: 元数据字典
+        
+        Returns:
+            数据ID (UUID)
+        """
+    
+    def get(self, data_id: str) -> Any:
+        """获取数据
+        
+        Args:
+            data_id: 数据ID
+        
+        Returns:
+            数据对象
+        
+        Raises:
+            KeyError: ID不存在
+            RuntimeError: 数据已释放
+        """
+    
+    def get_metadata(self, data_id: str) -> dict:
+        """获取元数据
+        
+        Args:
+            data_id: 数据ID
+        
+        Returns:
+            元数据字典
+        
+        Raises:
+            KeyError: ID不存在
+        """
+    
+    def exists(self, data_id: str) -> bool:
+        """检查数据是否存在且未释放
+        
+        Args:
+            data_id: 数据ID
+        
+        Returns:
+            是否存在
+        """
+    
+    def release(self, data_id: str) -> None:
+        """释放数据
+        
+        Args:
+            data_id: 数据ID
+        
+        Raises:
+            KeyError: ID不存在
+        """
+    
+    def list_ids(self) -> List[str]:
+        """列出所有数据ID
+        
+        Returns:
+            ID列表
+        """
+```
+
+### StreamChannel API
+
+```python
+class StreamChannel:
+    """实时数据流通道"""
+    
+    def __init__(self, name: str, maxsize: int = 10, drop_oldest: bool = True):
+        """初始化流通道
+        
+        Args:
+            name: 通道名称
+            maxsize: 缓冲区大小
+            drop_oldest: 满时是否丢弃最旧数据
+        """
+    
+    def publish(self, data: Any) -> None:
+        """发布数据（非阻塞）
+        
+        Args:
+            data: 数据对象
+        """
+    
+    def subscribe(self, callback: Callable) -> None:
+        """订阅数据流
+        
+        Args:
+            callback: 回调函数 (data) -> None
+        """
+    
+    def unsubscribe(self, callback: Callable) -> None:
+        """取消订阅
+        
+        Args:
+            callback: 回调函数
+        """
+    
+    def close(self) -> None:
+        """关闭通道"""
+```
+
+### ModelManager API
+
+```python
+class ModelManager:
+    """模型管理器（单例）"""
+    
+    @classmethod
+    def get_instance(cls) -> 'ModelManager':
+        """获取单例实例"""
+    
+    def is_registered(self, model_name: str) -> bool:
+        """检查模型是否已注册"""
+    
+    def get_model_list(self) -> List[str]:
+        """获取所有已注册模型名称"""
+    
+    def get_model_dir(self, model_name: str) -> Optional[Path]:
+        """获取模型目录"""
+    
+    def get_model_path(self, model_name: str, size: Optional[str] = None,
+                      extension: str = ".pt") -> Optional[Path]:
+        """获取模型文件路径"""
+    
+    def verify_model(self, model_name: str, size: Optional[str] = None,
+                    load: bool = False) -> bool:
+        """验证模型是否有效"""
+    
+    def get_supported_sizes(self, model_name: str) -> List[str]:
+        """获取支持的模型尺寸"""
+    
+    def get_default_size(self, model_name: str) -> Optional[str]:
+        """获取默认模型尺寸"""
+    
+    def get_model_info(self, model_name: str) -> Optional[Dict[str, Any]]:
+        """获取模型完整信息"""
+```
+
+### 辅助函数
+
+```python
+# 获取模型管理器
+from core.ModelManager import get_model_manager
+model_manager = get_model_manager()
+
+# 获取Logger
+from sub.logger import Logger
+logger = Logger.get_logger("ModuleName")
+```
+
+---
+
+## 附录
+
+### 事件列表
+
+#### 系统生命周期
+
+- `SystemStartingEvent` - 系统启动中
+- `SystemStartedEvent` - 系统已启动
+- `SystemStoppingEvent` - 系统停止中
+- `SystemStoppedEvent` - 系统已停止
+- `SystemRestartingEvent` - 系统重启中
+- `SystemRestartedEvent` - 系统已重启
+- `SystemShutdownRequestEvent` - 关闭请求
+
+#### 硬件控制
+
+- `VideoStreamControlEvent` - 视频流控制
+- `AudioInputStreamControlEvent` - 音频输入控制
+- `AudioOutputStreamControlEvent` - 音频输出控制
+
+#### 错误事件
+
+- `SubsystemErrorEvent` - 子模块错误
+- `FatalSubsystemErrorEvent` - 子模块致命错误
+- `ControllerErrorEvent` - 主控错误
+- `ExternalErrorEvent` - 外部依赖错误
+
+### 状态键列表
+
+#### 系统状态
+
+- `KEY_SYSTEM_INITIALIZED` - 系统是否初始化
+- `KEY_SYSTEM_RUNNING` - 系统是否运行中
+- `KEY_SYSTEM_VIDEO_ENABLED` - 视频是否启用
+- `KEY_SYSTEM_AUDIO_IN_ENABLED` - 音频输入是否启用
+- `KEY_SYSTEM_AUDIO_OUT_ENABLED` - 音频输出是否启用
+
+#### 硬件可用性
+
+- `KEY_HAL_CAMERA_AVAILABLE` - 摄像头是否可用
+- `KEY_HAL_MICROPHONE_AVAILABLE` - 麦克风是否可用
+- `KEY_HAL_SPEAKER_AVAILABLE` - 扬声器是否可用
+
+#### 模型管理
+
+- `KEY_MODEL_MANAGER_INITIALIZED` - 模型管理器是否初始化
+- `KEY_MODEL_MANAGER_AVAILABLE` - 模型管理器是否可用
+- `KEY_MODEL_MANAGER_MODELS_COUNT` - 已注册模型数量
+
+### 目录结构规范
+
+```
+src/sub/your_module/
+├── __init__.py           # 主类实现（必须）
+├── events.py            # 模块私有事件（可选）
+├── states.py            # 模块私有状态键（可选）
+├── README.md            # 模块说明（推荐）
+└── utils.py             # 辅助工具（可选）
+
+config/
+└── your_module.json     # 模块配置（推荐）
+
+doc/
+└── YourModule.md        # 详细文档（可选）
+```
+
+### 版本兼容性
+
+| 组件版本         | 说明                 |
+| ---------------- | -------------------- |
+| Python           | >= 3.9               |
+| EventBus         | v0.1.0+              |
+| StateStore       | v0.1.0+              |
+| DataBuffer       | v0.1.0+              |
+| StreamChannel    | v0.1.0+              |
+| MainController   | v0.2.0+ (带run方法) |
+| SubModule基类    | v1.0.0+              |
+| ModelManager     | v0.1.0+              |
+
+---
+
+**最后更新**: 2026/01/09
+**文档版本**: 3.0.0
+**作者**: AC_FS32 开发团队

@@ -15,7 +15,7 @@ KEY_WAKEUP_ENABLED = "wakeup.enabled"
 '''
 当前唤醒词内容
 :type str
-:values 唤醒词文本，如 "小车" 或 "小车小车"
+:values 唤醒词文本，如 "小车" 或 "小狗"
 '''
 KEY_WAKEUP_WORD = "wakeup.word"
 
