@@ -24,6 +24,9 @@ from pathlib import Path
 # 第三方库
 import numpy as np
 
+from ...config import CONFIG_PATH, MODEL_PATH
+CONFIG_FILE = CONFIG_PATH / "text_to_speech.json"
+
 # 核心组件
 from core import EventBus, StateStore, DataBuffer, StreamChannel
 from core.pub.event import SystemStoppingEvent
@@ -81,9 +84,6 @@ from .events import (
 
 # Piper TTS相关导入
 from piper.voice import PiperVoice
-
-# 模型加载器
-from src.model.piper import PiperModelLoader
 
 if TYPE_CHECKING:
     pass
@@ -203,22 +203,20 @@ class TextToSpeechController(SubModule):
         '''
         # 从配置文件加载配置
         import json
-        from pathlib import Path
         
-        config_path = Path(__file__).parent.parent.parent.parent / "config" / "text_to_speech.json"
         config_data = {}
         
         # 检查配置文件是否存在
-        if config_path.exists():
+        if CONFIG_FILE.exists():
             try:
-                with open(config_path, 'r', encoding='utf-8') as f:
+                with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
                     config_data = json.load(f)
-                self.logger.info(f"成功从 {config_path} 加载TTS配置")
+                self.logger.info(f"成功从 {CONFIG_FILE} 加载TTS配置")
             except Exception as e:
                 self.logger.error(f"[Config] 加载TTS配置文件失败: {e}")
                 config_data = {}
         else:
-            self.logger.warning(f"TTS配置文件 {config_path} 不存在，使用默认配置")
+            self.logger.warning(f"[Config] TTS配置文件 {CONFIG_FILE} 不存在，使用默认配置")
         
         # 从配置文件或默认值设置参数
         self._enabled = config_data.get("TTS_ENABLED", DEFAULT_TTS_ENABLED)
@@ -319,38 +317,15 @@ class TextToSpeechController(SubModule):
                     
                     # 如果ModelManager不可用或模型未注册，使用默认路径
                     if model_path is None or config_path is None:
-                        model_dir = Path(__file__).parent.parent.parent / "model" / "piper"
+                        model_dir = MODEL_PATH / "piper"
                         model_path = model_dir / f"{self._model}.onnx"
                         config_path = model_dir / f"{self._model}.onnx.json"
                     
                     # 检查模型文件是否存在
                     if not model_path.exists() or not config_path.exists():
-                        self.logger.warning(f"[Model] Piper TTS模型文件不存在: {model_path} 或 {config_path}")
-                        self.logger.info("[Model] 尝试自动下载模型...")
-                        
-                        # 尝试自动下载模型
-                        try:
-                            # 创建模型加载器并下载模型
-                            model_loader = PiperModelLoader(model_path.parent)
-                            _, success = model_loader.install(self._model)
-                            
-                            if success:
-                                self.logger.info("[Model] 模型下载成功")
-                                # 重新获取模型路径
-                                model_path = model_path.parent / f"{self._model}.onnx"
-                                config_path = model_path.parent / f"{self._model}.onnx.json"
-                            else:
-                                self.logger.error("模型自动下载失败")
-                                return b""
-                        except Exception as e:
-                            self.logger.error(f"自动下载模型失败: {e}")
-                            self.logger.error(f"[Model] 请手动将模型文件下载到 {model_dir} 目录下")
-                            self.logger.error(f"模型名称: {self._model}.onnx 和 {self._model}.onnx.json")
-                            return b""
-                    
-                    # 再次检查模型文件是否存在
-                    if not model_path.exists() or not config_path.exists():
-                        self.logger.error(f"Piper TTS模型文件不存在: {model_path} 或 {config_path}")
+                        self.logger.error(f"[Model] Piper TTS模型文件不存在: {model_path} 或 {config_path}")
+                        self.logger.error(f"[Model] 请手动将模型文件下载到 {model_dir} 目录下")
+                        self.logger.error(f"模型名称: {self._model}.onnx 和 {self._model}.onnx.json")
                         return b""
                     
                     # 初始化PiperVoice

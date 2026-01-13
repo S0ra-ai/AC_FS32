@@ -17,11 +17,11 @@ from core.EventBus import Event
 
 @dataclass
 class TTSRequestEvent(Event):
-    '''
+    '''  
     :brief TTS语音合成请求事件
     :desc 用于请求TTS模块进行语音合成
     :param text: 要合成的文本
-    :param engine: TTS引擎名称，None表示使用当前引擎
+    :param engine: TTS引擎名称，None表示使用当前引擎 
     :param rate: 语速，None表示使用当前语速
     :param volume: 音量，None表示使用当前音量
     :param model: 模型名称，None表示使用当前模型
