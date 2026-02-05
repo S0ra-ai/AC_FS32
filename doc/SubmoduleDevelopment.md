@@ -913,7 +913,7 @@ JSON 使用 `"_comment"` 字段添加注释：
     
     "timeout": 5.0,
     "_comment_timeout": "超时时间(秒), 推荐3-10"
-}
+} 
 ```
 
 ---
