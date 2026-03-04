@@ -14,14 +14,24 @@
     - 普通错误: 模块内部捕获并记录日志，尝试自行恢复 (fatal=False)
     - 致命错误: 通过 EventBus 发布 FatalSubsystemErrorEvent，由主控决定是否重启模块 (fatal=True)
 
+:config_loading 配置加载规范
+    - 配置必须在 initialize() 中通过 ConfigManager 加载
+    - 使用 get_config() 获取当前配置
+    - 重启时使用 _save_config_to_store() 和 _load_config_from_store() 保留配置
+
 :author zzc
 :date 2026/01/04
-:version 1.0.0
+:version 1.1.0
+:history
+    1.1.0 - 2026/02/05
+        :brief 添加配置管理模板方法，支持热重载
+    1.0.0 - 2026/01/04
+        :brief 初始版本
 '''
 from __future__ import annotations
 import logging
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 if TYPE_CHECKING:
     from core.EventBus import EventBus
@@ -31,32 +41,52 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# 配置状态键前缀
+CONFIG_STATE_PREFIX = "submodule.config."
+
 
 class SubModule(ABC):
     '''
     :brief 子模块抽象基类
     
     所有子模块都必须继承此类并实现其抽象方法。
-    提供统一的生命周期管理和错误处理机制。
+    提供统一的生命周期管理、配置管理和错误处理机制。
     
     :example 使用示例
         ```python
         class YourModule(SubModule):
             def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
                 super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
-                self.module_name = "YourModule"
+                self.module_name = "your_module"
             
             def initialize(self, **kwargs) -> None:
-                # 初始化逻辑
+                # 1. 加载配置
+                config = self._load_config("your_module", kwargs)
+                self._current_config = config
+                
+                # 2. 初始化逻辑
+                ...
+                
+                # 3. 订阅事件
+                self.subscribe_events()
+                
                 self._initialized = True
             
             def shutdown(self) -> None:
-                # 清理逻辑
+                self.unsubscribe_events()
                 self._initialized = False
             
             def restart(self, **kwargs) -> None:
+                # 保存当前配置
+                self._save_config_to_store()
                 self.shutdown()
-                self.initialize(**kwargs)
+                # 合并新配置
+                saved_config = self._load_config_from_store()
+                saved_config.update(kwargs)
+                self.initialize(**saved_config)
+            
+            def get_config(self) -> Dict[str, Any]:
+                return self._current_config.copy()
         ```
     '''
     
@@ -73,16 +103,59 @@ class SubModule(ABC):
         :param eventBus: 事件总线，用于发布和订阅事件
         :param stateStore: 状态存储，用于持久化模块状态
         :param dataBuffer: 数据缓冲区，用于模块间数据交换
-        :param streamChannel: 流通道，用于实时数据流传输
+        :param streamChannel: 流通道，用于模块间通信（已废弃用于硬件流）
+        
+        :attention streamChannel 参数已废弃用于硬件流，请通过 MainController.get_hal_device() 获取硬件设备
         '''
         self.eventBus = eventBus
         self.stateStore = stateStore
         self.dataBuffer = dataBuffer
-        self.streamChannel = streamChannel
+        self.streamChannel = streamChannel  # @deprecated for hardware streams
         self._initialized = False
+        self._current_config: Dict[str, Any] = {}
         
-        # 模块标识符，子类应该设置此属性
+        # 模块标识符，子类应该设置此属性（小写下划线格式）
         self.module_name: str = self.__class__.__name__
+        
+        # 主控引用（由 MainController 注入）
+        self._main_controller: Optional[Any] = None
+    
+    def set_main_controller(self, controller: Any) -> None:
+        '''
+        :brief 设置主控引用
+        :param controller: MainController 实例
+        :attention 由 MainController 自动调用，子模块不应手动调用
+        '''
+        self._main_controller = controller
+    
+    def get_hal_device(self, device_type: str) -> Optional[Any]:
+        '''
+        :brief 获取 HAL 硬件设备
+        :param device_type: 设备类型 ("camera", "microphone", "speaker", "motor")
+        :return: HAL 设备实例或 None
+        
+        :example
+            ```python
+            mic = self.get_hal_device("microphone")
+            if mic:
+                mic.subscribe(self._on_audio_data)
+                mic.start_capture()
+            ```
+        '''
+        if self._main_controller is None:
+            logger.warning(f"MainController not set for {self.module_name}")
+            return None
+        return self._main_controller.get_hal_device(device_type)
+    
+    def get_config_manager(self) -> Optional[Any]:
+        '''
+        :brief 获取配置管理器
+        :return: ConfigManager 实例或 None
+        '''
+        if self._main_controller is None:
+            logger.warning(f"MainController not set for {self.module_name}")
+            return None
+        return self._main_controller.get_config_manager()
     
     @abstractmethod
     def initialize(self, **kwargs: Any) -> None:
@@ -90,12 +163,12 @@ class SubModule(ABC):
         :brief 初始化模块
         
         子类必须实现此方法，执行以下操作：
-        1. 加载配置文件
+        1. 通过 ConfigManager 加载配置（使用 _load_config 辅助方法）
         2. 初始化内部状态
         3. 订阅所需的事件
         4. 设置 self._initialized = True
         
-        :param kwargs: 模块特定的初始化参数
+        :param kwargs: 模块特定的初始化参数（会覆盖配置文件中的值）
         :raises Exception: 初始化失败时抛出异常
         '''
         pass
@@ -118,13 +191,25 @@ class SubModule(ABC):
         '''
         :brief 重启模块
         
-        子类必须实现此方法，通常的实现为：
-        1. 调用 shutdown() 关闭模块
-        2. 调用 initialize(**kwargs) 重新初始化
+        子类必须实现此方法，建议的实现流程：
+        1. 调用 _save_config_to_store() 保存当前配置
+        2. 调用 shutdown() 关闭模块
+        3. 调用 _load_config_from_store() 获取保存的配置
+        4. 合并 kwargs 中的新配置
+        5. 调用 initialize(**merged_config) 重新初始化
         
-        :param kwargs: 重启时的初始化参数，如果未提供则使用默认值
+        :param kwargs: 重启时的新配置参数（覆盖保存的配置）
         '''
         pass
+    
+    def get_config(self) -> Dict[str, Any]:
+        '''
+        :brief 获取当前配置
+        :return: 当前配置字典的副本
+        
+        :attention 子类应该在 initialize() 中设置 self._current_config
+        '''
+        return self._current_config.copy()
     
     def is_initialized(self) -> bool:
         '''
@@ -151,6 +236,93 @@ class SubModule(ABC):
         建议在 shutdown() 方法中调用此方法。
         '''
         pass
+    
+    # ============ 配置管理辅助方法 ============
+    
+    def _load_config(
+        self,
+        config_name: str,
+        overrides: Optional[Dict[str, Any]] = None,
+        defaults: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        '''
+        :brief 加载配置（辅助方法）
+        
+        :param config_name: 配置文件名（不含 .json 后缀）
+        :param overrides: 覆盖配置（如来自 kwargs）
+        :param defaults: 默认配置
+        :return: 合并后的配置字典
+        
+        :example
+            ```python
+            def initialize(self, **kwargs):
+                config = self._load_config(
+                    "voice_recognition",
+                    overrides=kwargs,
+                    defaults={"sample_rate": 16000}
+                )
+            ```
+        '''
+        config_mgr = self.get_config_manager()
+        
+        # 从 StateStore 加载可能的运行时配置
+        stored_config = self._load_config_from_store()
+        
+        # 基础配置
+        base_config = defaults.copy() if defaults else {}
+        
+        # 从 ConfigManager 加载文件配置
+        if config_mgr:
+            try:
+                file_config = config_mgr.load(config_name)
+                base_config.update(file_config)
+            except FileNotFoundError:
+                logger.debug(f"Config file '{config_name}.json' not found, using defaults")
+            except Exception as e:
+                logger.warning(f"Failed to load config '{config_name}': {e}")
+        
+        # 合并 StateStore 中的运行时配置
+        base_config.update(stored_config)
+        
+        # 合并覆盖配置
+        if overrides:
+            base_config.update(overrides)
+        
+        # 保存当前配置
+        self._current_config = base_config
+        
+        return base_config
+    
+    def _save_config_to_store(self) -> None:
+        '''
+        :brief 保存当前配置到 StateStore
+        :desc 用于热重载时保留配置
+        '''
+        if self._current_config:
+            key = f"{CONFIG_STATE_PREFIX}{self.module_name}"
+            self.stateStore.set(key, self._current_config.copy())
+            logger.debug(f"Config saved to StateStore: {key}")
+    
+    def _load_config_from_store(self) -> Dict[str, Any]:
+        '''
+        :brief 从 StateStore 加载保存的配置
+        :return: 保存的配置字典，如果不存在则返回空字典
+        '''
+        key = f"{CONFIG_STATE_PREFIX}{self.module_name}"
+        config = self.stateStore.get(key, {})
+        if config:
+            logger.debug(f"Config loaded from StateStore: {key}")
+        return config if isinstance(config, dict) else {}
+    
+    def _clear_config_from_store(self) -> None:
+        '''
+        :brief 清除 StateStore 中保存的配置
+        '''
+        key = f"{CONFIG_STATE_PREFIX}{self.module_name}"
+        self.stateStore.delete(key)
+        logger.debug(f"Config cleared from StateStore: {key}")
+    
+    # ============ 错误处理 ============
     
     def handle_error(self, error: Exception, fatal: bool = False) -> None:
         '''
@@ -218,4 +390,4 @@ class SubModule(ABC):
             logger.exception(f"Failed to publish FatalSubsystemErrorEvent: {e}")
 
 
-__all__ = ["SubModule"]
+__all__ = ["SubModule", "CONFIG_STATE_PREFIX"]

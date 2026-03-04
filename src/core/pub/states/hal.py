@@ -46,3 +46,17 @@ KEY_HAL_SPEAKER_AVAILABLE = "hal.speaker.available"
 '''
 KEY_HAL_SPEAKER_DEVICE_ID = "hal.speaker.device_id"
 
+'''
+电机驱动器可用性状态
+:type bool
+:values True - 电机驱动器可用 | False - 电机驱动器不可用
+'''
+KEY_HAL_MOTOR_DRIVER_AVAILABLE = "hal.motor_driver.available"
+
+'''
+电机驱动器串口路径
+:type str
+:values 串口设备路径，如 "/dev/ttyAMA0" 或 "COM3"
+'''
+KEY_HAL_MOTOR_DRIVER_PORT = "hal.motor_driver.port"
+

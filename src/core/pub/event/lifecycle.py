@@ -1,6 +1,6 @@
 '''系统生命周期相关事件'''
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import Optional, Dict, Any
 from core.EventBus import Event
 
 
@@ -61,3 +61,54 @@ class SystemShutdownRequestEvent(SystemLifecycleEvent):
     '''系统关闭请求事件'''
     graceful: bool = True  # 是否优雅关闭
     timeout: float = 5.0  # 关闭超时时间（秒）
+
+
+# ============ 子模块生命周期事件 ============
+
+@dataclass
+class SubmoduleLifecycleEvent(Event):
+    '''子模块生命周期基础事件'''
+    module_name: str = ""
+    reason: str = ""
+    detail: str = ""
+
+
+@dataclass
+class SubmoduleReloadRequestEvent(SubmoduleLifecycleEvent):
+    '''子模块重载请求事件'''
+    preserve_config: bool = True  # 是否保留原配置
+    new_config: Optional[Dict[str, Any]] = None  # 新配置（可选）
+
+
+@dataclass
+class SubmoduleReloadingEvent(SubmoduleLifecycleEvent):
+    '''子模块重载中事件'''
+    pass
+
+
+@dataclass
+class SubmoduleReloadedEvent(SubmoduleLifecycleEvent):
+    '''子模块重载完成事件'''
+    success: bool = True
+    error_message: str = ""
+
+
+@dataclass
+class SubmoduleStartedEvent(SubmoduleLifecycleEvent):
+    '''子模块启动完成事件'''
+    pass
+
+
+@dataclass
+class SubmoduleStoppedEvent(SubmoduleLifecycleEvent):
+    '''子模块停止完成事件'''
+    pass
+
+
+@dataclass
+class SubmoduleErrorEvent(SubmoduleLifecycleEvent):
+    '''子模块错误事件'''
+    error_type: str = ""
+    error_message: str = ""
+    recoverable: bool = True
+

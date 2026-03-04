@@ -3,14 +3,17 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.2.0
+:version 0.3.0
 :history
+    0.3.0 - 2026/02/05
+        :brief 添加 ConfigManager、HAL 设备访问、子模块热重载支持、MotorDriver 集成
     0.2.0 - 2026/01/09
         :brief 添加统一子模块管理机制
     0.1.0 - 2026/01/07
         :brief First Commit
 """
 
+import sys
 import time
 import threading
 import traceback
@@ -25,6 +28,15 @@ from .StateStore import StateStore
 from .DataBuffer import DataBuffer
 from .StreamChannel import StreamChannel
 
+# ConfigManager - 统一配置管理
+_CONFIG_MANAGER_AVAILABLE = False
+try:
+    from .ConfigManager import ConfigManager
+    _CONFIG_MANAGER_AVAILABLE = True
+except ImportError:
+    ConfigManager = None  # type: ignore
+    _CONFIG_MANAGER_AVAILABLE = False
+
 # HAL (硬件抽象层)
 _HAL_AVAILABLE = False
 if TYPE_CHECKING:
@@ -35,6 +47,7 @@ if TYPE_CHECKING:
         AudioInput,
         AudioOutput,
     )
+    from .hal import MotorDriver
 else:
     try:
         from .hal import (
@@ -52,6 +65,12 @@ else:
         AudioInput = None  # type: ignore
         AudioOutput = None  # type: ignore
         _HAL_AVAILABLE = False
+    
+    # MotorDriver - 可选导入（仅在有串口的平台）
+    try:
+        from .hal import MotorDriver
+    except ImportError:
+        MotorDriver = None  # type: ignore
 
 # 模型管理器 - 可选导入
 _MODEL_MANAGER_AVAILABLE = False
@@ -93,6 +112,8 @@ from .pub.states import (
     KEY_HAL_CAMERA_AVAILABLE,
     KEY_HAL_MICROPHONE_AVAILABLE,
     KEY_HAL_SPEAKER_AVAILABLE,
+    KEY_HAL_MOTOR_DRIVER_AVAILABLE,
+    KEY_HAL_MOTOR_DRIVER_PORT,
 )
 
 # 公共事件 - 子模块也可发布/订阅
@@ -112,6 +133,12 @@ from .pub.event import (
     SystemRestartingEvent,
     SystemRestartedEvent,
     SystemShutdownRequestEvent,
+    # 子模块生命周期事件
+    SubmoduleReloadRequestEvent,
+    SubmoduleReloadingEvent,
+    SubmoduleReloadedEvent,
+    SubmoduleStartedEvent,
+    SubmoduleStoppedEvent,
 )
 
 # 私有状态键 - 仅主控使用
@@ -153,7 +180,14 @@ class MainController:
         self.state_store = StateStore()
         self.data_buffer = DataBuffer()
         
-        # 2. 初始化日志系统（StreamChannel 暂时为 None）
+        # 2. 初始化配置管理器
+        self.config_manager: Optional[ConfigManager] = None
+        if _CONFIG_MANAGER_AVAILABLE and ConfigManager:
+            from config import CONFIG_PATH
+            self.config_manager = ConfigManager.get_instance()
+            self.config_manager.initialize(CONFIG_PATH)
+        
+        # 3. 初始化日志系统（StreamChannel 暂时为 None）
         # type: ignore - Logger 接受 None 作为 StreamChannel 参数
         self.logger_mod = Logger(self.event_bus, self.state_store, self.data_buffer, None)  # type: ignore
         self.logger_mod.initialize(default_level="INFO")
@@ -164,27 +198,29 @@ class MainController:
         # 输出系统环境信息
         self._log_system_info()
         
-        # 3. 初始化私有状态（需要在 logger 之后）
+        # 4. 初始化私有状态（需要在 logger 之后）
         self._init_private_states()
         
         self._subscribe_events()
         self._run_initializers()
 
-        # 4. 创建实时数据流通道 (Topics)
+        # 5. 创建实时数据流通道 (Topics) - 用于模块间数据传输
         self.channels: Dict[str, StreamChannel] = {
             "video_stream": StreamChannel("video_stream", maxsize=2),
             "audio_input": StreamChannel("audio_input", maxsize=10),
             "audio_output": StreamChannel("audio_output", maxsize=10)
         }
         
-        # 5. 子模块管理
+        # 6. 子模块管理
         self.submodules: Dict[str, Any] = {}
         self.submodule_configs: Dict[str, Dict] = {}
+        self._submodule_lock = threading.RLock()  # 子模块操作锁
         
-        # 硬件实例
+        # 7. 硬件设备实例 (HAL)
         self.camera: Optional[Camera] = None
         self.mic: Optional[AudioInput] = None
         self.speaker: Optional[AudioOutput] = None
+        self.motor_driver: Optional[Any] = None  # MotorDriver 实例
         
         # 线程控制
         self.running = False
@@ -203,7 +239,7 @@ class MainController:
         self.audio_in_enabled = False
         self.audio_out_enabled = False
         
-        # 6. 监控服务器（根据配置启用）
+        # 8. 监控服务器（根据配置启用）
         self.monitor_server: Optional[Any] = None
         self._init_monitor_server()
 
@@ -235,7 +271,7 @@ class MainController:
                 return
             
             # 创建监控服务器实例
-            self.monitor_server = MonitorServer(
+            self.monitor_server = MonitorServer( # type: ignore
                 event_bus=self.event_bus,
                 state_store=self.state_store,
                 data_buffer=self.data_buffer,
@@ -424,6 +460,10 @@ class MainController:
                 self.channels.get("audio_input")  # 默认使用 audio_input 通道
             )
             
+            # 注入主控引用（用于访问 HAL 设备和 ConfigManager）
+            if hasattr(instance, 'set_main_controller'):
+                instance.set_main_controller(self)
+            
             # 加载模块配置
             init_config = self._load_module_init_config(module_name, module_cfg)
             
@@ -501,6 +541,134 @@ class MainController:
         
         self.submodules.clear()
         self.logger.info("All submodules shut down")
+    
+    # ============ 公共接口方法 ============
+    
+    def get_config_manager(self) -> Optional[ConfigManager]:
+        '''
+        :brief 获取配置管理器
+        :return: ConfigManager 实例或 None
+        '''
+        return self.config_manager
+    
+    def get_hal_device(self, device_type: str) -> Optional[Any]:
+        '''
+        :brief 获取 HAL 硬件设备
+        :param device_type: 设备类型 ("camera", "microphone", "speaker", "motor")
+        :return: HAL 设备实例或 None
+        
+        :example
+            ```python
+            # 在子模块中
+            mic = self.get_hal_device("microphone")
+            if mic:
+                mic.subscribe(self._on_audio_data)
+                mic.start_capture()
+            ```
+        '''
+        device_map = {
+            "camera": self.camera,
+            "video": self.camera,
+            "microphone": self.mic,
+            "mic": self.mic,
+            "audio_input": self.mic,
+            "speaker": self.speaker,
+            "audio_output": self.speaker,
+            "motor": self.motor_driver,
+            "motor_driver": self.motor_driver,
+        }
+        return device_map.get(device_type.lower())
+    
+    def get_channel(self, channel_name: str) -> Optional[StreamChannel]:
+        '''
+        :brief 获取数据流通道
+        :param channel_name: 通道名称 ("video_stream", "audio_input", "audio_output")
+        :return: StreamChannel 实例或 None
+        '''
+        return self.channels.get(channel_name)
+    
+    def reload_submodule(self, module_name: str, **kwargs) -> bool:
+        '''
+        :brief 热重载子模块
+        :desc 
+            1. 发布重载开始事件
+            2. 关闭现有模块实例
+            3. 清理 sys.modules 中的模块缓存
+            4. 重新加载并初始化模块
+            5. 发布重载完成事件
+        
+        :param module_name: 模块名称
+        :param kwargs: 新的配置参数（可选）
+        :return: 重载是否成功
+        '''
+        with self._submodule_lock:
+            self.logger.info(f"Reloading module: {module_name}")
+            
+            # 发布重载开始事件
+            self.event_bus.publish(SubmoduleReloadingEvent(
+                source="MainController",
+                module_name=module_name,
+                reason="manual_reload"
+            ))
+            
+            success = False
+            error_msg = ""
+            
+            try:
+                # 1. 获取现有实例和配置
+                old_instance = self.submodules.get(module_name)
+                module_cfg = self.submodule_configs.get(module_name, {})
+                
+                # 2. 关闭现有实例
+                if old_instance and hasattr(old_instance, 'shutdown'):
+                    old_instance.shutdown()
+                    self.logger.debug(f"Old instance of '{module_name}' shut down")
+                
+                # 3. 清理 sys.modules 缓存
+                self._cleanup_module_cache(module_name)
+                
+                # 4. 合并新配置
+                if kwargs:
+                    module_cfg = module_cfg.copy()
+                    module_cfg.setdefault("config", {}).update(kwargs)
+                
+                # 5. 重新加载模块
+                self._load_and_init_submodule(module_name, module_cfg)
+                
+                success = True
+                self.logger.info(f"Module '{module_name}' reloaded successfully")
+                
+            except Exception as e:
+                error_msg = str(e)
+                self.logger.error(f"Failed to reload module '{module_name}': {e}")
+                traceback.print_exc()
+                self._update_submodule_status(module_name, "error")
+            
+            # 发布重载完成事件
+            self.event_bus.publish(SubmoduleReloadedEvent(
+                source="MainController",
+                module_name=module_name,
+                success=success,
+                error_message=error_msg
+            ))
+            
+            return success
+    
+    def _cleanup_module_cache(self, module_name: str):
+        '''
+        :brief 清理模块缓存
+        :desc 从 sys.modules 中移除模块及其子模块
+        :param module_name: 模块名称
+        '''
+        prefix = f"sub.{module_name}"
+        modules_to_remove = [
+            key for key in sys.modules.keys()
+            if key == prefix or key.startswith(f"{prefix}.")
+        ]
+        
+        for mod_key in modules_to_remove:
+            del sys.modules[mod_key]
+            self.logger.debug(f"Removed module from cache: {mod_key}")
 
     def _init_private_states(self):
         '''
@@ -534,6 +702,9 @@ class MainController:
         
         # 公共事件 - 生命周期控制
         self.event_bus.subscribe(SystemShutdownRequestEvent, self._on_shutdown_request)
+        
+        # 公共事件 - 子模块热重载
+        self.event_bus.subscribe(SubmoduleReloadRequestEvent, self._on_submodule_reload_request)
         
         # 私有事件 - 内部控制
         self.event_bus.subscribe(SubmoduleRestartRequestEvent, self._on_submodule_restart_request)
@@ -635,11 +806,59 @@ class MainController:
             else:
                 self.logger.warning("No speaker found.")
                 self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
+            
+            # --- 电机驱动器 (MotorDriver) ---
+            self._setup_motor_driver()
+            
         except Exception as exc:
             self._publish_controller_error("setup_hardware", exc)
         finally:
             if audio_mgr:
                 audio_mgr.terminate()
+    
+    def _setup_motor_driver(self):
+        '''
+        :brief 初始化电机驱动器
+        :desc 根据配置文件初始化 MotorDriver，仅在 Linux/ARM 平台可用
+        '''
+        # 检查 MotorDriver 是否可用
+        if MotorDriver is None:
+            self.logger.info("MotorDriver not available on this platform")
+            self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
+            return
+        
+        try:
+            # 从配置加载串口设置
+            motor_config = {}
+            if self.config_manager:
+                try:
+                    chassis_config = self.config_manager.load("chassis")
+                    motor_config = chassis_config.get("motor", {})
+                except FileNotFoundError:
+                    self.logger.debug("Chassis config not found, using defaults")
+            
+            # 默认串口配置
+            port = motor_config.get("port", "/dev/ttyAMA0")
+            baudrate = motor_config.get("baudrate", 1000000)
+            
+            self.logger.info(f"Initializing MotorDriver: device={port}, baudrate={baudrate}")
+            
+            self.motor_driver = MotorDriver(device=port, baudrate=baudrate)
+            
+            # 验证连接
+            if self.motor_driver.is_connected():
+                self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, True)
+                self.state_store.set(KEY_HAL_MOTOR_DRIVER_PORT, port)
+                self.logger.info("MotorDriver initialized successfully")
+            else:
+                self.logger.warning("MotorDriver failed to connect")
+                self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
+                self.motor_driver = None
+                
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize MotorDriver: {e}")
+            self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
+            self.motor_driver = None
 
     def set_camera(self, device_id):
         '''
@@ -759,9 +978,15 @@ class MainController:
         if self.camera: self.camera.close()
         if self.mic: self.mic.close()
         if self.speaker: self.speaker.close()
+        if self.motor_driver:
+            try:
+                self.motor_driver.close()
+            except Exception as e:
+                self.logger.debug(f"Failed to close motor driver: {e}")
         self.camera = None
         self.mic = None
         self.speaker = None
+        self.motor_driver = None
         self.threads = []
         
         # 更新系统状态
@@ -769,6 +994,7 @@ class MainController:
         self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, False)
         self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, False)
         self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, False)
+        self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
         
         self.logger.info(f"System Stopped. Reason: {reason}")
         
@@ -827,6 +1053,23 @@ class MainController:
         
         # TODO: 实际的子模块重启逻辑
         self._update_submodule_status(module_name, "restarting")
+    
+    def _on_submodule_reload_request(self, event: SubmoduleReloadRequestEvent):
+        '''
+        :brief 处理子模块热重载请求事件
+        :param event: 热重载请求事件
+        '''
+        module_name = event.module_name
+        self.logger.info(f"Received reload request for module '{module_name}'")
+        
+        # 异步执行重载（避免阻塞事件总线）
+        reload_thread = threading.Thread(
+            target=self.reload_submodule,
+            args=(module_name,),
+            name=f"Reload-{module_name}",
+            daemon=True
+        )
+        reload_thread.start()
 
     def _update_submodule_status(self, module_name: str, status: str):
         '''
@@ -943,6 +1186,7 @@ class MainController:
             self.camera = None
             self.mic = None
             self.speaker = None
+            self.motor_driver = None
             self.setup_hardware()
             self.start()
             self.logger.info("System restart completed.")

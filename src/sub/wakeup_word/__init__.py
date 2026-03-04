@@ -179,6 +179,10 @@ class WakeupController(SubModule):
         self._wakeup_pattern: dict[str, Any] = {}
         self._pyaudio = None  # type: ignore
         self._stream = None  # type: ignore
+        
+        # HAL 音频设备 (优先使用)
+        self._hal_mic = None
+        self._use_hal: bool = False
 
     def initialize(self, **kwargs) -> None:
         '''
@@ -292,10 +296,19 @@ class WakeupController(SubModule):
     def _setup_audio_system(self) -> None:
         '''
         :brief 设置音频系统
-        :desc 初始化 PyAudio 实例，准备音频采集
+        :desc 优先使用 HAL 音频设备，回退到 PyAudio
         '''
-        import pyaudio
-        self._pyaudio = pyaudio.PyAudio()
+        # 尝试使用 HAL 设备
+        self._hal_mic = self.get_hal_device("microphone")
+        if self._hal_mic:
+            self._use_hal = True
+            logger.info("[Wakeup] 使用 HAL 音频设备")
+        else:
+            # 回退到 PyAudio
+            self._use_hal = False
+            import pyaudio
+            self._pyaudio = pyaudio.PyAudio()
+            logger.info("[Wakeup] 使用 PyAudio 音频设备")
 
     def _init_states(self) -> None:
         '''
@@ -310,9 +323,13 @@ class WakeupController(SubModule):
     def _cleanup_audio(self) -> None:
         '''
         :brief 清理音频资源
-        :desc 释放 PyAudio 实例，关闭音频设备
+        :desc 释放音频设备资源
         '''
-        if self._pyaudio:
+        if self._use_hal and self._hal_mic:
+            if self._hal_mic.is_open:
+                self._hal_mic.close()
+            self._hal_mic = None
+        elif self._pyaudio:
             self._pyaudio.terminate()
             self._pyaudio = None
 
@@ -331,14 +348,21 @@ class WakeupController(SubModule):
             return True
 
         try:
-            import pyaudio
-            self._stream = self._pyaudio.open(  # type: ignore
-                format=pyaudio.paInt16,
-                channels=self._channels,
-                rate=self._sample_rate,
-                input=True,
-                frames_per_buffer=self._chunk_size
-            )
+            if self._use_hal and self._hal_mic:
+                # 使用 HAL 设备
+                if not self._hal_mic.is_open:
+                    self._hal_mic.open()
+                self._stream = None  # HAL 模式不使用 stream
+            else:
+                # 使用 PyAudio
+                import pyaudio
+                self._stream = self._pyaudio.open(  # type: ignore
+                    format=pyaudio.paInt16,
+                    channels=self._channels,
+                    rate=self._sample_rate,
+                    input=True,
+                    frames_per_buffer=self._chunk_size
+                )
 
             self._running = True
             self._detect_thread = threading.Thread(target=self._detect_loop)
@@ -370,7 +394,10 @@ class WakeupController(SubModule):
             if self._detect_thread:
                 self._detect_thread.join(timeout=1.0)
 
-            if self._stream:
+            if self._use_hal and self._hal_mic:
+                if self._hal_mic.is_open:
+                    self._hal_mic.close()
+            elif self._stream:
                 self._stream.stop_stream()
                 self._stream.close()
                 self._stream = None
@@ -391,14 +418,19 @@ class WakeupController(SubModule):
         :brief 唤醒词检测主循环
         :desc 持续读取音频数据，进行 VAD 检测和唤醒词识别
         '''
-        import pyaudio
-
         logger.info(f"[Wakeup] 开始监听唤醒词: '{self._wakeup_word}'")
         logger.debug(f"[Audio] 音频参数: rate={self._sample_rate}, channels={self._channels}, chunk={self._chunk_size}")
 
         while self._running:
             try:
-                data = self._stream.read(self._chunk_size, exception_on_overflow=False)  # type: ignore
+                # 根据音频源读取数据
+                if self._use_hal and self._hal_mic:
+                    data = self._hal_mic.read()
+                    if data is None:
+                        time.sleep(0.01)
+                        continue
+                else:
+                    data = self._stream.read(self._chunk_size, exception_on_overflow=False)  # type: ignore
 
                 is_speech = self._energy_vad_detect(data)
 

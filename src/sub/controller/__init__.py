@@ -1,188 +1,167 @@
 '''
-:brief 底盘控制模块
+:brief 阿克曼底盘控制模块
 :desc 
-    提供底盘控制的核心功能和接口，采用事件驱动架构
-    支持多种底盘类型（阿克曼、差速、麦轮等）
+    提供阿克曼转向底盘的控制功能，仅依赖 HAL MotorDriver。
+    采用事件驱动架构，支持速度控制、转向控制和紧急停止。
 
-:author yy
-:date 2026/01/05
-:version 0.3.0
+:author yy, k1d
+:date 2026/02/05
+:version 1.0.0
 :history
+    1.0.0 - 2026/02/05
+        :brief 重构简化，移除工厂模式，统一使用 ConfigManager 和 HAL
     0.3.0 - 2026/01/05
         :brief 重构为支持多底盘类型的架构
-        :changed 使用工厂模式动态加载底盘控制器
-    0.2.0 - 2026/01/05
-        :brief 重构为符合SubModule规范的模块
-        :changed 继承SubModule基类，统一错误处理
-    0.1.1 - 2026/01/05
-        :brief 增加通信状态监控和错误处理功能
     0.1.0 - 2026/01/05
         :brief First Commit
 '''
-from typing import Optional, Dict, Any
+from __future__ import annotations
+
+import math
 import logging
-import configparser
-from pathlib import Path
+from dataclasses import dataclass
+from typing import Optional, Dict, Any, TYPE_CHECKING
 
 from core.init.submod import SubModule
-from config import CONFIG_PATH
 
-# 导入基类和工厂
-from .base import BaseChassisController, ChassisConfig, ChassisControllerFactory
-
-# 导入底盘事件类
+# 导入事件
 from .events import (
     ChassisMoveEvent,
     ChassisStopEvent,
-    ChassisBrakeEvent,
     ChassisStatusEvent,
     ChassisConfigEvent,
     ChassisEmergencyStopEvent,
     ChassisRecoveryEvent,
     ChassisTeleopEvent,
     ChassisStateChangeEvent,
-    ChassisCommunicationEvent,
     ChassisErrorEvent,
-    ChassisParameterValidationEvent,
-    MotionEvent,
-    MotionCompleteEvent,
-    MotionErrorEvent
 )
+
+# 导入状态键
 from .states import (
     KEY_CHASSIS_STATE,
-    STATE_CHASSIS_IDLE,
-    STATE_CHASSIS_MOVING,
-    STATE_CHASSIS_TURNING,
-    STATE_CHASSIS_BRAKING,
-    STATE_CHASSIS_EMERGENCY_STOP,
-    ALL_CHASSIS_STATES,
+    KEY_CHASSIS_IS_RUNNING,
     KEY_CHASSIS_CURRENT_LINEAR_SPEED,
     KEY_CHASSIS_CURRENT_ANGULAR_SPEED,
     KEY_CHASSIS_TARGET_LINEAR_SPEED,
     KEY_CHASSIS_TARGET_ANGULAR_SPEED,
-    KEY_CHASSIS_WHEELBASE,
-    KEY_CHASSIS_TRACK_WIDTH,
-    KEY_CHASSIS_WHEEL_DIAMETER,
-    KEY_CHASSIS_MAX_LINEAR_SPEED,
-    KEY_CHASSIS_MAX_ANGULAR_SPEED,
-    KEY_CHASSIS_MAX_STEERING_ANGLE,
-    KEY_CHASSIS_LEFT_REAR_MOTOR_ID,
-    KEY_CHASSIS_RIGHT_REAR_MOTOR_ID,
-    KEY_CHASSIS_STEERING_SERVO_ID,
-    KEY_CHASSIS_SERVO_NEUTRAL,
-    KEY_CHASSIS_SERVO_RANGE,
-    KEY_CHASSIS_ACCELERATION,
-    KEY_CHASSIS_DECELERATION,
-    KEY_CHASSIS_STEERING_RATE,
-    KEY_CHASSIS_EMERGENCY_STOP_FLAG,
-    KEY_CHASSIS_IS_RUNNING,
-    KEY_CHASSIS_COMMUNICATION_OK,
-    KEY_CHASSIS_LAST_SUCCESS_TIME,
-    KEY_CHASSIS_ERROR_COUNT,
-    KEY_CHASSIS_MAX_ERROR_COUNT,
-    KEY_CHASSIS_COMMUNICATION_TIMEOUT,
     KEY_CHASSIS_CURRENT_STEERING_ANGLE,
     KEY_CHASSIS_TARGET_STEERING_ANGLE,
-    KEY_CHASSIS_TARGET_DURATION,
-    KEY_CHASSIS_MOTION_STATUS,
-    KEY_CHASSIS_MOTION_ERROR,
-    STATE_CHASSIS_MOTION_IDLE,
-    STATE_CHASSIS_MOTION_MOVING,
-    STATE_CHASSIS_MOTION_COMPLETED,
-    STATE_CHASSIS_MOTION_ERROR,
-    ALL_CHASSIS_MOTION_STATES,
+    KEY_CHASSIS_EMERGENCY_STOP_FLAG,
+    KEY_CHASSIS_COMMUNICATION_OK,
+    STATE_CHASSIS_IDLE,
+    STATE_CHASSIS_MOVING,
+    STATE_CHASSIS_TURNING,
+    STATE_CHASSIS_EMERGENCY_STOP,
     DEFAULT_WHEELBASE,
     DEFAULT_TRACK_WIDTH,
     DEFAULT_WHEEL_DIAMETER,
     DEFAULT_MAX_LINEAR_SPEED,
-    DEFAULT_MAX_ANGULAR_SPEED
+    DEFAULT_MAX_ANGULAR_SPEED,
 )
 
-# 从ackermann包导入新架构的类
-from .ackermann import AckermannChassisController, AckermannConfig
-ChassisControllerFactory.register('ackermann', AckermannChassisController)
+if TYPE_CHECKING:
+    from core.hal import MotorDriver
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass
+class AckermannConfig:
+    '''
+    :brief 阿克曼底盘配置
+    :desc 包含底盘几何参数、速度限制和硬件配置
+    '''
+    # 几何参数
+    wheelbase: float = 0.145           # 轴距 (m)
+    track_width: float = 0.133         # 轮距 (m)
+    wheel_diameter: float = 0.067      # 车轮直径 (m)
+    
+    # 速度限制
+    max_linear_speed: float = 0.6      # 最大线速度 (m/s)
+    max_angular_speed: float = 1.0     # 最大角速度 (rad/s)
+    max_steering_angle: float = 29.0   # 最大转向角度 (度)
+    
+    # 电机配置
+    left_rear_motor_id: int = 3        # 左后电机 ID
+    right_rear_motor_id: int = 4       # 右后电机 ID
+    motor_speed_factor: float = 1.0    # 速度到电机值的转换系数
+    
+    # 舵机配置
+    steering_servo_id: int = 1         # 转向舵机 ID
+    servo_neutral: int = 1500          # 舵机中位值 (μs)
+    servo_range: int = 500             # 舵机范围 (μs，半边)
+    steering_direction: int = 1        # 转向方向系数 (1 或 -1)
+
+
 class ChassisController(SubModule):
     '''
-    :brief 底盘控制模块主类
+    :brief 阿克曼底盘控制器
     :desc 
-        负责底盘的运动控制、状态管理和错误处理
-        支持多种底盘类型，通过配置文件动态加载对应控制器
+        控制阿克曼转向底盘（前轮转向，后轮驱动）。
+        通过 HAL MotorDriver 与硬件通信。
+    
+    :attention
+        - 仅依赖 HAL MotorDriver，不直接操作串口
+        - 配置通过 ConfigManager 或 kwargs 传入
     '''
     
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
-        '''
-        :brief 初始化底盘控制模块
-        :param eventBus: 事件总线
-        :param stateStore: 状态存储
-        :param dataBuffer: 数据缓冲区
-        :param streamChannel: 流通道
-        '''
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
         self.module_name = "ChassisController"
         
-        # 底盘控制器实例（动态加载）
-        self.controller: Optional[BaseChassisController] = None
-        self.chassis_type: str = "ackermann"  # 默认类型
-        self.config_file = CONFIG_PATH / "controller_chassis.ini"
+        # HAL 设备
+        self._motor_driver: Optional[MotorDriver] = None
         
+        # 配置
+        self._config: Optional[AckermannConfig] = None
+        
+        # 运动状态
+        self._current_linear_speed: float = 0.0
+        self._current_steering_angle: float = 0.0
+        self._emergency_stopped: bool = False
+    
     def initialize(self, **kwargs) -> None:
         '''
-        :brief 初始化模块
-        :param kwargs: 可选配置参数
+        :brief 初始化底盘控制器
+        :param kwargs: 配置参数（可覆盖配置文件）
         '''
         try:
-            # 加载配置
-            config_dict = self._load_config()
+            # 1. 加载配置
+            config_dict = self._load_chassis_config(kwargs)
+            self._config = self._create_config(config_dict)
+            self._current_config = config_dict  # 保存用于热重载
             
-            # 覆盖配置（如果提供）
-            if kwargs:
-                config_dict.update(kwargs)
-            
-            # 获取底盘类型
-            self.chassis_type = config_dict.get('chassis_type', 'ackermann')
-            logger.info(f"底盘类型: {self.chassis_type}")
-            
-            # 创建对应的配置对象
-            if self.chassis_type == 'ackermann':
-                chassis_config = AckermannConfig.from_dict(config_dict)
+            # 2. 获取 HAL MotorDriver
+            self._motor_driver = self.get_hal_device("motor")
+            if self._motor_driver is None:
+                logger.warning("HAL MotorDriver 不可用，底盘控制将受限")
+                self.stateStore.set(KEY_CHASSIS_COMMUNICATION_OK, False)
             else:
-                # 其他底盘类型使用基础配置
-                chassis_config = ChassisConfig.from_dict(config_dict)
+                # 确保 MotorDriver 已打开
+                if not self._motor_driver.is_open:
+                    if not self._motor_driver.open():
+                        logger.error("无法打开 MotorDriver")
+                        self.stateStore.set(KEY_CHASSIS_COMMUNICATION_OK, False)
+                    else:
+                        self._motor_driver.enable_reception(True)
+                        self.stateStore.set(KEY_CHASSIS_COMMUNICATION_OK, True)
+                        logger.info("MotorDriver 已连接")
+                else:
+                    self.stateStore.set(KEY_CHASSIS_COMMUNICATION_OK, True)
             
-            # 使用工厂创建底盘控制器
-            try:
-                self.controller = ChassisControllerFactory.create(self.chassis_type, chassis_config)
-                self.controller.initialize()
-            except ValueError as e:
-                logger.error(f"创建底盘控制器失败: {e}")
-                raise
+            # 3. 初始化状态
+            self._init_states()
             
-            # 保存配置参数到状态存储（用于运行时查询）
-            for key, value in config_dict.items():
-                self.stateStore.set(key, value)
-            
-            # 设置初始状态
-            self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
-            self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, False)
-            
-            # 订阅事件
+            # 4. 订阅事件
             self.subscribe_events()
             
-            # 更新运行状态
             self._initialized = True
             self.stateStore.set(KEY_CHASSIS_IS_RUNNING, True)
             
-            logger.info(f"✓ 底盘控制模块初始化完成 (类型: {self.chassis_type})")
+            logger.info(f"底盘控制器初始化完成 (wheelbase={self._config.wheelbase}m)")
             
-            # 发布初始化完成事件
+            # 发布状态事件
             self.eventBus.publish(ChassisStatusEvent(
                 state=STATE_CHASSIS_IDLE,
                 linear_speed=0.0,
@@ -195,372 +174,454 @@ class ChassisController(SubModule):
     
     def shutdown(self) -> None:
         '''
-        :brief 关闭模块
+        :brief 关闭底盘控制器
         '''
         if not self._initialized:
             return
         
         try:
-            # 取消订阅事件
-            self.unsubscribe_events()
+            # 停止底盘
+            self.stop()
             
-            # 关闭控制器
-            if self.controller:
-                self.controller.shutdown()
-                self.controller = None
+            # 取消订阅
+            self.unsubscribe_events()
             
             # 更新状态
             self.stateStore.set(KEY_CHASSIS_IS_RUNNING, False)
             self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
             
             self._initialized = False
-            logger.info("✓ 底盘控制模块已关闭")
+            logger.info("底盘控制器已关闭")
             
         except Exception as e:
             self.handle_error(e, fatal=False)
     
     def restart(self, **kwargs) -> None:
         '''
-        :brief 重启模块
-        :param kwargs: 可选配置参数
+        :brief 重启底盘控制器
         '''
-        logger.info("正在重启底盘控制模块...")
+        self._save_config_to_store()
         self.shutdown()
-        self.initialize(**kwargs)
+        saved = self._load_config_from_store()
+        saved.update(kwargs)
+        self.initialize(**saved)
     
-    def subscribe_events(self) -> None:
-        '''
-        :brief 订阅事件
-        '''
-        self.eventBus.subscribe(ChassisMoveEvent, self._on_move_event)
-        self.eventBus.subscribe(ChassisStopEvent, self._on_stop_event)
-        self.eventBus.subscribe(ChassisEmergencyStopEvent, self._on_emergency_stop_event)
-        self.eventBus.subscribe(ChassisRecoveryEvent, self._on_recovery_event)
-        self.eventBus.subscribe(ChassisConfigEvent, self._on_config_event)
-        self.eventBus.subscribe(ChassisTeleopEvent, self._on_teleop_event)
+    # ============ 配置加载 ============
     
-    def unsubscribe_events(self) -> None:
+    def _load_chassis_config(self, overrides: Dict[str, Any]) -> Dict[str, Any]:
         '''
-        :brief 取消订阅事件
+        :brief 加载底盘配置
+        :param overrides: 覆盖配置
+        :return: 配置字典
         '''
-        self.eventBus.unsubscribe(ChassisMoveEvent, self._on_move_event)
-        self.eventBus.unsubscribe(ChassisStopEvent, self._on_stop_event)
-        self.eventBus.unsubscribe(ChassisEmergencyStopEvent, self._on_emergency_stop_event)
-        self.eventBus.unsubscribe(ChassisRecoveryEvent, self._on_recovery_event)
-        self.eventBus.unsubscribe(ChassisConfigEvent, self._on_config_event)
-        self.eventBus.unsubscribe(ChassisTeleopEvent, self._on_teleop_event)
-    
-    def _load_config(self) -> Dict[str, Any]:
-        '''
-        :brief 从配置文件加载配置
-        :return 配置字典
-        '''
-        config = {}
+        defaults = {
+            'wheelbase': DEFAULT_WHEELBASE,
+            'track_width': DEFAULT_TRACK_WIDTH,
+            'wheel_diameter': DEFAULT_WHEEL_DIAMETER,
+            'max_linear_speed': DEFAULT_MAX_LINEAR_SPEED,
+            'max_angular_speed': DEFAULT_MAX_ANGULAR_SPEED,
+            'max_steering_angle': 29.0,
+            'left_rear_motor_id': 3,
+            'right_rear_motor_id': 4,
+            'motor_speed_factor': 1.0,
+            'steering_servo_id': 1,
+            'servo_neutral': 1500,
+            'servo_range': 500,
+            'steering_direction': 1,
+        }
         
-        if self.config_file.exists():
+        # 尝试从 ConfigManager 加载
+        config_mgr = self.get_config_manager()
+        if config_mgr:
             try:
-                parser = configparser.ConfigParser()
-                parser.read(self.config_file, encoding='utf-8')
+                chassis_cfg = config_mgr.load("chassis")
                 
-                if 'chassis' in parser:
-                    chassis_section = parser['chassis']
-                    
-                    # 加载底盘类型
-                    config['chassis_type'] = chassis_section.get('chassis_type', 'ackermann')
-                    
-                    # 加载物理参数
-                    config[KEY_CHASSIS_WHEELBASE] = chassis_section.getfloat('wheelbase', DEFAULT_WHEELBASE)
-                    config[KEY_CHASSIS_TRACK_WIDTH] = chassis_section.getfloat('track_width', DEFAULT_TRACK_WIDTH)
-                    config[KEY_CHASSIS_WHEEL_DIAMETER] = chassis_section.getfloat('wheel_diameter', DEFAULT_WHEEL_DIAMETER)
-                    
-                    # 加载速度限制
-                    config[KEY_CHASSIS_MAX_LINEAR_SPEED] = chassis_section.getfloat('max_linear_speed', DEFAULT_MAX_LINEAR_SPEED)
-                    config[KEY_CHASSIS_MAX_ANGULAR_SPEED] = chassis_section.getfloat('max_angular_speed', DEFAULT_MAX_ANGULAR_SPEED)
-                    config[KEY_CHASSIS_MAX_STEERING_ANGLE] = chassis_section.getfloat('max_steering_angle', 29.0)
-                    
-                    # 加载硬件ID
-                    config[KEY_CHASSIS_LEFT_REAR_MOTOR_ID] = chassis_section.getint('left_rear_motor_id', 3)
-                    config[KEY_CHASSIS_RIGHT_REAR_MOTOR_ID] = chassis_section.getint('right_rear_motor_id', 4)
-                    config[KEY_CHASSIS_STEERING_SERVO_ID] = chassis_section.getint('steering_servo_id', 1)
-                    
-                    # 加载舵机参数
-                    config[KEY_CHASSIS_SERVO_NEUTRAL] = chassis_section.getint('servo_neutral', 1500)
-                    config[KEY_CHASSIS_SERVO_RANGE] = chassis_section.getint('servo_range', 1000)
-                    
-                    # 加载运动参数
-                    config[KEY_CHASSIS_ACCELERATION] = chassis_section.getfloat('acceleration', 0.5)
-                    config[KEY_CHASSIS_DECELERATION] = chassis_section.getfloat('deceleration', 0.8)
-                    config[KEY_CHASSIS_STEERING_RATE] = chassis_section.getfloat('steering_rate', 30.0)
-                    
-                logger.info(f"从配置文件加载底盘配置: {self.config_file}")
+                # 解析嵌套结构
+                geometry = chassis_cfg.get('geometry', {})
+                limits = chassis_cfg.get('limits', {})
+                motor = chassis_cfg.get('motor', {})
+                servo = chassis_cfg.get('servo', {})
+                
+                defaults.update({
+                    'wheelbase': geometry.get('wheelbase', defaults['wheelbase']),
+                    'track_width': geometry.get('track_width', defaults['track_width']),
+                    'wheel_diameter': geometry.get('wheel_diameter', defaults['wheel_diameter']),
+                    'max_linear_speed': limits.get('max_linear_speed', defaults['max_linear_speed']),
+                    'max_angular_speed': limits.get('max_angular_speed', defaults['max_angular_speed']),
+                    'max_steering_angle': limits.get('max_steering_angle', defaults['max_steering_angle']),
+                    'left_rear_motor_id': motor.get('left_rear_id', defaults['left_rear_motor_id']),
+                    'right_rear_motor_id': motor.get('right_rear_id', defaults['right_rear_motor_id']),
+                    'motor_speed_factor': motor.get('speed_factor', defaults['motor_speed_factor']),
+                    'steering_servo_id': servo.get('steering_id', defaults['steering_servo_id']),
+                    'servo_neutral': servo.get('steering_center', defaults['servo_neutral']),
+                    'servo_range': servo.get('steering_range', defaults['servo_range']),
+                    'steering_direction': servo.get('steering_direction', defaults['steering_direction']),
+                })
+                logger.debug("从 ConfigManager 加载底盘配置")
+                
+            except FileNotFoundError:
+                logger.debug("chassis.json 不存在，使用默认配置")
             except Exception as e:
-                logger.warning(f"加载配置文件失败，使用默认配置: {e}")
-        else:
-            logger.info("配置文件不存在，使用默认配置")
-            # 使用默认配置
-            config = {
-                KEY_CHASSIS_WHEELBASE: DEFAULT_WHEELBASE,
-                KEY_CHASSIS_TRACK_WIDTH: DEFAULT_TRACK_WIDTH,
-                KEY_CHASSIS_WHEEL_DIAMETER: DEFAULT_WHEEL_DIAMETER,
-                KEY_CHASSIS_MAX_LINEAR_SPEED: DEFAULT_MAX_LINEAR_SPEED,
-                KEY_CHASSIS_MAX_ANGULAR_SPEED: DEFAULT_MAX_ANGULAR_SPEED,
-                KEY_CHASSIS_MAX_STEERING_ANGLE: 29.0,
-                KEY_CHASSIS_LEFT_REAR_MOTOR_ID: 3,
-                KEY_CHASSIS_RIGHT_REAR_MOTOR_ID: 4,
-                KEY_CHASSIS_STEERING_SERVO_ID: 1,
-                KEY_CHASSIS_SERVO_NEUTRAL: 1500,
-                KEY_CHASSIS_SERVO_RANGE: 1000,
-                KEY_CHASSIS_ACCELERATION: 0.5,
-                KEY_CHASSIS_DECELERATION: 0.8,
-                KEY_CHASSIS_STEERING_RATE: 30.0
-            }
+                logger.warning(f"加载配置失败: {e}")
         
-        return config
+        # 应用覆盖
+        defaults.update(overrides)
+        
+        return defaults
     
-    def _init_states(self, config: Dict[str, Any]) -> None:
+    def _create_config(self, config_dict: Dict[str, Any]) -> AckermannConfig:
+        '''
+        :brief 创建配置对象
+        '''
+        return AckermannConfig(
+            wheelbase=config_dict.get('wheelbase', DEFAULT_WHEELBASE),
+            track_width=config_dict.get('track_width', DEFAULT_TRACK_WIDTH),
+            wheel_diameter=config_dict.get('wheel_diameter', DEFAULT_WHEEL_DIAMETER),
+            max_linear_speed=config_dict.get('max_linear_speed', DEFAULT_MAX_LINEAR_SPEED),
+            max_angular_speed=config_dict.get('max_angular_speed', DEFAULT_MAX_ANGULAR_SPEED),
+            max_steering_angle=config_dict.get('max_steering_angle', 29.0),
+            left_rear_motor_id=config_dict.get('left_rear_motor_id', 3),
+            right_rear_motor_id=config_dict.get('right_rear_motor_id', 4),
+            motor_speed_factor=config_dict.get('motor_speed_factor', 1.0),
+            steering_servo_id=config_dict.get('steering_servo_id', 1),
+            servo_neutral=config_dict.get('servo_neutral', 1500),
+            servo_range=config_dict.get('servo_range', 500),
+            steering_direction=config_dict.get('steering_direction', 1),
+        )
+    
+    def _init_states(self) -> None:
         '''
         :brief 初始化状态存储
-        :param config: 配置字典
         '''
-        # 保存配置参数
-        for key, value in config.items():
-            self.stateStore.set(key, value)
-        
-        # 设置初始运行状态
         self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
         self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
         self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
         self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, 0.0)
         self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_STEERING_ANGLE, 0.0)
+        self.stateStore.set(KEY_CHASSIS_TARGET_STEERING_ANGLE, 0.0)
         self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, False)
-        self.stateStore.set(KEY_CHASSIS_IS_RUNNING, False)
+        
+        self._current_linear_speed = 0.0
+        self._current_steering_angle = 0.0
+        self._emergency_stopped = False
     
-    def _on_move_event(self, event: ChassisMoveEvent):
+    # ============ 事件订阅 ============
+    
+    def subscribe_events(self) -> None:
+        self.eventBus.subscribe(ChassisMoveEvent, self._on_move)
+        self.eventBus.subscribe(ChassisStopEvent, self._on_stop)
+        self.eventBus.subscribe(ChassisEmergencyStopEvent, self._on_emergency_stop)
+        self.eventBus.subscribe(ChassisRecoveryEvent, self._on_recovery)
+        self.eventBus.subscribe(ChassisTeleopEvent, self._on_teleop)
+        self.eventBus.subscribe(ChassisConfigEvent, self._on_config_update)
+    
+    def unsubscribe_events(self) -> None:
+        self.eventBus.unsubscribe(ChassisMoveEvent, self._on_move)
+        self.eventBus.unsubscribe(ChassisStopEvent, self._on_stop)
+        self.eventBus.unsubscribe(ChassisEmergencyStopEvent, self._on_emergency_stop)
+        self.eventBus.unsubscribe(ChassisRecoveryEvent, self._on_recovery)
+        self.eventBus.unsubscribe(ChassisTeleopEvent, self._on_teleop)
+        self.eventBus.unsubscribe(ChassisConfigEvent, self._on_config_update)
+    
+    # ============ 核心控制方法 ============
+    
+    def move(self, linear_speed: float, angular_speed: float) -> bool:
         '''
-        :brief 处理移动事件
-        :param event: 移动事件
+        :brief 控制底盘移动
+        :param linear_speed: 线速度 (m/s)
+        :param angular_speed: 角速度 (rad/s)
+        :return: 成功返回 True
         '''
-        if not self._initialized or not self.controller:
-            logger.error("底盘控制器未初始化")
-            return
+        if not self._initialized or self._emergency_stopped or self._config is None:
+            return False
+        
+        if self._motor_driver is None:
+            logger.warning("MotorDriver 不可用")
+            return False
+        
+        config = self._config  # 类型断言
         
         try:
-            # 限制速度在安全范围内
-            max_linear = self.stateStore.get(KEY_CHASSIS_MAX_LINEAR_SPEED, DEFAULT_MAX_LINEAR_SPEED)
-            max_angular = self.stateStore.get(KEY_CHASSIS_MAX_ANGULAR_SPEED, DEFAULT_MAX_ANGULAR_SPEED)
+            # 限制速度
+            linear = max(-config.max_linear_speed,
+                        min(config.max_linear_speed, linear_speed))
             
-            linear_speed = max(-max_linear, min(max_linear, event.linear_speed))
-            angular_speed = max(-max_angular, min(max_angular, event.angular_speed))
+            # 计算转向角（阿克曼几何）
+            steering_angle = self._calc_steering_angle(linear, angular_speed)
             
-            # 更新目标速度
-            self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, linear_speed)
-            self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, angular_speed)
+            # 计算电机值
+            motor_value = linear * config.motor_speed_factor
             
-            # 执行移动命令
-            result = self.controller.move(linear_speed, angular_speed)
-            if result:
-                logger.info(f"底盘移动: 线速度={linear_speed:.2f}, 角速度={angular_speed:.2f}")
-                
-                # 更新状态
-                new_state = STATE_CHASSIS_TURNING if angular_speed != 0 else STATE_CHASSIS_MOVING
-                self.stateStore.set(KEY_CHASSIS_STATE, new_state)
-                self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, linear_speed)
-                self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, angular_speed)
-                
-                # 发布状态事件
-                self.eventBus.publish(ChassisStatusEvent(
-                    state=new_state,
-                    linear_speed=linear_speed,
-                    angular_speed=angular_speed
-                ))
-        except Exception as e:
-            self.handle_error(e, fatal=False)
-    
-    def _on_stop_event(self, event: ChassisStopEvent):
-        '''
-        :brief 处理停止事件
-        :param event: 停止事件
-        '''
-        if not self._initialized or not self.controller:
-            logger.error("底盘控制器未初始化")
-            return
-        
-        try:
-            # 执行停止命令（根据emergency标志选择方法）
-            if event.emergency:
-                self.controller.emergency_stop()
-            else:
-                self.controller.stop()
-            logger.info(f"底盘停止: emergency={event.emergency}")
+            # 发送电机命令
+            speeds = [
+                [config.left_rear_motor_id, motor_value],
+                [config.right_rear_motor_id, motor_value],
+            ]
+            self._motor_driver.set_motor_speed(speeds)
+            
+            # 发送舵机命令
+            servo_value = self._calc_servo_value(steering_angle)
+            self._motor_driver.pwm_servo_set_position(
+                duration=100,
+                positions=[[config.steering_servo_id, servo_value]]
+            )
             
             # 更新状态
-            self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
+            self._current_linear_speed = linear
+            self._current_steering_angle = steering_angle
             
-            new_state = STATE_CHASSIS_EMERGENCY_STOP if event.emergency else STATE_CHASSIS_IDLE
+            self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, linear)
+            self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, angular_speed)
+            self.stateStore.set(KEY_CHASSIS_CURRENT_STEERING_ANGLE, steering_angle)
+            
+            # 更新底盘状态
+            new_state = STATE_CHASSIS_TURNING if abs(steering_angle) > 1.0 else STATE_CHASSIS_MOVING
+            if abs(linear) < 0.01:
+                new_state = STATE_CHASSIS_IDLE
             self.stateStore.set(KEY_CHASSIS_STATE, new_state)
             
-            # 发布状态事件
+            return True
+            
+        except Exception as e:
+            logger.error(f"移动失败: {e}")
+            self.handle_error(e, fatal=False)
+            return False
+    
+    def stop(self) -> bool:
+        '''
+        :brief 停止底盘
+        :return: 成功返回 True
+        '''
+        if self._motor_driver is None or self._config is None:
+            return False
+        
+        config = self._config
+        
+        try:
+            # 停止电机
+            speeds = [
+                [config.left_rear_motor_id, 0],
+                [config.right_rear_motor_id, 0],
+            ]
+            self._motor_driver.set_motor_speed(speeds)
+            
+            # 更新状态
+            self._current_linear_speed = 0.0
+            self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
+            self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
+            self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"停止失败: {e}")
+            return False
+    
+    def emergency_stop(self) -> bool:
+        '''
+        :brief 紧急停止
+        :return: 成功返回 True
+        '''
+        self._emergency_stopped = True
+        self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, True)
+        self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_EMERGENCY_STOP)
+        
+        return self.stop()
+    
+    def resume(self) -> bool:
+        '''
+        :brief 从紧急停止恢复
+        :return: 成功返回 True
+        '''
+        self._emergency_stopped = False
+        self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, False)
+        self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
+        
+        logger.info("底盘已从紧急停止恢复")
+        return True
+    
+    # ============ 阿克曼几何计算 ============
+    
+    def _calc_steering_angle(self, linear_speed: float, angular_speed: float) -> float:
+        '''
+        :brief 计算转向角
+        :param linear_speed: 线速度 (m/s)
+        :param angular_speed: 角速度 (rad/s)
+        :return: 转向角 (度)
+        '''
+        if abs(linear_speed) < 0.01:
+            return 0.0
+        if self._config is None:
+            return 0.0
+        
+        config = self._config
+        
+        try:
+            # 阿克曼几何: tan(δ) = L * ω / v
+            ratio = (config.wheelbase * angular_speed) / linear_speed
+            steering_rad = math.atan(ratio)
+            steering_deg = math.degrees(steering_rad)
+            
+            # 限制范围
+            steering_deg = max(-config.max_steering_angle,
+                             min(config.max_steering_angle, steering_deg))
+            
+            return steering_deg * config.steering_direction
+            
+        except (ValueError, ZeroDivisionError):
+            return 0.0
+    
+    def _calc_servo_value(self, steering_angle: float) -> int:
+        '''
+        :brief 计算舵机 PWM 值
+        :param steering_angle: 转向角 (度)
+        :return: 舵机 PWM 值
+        '''
+        if self._config is None:
+            return 1500  # 默认中位值
+        
+        config = self._config
+        
+        # 归一化到 [-1, 1]
+        normalized = steering_angle / config.max_steering_angle
+        normalized = max(-1.0, min(1.0, normalized))
+        
+        # 转换为舵机值
+        servo_value = config.servo_neutral + int(normalized * config.servo_range)
+        
+        return servo_value
+    
+    # ============ 事件处理 ============
+    
+    def _on_move(self, event: ChassisMoveEvent) -> None:
+        '''处理移动事件'''
+        if not self._initialized:
+            return
+        
+        result = self.move(event.linear_speed, event.angular_speed)
+        if result:
+            self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, event.linear_speed)
+            self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, event.angular_speed)
+            
             self.eventBus.publish(ChassisStatusEvent(
-                state=new_state,
+                state=self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE),
+                linear_speed=self._current_linear_speed,
+                angular_speed=event.angular_speed
+            ))
+    
+    def _on_stop(self, event: ChassisStopEvent) -> None:
+        '''处理停止事件'''
+        if event.emergency:
+            self.emergency_stop()
+        else:
+            self.stop()
+        
+        self.eventBus.publish(ChassisStatusEvent(
+            state=self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE),
+            linear_speed=0.0,
+            angular_speed=0.0
+        ))
+    
+    def _on_emergency_stop(self, event: ChassisEmergencyStopEvent) -> None:
+        '''处理紧急停止事件'''
+        logger.warning(f"紧急停止: {event.reason}")
+        old_state = self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
+        self.emergency_stop()
+        
+        self.eventBus.publish(ChassisStateChangeEvent(
+            old_state=old_state,
+            new_state=STATE_CHASSIS_EMERGENCY_STOP
+        ))
+    
+    def _on_recovery(self, event: ChassisRecoveryEvent) -> None:
+        '''处理恢复事件'''
+        if self.resume():
+            self.eventBus.publish(ChassisStatusEvent(
+                state=STATE_CHASSIS_IDLE,
                 linear_speed=0.0,
                 angular_speed=0.0
             ))
-        except Exception as e:
-            self.handle_error(e, fatal=False)
     
-    def _on_emergency_stop_event(self, event: ChassisEmergencyStopEvent):
-        '''
-        :brief 处理紧急停止事件
-        :param event: 紧急停止事件
-        '''
-        if not self._initialized or not self.controller:
-            logger.error("底盘控制器未初始化")
+    def _on_teleop(self, event: ChassisTeleopEvent) -> None:
+        '''处理遥控事件'''
+        if self._config is None:
             return
         
-        try:
-            self.controller.emergency_stop()
-            logger.warning(f"底盘紧急停止: {event.reason}")
-            
-            # 更新状态
-            self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, True)
-            old_state = self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
-            self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_EMERGENCY_STOP)
-            
-            # 发布状态改变事件
-            self.eventBus.publish(ChassisStateChangeEvent(
-                old_state=old_state,
-                new_state=STATE_CHASSIS_EMERGENCY_STOP
-            ))
-        except Exception as e:
-            self.handle_error(e, fatal=False)
-    
-    def _on_recovery_event(self, event: ChassisRecoveryEvent):
-        '''
-        :brief 处理恢复事件
-        :param event: 恢复事件
-        '''
-        if not self._initialized or not self.controller:
-            logger.error("底盘控制器未初始化")
-            return
+        # 将归一化值转换为实际速度
+        linear = event.linear_x * self._config.max_linear_speed
+        angular = event.angular_z * self._config.max_angular_speed
         
-        try:
-            result = self.controller.resume()
-            if result:
-                logger.info("底盘恢复成功")
-                
-                # 更新状态
-                self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, False)
-                self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
-                
-                # 发布状态事件
-                self.eventBus.publish(ChassisStatusEvent(
-                    state=STATE_CHASSIS_IDLE,
-                    linear_speed=0.0,
-                    angular_speed=0.0
-                ))
-            else:
-                logger.warning("底盘恢复失败")
-        except Exception as e:
-            self.handle_error(e, fatal=False)
+        self.move(linear, angular)
     
-    def _on_config_event(self, event: ChassisConfigEvent):
-        '''
-        :brief 处理配置事件
-        :param event: 配置事件
-        '''
-        if not self._initialized:
-            logger.error("底盘控制器未初始化")
-            return
-        
-        try:
-            # 更新配置参数
-            if event.config:
-                for key, value in event.config.items():
-                    self.stateStore.set(key, value)
-                
-                logger.info(f"底盘配置已更新: {list(event.config.keys())}")
-            else:
-                logger.warning("配置事件中没有配置数据")
-        except Exception as e:
-            self.handle_error(e, fatal=False)
+    def _on_config_update(self, event: ChassisConfigEvent) -> None:
+        '''处理配置更新事件'''
+        if event.config:
+            # 重新创建配置
+            current = self._load_chassis_config(event.config)
+            self._config = self._create_config(current)
+            self._current_config = current
+            logger.info(f"底盘配置已更新: {list(event.config.keys())}")
     
-    def _on_teleop_event(self, event: ChassisTeleopEvent):
-        '''
-        :brief 处理遥控事件
-        :param event: 遥控事件
-        '''
-        if not self._initialized or not self.controller:
-            logger.error("底盘控制器未初始化")
-            return
-        
-        try:
-            # 转换归一化值为实际速度
-            max_linear = self.stateStore.get(KEY_CHASSIS_MAX_LINEAR_SPEED, DEFAULT_MAX_LINEAR_SPEED)
-            max_angular = self.stateStore.get(KEY_CHASSIS_MAX_ANGULAR_SPEED, DEFAULT_MAX_ANGULAR_SPEED)
-            
-            linear_speed = event.linear_x * max_linear
-            angular_speed = event.angular_z * max_angular
-            
-            # 发布移动事件
-            self.eventBus.publish(ChassisMoveEvent(linear_speed=linear_speed, angular_speed=angular_speed))
-        except Exception as e:
-            self.handle_error(e, fatal=False)
+    # ============ 状态查询 ============
     
-    def get_status(self) -> Optional[Dict[str, Any]]:
+    def get_status(self) -> Dict[str, Any]:
         '''
-        :brief 获取当前状态
-        :return 状态字典或None
+        :brief 获取底盘状态
+        :return: 状态字典
         '''
-        if not self._initialized or not self.controller:
-            return None
+        return {
+            'initialized': self._initialized,
+            'state': self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE),
+            'current_linear_speed': self._current_linear_speed,
+            'current_steering_angle': self._current_steering_angle,
+            'emergency_stopped': self._emergency_stopped,
+            'communication_ok': self.stateStore.get(KEY_CHASSIS_COMMUNICATION_OK, False),
+        }
+    
+    def get_config(self) -> Dict[str, Any]:
+        '''
+        :brief 获取当前配置
+        :return: 配置字典
+        '''
+        if self._config is None:
+            return {}
         
-        try:
-            return self.controller.get_chassis_status()
-        except Exception as e:
-            self.handle_error(e, fatal=False)
-            return None
+        return {
+            'wheelbase': self._config.wheelbase,
+            'track_width': self._config.track_width,
+            'wheel_diameter': self._config.wheel_diameter,
+            'max_linear_speed': self._config.max_linear_speed,
+            'max_angular_speed': self._config.max_angular_speed,
+            'max_steering_angle': self._config.max_steering_angle,
+        }
 
 
-# 导出主要类和常量
+# 导出
 __all__ = [
-    # 基类和工厂
-    'BaseChassisController',
-    'ChassisConfig',
-    'ChassisControllerFactory',
-    
-    # Ackermann控制器
-    'AckermannChassisController',
-    'AckermannConfig',
-    
-    # 主控制器
     'ChassisController',
-    
-    # 事件类
+    'AckermannConfig',
+    # 事件
     'ChassisMoveEvent',
     'ChassisStopEvent',
-    'ChassisBrakeEvent',
-    'ChassisStatusEvent',
-    'ChassisConfigEvent',
     'ChassisEmergencyStopEvent',
     'ChassisRecoveryEvent',
+    'ChassisStatusEvent',
+    'ChassisConfigEvent',
     'ChassisTeleopEvent',
     'ChassisStateChangeEvent',
-    'ChassisCommunicationEvent',
     'ChassisErrorEvent',
-    'ChassisParameterValidationEvent',
-    
-    # 状态键和常量
+    # 状态
     'KEY_CHASSIS_STATE',
+    'KEY_CHASSIS_IS_RUNNING',
+    'KEY_CHASSIS_CURRENT_LINEAR_SPEED',
+    'KEY_CHASSIS_CURRENT_ANGULAR_SPEED',
+    'KEY_CHASSIS_EMERGENCY_STOP_FLAG',
     'STATE_CHASSIS_IDLE',
     'STATE_CHASSIS_MOVING',
     'STATE_CHASSIS_TURNING',
     'STATE_CHASSIS_EMERGENCY_STOP',
-    'ALL_CHASSIS_STATES',
-    
-    # 默认值常量
+    # 默认值
     'DEFAULT_WHEELBASE',
     'DEFAULT_TRACK_WIDTH',
     'DEFAULT_WHEEL_DIAMETER',

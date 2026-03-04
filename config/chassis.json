@@ -1,0 +1,47 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "chassis",
+    "description": "底盘控制器配置"
+  },
+  "chassis_type": "ackermann",
+  "enabled": true,
+  "auto_start": false,
+  "geometry": {
+    "wheelbase": 0.145,
+    "track_width": 0.133,
+    "wheel_diameter": 0.067
+  },
+  "limits": {
+    "max_linear_speed": 0.6,
+    "max_angular_speed": 1.0,
+    "max_steering_angle": 29.0,
+    "max_acceleration": 0.5
+  },
+  "motor": {
+    "port": "/dev/ttyAMA0",
+    "baudrate": 1000000,
+    "left_front_id": 1,
+    "right_front_id": 2,
+    "left_rear_id": 3,
+    "right_rear_id": 4,
+    "speed_factor": 1.0,
+    "encoder_resolution": 1320,
+    "gear_ratio": 1.0
+  },
+  "servo": {
+    "steering_id": 1,
+    "steering_center": 1500,
+    "steering_range": 500,
+    "steering_direction": 1
+  },
+  "pid": {
+    "kp": 1.0,
+    "ki": 0.0,
+    "kd": 0.0
+  },
+  "safety": {
+    "watchdog_timeout": 0.5,
+    "emergency_deceleration": 2.0
+  }
+}

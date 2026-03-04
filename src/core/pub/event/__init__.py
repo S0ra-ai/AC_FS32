@@ -20,6 +20,14 @@ from .lifecycle import (
     SystemRestartingEvent,
     SystemRestartedEvent,
     SystemShutdownRequestEvent,
+    # 子模块生命周期事件
+    SubmoduleLifecycleEvent,
+    SubmoduleReloadRequestEvent,
+    SubmoduleReloadingEvent,
+    SubmoduleReloadedEvent,
+    SubmoduleStartedEvent,
+    SubmoduleStoppedEvent,
+    SubmoduleErrorEvent,
 )
 
 __all__ = [
@@ -40,4 +48,12 @@ __all__ = [
     'SystemRestartingEvent',
     'SystemRestartedEvent',
     'SystemShutdownRequestEvent',
+    # 子模块生命周期事件
+    'SubmoduleLifecycleEvent',
+    'SubmoduleReloadRequestEvent',
+    'SubmoduleReloadingEvent',
+    'SubmoduleReloadedEvent',
+    'SubmoduleStartedEvent',
+    'SubmoduleStoppedEvent',
+    'SubmoduleErrorEvent',
 ]

@@ -436,6 +436,8 @@ MainController 提供三个标准流通道：
 | `audio_input`  | 音频输入 | bytes         | 10       |
 | `audio_output` | 音频输出 | bytes         | 10       |
 
+> **注意**: StreamChannel 主要用于模块间数据通信。对于硬件数据流，推荐使用 HAL 设备订阅机制。
+
 ### 订阅数据流
 
 ```python
@@ -460,6 +462,121 @@ def play_audio(self, audio_bytes):
     """播放音频"""
     if "audio_output" in self.streamChannel:
         self.streamChannel["audio_output"].publish(audio_bytes)
+```
+
+---
+
+## 硬件抽象层 (HAL)
+
+### 概述
+
+HAL (Hardware Abstraction Layer) 提供跨平台的硬件设备访问接口。支持 Windows 和 Linux (包括树莓派)。
+
+### 可用设备
+
+| 设备类型 | HAL 名称 | Windows 实现 | Linux 实现 |
+|---------|----------|------------|-----------|
+| 摄像头 | camera | OpenCV | picamera2 |
+| 麦克风 | microphone | PyAudio | pyalsaaudio |
+| 扬声器 | speaker | PyAudio | pyalsaaudio |
+| 电机驱动 | motor | 不支持 | 串口通信 |
+
+### 访问 HAL 设备
+
+```python
+class YourModule(SubModule):
+    def initialize(self, **kwargs):
+        # 获取 HAL 设备（推荐方式）
+        self.mic = self.get_hal_device("microphone")
+        self.camera = self.get_hal_device("camera")
+        self.motor = self.get_hal_device("motor")
+        
+        if self.mic:
+            # 订阅音频数据
+            self.mic.subscribe(self._on_audio_data)
+            self.mic.open()
+            
+    def _on_audio_data(self, audio_bytes):
+        """处理音频数据"""
+        # 你的处理逻辑
+        pass
+    
+    def shutdown(self):
+        if self.mic:
+            self.mic.unsubscribe(self._on_audio_data)
+```
+
+### HAL 设备接口
+
+所有 HAL 设备继承 `HALDevice` 基类：
+
+```python
+class HALDevice:
+    @property
+    def is_open(self) -> bool: ...
+    
+    def open(self) -> bool: ...
+    def close(self) -> None: ...
+    def subscribe(self, callback: Callable) -> None: ...
+    def unsubscribe(self, callback: Callable) -> None: ...
+```
+
+#### 视频设备 (VideoDevice)
+
+```python
+camera = self.get_hal_device("camera")
+if camera:
+    camera.width = 640
+    camera.height = 480
+    camera.fps = 30
+    
+    camera.open()
+    ret, frame = camera.read()  # 单帧读取
+    
+    # 或使用连续采集模式
+    camera.subscribe(self._on_frame)
+    camera.start_capture()
+```
+
+#### 音频输入设备 (AudioInputDevice)
+
+```python
+mic = self.get_hal_device("microphone")
+if mic:
+    mic.open()
+    data = mic.read()  # 读取一次音频数据
+    
+    # 或使用连续采集模式
+    mic.subscribe(self._on_audio)
+    mic.start_capture()
+```
+
+#### 电机驱动 (MotorDriver)
+
+```python
+motor = self.get_hal_device("motor")
+if motor and motor.is_connected():
+    # 设置电机速度
+    motor.set_motor_speed([[1, 500], [2, 500]])  # 电机1和2以500速度运行
+    
+    # 设置舵机位置
+    motor.pwm_servo_set_position(duration=100, positions=[[1, 1500]])
+    
+    # 读取 IMU 数据
+    imu_data = motor.get_imu()
+```
+
+### 平台检测
+
+```python
+from core.hal import get_platform_info, is_hal_available
+
+info = get_platform_info()
+# {'platform': 'win32', 'machine': 'amd64', 'is_arm': False, 'is_linux': False, 'is_windows': True}
+
+if is_hal_available():
+    # HAL 可用
+    pass
 ```
 
 ---
@@ -840,12 +957,130 @@ self.eventBus.publish(LogLevelChangeEvent(level="DEBUG"))
 config/
 ├── submodules.json           # 子模块管理配置
 ├── models.json              # 模型管理配置
+├── system.json              # 系统配置
+├── chassis.json             # 底盘配置
+├── hal.json                 # HAL 硬件配置
 ├── voice_recognition.json   # 语音识别配置
 ├── wakeup_word.json         # 唤醒词配置
 └── your_module.json         # 你的模块配置
 ```
 
-### 配置加载方式
+### ConfigManager (推荐)
+
+从 v0.3.0 开始，**强烈推荐**使用 `ConfigManager` 统一管理配置。
+
+#### 基本用法
+
+```python
+class YourModule(SubModule):
+    def initialize(self, **kwargs):
+        # 方式1: 使用内置辅助方法（推荐）
+        config = self._load_config(
+            config_name="your_module",
+            overrides=kwargs,
+            defaults={"param1": "default", "param2": 100}
+        )
+        
+        self.param1 = config.get("param1")
+        self.param2 = config.get("param2")
+        
+        # 方式2: 直接使用 ConfigManager
+        config_mgr = self.get_config_manager()
+        if config_mgr:
+            full_config = config_mgr.load("your_module")
+```
+
+#### 带回退的配置加载（最佳实践）
+
+对于需要在模块级别加载配置的场景（如 `states.py`），使用以下模式：
+
+```python
+def _load_module_config() -> dict:
+    '''
+    :brief 加载模块配置
+    :return: 配置字典
+    '''
+    # 内部默认值（硬编码作为最后回退）
+    fallback = {
+        "param1": "default_value",
+        "param2": 100,
+    }
+    
+    # 尝试使用 ConfigManager（推荐）
+    try:
+        from core.ConfigManager import get_config_manager
+        config_mgr = get_config_manager()
+        if config_mgr._config_path:
+            config = config_mgr.load_with_defaults("your_module", fallback)
+            return config
+    except Exception:
+        pass  # ConfigManager 不可用
+    
+    # 回退：直接读取配置文件
+    from pathlib import Path
+    config_path = Path(__file__).parent.parent.parent.parent / "config" / "your_module.json"
+    
+    if config_path.exists():
+        try:
+            import json
+            with open(config_path, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+            fallback.update(config)
+        except Exception:
+            pass  # 文件读取失败，使用默认值
+    
+    return fallback
+
+
+# 模块级别加载配置
+config_data = _load_module_config()
+
+# 导出常量
+DEFAULT_PARAM1 = config_data.get("param1", "default_value")
+DEFAULT_PARAM2 = config_data.get("param2", 100)
+```
+
+#### 配置加载优先级
+
+1. **kwargs 参数** (最高优先级)
+2. **StateStore 运行时配置**
+3. **ConfigManager 加载的文件配置**
+4. **直接读取 JSON 文件**
+5. **硬编码默认值** (最低优先级)
+
+#### 配置文件格式
+
+```json
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "your_module",
+    "description": "模块说明"
+  },
+  "param1": "value1",
+  "param2": 123
+}
+```
+
+### 热重载配置保留
+
+子模块重启时自动保留配置：
+
+```python
+def restart(self, **kwargs):
+    # 保存当前配置到 StateStore
+    self._save_config_to_store()
+    
+    self.shutdown()
+    
+    # 加载保存的配置并合并新参数
+    saved_config = self._load_config_from_store()
+    saved_config.update(kwargs)
+    
+    self.initialize(**saved_config)
+```
+
+### 旧版配置加载方式
 
 #### 方式1：使用 config 字段
 

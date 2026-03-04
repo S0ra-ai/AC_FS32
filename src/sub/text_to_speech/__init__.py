@@ -36,9 +36,6 @@ from core.ModelManager import get_model_manager
 # 日志系统
 from sub.logger import Logger
 
-# 注册初始化器
-from core.init import register_initializer
-
 # 本模块定义
 from .states import (
     KEY_TTS_ENABLED,
@@ -200,25 +197,46 @@ class TextToSpeechController(SubModule):
     def _load_config(self):
         '''
         :brief 加载配置参数
+        :desc 优先使用 ConfigManager，回退到直接读取 JSON 文件
         '''
-        # 从配置文件加载配置
         import json
         
-        config_data = {}
+        default_config = {
+            "TTS_ENABLED": DEFAULT_TTS_ENABLED,
+            "TTS_RATE": DEFAULT_TTS_RATE,
+            "TTS_VOLUME": DEFAULT_TTS_VOLUME,
+            "TTS_SAMPLE_RATE": DEFAULT_TTS_SAMPLE_RATE,
+            "TTS_CHANNELS": DEFAULT_TTS_CHANNELS,
+            "TTS_CHUNK_SIZE": DEFAULT_TTS_CHUNK_SIZE,
+            "TTS_BUFFER_SIZE": DEFAULT_TTS_BUFFER_SIZE,
+            "TTS_LANGUAGE": DEFAULT_TTS_LANGUAGE,
+            "TTS_VOICE": DEFAULT_TTS_VOICE,
+            "TTS_PITCH": DEFAULT_TTS_PITCH,
+            "TTS_SPEED": DEFAULT_TTS_SPEED,
+        }
         
-        # 检查配置文件是否存在
-        if CONFIG_FILE.exists():
-            try:
-                with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
-                    config_data = json.load(f)
-                self.logger.info(f"成功从 {CONFIG_FILE} 加载TTS配置")
-            except Exception as e:
-                self.logger.error(f"[Config] 加载TTS配置文件失败: {e}")
-                config_data = {}
-        else:
-            self.logger.warning(f"[Config] TTS配置文件 {CONFIG_FILE} 不存在，使用默认配置")
+        config_data = default_config.copy()
         
-        # 从配置文件或默认值设置参数
+        # 尝试使用 ConfigManager
+        try:
+            config_mgr = self.get_config_manager()
+            if config_mgr and config_mgr._config_path:
+                loaded = config_mgr.load_with_defaults("text_to_speech", default_config)
+                config_data.update(loaded)
+                self.logger.debug("使用 ConfigManager 加载 TTS 配置")
+        except Exception as e:
+            self.logger.debug(f"ConfigManager 不可用: {e}")
+            # 回退：直接读取配置文件
+            if CONFIG_FILE.exists():
+                try:
+                    with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
+                        file_config = json.load(f)
+                        config_data.update(file_config)
+                    self.logger.info(f"从 {CONFIG_FILE} 加载 TTS 配置")
+                except Exception as e2:
+                    self.logger.warning(f"加载配置文件失败: {e2}，使用默认值")
+        
+        # 从配置设置参数
         self._enabled = config_data.get("TTS_ENABLED", DEFAULT_TTS_ENABLED)
         # 始终使用Piper TTS
         self._engine = "piper"
@@ -487,18 +505,6 @@ class TextToSpeechController(SubModule):
             config_changed = True
         # 忽略模型变更请求，始终使用指定模型
 
-# 注册初始化器
-from core.init import register_initializer
-
-def initialize(event_bus, state_store, data_buffer):
-    channels = data_buffer.get("system.channels", {})
-    tts_module = TextToSpeechController(event_bus, state_store, data_buffer, channels)
-    data_buffer.put("text_to_speech_instance", tts_module)
-    logger = Logger.get_logger("text_to_speech")
-    logger.info("TTS模块初始化器已注册")
-
-# 注册初始化函数
-register_initializer(name="text_to_speech", callback=initialize, order=100)
 
 __all__ = [
     'TextToSpeechController',
@@ -525,5 +531,4 @@ __all__ = [
     'STATE_TTS_IDLE',
     'STATE_TTS_SPEAKING',
     'STATE_TTS_ERROR',
-    'initialize',
 ]

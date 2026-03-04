@@ -166,44 +166,84 @@ logger = logging.getLogger(__name__)
 # 配置文件路径
 config_path = Path(__file__).parent.parent.parent.parent / "config" / "wakeup_word.json"
 
-# 从配置文件读取默认值
-config_data = {}
 
-# 检查配置文件是否存在
-if not config_path.exists():
-    logger.error(f"配置文件 {config_path} 不存在，无法加载唤醒词检测配置")
-    # 使用空配置，后续访问会报错
-else:
+def _load_wakeup_config() -> dict:
+    '''
+    :brief 加载唤醒词配置
+    :return: 配置字典
+    '''
+    # 内部默认值（硬编码作为最后回退）
+    fallback = {
+        "WAKEUP_WORD": "小车",
+        "WAKEUP_ENABLED": True,
+        "WAKEUP_SENSITIVITY": 0.5,
+        "WAKEUP_SAMPLE_RATE": 16000,
+        "WAKEUP_CHANNELS": 1,
+        "WAKEUP_CHUNK_SIZE": 1024,
+        "WAKEUP_VAD_ENERGY_THRESHOLD": 0.01,
+        "WAKEUP_VAD_SILENCE_THRESHOLD": 10,
+        "WAKEUP_VAD_SPEECH_THRESHOLD": 3,
+        "WAKEUP_SPEECH_TIMEOUT": 5.0,
+        "WAKEUP_MIN_SYLLABLES": 2,
+        "WAKEUP_MAX_SYLLABLES": 4,
+        "WAKEUP_MIN_DURATION": 0.3,
+        "WAKEUP_MAX_DURATION": 2.0,
+        "WAKEUP_MIN_ENERGY": 0.001,
+        "WAKEUP_MAX_ENERGY": 1.0,
+        "WAKEUP_CONFIRMATION_NEEDED": 1,
+        "WAKEUP_COOLDOWN": 2.0,
+    }
+    
+    # 尝试使用 ConfigManager
     try:
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config_data = json.load(f)
-        logger.info(f"成功从 {config_path} 加载唤醒词检测配置")
-    except json.JSONDecodeError as e:
-        logger.error(f"解析配置文件 {config_path} 失败: {e}")
+        from core.ConfigManager import get_config_manager
+        config_mgr = get_config_manager()
+        if config_mgr._config_path:
+            config = config_mgr.load_with_defaults("wakeup_word", fallback)
+            logger.debug("使用 ConfigManager 加载唤醒词配置")
+            return config
     except Exception as e:
-        logger.error(f"读取配置文件 {config_path} 失败: {e}")
+        logger.debug(f"ConfigManager 不可用: {e}")
+    
+    # 回退：直接读取配置文件
+    if config_path.exists():
+        try:
+            with open(config_path, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+            fallback.update(config)
+            logger.info(f"从 {config_path} 加载唤醒词配置")
+        except Exception as e:
+            logger.warning(f"读取配置文件失败: {e}，使用默认值")
+    else:
+        logger.warning(f"配置文件 {config_path} 不存在，使用默认值")
+    
+    return fallback
+
+
+# 加载配置
+config_data = _load_wakeup_config()
 
 # 设置默认值常量
 defaults = config_data
 
-DEFAULT_WAKEUP_WORD = defaults["WAKEUP_WORD"]
-DEFAULT_WAKEUP_ENABLED = defaults["WAKEUP_ENABLED"]
-DEFAULT_WAKEUP_SENSITIVITY = defaults["WAKEUP_SENSITIVITY"]
-DEFAULT_WAKEUP_SAMPLE_RATE = defaults["WAKEUP_SAMPLE_RATE"]
-DEFAULT_WAKEUP_CHANNELS = defaults["WAKEUP_CHANNELS"]
-DEFAULT_WAKEUP_CHUNK_SIZE = defaults["WAKEUP_CHUNK_SIZE"]
-DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD = defaults["WAKEUP_VAD_ENERGY_THRESHOLD"]
-DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD = defaults["WAKEUP_VAD_SILENCE_THRESHOLD"]
-DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD = defaults["WAKEUP_VAD_SPEECH_THRESHOLD"]
-DEFAULT_WAKEUP_SPEECH_TIMEOUT = defaults["WAKEUP_SPEECH_TIMEOUT"]
-DEFAULT_WAKEUP_MIN_SYLLABLES = defaults["WAKEUP_MIN_SYLLABLES"]
-DEFAULT_WAKEUP_MAX_SYLLABLES = defaults["WAKEUP_MAX_SYLLABLES"]
-DEFAULT_WAKEUP_MIN_DURATION = defaults["WAKEUP_MIN_DURATION"]
-DEFAULT_WAKEUP_MAX_DURATION = defaults["WAKEUP_MAX_DURATION"]
-DEFAULT_WAKEUP_MIN_ENERGY = defaults["WAKEUP_MIN_ENERGY"]
-DEFAULT_WAKEUP_MAX_ENERGY = defaults["WAKEUP_MAX_ENERGY"]
-DEFAULT_WAKEUP_CONFIRMATION_NEEDED = defaults["WAKEUP_CONFIRMATION_NEEDED"]
-DEFAULT_WAKEUP_COOLDOWN = defaults["WAKEUP_COOLDOWN"]
+DEFAULT_WAKEUP_WORD = defaults.get("WAKEUP_WORD", "小车")
+DEFAULT_WAKEUP_ENABLED = defaults.get("WAKEUP_ENABLED", True)
+DEFAULT_WAKEUP_SENSITIVITY = defaults.get("WAKEUP_SENSITIVITY", 0.5)
+DEFAULT_WAKEUP_SAMPLE_RATE = defaults.get("WAKEUP_SAMPLE_RATE", 16000)
+DEFAULT_WAKEUP_CHANNELS = defaults.get("WAKEUP_CHANNELS", 1)
+DEFAULT_WAKEUP_CHUNK_SIZE = defaults.get("WAKEUP_CHUNK_SIZE", 1024)
+DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD = defaults.get("WAKEUP_VAD_ENERGY_THRESHOLD", 0.01)
+DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD = defaults.get("WAKEUP_VAD_SILENCE_THRESHOLD", 10)
+DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD = defaults.get("WAKEUP_VAD_SPEECH_THRESHOLD", 3)
+DEFAULT_WAKEUP_SPEECH_TIMEOUT = defaults.get("WAKEUP_SPEECH_TIMEOUT", 5.0)
+DEFAULT_WAKEUP_MIN_SYLLABLES = defaults.get("WAKEUP_MIN_SYLLABLES", 2)
+DEFAULT_WAKEUP_MAX_SYLLABLES = defaults.get("WAKEUP_MAX_SYLLABLES", 4)
+DEFAULT_WAKEUP_MIN_DURATION = defaults.get("WAKEUP_MIN_DURATION", 0.3)
+DEFAULT_WAKEUP_MAX_DURATION = defaults.get("WAKEUP_MAX_DURATION", 2.0)
+DEFAULT_WAKEUP_MIN_ENERGY = defaults.get("WAKEUP_MIN_ENERGY", 0.001)
+DEFAULT_WAKEUP_MAX_ENERGY = defaults.get("WAKEUP_MAX_ENERGY", 1.0)
+DEFAULT_WAKEUP_CONFIRMATION_NEEDED = defaults.get("WAKEUP_CONFIRMATION_NEEDED", 1)
+DEFAULT_WAKEUP_COOLDOWN = defaults.get("WAKEUP_COOLDOWN", 2.0)
 
 
 __all__ = [

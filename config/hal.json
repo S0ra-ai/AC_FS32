@@ -1,0 +1,23 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "hal",
+    "description": "硬件抽象层默认配置"
+  },
+  "audio": {
+    "sample_rate": 44100,
+    "channels": 1,
+    "chunk_size": 1024,
+    "format": "int16"
+  },
+  "video": {
+    "width": 640,
+    "height": 480,
+    "fps": 30
+  },
+  "motor": {
+    "device": "/dev/rrc",
+    "baudrate": 1000000,
+    "timeout": 0.5
+  }
+}
