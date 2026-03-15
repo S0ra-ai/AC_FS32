@@ -45,7 +45,7 @@ python src/main.py
 
 | 配置文件 | 说明 |
 |----------|------|
-| `system.json` | 系统级配置：监控服务、日志、硬件开关 |
+| `system.json` | 系统级配置：平台类型、监控服务、日志、硬件开关 |
 | `submodules.json` | 子模块注册与启停控制 |
 | `chassis.json` | 底盘参数（轮距、最大速度、舵机等） |
 | `hal.json` | HAL 设备配置（串口、摄像头参数） |
@@ -65,6 +65,22 @@ python src/main.py
       "class_name": "ChassisController",
       "config_file": "chassis.json"
     }
+  }
+}
+```
+
+**切换运行平台**：编辑 `config/system.json` 中的 `platform.type` 字段：
+
+| 值 | 平台 | 说明 |
+|----|------|------|
+| 0 | 测试平台 | Windows 开发环境，跳过电机驱动初始化 |
+| 1 | 小车 | Ackermann 底盘，串口连接 STM32 |
+| 2 | 小狗 | 四足机器人，串口连接 STM32 |
+
+```json
+{
+  "platform": {
+    "type": 0
   }
 }
 ```

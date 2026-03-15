@@ -157,6 +157,16 @@ class SubModule(ABC):
             return None
         return self._main_controller.get_config_manager()
     
+    def get_platform(self) -> int:
+        '''
+        :brief 获取当前平台类型
+        :return: 平台类型常量 (0=测试平台, 1=小车, 2=小狗)
+        '''
+        if self._main_controller is None:
+            logger.warning(f"MainController not set for {self.module_name}")
+            return 0
+        return self._main_controller.get_platform()
+    
     @abstractmethod
     def initialize(self, **kwargs: Any) -> None:
         '''

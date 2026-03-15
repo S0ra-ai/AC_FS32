@@ -108,9 +108,14 @@ except ImportError:
 from .pub.states import (
     KEY_SYSTEM_INITIALIZED,
     KEY_SYSTEM_RUNNING,
+    KEY_SYSTEM_PLATFORM,
     KEY_SYSTEM_VIDEO_ENABLED,
     KEY_SYSTEM_AUDIO_IN_ENABLED,
     KEY_SYSTEM_AUDIO_OUT_ENABLED,
+    PLATFORM_TEST,
+    PLATFORM_CAR,
+    PLATFORM_DOG,
+    PLATFORM_NAMES,
     KEY_MODEL_MANAGER_INITIALIZED,
     KEY_MODEL_MANAGER_AVAILABLE,
     KEY_MODEL_MANAGER_MODELS_COUNT,
@@ -202,6 +207,10 @@ class MainController:
         
         # 输出系统环境信息
         self._log_system_info()
+        
+        # 3.5 加载平台类型
+        self._platform_type: int = PLATFORM_TEST
+        self._load_platform_config()
         
         # 4. 初始化私有状态（需要在 logger 之后）
         self._init_private_states()
@@ -361,6 +370,37 @@ class MainController:
             self.logger.debug(f"Failed to get memory info: {e}")
         
         self.logger.info("=" * 60)
+    
+    def _load_platform_config(self):
+        '''
+        :brief 加载平台类型配置
+        :desc 从 config/system.json 读取 platform.type 字段，设置运行平台
+        '''
+        from config import CONFIG_PATH
+        
+        config_file = CONFIG_PATH / "system.json"
+        if config_file.exists():
+            try:
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                platform_cfg = config.get("platform", {})
+                self._platform_type = platform_cfg.get("type", PLATFORM_TEST)
+            except Exception as e:
+                self.logger.warning(f"Failed to load platform config: {e}, defaulting to test platform")
+                self._platform_type = PLATFORM_TEST
+        
+        # 存入 StateStore
+        self.state_store.set(KEY_SYSTEM_PLATFORM, self._platform_type)
+        
+        platform_name = PLATFORM_NAMES.get(self._platform_type, f"未知({self._platform_type})")
+        self.logger.info(f"Platform: {platform_name} (type={self._platform_type})")
+    
+    def get_platform(self) -> int:
+        '''
+        :brief 获取当前平台类型
+        :return: 平台类型常量 (PLATFORM_TEST=0, PLATFORM_CAR=1, PLATFORM_DOG=2)
+        '''
+        return self._platform_type
     
     def _load_submodule_config(self) -> Dict[str, Any]:
         '''
@@ -833,8 +873,15 @@ class MainController:
     def _setup_motor_driver(self):
         '''
         :brief 初始化电机驱动器
-        :desc 根据配置文件初始化 MotorDriver，仅在 Linux/ARM 平台可用
+        :desc 根据 hal.json 配置初始化 MotorDriver。
+              测试平台(0)跳过，小车(1)/小狗(2)平台初始化串口连接
         '''
+        # 测试平台不初始化电机
+        if self._platform_type == PLATFORM_TEST:
+            self.logger.info("Test platform, skipping MotorDriver initialization")
+            self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
+            return
+        
         # 检查 MotorDriver 是否可用
         if MotorDriver is None:
             self.logger.info("MotorDriver not available on this platform")
@@ -842,20 +889,20 @@ class MainController:
             return
         
         try:
-            # 从配置加载串口设置
+            # 从 hal.json 加载串口设置
             motor_config = {}
             if self.config_manager:
                 try:
-                    chassis_config = self.config_manager.load("chassis")
-                    motor_config = chassis_config.get("motor", {})
+                    hal_config = self.config_manager.load("hal")
+                    motor_config = hal_config.get("motor", {})
                 except FileNotFoundError:
-                    self.logger.debug("Chassis config not found, using defaults")
+                    self.logger.debug("HAL config not found, using defaults")
             
-            # 默认串口配置
-            port = motor_config.get("port", "/dev/ttyAMA0")
+            port = motor_config.get("device", "/dev/rrc")
             baudrate = motor_config.get("baudrate", 1000000)
             
-            self.logger.info(f"Initializing MotorDriver: device={port}, baudrate={baudrate}")
+            platform_name = PLATFORM_NAMES.get(self._platform_type, "unknown")
+            self.logger.info(f"Initializing MotorDriver ({platform_name}): device={port}, baudrate={baudrate}")
             
             self.motor_driver = MotorDriver(device=port, baudrate=baudrate)
             

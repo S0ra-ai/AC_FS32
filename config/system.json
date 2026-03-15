@@ -1,6 +1,11 @@
 {
   "_comment": "系统配置文件 - 控制系统级功能",
-  
+
+  "platform": {
+    "_comment": "启动平台配置: 0 = 测试平台(Windows), 1 = 小车(Ackermann), 2 = 小狗(Quadruped)",
+    "type": 0
+  },
+
   "monitor": {
     "_comment": "监控服务配置",
     "enabled": true,

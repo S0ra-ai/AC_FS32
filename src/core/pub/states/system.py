@@ -1,16 +1,60 @@
 '''
 :brief 系统核心状态键定义
-:desc 定义系统级别的运行状态，包括初始化状态、运行状态和各硬件流启用状态
+:desc 定义系统级别的运行状态，包括初始化状态、运行状态、平台类型和各硬件流启用状态
 
 :author k1d
 :date 2026/01/04
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/15
+        :brief 添加平台类型常量和状态键
     1.0.0 - 2026/01/04
         :brief 初始版本
 '''
 from typing import Literal
 
+
+# ============ 平台类型常量 ============
+
+'''
+平台类型: 测试平台 (Windows 开发环境)
+:type int
+:value 0
+'''
+PLATFORM_TEST = 0
+
+'''
+平台类型: 小车 (Ackermann 底盘)
+:type int
+:value 1
+'''
+PLATFORM_CAR = 1
+
+'''
+平台类型: 小狗 (四足机器人)
+:type int
+:value 2
+'''
+PLATFORM_DOG = 2
+
+'''
+平台类型名称映射
+'''
+PLATFORM_NAMES = {
+    PLATFORM_TEST: "测试平台",
+    PLATFORM_CAR: "小车",
+    PLATFORM_DOG: "小狗",
+}
+
+
+# ============ 系统状态键 ============
+
+'''
+系统平台类型
+:type int
+:values 0 - 测试平台 | 1 - 小车 | 2 - 小狗
+'''
+KEY_SYSTEM_PLATFORM = "system.platform"
 
 '''
 系统初始化状态

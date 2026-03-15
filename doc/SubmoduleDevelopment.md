@@ -393,16 +393,49 @@ class YourModuleEvent(Event):
 from core.pub.states import (
     KEY_SYSTEM_INITIALIZED,
     KEY_SYSTEM_RUNNING,
+    KEY_SYSTEM_PLATFORM,
     KEY_SYSTEM_VIDEO_ENABLED,
     KEY_SYSTEM_AUDIO_IN_ENABLED,
     KEY_HAL_CAMERA_AVAILABLE,
     KEY_HAL_MICROPHONE_AVAILABLE,
+    PLATFORM_TEST,    # 0 - 测试平台 (Windows)
+    PLATFORM_CAR,     # 1 - 小车 (Ackermann)
+    PLATFORM_DOG,     # 2 - 小狗 (Quadruped)
+    PLATFORM_NAMES,   # {0: "测试平台", 1: "小车", 2: "小狗"}
 )
 
 # 检查系统状态
 if self.state_store.get(KEY_SYSTEM_RUNNING):
     # 系统正在运行
     pass
+
+# 获取平台类型
+platform = self.get_platform()  # 0=测试平台, 1=小车, 2=小狗
+if platform == PLATFORM_DOG:
+    # 小狗平台专用逻辑
+    pass
+```
+
+### 平台类型
+
+系统通过 `config/system.json` 中的 `platform.type` 字段区分运行平台：
+
+| 值 | 常量 | 说明 |
+|----|------|------|
+| 0 | `PLATFORM_TEST` | 测试平台 (Windows 开发环境) |
+| 1 | `PLATFORM_CAR` | 小车 (Ackermann 底盘) |
+| 2 | `PLATFORM_DOG` | 小狗 (四足机器人) |
+
+```python
+# 在子模块中获取平台类型
+platform = self.get_platform()
+
+# 或从 StateStore 读取
+platform = self.stateStore.get(KEY_SYSTEM_PLATFORM, PLATFORM_TEST)
+
+# 获取平台名称
+from core.pub.states import PLATFORM_NAMES
+name = PLATFORM_NAMES.get(platform)  # "小车"
 ```
 
 ### 定义私有状态键
@@ -1719,6 +1752,13 @@ class SubModule(ABC):
     def is_initialized(self) -> bool:
         """检查模块是否已初始化"""
     
+    def get_platform(self) -> int:
+        """获取当前平台类型
+        
+        Returns:
+            平台常量 (PLATFORM_TEST=0, PLATFORM_CAR=1, PLATFORM_DOG=2)
+        """
+    
     def handle_error(self, error: Exception, fatal: bool = False) -> None:
         """处理错误
         
@@ -2018,6 +2058,7 @@ logger = Logger.get_logger("ModuleName")
 
 #### 系统状态
 
+- `KEY_SYSTEM_PLATFORM` - 平台类型 (0=测试, 1=小车, 2=小狗)
 - `KEY_SYSTEM_INITIALIZED` - 系统是否初始化
 - `KEY_SYSTEM_RUNNING` - 系统是否运行中
 - `KEY_SYSTEM_VIDEO_ENABLED` - 视频是否启用
@@ -2070,6 +2111,6 @@ doc/
 
 ---
 
-**最后更新**: 2026/02/05
-**文档版本**: 3.1.0
+**最后更新**: 2026/03/15
+**文档版本**: 3.2.0
 **作者**: AC_FS32 开发团队

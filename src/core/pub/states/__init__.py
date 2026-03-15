@@ -18,7 +18,14 @@ from .model import *
 from .infrastructure import *
 
 __all__ = [
+    # Platform constants
+    'PLATFORM_TEST',
+    'PLATFORM_CAR',
+    'PLATFORM_DOG',
+    'PLATFORM_NAMES',
+    
     # System states
+    'KEY_SYSTEM_PLATFORM',
     'KEY_SYSTEM_INITIALIZED',
     'KEY_SYSTEM_RUNNING',
     'KEY_SYSTEM_VIDEO_ENABLED',

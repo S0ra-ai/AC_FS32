@@ -5,6 +5,22 @@
 
 :history
 
+    0.6.0 - 2026/03/15
+        :added
+            平台类型配置系统
+                - config/system.json 新增 platform.type 字段: 0=测试平台(Windows), 1=小车(Ackermann), 2=小狗(Quadruped)
+                - core/pub/states/system.py 新增平台常量: PLATFORM_TEST, PLATFORM_CAR, PLATFORM_DOG, PLATFORM_NAMES
+                - core/pub/states/system.py 新增状态键: KEY_SYSTEM_PLATFORM
+                - MainController 启动时读取平台配置，存入 StateStore，日志输出平台名称
+                - MainController 新增 get_platform() 方法
+                - SubModule 基类新增 get_platform() 方法，子模块可直接获取平台类型
+        
+        :changed
+            MotorDriver 初始化优化
+                - 测试平台(type=0)跳过 MotorDriver 初始化
+                - 串口配置改为从 hal.json 读取（原从 chassis.json 读取）
+                - 日志输出平台名称
+
     0.5.0 - 2026/02/05
         :added
             底盘控制器完善
