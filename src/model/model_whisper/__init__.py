@@ -1,6 +1,7 @@
 '''
-:brief whisper 模型加载
-:desc(model)
+:brief Whisper 模型加载
+:desc
+    OpenAI Whisper 语音识别模型的加载和管理。
     :website https://openai.com/zh-Hans-CN/index/whisper
     :paper https://cdn.openai.com/papers/whisper.pdf
     :provider OpenAI
@@ -9,6 +10,9 @@
 :author k1d
 :date 2025/12/29
 :version 0.1.0
+:history
+    0.1.0 - 2025/12/29
+        :brief 初始版本
 '''
 
 import logging

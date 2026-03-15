@@ -1,6 +1,13 @@
 '''
 :brief 唤醒词检测模块状态键定义
-:desc 定义唤醒词检测系统的配置和运行状态，包括唤醒词设置、检测参数、运行状态等
+:desc 定义唤醒词检测系统的配置和运行状态
+
+:author s0ra
+:date 2026/01/06
+:version 0.1.0
+:history
+    0.1.0 - 2026/01/06
+        :brief 初始版本
 '''
 from typing import Literal
 

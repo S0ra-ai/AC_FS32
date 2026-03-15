@@ -1,6 +1,13 @@
 '''
-:brief 事件定义模块
-:desc 定义系统中使用的事件类型，包括激光雷达扫描、障碍物检测、环境地图更新、视觉帧和融合结果等
+:brief 感知融合事件定义
+:desc 定义激光雷达扫描、障碍物检测、环境地图更新、视觉帧和融合结果等事件
+
+:author slt
+:date 2026/01/10
+:version 1.0.0
+:history
+    1.0.0 - 2026/01/10
+        :brief 初始版本
 '''
 
 from dataclasses import dataclass, field

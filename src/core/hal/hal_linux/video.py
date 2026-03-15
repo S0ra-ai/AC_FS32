@@ -1,12 +1,15 @@
 '''
 :brief Linux 平台视频设备驱动
-:description
+:desc
     基于 picamera2 的树莓派摄像头驱动实现。
     也支持 OpenCV 作为后备方案。
 
 :author k1d
 :date 2026/02/05
 :version 1.0.0
+:history
+    1.0.0 - 2026/02/05
+        :brief 初始版本
 '''
 from __future__ import annotations
 

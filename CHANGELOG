@@ -5,6 +5,54 @@
 
 :history
 
+    0.5.0 - 2026/02/05
+        :added
+            底盘控制器完善
+                - 新增事件: BuzzerEvent, LEDEvent, RGBEvent, OLEDEvent, SensorRequestEvent, SensorDataEvent
+                - 新增状态键: chassis.imu_data, chassis.battery_mv, chassis.sensor_loop_running
+                - 新增处理器: 制动(_on_brake)、定时运动(_on_motion)、外设控制(buzzer/led/rgb/oled)
+                - 新增传感器轮询: start_sensor_loop/stop_sensor_loop (IMU+电池)
+                - MotionEvent 支持线程化执行与 BrakeEvent 取消
+            
+            监控服务迁移 (Streamlit → FastAPI)
+                - 新增 core/MonitorAPI.py: FastAPI + WebSocket 双向通信监控服务
+                - REST API: /api/status, /api/states, /api/events, /api/subscribers, /api/event (发布)
+                - WebSocket /ws: 实时推送 + 客户端命令
+                - 子模块控制接口: /api/module/{action}/{name}
+                - 内建静态文件服务 (src/web/)
+            
+            Web 前端
+                - 新增 src/web/ 纯 HTML/JS/CSS 前端（零 npm 依赖）
+                - 5 个功能面板: 概览、事件监控、系统状态、流通道、控制面板
+                - 底盘方向控制 + 速度滑块
+                - 外设快捷控制 (蜂鸣器/LED/RGB)
+                - 自定义事件发布
+                - 状态搜索过滤
+            
+            测试脚本
+                - test_chassis_actions.py: 14 步底盘动作验证 (5秒间隔)
+                - test_peripherals.py: 12 步外设验证 (5秒间隔)
+            
+            文档
+                - doc/GitWorkflow.md: Git Flow 工作流规范
+                - CONTRIBUTING.md: 贡献指南
+                - .github/copilot-instructions.md: AI 编程规范 (11节)
+        
+        :changed
+            MainController 监控集成
+                - 优先使用 MonitorAPI (FastAPI)，回退到 MonitorServer (WebSocket)
+                - 默认端口从 8765 改为 9090
+            
+            README.md 更新
+                - 修正文档路径 (doc/dev/ → doc/)
+                - 更新项目结构树
+                - 新增监控服务说明
+        
+        :deprecated
+            - MonitorServer.py (WebSocket): 保留作为回退方案
+            - script/monitor.py (Streamlit): 被内置 Web 前端替代
+            - run_monitor.py: 不再需要，系统自带 Web 界面
+
     0.4.0 - 2026/01/07
         :added
             核心架构重构

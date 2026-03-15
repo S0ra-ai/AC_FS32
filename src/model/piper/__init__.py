@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 '''
-Piper TTS模型加载器
-:brief 用于管理Piper TTS模型的下载、验证和路径管理
-:desc 实现了模型的自动下载、验证和路径管理，符合项目的ModelLoader接口规范
+:brief Piper TTS 模型加载器
+:desc 管理 Piper TTS 模型的下载、验证和路径管理，符合项目的 ModelLoader 接口规范
+
 :author xwj
 :date 2026/01/09
 :version 1.0.0
+:history
+    1.0.0 - 2026/01/09
+        :brief 初始版本
 '''
 import logging
 import os

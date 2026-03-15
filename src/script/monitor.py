@@ -1,10 +1,13 @@
 '''
-:brief 系统监控工具
-:description 使用 Streamlit 实时监控系统状态、事件、数据流等
+:brief 系统监控工具 [已弃用]
+:description 使用 Streamlit 实时监控系统状态、事件、数据流等。
+    已被内置的 MonitorAPI + Web 前端替代。
+    新的监控界面: http://<host>:9090/
 
 :author AC_FS32 Team
 :date 2026/01/09
 :version 2.0.0
+:deprecated 请使用内置 MonitorAPI Web 界面替代
 :history
     2.0.0 - 2026/01/09
         :brief 使用 WebSocket 实时连接主控获取数据

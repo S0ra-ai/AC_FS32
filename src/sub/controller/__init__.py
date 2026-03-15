@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import math
 import logging
+import threading
+import time
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, TYPE_CHECKING
 
@@ -28,6 +30,7 @@ from core.init.submod import SubModule
 from .events import (
     ChassisMoveEvent,
     ChassisStopEvent,
+    ChassisBrakeEvent,
     ChassisStatusEvent,
     ChassisConfigEvent,
     ChassisEmergencyStopEvent,
@@ -35,6 +38,15 @@ from .events import (
     ChassisTeleopEvent,
     ChassisStateChangeEvent,
     ChassisErrorEvent,
+    MotionEvent,
+    MotionCompleteEvent,
+    MotionErrorEvent,
+    BuzzerEvent,
+    LEDEvent,
+    RGBEvent,
+    OLEDEvent,
+    SensorRequestEvent,
+    SensorDataEvent,
 )
 
 # 导入状态键
@@ -49,10 +61,20 @@ from .states import (
     KEY_CHASSIS_TARGET_STEERING_ANGLE,
     KEY_CHASSIS_EMERGENCY_STOP_FLAG,
     KEY_CHASSIS_COMMUNICATION_OK,
+    KEY_CHASSIS_MOTION_STATUS,
+    KEY_CHASSIS_TARGET_DURATION,
+    KEY_CHASSIS_IMU_DATA,
+    KEY_CHASSIS_BATTERY_MV,
+    KEY_CHASSIS_SENSOR_LOOP_RUNNING,
     STATE_CHASSIS_IDLE,
     STATE_CHASSIS_MOVING,
     STATE_CHASSIS_TURNING,
+    STATE_CHASSIS_BRAKING,
     STATE_CHASSIS_EMERGENCY_STOP,
+    STATE_CHASSIS_MOTION_IDLE,
+    STATE_CHASSIS_MOTION_MOVING,
+    STATE_CHASSIS_MOTION_COMPLETED,
+    STATE_CHASSIS_MOTION_ERROR,
     DEFAULT_WHEELBASE,
     DEFAULT_TRACK_WIDTH,
     DEFAULT_WHEEL_DIAMETER,
@@ -120,6 +142,14 @@ class ChassisController(SubModule):
         self._current_linear_speed: float = 0.0
         self._current_steering_angle: float = 0.0
         self._emergency_stopped: bool = False
+        
+        # 定时运动线程
+        self._motion_thread: Optional[threading.Thread] = None
+        self._motion_cancel: threading.Event = threading.Event()
+        
+        # 传感器轮询线程
+        self._sensor_thread: Optional[threading.Thread] = None
+        self._sensor_stop: threading.Event = threading.Event()
     
     def initialize(self, **kwargs) -> None:
         '''
@@ -180,6 +210,14 @@ class ChassisController(SubModule):
             return
         
         try:
+            # 取消定时运动
+            self._motion_cancel.set()
+            if self._motion_thread and self._motion_thread.is_alive():
+                self._motion_thread.join(timeout=2.0)
+            
+            # 停止传感器轮询
+            self.stop_sensor_loop()
+            
             # 停止底盘
             self.stop()
             
@@ -311,18 +349,32 @@ class ChassisController(SubModule):
     def subscribe_events(self) -> None:
         self.eventBus.subscribe(ChassisMoveEvent, self._on_move)
         self.eventBus.subscribe(ChassisStopEvent, self._on_stop)
+        self.eventBus.subscribe(ChassisBrakeEvent, self._on_brake)
         self.eventBus.subscribe(ChassisEmergencyStopEvent, self._on_emergency_stop)
         self.eventBus.subscribe(ChassisRecoveryEvent, self._on_recovery)
         self.eventBus.subscribe(ChassisTeleopEvent, self._on_teleop)
         self.eventBus.subscribe(ChassisConfigEvent, self._on_config_update)
+        self.eventBus.subscribe(MotionEvent, self._on_motion)
+        self.eventBus.subscribe(BuzzerEvent, self._on_buzzer)
+        self.eventBus.subscribe(LEDEvent, self._on_led)
+        self.eventBus.subscribe(RGBEvent, self._on_rgb)
+        self.eventBus.subscribe(OLEDEvent, self._on_oled)
+        self.eventBus.subscribe(SensorRequestEvent, self._on_sensor_request)
     
     def unsubscribe_events(self) -> None:
         self.eventBus.unsubscribe(ChassisMoveEvent, self._on_move)
         self.eventBus.unsubscribe(ChassisStopEvent, self._on_stop)
+        self.eventBus.unsubscribe(ChassisBrakeEvent, self._on_brake)
         self.eventBus.unsubscribe(ChassisEmergencyStopEvent, self._on_emergency_stop)
         self.eventBus.unsubscribe(ChassisRecoveryEvent, self._on_recovery)
         self.eventBus.unsubscribe(ChassisTeleopEvent, self._on_teleop)
         self.eventBus.unsubscribe(ChassisConfigEvent, self._on_config_update)
+        self.eventBus.unsubscribe(MotionEvent, self._on_motion)
+        self.eventBus.unsubscribe(BuzzerEvent, self._on_buzzer)
+        self.eventBus.unsubscribe(LEDEvent, self._on_led)
+        self.eventBus.unsubscribe(RGBEvent, self._on_rgb)
+        self.eventBus.unsubscribe(OLEDEvent, self._on_oled)
+        self.eventBus.unsubscribe(SensorRequestEvent, self._on_sensor_request)
     
     # ============ 核心控制方法 ============
     
@@ -553,6 +605,204 @@ class ChassisController(SubModule):
         angular = event.angular_z * self._config.max_angular_speed
         
         self.move(linear, angular)
+    
+    def _on_brake(self, event: ChassisBrakeEvent) -> None:
+        '''处理制动事件'''
+        # 取消正在进行的定时运动
+        self._motion_cancel.set()
+        
+        self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_BRAKING)
+        self.stop()
+        logger.info(f"制动 (strength={event.strength})")
+    
+    def _on_motion(self, event: MotionEvent) -> None:
+        '''
+        :brief 处理定时运动事件
+        :desc 在独立线程中执行定时运动，运动完成后自动停止并发布 MotionCompleteEvent
+        '''
+        if not self._initialized or self._config is None:
+            return
+        
+        # 取消之前的定时运动
+        self._motion_cancel.set()
+        if self._motion_thread and self._motion_thread.is_alive():
+            self._motion_thread.join(timeout=2.0)
+        
+        self._motion_cancel.clear()
+        self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_MOVING)
+        self.stateStore.set(KEY_CHASSIS_TARGET_DURATION, event.duration)
+        
+        self._motion_thread = threading.Thread(
+            target=self._motion_worker,
+            args=(event.steering_angle, event.speed, event.duration),
+            daemon=True
+        )
+        self._motion_thread.start()
+    
+    def _motion_worker(self, steering_angle: float, speed: float, duration: float) -> None:
+        '''
+        :brief 定时运动线程
+        '''
+        start_time = time.time()
+        try:
+            # 计算角速度（从转向角反推）
+            if self._config and abs(speed) > 0.01 and abs(steering_angle) > 0.1:
+                steering_rad = math.radians(steering_angle)
+                angular = speed * math.tan(steering_rad) / self._config.wheelbase
+            else:
+                angular = 0.0
+            
+            result = self.move(speed, angular)
+            if not result:
+                self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_ERROR)
+                self.eventBus.publish(MotionErrorEvent(
+                    error_type="MOVE_FAILED",
+                    error_message="move() 返回 False"
+                ))
+                return
+            
+            # 等待持续时间或被取消
+            self._motion_cancel.wait(timeout=duration)
+            
+            actual_duration = time.time() - start_time
+            
+            # 停止
+            self.stop()
+            
+            if self._motion_cancel.is_set():
+                self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_IDLE)
+                logger.info("定时运动被取消")
+            else:
+                self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_COMPLETED)
+                self.eventBus.publish(MotionCompleteEvent(
+                    success=True,
+                    actual_angle=steering_angle,
+                    actual_duration=actual_duration
+                ))
+                logger.info(f"定时运动完成 (duration={actual_duration:.2f}s)")
+        
+        except Exception as e:
+            self.stop()
+            self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_ERROR)
+            self.eventBus.publish(MotionErrorEvent(
+                error_type="MOTION_EXCEPTION",
+                error_message=str(e)
+            ))
+            logger.error(f"定时运动异常: {e}")
+    
+    # ============ 外设控制 ============
+    
+    def _on_buzzer(self, event: BuzzerEvent) -> None:
+        '''处理蜂鸣器事件'''
+        if self._motor_driver is None:
+            return
+        try:
+            self._motor_driver.set_buzzer(event.frequency, event.duration)
+            logger.debug(f"[Buzzer] freq={event.frequency}Hz, dur={event.duration}s")
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+    
+    def _on_led(self, event: LEDEvent) -> None:
+        '''处理 LED 事件'''
+        if self._motor_driver is None:
+            return
+        try:
+            if event.blink:
+                self._motor_driver.set_led_blink(
+                    event.on_time, event.off_time, event.repeat, event.led_id
+                )
+                logger.debug(f"[LED] blink on={event.on_time}s off={event.off_time}s x{event.repeat}")
+            else:
+                self._motor_driver.set_led(event.on)
+                logger.debug(f"[LED] {'ON' if event.on else 'OFF'}")
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+    
+    def _on_rgb(self, event: RGBEvent) -> None:
+        '''处理 RGB 灯事件'''
+        if self._motor_driver is None or event.colors is None:
+            return
+        try:
+            self._motor_driver.set_rgb(event.colors)
+            logger.debug(f"[RGB] {len(event.colors)} lights set")
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+    
+    def _on_oled(self, event: OLEDEvent) -> None:
+        '''处理 OLED 显示事件'''
+        if self._motor_driver is None:
+            return
+        try:
+            self._motor_driver.set_oled_text(event.line, event.text)
+            logger.debug(f"[OLED] line={event.line} text='{event.text}'")
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+    
+    # ============ 传感器读取 ============
+    
+    def _on_sensor_request(self, event: SensorRequestEvent) -> None:
+        '''处理传感器数据请求事件'''
+        if self._motor_driver is None:
+            return
+        try:
+            imu_data = None
+            battery_data = None
+            
+            if event.sensor_type in ("imu", "all"):
+                imu_data = self._motor_driver.get_imu()
+                self.stateStore.set(KEY_CHASSIS_IMU_DATA, imu_data)
+            
+            if event.sensor_type in ("battery", "all"):
+                battery_data = self._motor_driver.get_battery()
+                self.stateStore.set(KEY_CHASSIS_BATTERY_MV, battery_data)
+            
+            self.eventBus.publish(SensorDataEvent(
+                imu=imu_data,
+                battery_mv=battery_data
+            ))
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+    
+    def start_sensor_loop(self, interval: float = 1.0) -> None:
+        '''
+        :brief 启动传感器周期轮询
+        :param interval: 轮询间隔 (秒)
+        '''
+        if self._sensor_thread and self._sensor_thread.is_alive():
+            return
+        
+        self._sensor_stop.clear()
+        self._sensor_thread = threading.Thread(
+            target=self._sensor_loop_worker,
+            args=(interval,),
+            daemon=True
+        )
+        self._sensor_thread.start()
+        self.stateStore.set(KEY_CHASSIS_SENSOR_LOOP_RUNNING, True)
+        logger.info(f"传感器轮询已启动 (interval={interval}s)")
+    
+    def stop_sensor_loop(self) -> None:
+        '''
+        :brief 停止传感器周期轮询
+        '''
+        self._sensor_stop.set()
+        if self._sensor_thread and self._sensor_thread.is_alive():
+            self._sensor_thread.join(timeout=3.0)
+        self.stateStore.set(KEY_CHASSIS_SENSOR_LOOP_RUNNING, False)
+        logger.info("传感器轮询已停止")
+    
+    def _sensor_loop_worker(self, interval: float) -> None:
+        '''传感器轮询线程'''
+        while not self._sensor_stop.is_set():
+            if self._motor_driver:
+                try:
+                    imu = self._motor_driver.get_imu()
+                    battery = self._motor_driver.get_battery()
+                    self.stateStore.set(KEY_CHASSIS_IMU_DATA, imu)
+                    self.stateStore.set(KEY_CHASSIS_BATTERY_MV, battery)
+                except Exception as e:
+                    logger.debug(f"传感器读取异常: {e}")
+            self._sensor_stop.wait(timeout=interval)
     
     def _on_config_update(self, event: ChassisConfigEvent) -> None:
         '''处理配置更新事件'''

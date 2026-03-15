@@ -1,12 +1,15 @@
 '''
 :brief 模型管理器
-:description
+:desc
     提供统一的模型注册、查询、验证和路径管理接口。
     其他子模块通过此管理器获取模型信息和路径。
 
 :author k1d
 :date 2026/01/04
 :version 0.1.0
+:history
+    0.1.0 - 2026/01/04
+        :brief 初始版本
 '''
 from __future__ import annotations
 

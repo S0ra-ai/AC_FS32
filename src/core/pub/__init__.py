@@ -2,20 +2,12 @@
 :brief 公共模块导出
 :desc 包含系统公共事件和状态定义
 
-:modules
-    - event: 公共事件定义
-    - states: 公共状态键定义
-
-:usage
-    # 直接导入
-    from core.pub import (
-        VideoStreamControlEvent,
-        KEY_SYSTEM_INITIALIZED,
-    )
-    
-    # 或从子模块导入
-    from core.pub.event import VideoStreamControlEvent
-    from core.pub.states import KEY_SYSTEM_INITIALIZED
+:author k1d
+:date 2026/01/04
+:version 1.0.0
+:history
+    1.0.0 - 2026/01/04
+        :brief 初始版本
 '''
 
 from . import event

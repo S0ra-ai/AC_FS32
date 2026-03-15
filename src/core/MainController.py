@@ -1,4 +1,4 @@
-"""
+'''
 :brief 主控模块
 
 :author k1d
@@ -11,7 +11,7 @@
         :brief 添加统一子模块管理机制
     0.1.0 - 2026/01/07
         :brief First Commit
-"""
+'''
 
 import sys
 import time
@@ -90,14 +90,19 @@ except ImportError:
     initialize_all = None  # type: ignore
     _INIT_SYSTEM_AVAILABLE = False
 
-# 监控服务器 - 可选导入
+# 监控服务 - 优先使用 MonitorAPI (FastAPI)，回退到 MonitorServer (WebSocket)
+_MONITOR_API_AVAILABLE = False
 _MONITOR_SERVER_AVAILABLE = False
+try:
+    from .MonitorAPI import MonitorAPI
+    _MONITOR_API_AVAILABLE = True
+except ImportError:
+    MonitorAPI = None  # type: ignore
 try:
     from .MonitorServer import MonitorServer
     _MONITOR_SERVER_AVAILABLE = True
 except ImportError:
     MonitorServer = None  # type: ignore
-    _MONITOR_SERVER_AVAILABLE = False
 
 # 公共状态键 - 子模块也可访问
 from .pub.states import (
@@ -247,8 +252,8 @@ class MainController:
     
     def _init_monitor_server(self):
         '''
-        :brief 初始化监控服务器
-        :desc 根据配置文件决定是否启用监控服务
+        :brief 初始化监控服务
+        :desc 优先使用 MonitorAPI (FastAPI)，回退到 MonitorServer (WebSocket)
         '''
         from config import CONFIG_PATH
         
@@ -266,25 +271,34 @@ class MainController:
                 self.logger.info("Monitor server disabled by config")
                 return
             
-            if not _MONITOR_SERVER_AVAILABLE:
-                self.logger.warning("Monitor server not available (websockets not installed)")
-                return
+            host = monitor_config.get("host", "127.0.0.1")
+            port = monitor_config.get("port", 9090)
+            update_interval = monitor_config.get("update_interval", 0.5)
             
-            # 创建监控服务器实例
-            self.monitor_server = MonitorServer( # type: ignore
-                event_bus=self.event_bus,
-                state_store=self.state_store,
-                data_buffer=self.data_buffer,
-                channels=self.channels,
-                host=monitor_config.get("host", "127.0.0.1"),
-                port=monitor_config.get("port", 8765),
-                update_interval=monitor_config.get("update_interval", 0.5)
-            )
-            
-            self.logger.info(
-                f"Monitor server initialized: "
-                f"ws://{monitor_config.get('host', '127.0.0.1')}:{monitor_config.get('port', 8765)}"
-            )
+            if _MONITOR_API_AVAILABLE:
+                self.monitor_server = MonitorAPI(  # type: ignore
+                    event_bus=self.event_bus,
+                    state_store=self.state_store,
+                    data_buffer=self.data_buffer,
+                    channels=self.channels,
+                    host=host,
+                    port=port,
+                    update_interval=update_interval
+                )
+                self.logger.info(f"Monitor API initialized: http://{host}:{port}")
+            elif _MONITOR_SERVER_AVAILABLE:
+                self.monitor_server = MonitorServer(  # type: ignore
+                    event_bus=self.event_bus,
+                    state_store=self.state_store,
+                    data_buffer=self.data_buffer,
+                    channels=self.channels,
+                    host=host,
+                    port=port,
+                    update_interval=update_interval
+                )
+                self.logger.info(f"Monitor server initialized (legacy): ws://{host}:{port}")
+            else:
+                self.logger.warning("No monitor backend available (install fastapi+uvicorn or websockets)")
             
         except Exception as e:
             self.logger.warning(f"Failed to initialize monitor server: {e}")

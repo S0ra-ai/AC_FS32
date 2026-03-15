@@ -1,5 +1,9 @@
 #!/usr/bin/env python
-"""运行监控工具的便捷脚本"""
+"""运行监控工具的便捷脚本 [已弃用]
+
+已被内置的 MonitorAPI Web 界面替代。
+系统启动后直接访问 http://<host>:9090/ 即可使用新的监控界面。
+"""
 import subprocess
 import sys
 from pathlib import Path

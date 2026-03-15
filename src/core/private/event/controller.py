@@ -1,6 +1,13 @@
 '''
 :brief 主控控制器事件
 :desc 主控内部控制流程相关事件
+
+:author k1d
+:date 2026/01/07
+:version 1.0.0
+:history
+    1.0.0 - 2026/01/07
+        :brief 初始版本
 '''
 from dataclasses import dataclass, field
 from typing import Optional

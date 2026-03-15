@@ -1,6 +1,13 @@
 '''
 :brief 主控私有事件定义
-:desc 仅供主控内部使用的事件，子模块不应订阅或发布这些事件
+:desc 仅供主控内部使用的事件
+
+:author k1d
+:date 2026/01/07
+:version 1.0.0
+:history
+    1.0.0 - 2026/01/07
+        :brief 初始版本
 '''
 
 from .controller import *

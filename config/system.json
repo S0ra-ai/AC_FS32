@@ -5,7 +5,7 @@
     "_comment": "监控服务配置",
     "enabled": true,
     "host": "127.0.0.1",
-    "port": 8765,
+    "port": 9090,
     "update_interval": 0.5,
     "_comment_update_interval": "数据推送间隔（秒），建议 0.5-2 秒"
   },

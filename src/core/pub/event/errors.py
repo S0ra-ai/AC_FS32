@@ -1,4 +1,13 @@
-'''错误相关事件'''
+'''
+:brief 错误相关事件
+
+:author k1d
+:date 2026/01/04
+:version 1.0.0
+:history
+    1.0.0 - 2026/01/04
+        :brief 初始版本
+'''
 from dataclasses import dataclass
 from core.EventBus import Event
 

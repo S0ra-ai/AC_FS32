@@ -1,9 +1,13 @@
 '''
 :brief 语音识别模块
 :desc 提供基于Whisper的实时语音识别功能，支持多语言识别、音频增强、语音活动检测等
+
 :author xwj
 :date 2026/01/04
 :version 1.0.0
+:history
+    1.0.0 - 2026/01/04
+        :brief 初始版本
 '''
 from typing import Any, Callable, Dict, List, Optional, Union
 import time

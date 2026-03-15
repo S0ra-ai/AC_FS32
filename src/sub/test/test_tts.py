@@ -1,9 +1,13 @@
 '''
 :brief TTS模块测试脚本
-:desc 提供TTS模块的自动测试和交互式测试功能，支持自由输入文字进行语音合成测试
+:desc 提供TTS模块的自动测试和交互式测试功能
+
 :author xwj
 :date 2026/01/09
 :version 1.0.0
+:history
+    1.0.0 - 2026/01/09
+        :brief 初始版本
 '''
 import sys
 import time

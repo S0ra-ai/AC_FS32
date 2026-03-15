@@ -1,6 +1,13 @@
 '''
 :brief 基础设施状态键定义
-:desc 定义核心基础设施组件的运行状态，包括EventBus、StateStore、DataBuffer等
+:desc 定义核心基础设施组件的运行状态
+
+:author k1d
+:date 2026/01/04
+:version 1.0.0
+:history
+    1.0.0 - 2026/01/04
+        :brief 初始版本
 '''
 
 

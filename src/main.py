@@ -1,4 +1,14 @@
-'''主程序入口'''
+'''
+:brief 主程序入口
+:desc 实例化 MainController 并启动系统
+
+:author k1d
+:date 2025/12/27
+:version 1.0.0
+:history
+    1.0.0 - 2025/12/27
+        :brief 初始版本
+'''
 import sys
 import time
 from pathlib import Path

@@ -1,9 +1,13 @@
 '''
-:brief 动态避障层组件
+:brief 感知融合模块
 :desc 负责维护实时动态避障层，跟踪障碍物状态，提供避障信息
+
 :author slt
 :date 2026/01/10
 :version 1.0.0
+:history
+    1.0.0 - 2026/01/10
+        :brief 初始版本
 '''
 
 import logging

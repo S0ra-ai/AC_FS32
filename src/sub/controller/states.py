@@ -224,6 +224,24 @@ KEY_CHASSIS_MOTION_STATUS = "chassis.motion_status"
 '''
 KEY_CHASSIS_MOTION_ERROR = "chassis.motion_error"
 
+'''IMU 传感器数据
+:type tuple or None
+:values (ax, ay, az, gx, gy, gz) 加速度和陀螺仪数据，或 None
+'''
+KEY_CHASSIS_IMU_DATA = "chassis.imu_data"
+
+'''电池电压
+:type int or None
+:values 电池电压，单位：mV，或 None
+'''
+KEY_CHASSIS_BATTERY_MV = "chassis.battery_mv"
+
+'''传感器轮询是否运行中
+:type bool
+:values True - 传感器轮询线程运行中 | False - 已停止
+'''
+KEY_CHASSIS_SENSOR_LOOP_RUNNING = "chassis.sensor_loop_running"
+
 
 # 状态值枚举
 STATE_CHASSIS_IDLE = "IDLE"

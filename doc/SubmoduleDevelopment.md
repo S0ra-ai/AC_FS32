@@ -35,20 +35,32 @@
 AC_FS32/
 ├── src/
 │   ├── main.py                 # 程序入口
+│   ├── config.py               # 路径常量定义
 │   ├── core/                   # 核心模块
 │   │   ├── EventBus.py        # 事件总线
 │   │   ├── StateStore.py      # 状态存储
 │   │   ├── DataBuffer.py      # 数据缓冲
 │   │   ├── StreamChannel.py   # 流通道
 │   │   ├── MainController.py  # 主控制器
+│   │   ├── ConfigManager.py   # 统一配置管理
+│   │   ├── ModelManager.py    # 模型管理器
+│   │   ├── MonitorAPI.py      # FastAPI 监控服务
 │   │   ├── pub/               # 公共模块（子模块可用）
 │   │   │   ├── event/        # 公共事件
 │   │   │   └── states/       # 公共状态键
+│   │   ├── private/           # 主控私有定义
+│   │   ├── hal/               # 硬件抽象层
 │   │   └── init/             # 初始化系统
 │   ├── sub/                   # 子模块目录
 │   │   ├── logger/           # 日志模块
-│   │   └── your_module/      # 你的子模块
-│   └── model/                # AI 模型
+│   │   ├── controller/       # 底盘控制
+│   │   ├── voice_recognition/# 语音识别
+│   │   ├── wakeup_word/      # 唤醒词检测
+│   │   ├── text_to_speech/   # 语音合成
+│   │   ├── perception_fusion/# 感知融合
+│   │   └── test/             # 测试脚本
+│   ├── model/                # AI 模型
+│   └── web/                  # 监控前端（静态 HTML/JS/CSS）
 ├── config/                    # 配置文件
 │   ├── submodules.json       # 子模块管理配置
 │   └── *.json                # 各模块配置
@@ -2053,9 +2065,11 @@ doc/
 | MainController   | v0.2.0+ (带run方法) |
 | SubModule基类    | v1.0.0+              |
 | ModelManager     | v0.1.0+              |
+| ConfigManager    | v1.0.0+              |
+| MonitorAPI       | v1.0.0+              |
 
 ---
 
-**最后更新**: 2026/01/09
-**文档版本**: 3.0.0
+**最后更新**: 2026/02/05
+**文档版本**: 3.1.0
 **作者**: AC_FS32 开发团队

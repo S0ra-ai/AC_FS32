@@ -1,11 +1,21 @@
 '''
-:brief WebSocket 监控服务器
-:description 提供实时系统数据推送给监控工具
+:brief WebSocket 监控服务器 [已弃用]
+:description 提供实时系统数据推送给监控工具。
+    已被 MonitorAPI (FastAPI) 替代，保留作为回退方案。
+    新功能请使用 MonitorAPI。
 
 :author AC_FS32 Team
 :date 2026/01/09
 :version 1.0.0
+:deprecated 请使用 core.MonitorAPI 替代
 '''
+import warnings
+warnings.warn(
+    "MonitorServer 已弃用，请使用 MonitorAPI (FastAPI) 替代。"
+    "安装: pip install fastapi uvicorn",
+    DeprecationWarning,
+    stacklevel=2
+)
 import asyncio
 import json
 import logging

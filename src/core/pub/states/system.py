@@ -1,6 +1,13 @@
 '''
 :brief 系统核心状态键定义
 :desc 定义系统级别的运行状态，包括初始化状态、运行状态和各硬件流启用状态
+
+:author k1d
+:date 2026/01/04
+:version 1.0.0
+:history
+    1.0.0 - 2026/01/04
+        :brief 初始版本
 '''
 from typing import Literal
 

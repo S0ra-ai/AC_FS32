@@ -1,11 +1,13 @@
 '''
 :brief Linux 平台音频设备驱动
-:description
-    基于 pyalsaaudio 的 ALSA 音频驱动实现。
+:desc 基于 pyalsaaudio 的 ALSA 音频驱动实现
 
 :author k1d
 :date 2026/02/05
 :version 1.0.0
+:history
+    1.0.0 - 2026/02/05
+        :brief 初始版本
 '''
 from __future__ import annotations
 

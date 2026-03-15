@@ -1,30 +1,15 @@
 '''
 :brief 公共状态键定义
-:desc 
+:desc
     状态键命名规范：module.feature.property
-    
-    此包包含系统所有公共状态键定义，按模块分类：
-    - system: 系统核心状态
-    - hal: 硬件抽象层状态
-    - model: 模型管理器状态
-    - infrastructure: 基础设施状态（EventBus, StateStore, DataBuffer 等）
+    此包包含系统所有公共状态键定义，按模块分类。
 
-:usage
-    from core.pub.states import (
-        KEY_SYSTEM_INITIALIZED,
-        KEY_HAL_CAMERA_AVAILABLE,
-        KEY_MODEL_MANAGER_AVAILABLE,
-    )
-    
-    # 或按模块导入
-    from core.pub.states.system import KEY_SYSTEM_INITIALIZED
-    from core.pub.states.hal import KEY_HAL_CAMERA_AVAILABLE
-
-:note
-    状态键注释格式示例：
-        文档字符串说明状态用途和含义
-        :type 数据类型
-        :values 可能的值或范围
+:author k1d
+:date 2026/01/04
+:version 1.0.0
+:history
+    1.0.0 - 2026/01/04
+        :brief 初始版本
 '''
 
 from .system import *

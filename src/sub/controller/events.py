@@ -1,24 +1,27 @@
-'''底盘控制相关事件
-
-该文件定义了底盘控制模块中使用的所有事件类，用于在系统各模块之间传递底盘控制相关的信息。
-所有事件类都继承自core.EventBus.Event基类，并使用dataclass装饰器简化定义。
+'''
+:brief 底盘控制相关事件
+:desc
+    定义底盘控制模块中使用的所有事件类，
+    用于在系统各模块之间传递底盘控制相关的信息。
 
 :author yy
-:date 2026/1/9
-:version 0.3.0
+:date 2026/01/09
+:version 0.4.0
 :history
-    0.3.0 - 2026/1/9
+    0.4.0 - 2026/02/05
+        :brief 新增外设控制事件（Buzzer/LED/RGB/OLED）和传感器事件
+    0.3.0 - 2026/01/09
         :brief 重构事件定义，统一命名规范，删除重复事件
-    0.2.0 - 2026/1/5
+    0.2.0 - 2026/01/05
         :brief 修复dataclass字段顺序和类型声明
-    0.1.1 - 2026/1/5
+    0.1.1 - 2026/01/05
         :brief 增加通信状态和错误处理相关的事件
-    0.1.0 - 2026/1/5
+    0.1.0 - 2026/01/05
         :brief First Commit
 '''
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, List, Tuple
 from core.EventBus import Event
 
 
@@ -188,5 +191,63 @@ class MotionErrorEvent(Event):
     error_type: str = ""  # 错误类型
     error_message: str = ""  # 错误消息
     fatal: bool = False  # 是否为致命错误
+
+
+# ============ 外设控制事件 ============
+
+@dataclass
+class BuzzerEvent(Event):
+    """蜂鸣器控制事件"""
+    frequency: int = 1000  # 频率 (Hz)
+    duration: float = 0.5  # 持续时间 (秒)
+
+
+@dataclass
+class LEDEvent(Event):
+    """LED 控制事件"""
+    on: bool = True  # True 开灯, False 关灯
+    blink: bool = False  # 是否闪烁模式
+    on_time: float = 0.5  # 闪烁亮灯时间 (秒)
+    off_time: float = 0.5  # 闪烁灭灯时间 (秒)
+    repeat: int = 3  # 闪烁次数
+    led_id: int = 1  # LED 编号
+
+
+@dataclass
+class RGBEvent(Event):
+    """RGB 灯控制事件"""
+    colors: Optional[List[Tuple[int, int, int, int]]] = None  # [(index, r, g, b), ...]
+    
+    def __post_init__(self):
+        if self.colors is None:
+            self.colors = [(0, 0, 0, 0)]
+
+
+@dataclass
+class OLEDEvent(Event):
+    """OLED 显示事件"""
+    line: int = 0  # 行号
+    text: str = ""  # 显示文本
+
+
+# ============ 传感器事件 ============
+
+@dataclass
+class SensorRequestEvent(Event):
+    """传感器数据请求事件
+    
+    请求一次性读取传感器数据
+    """
+    sensor_type: str = "all"  # 传感器类型: "imu" | "battery" | "all"
+
+
+@dataclass
+class SensorDataEvent(Event):
+    """传感器数据事件
+    
+    传感器数据读取后发布
+    """
+    imu: Optional[tuple] = None  # (ax, ay, az, gx, gy, gz) 或 None
+    battery_mv: Optional[int] = None  # 电池电压 (mV) 或 None
 
 

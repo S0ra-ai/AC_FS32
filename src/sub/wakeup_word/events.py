@@ -1,6 +1,13 @@
 '''
 :brief 唤醒词检测模块事件定义
-:desc 定义唤醒词检测相关的事件类型，包括唤醒词检测事件、状态变更事件等
+:desc 定义唤醒词检测相关的事件类型
+
+:author s0ra
+:date 2026/01/06
+:version 0.1.0
+:history
+    0.1.0 - 2026/01/06
+        :brief 初始版本
 '''
 from dataclasses import dataclass
 from pathlib import Path
