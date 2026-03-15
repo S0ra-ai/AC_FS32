@@ -1349,12 +1349,16 @@ class MainController:
     def _audio_in_worker(self):
         '''
         :brief 音频采集工作线程
+        :desc 仅在 audio_in_enabled 激活时才打开/关闭麦克风，
+              避免影响子模块直接使用 HAL 麦克风设备
         '''
         channel = self.channels["audio_input"]
         mic = self.mic
         if not mic:
             return
 
+        # 追踪本线程是否主动打开了麦克风
+        opened_by_worker = False
         try:
             while self.running:
                 if self.audio_in_enabled:
@@ -1362,13 +1366,16 @@ class MainController:
                         if not mic.open():
                             time.sleep(1)
                             continue
+                        opened_by_worker = True
                     
                     data = mic.read()
                     if data:
                         channel.publish(data)
                 else:
-                    if mic._is_open:
+                    # 仅关闭本线程打开的麦克风
+                    if opened_by_worker and mic._is_open:
                         mic.close()
+                        opened_by_worker = False
                     time.sleep(0.1)
         except Exception as exc:
             self._publish_controller_error("audio_in_worker", exc)

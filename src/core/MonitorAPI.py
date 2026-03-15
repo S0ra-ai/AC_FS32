@@ -15,6 +15,8 @@
     1.0.0 - 2026/02/05
         :brief 初始版本，替代 MonitorServer
 '''
+from __future__ import annotations
+
 import asyncio
 import json
 import logging
@@ -94,7 +96,7 @@ class MonitorAPI:
         # 创建 FastAPI 应用
         self.app = self._create_app()
     
-    def _create_app(self) -> FastAPI:
+    def _create_app(self) -> "FastAPI":
         '''创建 FastAPI 应用'''
         app = FastAPI(title="AC_FS32 Monitor", docs_url=None, redoc_url=None)
         

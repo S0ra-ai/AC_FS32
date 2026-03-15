@@ -12,6 +12,7 @@
 '''
 import pyaudio
 import logging
+import threading
 from typing import List, Dict, Optional, Tuple, Any
 
 logger = logging.getLogger(__name__)
@@ -89,37 +90,48 @@ class AudioInput:
         self.pa = pyaudio.PyAudio()
         self.stream = None
         self._is_open = False
+        self._lock = threading.Lock()
+
+    @property
+    def is_open(self) -> bool:
+        return self._is_open
 
     def open(self) -> bool:
-        try:
-            self.stream = self.pa.open(format=pyaudio.paInt16,
-                                       channels=self.channels,
-                                       rate=self.rate,
-                                       input=True,
-                                       input_device_index=self.device_id,
-                                       frames_per_buffer=self.chunk)
-            self._is_open = True
-            logger.info(f"Audio Input {self.device_id} opened.")
-            return True
-        except Exception as e:
-            logger.error(f"Error opening audio input: {e}")
-            return False
+        with self._lock:
+            if self._is_open:
+                return True
+            try:
+                self.stream = self.pa.open(format=pyaudio.paInt16,
+                                           channels=self.channels,
+                                           rate=self.rate,
+                                           input=True,
+                                           input_device_index=self.device_id,
+                                           frames_per_buffer=self.chunk)
+                self._is_open = True
+                logger.info(f"Audio Input {self.device_id} opened.")
+                return True
+            except Exception as e:
+                logger.error(f"Error opening audio input: {e}")
+                return False
 
     def read(self) -> bytes:
-        if not self._is_open or self.stream is None:
-            return b''
-        try:
-            return self.stream.read(self.chunk, exception_on_overflow=False)
-        except Exception as e:
-            logger.error(f"Error reading audio: {e}")
-            return b''
+        with self._lock:
+            if not self._is_open or self.stream is None:
+                return b''
+            try:
+                return self.stream.read(self.chunk, exception_on_overflow=False)
+            except Exception as e:
+                logger.error(f"Error reading audio: {e}")
+                return b''
 
     def close(self):
-        if self.stream:
-            self.stream.stop_stream()
-            self.stream.close()
-        self.pa.terminate()
-        self._is_open = False
+        with self._lock:
+            if self.stream:
+                self.stream.stop_stream()
+                self.stream.close()
+                self.stream = None
+            self._is_open = False
+            logger.info(f"Audio Input {self.device_id} closed.")
 
 class AudioOutput:
     def __init__(self, device_id: int, channels: int = 1, rate: int = 44100, chunk: int = 1024):
@@ -130,6 +142,10 @@ class AudioOutput:
         self.pa = pyaudio.PyAudio()
         self.stream = None
         self._is_open = False
+
+    @property
+    def is_open(self) -> bool:
+        return self._is_open
 
     def open(self) -> bool:
         try:

@@ -24,7 +24,7 @@ from pathlib import Path
 # 第三方库
 import numpy as np
 
-from ...config import CONFIG_PATH, MODEL_PATH
+from config import CONFIG_PATH, MODEL_PATH
 CONFIG_FILE = CONFIG_PATH / "text_to_speech.json"
 
 # 核心组件
@@ -80,7 +80,12 @@ from .events import (
 )
 
 # Piper TTS相关导入
-from piper.voice import PiperVoice
+try:
+    from piper.voice import PiperVoice
+    _PIPER_AVAILABLE = True
+except ImportError:
+    PiperVoice = None  # type: ignore
+    _PIPER_AVAILABLE = False
 
 if TYPE_CHECKING:
     pass

@@ -15,15 +15,21 @@ import threading
 import logging
 import queue
 import json
-import numpy as np
-import pyaudio
-import torch
-import whisper
-import librosa
-import scipy
-import opencc
 import uuid
 from pathlib import Path
+
+try:
+    import numpy as np
+    import pyaudio
+    import torch
+    import whisper
+    import librosa
+    import scipy
+    import opencc
+    _VR_DEPS_AVAILABLE = True
+except ImportError as _e:
+    _VR_DEPS_AVAILABLE = False
+    _VR_DEPS_ERROR = str(_e)
 
 from core.init.submod import SubModule
 from core.ModelManager import get_model_manager
@@ -192,6 +198,9 @@ class VoiceRecognition(SubModule):
         :param vad_enabled: 是否启用VAD
         '''
         try:
+            if not _VR_DEPS_AVAILABLE:
+                raise ImportError(f"Voice recognition dependencies not available: {_VR_DEPS_ERROR}")
+            
             logger.info("Initializing Voice Recognition module...")
             
             config = _load_config()
@@ -377,13 +386,9 @@ class VoiceRecognition(SubModule):
     def _cleanup_audio_device(self) -> None:
         '''
         :brief 清理音频设备资源
+        :desc HAL 设备为共享实例，仅释放引用，不关闭设备
         '''
-        if self._use_hal and self._hal_mic:
-            try:
-                if hasattr(self._hal_mic, '_is_open') and self._hal_mic._is_open:
-                    self._hal_mic.close()
-            except Exception as e:
-                logger.debug(f"Error closing HAL mic: {e}")
+        if self._use_hal:
             self._hal_mic = None
         
         if self._pyaudio_instance:
@@ -403,6 +408,12 @@ class VoiceRecognition(SubModule):
             model_name = self.stateStore.get(KEY_VR_MODEL_NAME, "base")
             model_size = self.stateStore.get(KEY_VR_MODEL_SIZE, "base")
             device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
+            
+            # CUDA 不可用时自动回退到 CPU
+            if device == "cuda" and not torch.cuda.is_available():
+                logger.warning("CUDA not available, falling back to CPU")
+                device = "cpu"
+                self.stateStore.set(KEY_VR_DEVICE, device)
             
             model_manager = get_model_manager()
             model_path = model_manager.get_model_path("model_whisper", model_size) if model_manager else None
@@ -691,8 +702,8 @@ class VoiceRecognition(SubModule):
                             has_speech = True
                             silence_start_time = None  # 重置静默计时
                         
-                        if chunk_count % 100 == 0:
-                            logger.debug(f"[Audio] Buffer: {buffer_duration:.2f}s, chunks: {chunk_count}")
+                            if chunk_count % 100 == 0:
+                                logger.debug(f"[Audio] Buffer: {buffer_duration:.2f}s, chunks: {chunk_count}")
                             
                         except queue.Empty:
                             current_time = time.time()
@@ -783,14 +794,8 @@ class VoiceRecognition(SubModule):
             self.handle_error(e, fatal=False)
             
         finally:
-            # 清理音频资源
-            if self._use_hal and self._hal_mic:
-                try:
-                    if hasattr(self._hal_mic, '_is_open') and self._hal_mic._is_open:
-                        self._hal_mic.close()
-                except Exception as e:
-                    logger.debug(f"Error closing HAL mic: {e}")
-            else:
+            # 清理音频资源（仅清理 PyAudio 模式的资源，HAL 设备由拥有者管理）
+            if not self._use_hal:
                 if stream:
                     stream.stop_stream()
                     stream.close()

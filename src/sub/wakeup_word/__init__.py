@@ -417,12 +417,18 @@ class WakeupController(SubModule):
         '''
         :brief 唤醒词检测主循环
         :desc 持续读取音频数据，进行 VAD 检测和唤醒词识别
+              当语音识别正在录音时，暂停读取麦克风以避免并发访问
         '''
         logger.info(f"[Wakeup] 开始监听唤醒词: '{self._wakeup_word}'")
         logger.debug(f"[Audio] 音频参数: rate={self._sample_rate}, channels={self._channels}, chunk={self._chunk_size}")
 
         while self._running:
             try:
+                # 语音识别正在录音时，暂停读取以避免并发访问同一音频流
+                if self.stateStore.get("vr.running", False):
+                    time.sleep(0.1)
+                    continue
+
                 # 根据音频源读取数据
                 if self._use_hal and self._hal_mic:
                     data = self._hal_mic.read()

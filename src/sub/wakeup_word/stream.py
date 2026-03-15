@@ -21,7 +21,12 @@ from typing import TYPE_CHECKING, Any, Callable, List, Optional
 if TYPE_CHECKING:
     pass
 
-import pyaudio
+try:
+    import pyaudio
+    _PYAUDIO_AVAILABLE = True
+except ImportError:
+    pyaudio = None  # type: ignore
+    _PYAUDIO_AVAILABLE = False
 
 
 logger = logging.getLogger(__name__)

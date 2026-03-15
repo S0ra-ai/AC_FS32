@@ -1,0 +1,26 @@
+[project]
+name = "ac-fs32"
+version = "0.3.0"
+description = "AC_FS32 智能机器人控制系统"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "numpy>=2.0.0",
+    "pyaudio>=0.2.14",
+    "pyserial>=3.5",
+    "scipy>=1.10.0",
+    "rich>=14.0.0",
+    "psutil>=5.9.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.34.0",
+    "websockets>=12.0",
+    "opencv-python>=4.8.0",
+    "openai-whisper>=20250625",
+    "torch>=2.0.0",
+    "librosa>=0.10.0",
+    "opencc-python-reimplemented>=0.1.7",
+    "piper-tts>=1.2.0",
+    "pillow>=12.0.0",
+]
+
+[tool.uv]
+# uv run 默认从项目根目录执行
