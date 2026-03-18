@@ -26,6 +26,8 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 
 ## 🏗️ 系统架构
 
+> 📐 [使用 draw.io 打开交互式架构图](doc/diagrams/architecture.drawio)
+
 ```
                         ┌────────────────────────────────┐
                         │        MainController          │
@@ -53,6 +55,8 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 ---
 
 ## 🔄 多模态交互流程
+
+> 📐 [使用 draw.io 打开交互式流程图](doc/diagrams/interaction_flow.drawio)
 
 ```
   ┌─────────┐    ┌──────────┐    ┌─────────┐    ┌──────────┐    ┌─────────┐
@@ -216,6 +220,7 @@ docker compose build && docker compose up -d
 | [子模块开发](doc/SubmoduleDevelopment.md) | 完整开发手册（架构 / 规范 / 示例 / 调试） |
 | [Git 工作流](doc/GitWorkflow.md) | Git Flow 分支模型、Conventional Commits |
 | [固件文档](doc/firmware/) | STM32 串口协议、固件架构 |
+| [架构图 (.drawio)](doc/diagrams/) | 系统架构图、多模态交互流程图（draw.io 格式） |
 | [贡献指南](CONTRIBUTING.md) | 参与贡献流程 |
 | [变更日志](CHANGELOG) | 版本历史 |
 
