@@ -1,14 +1,19 @@
 # AC_FS32 Docker 部署
 # 多阶段构建：构建器 + 运行时
 # 目标平台：linux/arm64 (树莓派), linux/amd64 (开发)
+# 优化：BuildKit 缓存挂载 + PyTorch CPU-only
+
+# syntax=docker/dockerfile:1
 
 # ============================================================
 # Stage 1: 构建器 — 安装依赖
 # ============================================================
 FROM python:3.11-slim-bookworm AS builder
 
-# 系统构建依赖
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# 系统构建依赖（使用 BuildKit 缓存加速 apt）
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     cmake \
     pkg-config \
@@ -19,8 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libsndfile1-dev \
     ffmpeg \
     git \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+    curl
 
 # 安装 uv 包管理器
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
@@ -30,8 +34,11 @@ WORKDIR /build
 # 先复制依赖清单，利用 Docker 层缓存
 COPY pyproject.toml uv.lock ./
 
-# 用 uv 安装 Python 依赖到系统 site-packages
-RUN uv sync --frozen --no-dev --no-install-project
+# 用 uv 安装 Python 依赖（缓存挂载加速重复构建）
+# --extra-index-url 指定 PyTorch CPU-only 源，树莓派无 CUDA
+RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
+    UV_EXTRA_INDEX_URL="https://download.pytorch.org/whl/cpu" \
+    uv sync --frozen --no-dev --no-install-project
 
 # ============================================================
 # Stage 2: 运行时 — 精简镜像
@@ -39,18 +46,19 @@ RUN uv sync --frozen --no-dev --no-install-project
 FROM python:3.11-slim-bookworm AS runtime
 
 # 运行时系统依赖（仅链接库，不含编译工具）
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends \
     libportaudio2 \
     libasound2 \
     libsndfile1 \
-    libopencv-core-dev \
-    libopencv-imgproc-dev \
-    libopencv-imgcodecs-dev \
-    libopencv-videoio-dev \
+    libopencv-core406 \
+    libopencv-imgproc406 \
+    libopencv-imgcodecs406 \
+    libopencv-videoio406 \
     v4l-utils \
     ffmpeg \
-    procps \
-    && rm -rf /var/lib/apt/lists/*
+    procps
 
 WORKDIR /app
 
