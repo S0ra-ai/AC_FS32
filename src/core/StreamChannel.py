@@ -88,12 +88,26 @@ class _SubscriberSlot:
         :brief 停止工作线程并等待退出
         '''
         self._running = False
+        # 清空队列，确保 sentinel 能放入
+        while True:
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                break
         try:
             self._queue.put(None, block=False)
         except queue.Full:
-            pass
+            logger.warning(
+                f"StreamChannel '{self._channel_name}': "
+                f"Failed to put sentinel for subscriber '{self.callback_name}'"
+            )
         if self._thread is not None and self._thread.is_alive():
-            self._thread.join(timeout=1.0)
+            self._thread.join(timeout=2.0)
+            if self._thread.is_alive():
+                logger.warning(
+                    f"StreamChannel '{self._channel_name}': "
+                    f"Worker thread for subscriber '{self.callback_name}' did not stop in time"
+                )
 
     def _worker(self) -> None:
         '''
@@ -102,8 +116,9 @@ class _SubscriberSlot:
         while self._running:
             try:
                 data = self._queue.get(timeout=0.5)
+                # 优先检测 sentinel，确保异常不会阻碍退出
                 if data is None:
-                    continue
+                    break
                 try:
                     self._callback(data)
                 except Exception as e:

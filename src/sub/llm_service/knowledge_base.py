@@ -137,27 +137,25 @@ class KnowledgeBase:
 
         for line in content.split("\n"):
             if line.startswith("#"):
-                if current_lines:
+                if current_title or current_lines:
                     text = "\n".join(current_lines).strip()
-                    if text:
-                        chunks.append({
-                            "title": current_title,
-                            "content": text,
-                            "source": source,
-                        })
+                    chunks.append({
+                        "title": current_title,
+                        "content": text,
+                        "source": source,
+                    })
                 current_title = line.lstrip("#").strip()
                 current_lines = []
             else:
                 current_lines.append(line)
 
-        if current_lines:
+        if current_title or current_lines:
             text = "\n".join(current_lines).strip()
-            if text:
-                chunks.append({
-                    "title": current_title,
-                    "content": text,
-                    "source": source,
-                })
+            chunks.append({
+                "title": current_title,
+                "content": text,
+                "source": source,
+            })
 
         return chunks
 
@@ -175,7 +173,7 @@ class KnowledgeBase:
         seen = set()
         for token in tokens:
             t = token.strip().lower()
-            if len(t) >= 1 and t not in seen:
+            if len(t) > 1 and t not in seen:
                 seen.add(t)
                 keywords.append(t)
         return keywords
@@ -188,14 +186,14 @@ class KnowledgeBase:
         :param keywords: 关键词列表
         :return: 匹配分数
         '''
-        text = (chunk.get("title", "") + " " + chunk.get("content", "")).lower()
+        title_lower = chunk.get("title", "").lower()
+        content_lower = chunk.get("content", "").lower()
         score = 0.0
         for kw in keywords:
-            count = text.count(kw)
-            if count > 0:
-                # 标题匹配权重更高
-                title_match = chunk.get("title", "").lower().count(kw)
-                score += count + title_match * 2
+            content_count = content_lower.count(kw)
+            title_count = title_lower.count(kw)
+            # 内容匹配 1x，标题匹配 3x（分开计算避免重复）
+            score += content_count + title_count * 3
         return score
 
 

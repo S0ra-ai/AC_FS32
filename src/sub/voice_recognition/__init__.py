@@ -129,6 +129,8 @@ class VoiceRecognition(SubModule):
     :desc 继承自SubModule，提供完整的语音识别功能，包括模型加载、音频采集、语音识别等
     '''
     
+    _MAX_BUFFER_CHUNKS = 200
+    
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         '''
         :brief 子模块构造函数
@@ -144,7 +146,7 @@ class VoiceRecognition(SubModule):
         self.is_recording = False
         self.recording_thread = None
         self.last_transcription_time = 0
-        self.should_stop = False
+        self._stop_event = threading.Event()
         
         # 音频输入通道（从 MainController 获取 audio_input StreamChannel）
         self._audio_channel = None
@@ -462,7 +464,7 @@ class VoiceRecognition(SubModule):
         
         try:
             self.is_recording = True
-            self.should_stop = False
+            self._stop_event.clear()
             self.last_transcription_time = 0
             self.last_audio_time = time.time()
             
@@ -514,7 +516,7 @@ class VoiceRecognition(SubModule):
         
         try:
             self.is_recording = False
-            self.should_stop = True
+            self._stop_event.set()
             
             # 取消订阅 StreamChannel
             if self._audio_channel:
@@ -525,6 +527,8 @@ class VoiceRecognition(SubModule):
             
             if self.recording_thread:
                 self.recording_thread.join(timeout=3)
+                if self.recording_thread.is_alive():
+                    logger.warning("[Recording] 录音线程未能在超时内退出")
             
             self.stateStore.set(KEY_VR_RUNNING, False)
             self.stateStore.set(KEY_VR_MICROPHONE_ACTIVE, False)
@@ -634,6 +638,9 @@ class VoiceRecognition(SubModule):
             audio_chunk = audio_np.tobytes()
             
             with self._buffer_lock:
+                if len(self._audio_buffer) >= self._MAX_BUFFER_CHUNKS:
+                    oldest = self._audio_buffer.pop(0)
+                    self._buffer_duration = max(0.0, self._buffer_duration - (len(oldest) / 4) / sample_rate)
                 self._audio_buffer.append(audio_chunk)
                 self._buffer_duration += len(audio_np) / sample_rate
             
@@ -657,7 +664,7 @@ class VoiceRecognition(SubModule):
             silence_start_time = None
             has_speech = False
             
-            while self.is_recording and not self.should_stop:
+            while self.is_recording and not self._stop_event.is_set():
                 try:
                     current_time = time.time()
                     

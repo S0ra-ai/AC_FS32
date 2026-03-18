@@ -155,8 +155,8 @@ class EventBus:
         with self._lock:
             for cls in mro:
                 if cls in self._subscribers:
-                    # 拷贝列表以避免在迭代时修改（虽然这里是同步的，但为了安全）
-                    handlers_to_call.extend(self._subscribers[cls])
+                    # 快照拷贝，避免在锁外迭代时被其他线程修改
+                    handlers_to_call.extend(list(self._subscribers[cls]))
 
         # 去重：如果同一个 handler 订阅了父类和子类，可能会被添加两次
         # 保持顺序的去重

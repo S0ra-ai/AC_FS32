@@ -83,7 +83,7 @@ class PromptManager:
         result = template
         for key, value in context.items():
             placeholder = "{{" + key + "}}"
-            result = result.replace(placeholder, value)
+            result = result.replace(placeholder, str(value) if value is not None else "")
 
         return result
 

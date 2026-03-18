@@ -30,6 +30,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Any, Optional
 import json
+import queue
 from pathlib import Path
 
 if TYPE_CHECKING:
@@ -196,6 +197,8 @@ class WakeupController(SubModule):
         self._wonderecho_baudrate: int = 115200
         self._wonderecho_serial = None  # type: Any
         self._wonderecho_thread: Optional[threading.Thread] = None
+        self._subscribed: bool = False
+        self._audio_input_queue: queue.Queue = queue.Queue(maxsize=20)
 
     def initialize(self, **kwargs) -> None:
         '''
@@ -353,16 +356,22 @@ class WakeupController(SubModule):
         if not _SERIAL_AVAILABLE:
             raise RuntimeError("[Wakeup] pyserial 不可用，请安装: pip install pyserial")
 
+        port = None
         try:
-            self._wonderecho_serial = serial.Serial(
+            port = serial.Serial(
                 port=self._wonderecho_port,
                 baudrate=self._wonderecho_baudrate,
                 timeout=1.0
             )
+            self._wonderecho_serial = port
+            port = None  # 移交所有权
             logger.info(f"[Wakeup] WonderEchoPro 串口已打开: {self._wonderecho_port} @ {self._wonderecho_baudrate}")
         except Exception as e:
             logger.error(f"[Wakeup] WonderEchoPro 串口打开失败: {e}")
             raise
+        finally:
+            if port is not None:
+                port.close()
 
     def _init_states(self) -> None:
         '''
@@ -415,13 +424,18 @@ class WakeupController(SubModule):
             if self._wakeup_method == "wonderecho":
                 return self._start_wonderecho()
 
-            # software 模式：初始化内部音频队列并订阅 StreamChannel
-            import queue as _queue
-            self._audio_input_queue = _queue.Queue(maxsize=20)
+            # software 模式：清理旧队列数据并订阅 StreamChannel
+            while not self._audio_input_queue.empty():
+                try:
+                    self._audio_input_queue.get_nowait()
+                except queue.Empty:
+                    break
             
             if self._audio_channel:
-                self._audio_channel.subscribe(self._on_audio_chunk, maxsize=5)
-                logger.debug("[Wakeup] 已订阅 audio_input StreamChannel")
+                if not self._subscribed:
+                    self._audio_channel.subscribe(self._on_audio_chunk, maxsize=5)
+                    self._subscribed = True
+                    logger.debug("[Wakeup] 已订阅 audio_input StreamChannel")
             else:
                 logger.warning("[Wakeup] audio_input StreamChannel 不可用，检测可能无数据")
 
@@ -491,6 +505,7 @@ class WakeupController(SubModule):
                     self._audio_channel.unsubscribe(self._on_audio_chunk)
                 except Exception:
                     pass
+                self._subscribed = False
 
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
@@ -527,8 +542,6 @@ class WakeupController(SubModule):
               音频数据由 _on_audio_chunk 回调从 StreamChannel 写入队列。
               当语音识别正在录音时，暂停处理以避免冲突。
         '''
-        import queue as _queue
-        
         logger.info(f"[Wakeup] 开始监听唤醒词: '{self._wakeup_word}'")
         logger.debug(f"[Audio] 音频参数: rate={self._sample_rate}, channels={self._channels}, chunk={self._chunk_size}")
 
@@ -542,7 +555,7 @@ class WakeupController(SubModule):
                 # 从内部队列读取音频数据
                 try:
                     data = self._audio_input_queue.get(timeout=0.1)
-                except _queue.Empty:
+                except queue.Empty:
                     continue
 
                 is_speech = self._energy_vad_detect(data)

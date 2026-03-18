@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Callable
@@ -131,29 +133,36 @@ class ConfigManager:
             if use_cache and name in self._cache:
                 entry = self._cache[name]
                 # 检查文件是否被修改
-                current_mtime = entry.file_path.stat().st_mtime if entry.file_path.exists() else 0
+                try:
+                    current_mtime = entry.file_path.stat().st_mtime
+                except OSError:
+                    current_mtime = 0
                 if current_mtime <= entry.last_modified:
                     logger.debug(f"Config '{name}' loaded from cache")
                     return self._strip_meta(entry.data)
             
-            # 从文件加载
+            # 从文件加载（直接 open 避免 exists() 检查的 TOCTOU 竞态）
             file_path = self._config_path / f"{name}.json"
-            if not file_path.exists():
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+            except FileNotFoundError:
                 raise FileNotFoundError(f"Config file not found: {file_path}")
-            
-            with open(file_path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
             
             # 解析元数据
             meta = self._parse_meta(data)
             
-            # 缓存
+            # 缓存（stat 可能失败，用 try 保护）
+            try:
+                mtime = file_path.stat().st_mtime
+            except OSError:
+                mtime = 0.0
             self._cache[name] = ConfigEntry(
                 name=name,
                 data=data,
                 meta=meta,
                 file_path=file_path,
-                last_modified=file_path.stat().st_mtime
+                last_modified=mtime
             )
             
             logger.debug(f"Config '{name}' loaded from file (version: {meta.version})")
@@ -213,8 +222,20 @@ class ConfigManager:
             **data
         }
         
-        with open(file_path, 'w', encoding='utf-8') as f:
-            json.dump(save_data, f, indent=2, ensure_ascii=False)
+        # 写入临时文件再原子重命名，防止写入中途崩溃导致文件损坏
+        tmp_fd, tmp_path = tempfile.mkstemp(
+            dir=str(file_path.parent), suffix='.tmp'
+        )
+        try:
+            with os.fdopen(tmp_fd, 'w', encoding='utf-8') as f:
+                json.dump(save_data, f, indent=2, ensure_ascii=False)
+            os.replace(tmp_path, str(file_path))
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
         
         # 更新缓存
         with self._cache_lock:

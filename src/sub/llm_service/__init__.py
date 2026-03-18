@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from typing import Dict, List, Optional, TYPE_CHECKING
 
 from core.init.submod import SubModule
@@ -60,6 +61,8 @@ class LLMService(SubModule):
         self._active_provider: Optional[LLMProvider] = None
         self._prompt_manager: Optional[PromptManager] = None
         self._knowledge_base: Optional[KnowledgeBase] = None
+        self._lock = threading.Lock()
+        self._ready = False
 
     # ============ 生命周期 ============
 
@@ -108,9 +111,11 @@ class LLMService(SubModule):
                 self._active_provider_name = default_provider
                 self._active_provider = self._providers[default_provider]
             elif self._providers:
-                first_name = next(iter(self._providers))
+                first_name = list(self._providers.keys())[0]
                 self._active_provider_name = first_name
                 self._active_provider = self._providers[first_name]
+            else:
+                logger.error("[LLMService] 无已启用的 Provider")
 
             # 4. 初始化 Prompt Manager
             config_mgr = self.get_config_manager()
@@ -152,6 +157,7 @@ class LLMService(SubModule):
                 ))
 
             self._initialized = True
+            self._ready = is_ready
             logger.info(
                 f"[LLMService] 初始化完成 "
                 f"active={self._active_provider_name} "
@@ -176,6 +182,7 @@ class LLMService(SubModule):
         self._providers.clear()
         self._active_provider = None
         self._active_provider_name = ""
+        self._ready = False
 
         self.stateStore.set(KEY_LLM_SERVICE_READY, False)
         self.stateStore.set("llm_service.provider", None)
@@ -206,22 +213,23 @@ class LLMService(SubModule):
 
     def _on_provider_switch(self, event: LLMProviderSwitchEvent) -> None:
         '''
-        :brief 切换活跃 Provider
+        :brief 切换活跃 Provider（线程安全）
         '''
         name = event.provider_name
-        if name not in self._providers:
-            logger.warning(f"[LLMService] Provider '{name}' 不可用")
-            return
+        with self._lock:
+            if name not in self._providers:
+                logger.warning(f"[LLMService] Provider '{name}' 不可用")
+                return
 
-        self._active_provider_name = name
-        self._active_provider = self._providers[name]
+            self._active_provider_name = name
+            self._active_provider = self._providers[name]
 
-        self.stateStore.set(KEY_LLM_SERVICE_ACTIVE_PROVIDER, name)
-        self.stateStore.set("llm_service.provider", self._active_provider)
+            self.stateStore.set(KEY_LLM_SERVICE_ACTIVE_PROVIDER, name)
+            self.stateStore.set("llm_service.provider", self._active_provider)
 
-        model_info = self._active_provider.get_model_info()
-        self.stateStore.set(KEY_LLM_SERVICE_DEFAULT_MODEL, model_info.get("default", ""))
-        self.stateStore.set(KEY_LLM_SERVICE_VISION_MODEL, model_info.get("vision", ""))
+            model_info = self._active_provider.get_model_info()
+            self.stateStore.set(KEY_LLM_SERVICE_DEFAULT_MODEL, model_info.get("default", ""))
+            self.stateStore.set(KEY_LLM_SERVICE_VISION_MODEL, model_info.get("vision", ""))
 
         logger.info(f"[LLMService] 已切换至 Provider: {name}")
 
@@ -277,7 +285,11 @@ class LLMService(SubModule):
         :param provider_name: 指定 Provider，None 使用活跃 Provider
         :return: 模型响应文本
         '''
-        provider = self.get_provider(provider_name)
+        if not self._ready:
+            logger.error("[LLMService] 服务未就绪")
+            return ""
+        with self._lock:
+            provider = self.get_provider(provider_name)
         if provider is None:
             logger.error("[LLMService] 无可用 Provider")
             return ""

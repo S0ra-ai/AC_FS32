@@ -119,6 +119,7 @@ class TextToSpeechController(SubModule):
         self._tts_engine_lock = threading.Lock()
         self._speak_thread = None
         self._shutdown_event = threading.Event()
+        self._interrupt_event = threading.Event()
 
         self._audio_output_channel = streamChannel
 
@@ -141,12 +142,15 @@ class TextToSpeechController(SubModule):
         if not self._initialized:
             return
         try:
+            # 先发送停止/中断信号，确保 speak 线程能检查并退出
+            self._shutdown_event.set()
+            self._interrupt_event.set()
             self.stop()
             # 等待正在运行的 speak 线程结束
             if self._speak_thread is not None and self._speak_thread.is_alive():
                 self._speak_thread.join(timeout=5.0)
                 if self._speak_thread.is_alive():
-                    self.logger.warning("[Shutdown] speak 线程未能在超时内退出")
+                    self.logger.error("[Shutdown] speak 线程未能在超时内退出，强制继续清理")
             self._speak_thread = None
             self.unsubscribe_events()
             self._cleanup_engine()
@@ -337,7 +341,11 @@ class TextToSpeechController(SubModule):
         '''
         :brief 关闭并释放当前 TTS 引擎
         '''
-        with self._tts_engine_lock:
+        acquired = self._tts_engine_lock.acquire(timeout=3.0)
+        if not acquired:
+            self.logger.error("[Engine] 无法获取引擎锁（可能死锁），跳过引擎清理")
+            return
+        try:
             if self._tts_engine_instance is not None:
                 try:
                     self._tts_engine_instance.shutdown()
@@ -346,6 +354,8 @@ class TextToSpeechController(SubModule):
                     self.logger.error(f"[Engine] 引擎清理失败: {e}")
                 finally:
                     self._tts_engine_instance = None
+        finally:
+            self._tts_engine_lock.release()
 
     def _synthesize_speech(self, text, **kwargs):
         with self._tts_engine_lock:
@@ -407,6 +417,11 @@ class TextToSpeechController(SubModule):
         if not self._enabled or not self._running:
             self.logger.warning("[TTS] 模块未启用或未运行")
             return None
+        # 中断之前的播放
+        if self._speak_thread and self._speak_thread.is_alive():
+            self._interrupt_event.set()
+            self._speak_thread.join(timeout=1.0)
+        self._interrupt_event.clear()
         request_id = str(uuid.uuid4())
         self._speak_thread = threading.Thread(target=self._speak_async, args=(request_id, text), kwargs=kwargs, daemon=True)
         self._speak_thread.start()
@@ -416,9 +431,9 @@ class TextToSpeechController(SubModule):
         success = False
         error = None
         try:
-            # 检查是否已关闭
-            if self._shutdown_event.is_set():
-                self.logger.warning("TTS模块已关闭，跳过说话请求")
+            # 检查是否已关闭或被中断
+            if self._shutdown_event.is_set() or self._interrupt_event.is_set():
+                self.logger.warning("TTS模块已关闭或被中断，跳过说话请求")
                 return
                 
             self._current_request_id = request_id
@@ -427,9 +442,9 @@ class TextToSpeechController(SubModule):
             self._set_speaking(True)
             self.eventBus.publish(TTSSpeakStartEvent(text=text, request_id=request_id))
             
-            # 检查是否已关闭
-            if self._shutdown_event.is_set():
-                self.logger.warning("TTS模块已关闭，取消说话请求")
+            # 检查是否已关闭或被中断
+            if self._shutdown_event.is_set() or self._interrupt_event.is_set():
+                self.logger.warning("TTS模块已关闭或被中断，取消说话请求")
                 return
                 
             self.logger.info("[Process] 开始生成音频数据...")
@@ -437,9 +452,9 @@ class TextToSpeechController(SubModule):
             audio_data = self._synthesize_speech(text, **kwargs)
             self.logger.info(f"[Process] 音频数据生成完成，大小: {len(audio_data) if audio_data else 0} bytes")
             
-            # 检查是否已关闭
-            if self._shutdown_event.is_set():
-                self.logger.warning("[TTS] 模块已关闭，取消音频播放")
+            # 检查是否已关闭或被中断
+            if self._shutdown_event.is_set() or self._interrupt_event.is_set():
+                self.logger.warning("[TTS] 模块已关闭或被中断，取消音频播放")
                 return
                 
             if audio_data:

@@ -181,10 +181,10 @@ class DataBuffer:
                 logger.warning(f"Attempted to release already released data: {data_id}")
                 return
 
-            # 显式释放 payload 引用
+            # 显式释放 payload 引用并从存储中删除，防止无界增长
             item.payload = None
             item.status = DataStatus.RELEASED
-            item.metadata["released_at"] = time.time()
+            del self._storage[data_id]
             
             logger.debug(f"Data released: {data_id}")
 

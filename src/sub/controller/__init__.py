@@ -161,7 +161,7 @@ class ChassisController(SubModule):
         self._current_linear_speed: float = 0.0
         self._current_angular_speed: float = 0.0
         self._current_steering_angle: float = 0.0
-        self._emergency_stopped: bool = False
+        self._emergency_stop_event: threading.Event = threading.Event()
         
         # 里程计
         self._odom_x: float = 0.0
@@ -383,7 +383,7 @@ class ChassisController(SubModule):
         
         self._current_linear_speed = 0.0
         self._current_steering_angle = 0.0
-        self._emergency_stopped = False
+        self._emergency_stop_event.clear()
     
     # ============ 事件订阅 ============
     
@@ -428,7 +428,7 @@ class ChassisController(SubModule):
         :param angular_speed: 角速度 (rad/s)
         :return: 成功返回 True
         '''
-        if not self._initialized or self._emergency_stopped or self._config is None:
+        if not self._initialized or self._emergency_stop_event.is_set() or self._config is None:
             return False
         
         if self._motor_driver is None:
@@ -520,7 +520,7 @@ class ChassisController(SubModule):
         :brief 紧急停止
         :return: 成功返回 True
         '''
-        self._emergency_stopped = True
+        self._emergency_stop_event.set()
         self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, True)
         self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_EMERGENCY_STOP)
         
@@ -531,7 +531,7 @@ class ChassisController(SubModule):
         :brief 从紧急停止恢复
         :return: 成功返回 True
         '''
-        self._emergency_stopped = False
+        self._emergency_stop_event.clear()
         self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, False)
         self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
         
@@ -1103,7 +1103,7 @@ class ChassisController(SubModule):
             'state': self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE),
             'current_linear_speed': self._current_linear_speed,
             'current_steering_angle': self._current_steering_angle,
-            'emergency_stopped': self._emergency_stopped,
+            'emergency_stopped': self._emergency_stop_event.is_set(),
             'communication_ok': self.stateStore.get(KEY_CHASSIS_COMMUNICATION_OK, False),
             'odometry': odom,
             'kinematics_type': self.stateStore.get(KEY_CHASSIS_KINEMATICS_TYPE, 'ackermann'),

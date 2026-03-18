@@ -1249,7 +1249,18 @@ class MainController:
         
         # 停止 fatal error monitor
         self._fatal_monitor_running = False
-        self._fatal_queue.put(None)  # Sentinel to wake up the monitor thread
+        try:
+            self._fatal_queue.put(None)  # Sentinel to wake up the monitor thread
+        except Exception as e:
+            self.logger.warning(f"Failed to send sentinel to fatal monitor: {e}")
+        
+        # 等待 fatal monitor 线程退出（避免从自身线程 join 导致死锁）
+        if (self._fatal_monitor is not None
+                and self._fatal_monitor.is_alive()
+                and threading.current_thread() != self._fatal_monitor):
+            self._fatal_monitor.join(timeout=2.0)
+            if self._fatal_monitor.is_alive():
+                self.logger.warning("Fatal monitor thread did not stop within timeout")
         
         self.running = False
         self.video_enabled = False
@@ -1270,6 +1281,11 @@ class MainController:
         self.logger.debug(f"Waiting for {len(self.threads)} worker thread(s) to stop...")
         for t in self.threads:
             t.join(timeout=1.0)
+            if t.is_alive():
+                self.logger.warning(f"Worker thread '{t.name}' did not stop within timeout")
+        
+        # 关闭子模块（先于硬件设备关闭）
+        self.shutdown_submodules()
         
         self.logger.debug("Closing hardware devices...")
         for device_name, device in [("camera", self.camera), ("microphone", self.mic), ("speaker", self.speaker)]:
@@ -1277,20 +1293,20 @@ class MainController:
                 try:
                     device.close()
                 except Exception as e:
-                    self.logger.debug(f"Failed to close {device_name}: {e}")
+                    self.logger.warning(f"Failed to close {device_name}: {e}")
         
         if self.motor_driver:
             try:
                 self.motor_driver.close()
             except Exception as e:
-                self.logger.debug(f"Failed to close motor driver: {e}")
+                self.logger.warning(f"Failed to close motor driver: {e}")
         
         if self.lidar:
             try:
                 self.lidar.stop_scan()
                 self.lidar.close()
             except Exception as e:
-                self.logger.debug(f"Failed to close LiDAR: {e}")
+                self.logger.warning(f"Failed to close LiDAR: {e}")
         
         self.camera = None
         self.mic = None
@@ -1533,7 +1549,8 @@ class MainController:
             
             # Re-enable fatal monitor (stop() disables it, but we're still on this thread)
             self._fatal_monitor_running = True
-            while not self._fatal_queue.empty():
+            # 清空可能残留的旧事件（包括 stop() 放入的 sentinel）
+            while True:
                 try:
                     self._fatal_queue.get_nowait()
                 except Empty:

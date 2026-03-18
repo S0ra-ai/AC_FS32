@@ -75,6 +75,12 @@ class ProviderRegistry:
                         and issubclass(attr, LLMProvider)
                         and attr is not LLMProvider
                     ):
+                        if attr_name in self._registry:
+                            logger.warning(
+                                f"[ProviderRegistry] 自定义 Provider '{attr_name}' "
+                                f"与已注册类名冲突，跳过"
+                            )
+                            continue
                         self._registry[attr_name] = attr
                         logger.info(f"[ProviderRegistry] 注册自定义 Provider: {attr_name}")
 
@@ -103,7 +109,10 @@ class ProviderRegistry:
         try:
             return cls(config)
         except Exception as e:
-            logger.error(f"[ProviderRegistry] 创建 Provider 失败 {class_name}: {e}")
+            logger.error(
+                f"[ProviderRegistry] 创建 Provider 失败 {class_name}: {e}",
+                exc_info=True,
+            )
             return None
 
     def list_providers(self) -> Dict[str, str]:

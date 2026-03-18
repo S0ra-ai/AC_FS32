@@ -67,18 +67,22 @@ class OllamaProvider(LLMProvider):
         '''
         :brief 调用 Ollama chat API
         '''
-        payload = {
-            "model": self.default_model,
-            "messages": messages,
-            "stream": False,
-        }
+        messages_copy = [msg.copy() for msg in messages]
 
         if image_b64:
-            for msg in reversed(payload["messages"]):
-                if msg.get("role") == "user":
-                    msg["images"] = [image_b64]
-                    break
+            if not isinstance(image_b64, str) or not image_b64.strip():
+                logger.warning("[Ollama] image_b64 无效，回退到纯文本模式")
+            else:
+                for msg in reversed(messages_copy):
+                    if msg.get("role") == "user":
+                        msg["images"] = [image_b64]
+                        break
 
+        payload = {
+            "model": self.default_model,
+            "messages": messages_copy,
+            "stream": False,
+        }
         data = json.dumps(payload).encode("utf-8")
 
         for attempt in range(self._max_retries + 1):
@@ -91,8 +95,17 @@ class OllamaProvider(LLMProvider):
                     method="POST",
                 )
                 with urlopen(req, timeout=self._timeout) as resp:
-                    result = json.loads(resp.read().decode("utf-8"))
+                    if resp.status != 200:
+                        raise ValueError(f"Ollama API returned status {resp.status}")
+
+                    raw = resp.read().decode("utf-8")
                     elapsed = time.monotonic() - start_time
+
+                    try:
+                        result = json.loads(raw)
+                    except json.JSONDecodeError as e:
+                        logger.error(f"[Ollama] JSON 解析失败: {e}")
+                        return ""
 
                     content = result.get("message", {}).get("content", "")
                     if content:
@@ -105,6 +118,12 @@ class OllamaProvider(LLMProvider):
                     logger.warning("[Ollama] 响应为空")
                     return ""
 
+            except URLError as e:
+                logger.warning(
+                    f"[Ollama] 网络请求失败 (尝试 {attempt + 1}/{self._max_retries + 1}): {e}"
+                )
+                if attempt < self._max_retries:
+                    time.sleep(1.0 * (attempt + 1))
             except Exception as e:
                 logger.warning(
                     f"[Ollama] 请求失败 (尝试 {attempt + 1}/{self._max_retries + 1}): {e}"

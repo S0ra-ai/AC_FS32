@@ -55,6 +55,7 @@ class InteractionManager(SubModule):
         self._state: str = STATE_IDLE
         self._lock = threading.Lock()
         self._multi_turn_timer: Optional[threading.Timer] = None
+        self._current_config: Dict[str, Any] = dict(_DEFAULTS)
 
     # ============ 生命周期 ============
 
@@ -79,7 +80,8 @@ class InteractionManager(SubModule):
         '''
         :brief 关闭交互管理器
         '''
-        self._cancel_multi_turn_timer()
+        with self._lock:
+            self._cancel_multi_turn_timer()
         self.unsubscribe_events()
         self._initialized = False
         logger.info("[Interaction] 交互管理器已关闭")
@@ -239,7 +241,9 @@ class InteractionManager(SubModule):
     def _handle_asr_failure(self) -> None:
         '''
         :brief 统一处理 ASR 超时和无语音检测
+        :desc 在锁内确定提示文本和状态变更，锁外发布 TTS 事件以避免死锁
         '''
+        prompt = None
         with self._lock:
             if self._state != STATE_LISTENING:
                 return
@@ -249,6 +253,7 @@ class InteractionManager(SubModule):
 
             if multi_turn and is_multi_turn_active:
                 prompt = self._current_config.get("timeout_prompt", "没有听到你说话")
+                self._set_state(STATE_RESPONDING)
                 logger.info("[Interaction] 多轮对话中 ASR 失败，提示用户")
             else:
                 prompt = self._current_config.get("goodbye_prompt", "好的，有需要再叫我")
@@ -256,14 +261,15 @@ class InteractionManager(SubModule):
                 self._set_state(STATE_IDLE)
                 logger.info("[Interaction] ASR 失败，结束对话")
 
-        try:
-            from sub.text_to_speech.events import TTSRequestEvent
-            self.eventBus.publish(TTSRequestEvent(
-                text=prompt,
-                source=self.module_name,
-            ))
-        except Exception as e:
-            self.handle_error(e, fatal=False)
+        if prompt:
+            try:
+                from sub.text_to_speech.events import TTSRequestEvent
+                self.eventBus.publish(TTSRequestEvent(
+                    text=prompt,
+                    source=self.module_name,
+                ))
+            except Exception as e:
+                self.handle_error(e, fatal=False)
 
     def _try_speak_error(self) -> None:
         '''
@@ -312,6 +318,7 @@ class InteractionManager(SubModule):
     def _cancel_multi_turn_timer(self) -> None:
         '''
         :brief 取消多轮对话超时计时器
+        :attention 调用者必须持有 self._lock
         '''
         if self._multi_turn_timer is not None:
             self._multi_turn_timer.cancel()
@@ -320,12 +327,15 @@ class InteractionManager(SubModule):
     def _on_multi_turn_timeout(self) -> None:
         '''
         :brief 多轮对话超时回调
-        :desc 超时后回到 IDLE 状态，播报告别语
+        :desc 超时后回到 IDLE 状态，播报告别语。
+              由 Timer 线程调用，需获取锁并检查状态防止竞态。
         '''
         with self._lock:
+            # 定时器触发前状态可能已被其他线程改变，需重新检查
             if self._state != STATE_LISTENING:
                 return
 
+            self._multi_turn_timer = None
             self.stateStore.set(KEY_INTERACTION_MULTI_TURN_ACTIVE, False)
             self._set_state(STATE_IDLE)
 

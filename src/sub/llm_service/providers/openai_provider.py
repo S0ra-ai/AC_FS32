@@ -90,16 +90,22 @@ class OpenAIProvider(LLMProvider):
                 )
                 elapsed = time.monotonic() - start_time
 
-                if response.choices and response.choices[0].message.content:
-                    content = response.choices[0].message.content
-                    logger.debug(
-                        f"[OpenAI] 响应成功 model={model} "
-                        f"耗时={elapsed:.2f}s 长度={len(content)}"
-                    )
-                    return content
-
-                logger.warning("[OpenAI] 响应为空")
-                return ""
+                if not response or not getattr(response, 'choices', None):
+                    logger.warning("[OpenAI] 响应结构异常：无 choices")
+                    return ""
+                choice = response.choices[0]
+                if not getattr(choice, 'message', None):
+                    logger.warning("[OpenAI] 响应结构异常：无 message")
+                    return ""
+                content = choice.message.content or ""
+                if not content:
+                    logger.warning("[OpenAI] 响应为空")
+                    return ""
+                logger.debug(
+                    f"[OpenAI] 响应成功 model={model} "
+                    f"耗时={elapsed:.2f}s 长度={len(content)}"
+                )
+                return content
 
             except Exception as e:
                 logger.warning(
@@ -138,7 +144,9 @@ class OpenAIProvider(LLMProvider):
         '''
         :brief 构建多模态消息
         '''
-        if not image_b64:
+        if not image_b64 or not isinstance(image_b64, str) or not image_b64.strip():
+            if image_b64 is not None:
+                logger.warning("[OpenAI] image_b64 无效，回退到纯文本模式")
             return messages
 
         result = list(messages)

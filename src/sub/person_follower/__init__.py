@@ -157,6 +157,7 @@ class PersonFollower(SubModule):
 
         # 计时器
         self._lost_timer: float = 0.0
+        self._lost_watchdog: Optional[threading.Timer] = None
         self._search_timer: float = 0.0
         self._last_detection_time: float = 0.0
         self._last_control_time: float = 0.0
@@ -322,6 +323,7 @@ class PersonFollower(SubModule):
                 self._publish_tts("found")
 
             elif self._state == STATE_LOST:
+                self._cancel_lost_watchdog()
                 self._set_state(STATE_FOLLOWING)
                 logger.info(f"[Detection] 目标重新捕获，距离: {target_distance:.2f}m")
 
@@ -435,6 +437,7 @@ class PersonFollower(SubModule):
         :brief 停止跟随，复位状态
         '''
         with self._lock:
+            self._cancel_lost_watchdog()
             self._set_state(STATE_IDLE)
             self._reset_tracking_data()
 
@@ -464,6 +467,14 @@ class PersonFollower(SubModule):
                 # 跟随中丢失 → 转为 LOST
                 self._set_state(STATE_LOST)
                 self._lost_timer = now
+                # 启动看门狗定时器，防止无检测事件时永远停留在 LOST
+                self._cancel_lost_watchdog()
+                self._lost_watchdog = threading.Timer(
+                    self._lost_timeout,
+                    self._on_lost_timeout,
+                )
+                self._lost_watchdog.daemon = True
+                self._lost_watchdog.start()
                 logger.info("[Detection] 目标丢失，进入搜索模式")
                 self._publish_tts("lost")
                 self._update_state_store(self._target_distance, self._target_angle, False)
@@ -557,6 +568,37 @@ class PersonFollower(SubModule):
         self.stateStore.set(KEY_PERSON_FOLLOWER_STATE, new_state)
         if old_state != new_state:
             logger.info(f"[Follow] 状态转换: {old_state} → {new_state}")
+
+    def _cancel_lost_watchdog(self) -> None:
+        '''
+        :brief 取消 LOST 状态看门狗定时器
+        '''
+        if self._lost_watchdog is not None:
+            self._lost_watchdog.cancel()
+            self._lost_watchdog = None
+
+    def _on_lost_timeout(self) -> None:
+        '''
+        :brief LOST 状态超时回调，停止跟随
+        :desc 由 Timer 线程调用，需获取锁并检查状态防止竞态
+        '''
+        with self._lock:
+            if self._state != STATE_LOST:
+                return
+            self._lost_watchdog = None
+            self._set_state(STATE_IDLE)
+            self._reset_tracking_data()
+            self._update_state_store(0.0, 0.0, False)
+
+        # 锁外执行可能触发事件回调的操作
+        self.eventBus.publish(ChassisStopEvent(source=self.module_name))
+        if self._linear_pid:
+            self._linear_pid.reset()
+        if self._angular_pid:
+            self._angular_pid.reset()
+        logger.info("[PersonFollower] 目标丢失超时，停止跟随")
+        self._publish_tts("timeout")
+        self.eventBus.publish(FollowStopEvent(reason="lost_timeout"))
 
     def _reset_tracking_data(self) -> None:
         '''

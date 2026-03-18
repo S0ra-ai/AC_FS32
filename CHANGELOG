@@ -5,6 +5,38 @@
 
 :history
 
+    0.9.1 - 2026/03/18
+        代码质量修复（48 项审计问题）
+
+        :fixed
+            核心框架
+                - MainController: stop() 调用 shutdown_submodules()，设备关闭异常捕获
+                - EventBus: publish() 使用 handler 列表快照避免迭代竞态
+                - DataBuffer: release() 正确删除字典项，防止无界增长
+                - StreamChannel: unsubscribe 先清队列再放 sentinel，join 超时日志
+                - ConfigManager: load() 消除 TOCTOU 竞态，save() 原子写入（临时文件+rename）
+                - MonitorAPI: 事件历史裁剪原子化，WebSocket 关闭异常捕获
+            LLM Service
+                - Provider 切换加锁（threading.Lock），防止竞态
+                - 空 Provider 列表安全处理（不再触发 StopIteration）
+                - ProviderRegistry 自定义 Provider 类名冲突检测
+                - 3 个 Provider（Aliyun/OpenAI/Ollama）响应解析防御性校验
+                - Ollama HTTP 状态检查 + 消息列表不再被修改
+                - PromptManager: None 变量替换安全处理
+                - KnowledgeBase: 关键词过滤/得分计算/分块逻辑修复
+            LLM Agent
+                - _call_llm() Provider 空值竞态 try/except 保护
+                - 知识库加载异常捕获 + ActionDispatcher 导入错误分类
+                - RGB 值 0-255 范围校验 + 参数转换失败日志
+            交互子模块
+                - interaction_manager: 多轮定时器竞态修复 + ASR 失败锁顺序修正
+                - person_follower: LOST 状态看门狗定时器（超时自动停止）
+                - controller: emergency_stop 改用 threading.Event 线程安全
+            音频子模块
+                - text_to_speech: 引擎锁死锁修复 + 并发 speak 中断机制
+                - voice_recognition: 录音线程 Event 信号 + 音频缓冲区上限
+                - wakeup_word: 串口泄漏修复 + 双重订阅防护 + 队列初始化
+
     0.9.0 - 2025/07/15
         LLM 智能交互架构重构
 

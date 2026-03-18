@@ -76,10 +76,21 @@ class ActionRegistry:
 
         try:
             module_path, class_name = event_path.rsplit(".", 1)
+        except ValueError:
+            logger.error(f"[ActionRegistry] 事件类路径格式无效: {event_path}")
+            return None
+
+        try:
             module = importlib.import_module(module_path)
             cls = getattr(module, class_name)
             self._event_cache[action_name] = cls
             return cls
+        except ModuleNotFoundError:
+            logger.error(f"[ActionRegistry] 模块未找到: {module_path}")
+            return None
+        except AttributeError:
+            logger.error(f"[ActionRegistry] 模块 {module_path} 中未找到类 {class_name}")
+            return None
         except Exception as e:
             logger.error(f"[ActionRegistry] 导入事件类失败 {event_path}: {e}")
             return None
@@ -163,9 +174,9 @@ class ActionDispatcher:
             # 3. RGB 正则 fallback: (R, G, B)
             rgb_match = _PATTERN_RGB.search(action)
             if rgb_match:
-                r = int(rgb_match.group(1))
-                g = int(rgb_match.group(2))
-                b = int(rgb_match.group(3))
+                r = max(0, min(255, int(rgb_match.group(1))))
+                g = max(0, min(255, int(rgb_match.group(2))))
+                b = max(0, min(255, int(rgb_match.group(3))))
                 rgb_def = self._registry.get_action("rgb_control")
                 if rgb_def:
                     return self._dispatch_by_config(
@@ -253,7 +264,8 @@ class ActionDispatcher:
                 return value.lower() in ("true", "1", "yes")
             else:
                 return value
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError) as e:
+            logger.warning(f"[ActionDispatcher] 参数类型转换失败: {value} -> {param_type}, 使用默认值")
             return param_spec.get("default", value)
 
     @staticmethod

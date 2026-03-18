@@ -269,7 +269,8 @@ class MonitorAPI:
         with self._event_history_lock:
             self._event_history.append(event_info)
             if len(self._event_history) > self._max_history:
-                self._event_history = self._event_history[-self._max_history:]
+                excess = len(self._event_history) - self._max_history
+                del self._event_history[:excess]
     
     # ============ 数据收集 ============
     
@@ -413,8 +414,11 @@ class MonitorAPI:
         
         # 优雅关闭所有 WebSocket 连接
         if self._loop and self._loop.is_running():
-            asyncio.run_coroutine_threadsafe(self._close_all_websockets(), self._loop)
-            time.sleep(0.5)
+            try:
+                asyncio.run_coroutine_threadsafe(self._close_all_websockets(), self._loop)
+                time.sleep(0.5)
+            except Exception as e:
+                logger.warning(f"Failed to close WebSocket connections: {e}")
         
         if self._server:
             self._server.should_exit = True

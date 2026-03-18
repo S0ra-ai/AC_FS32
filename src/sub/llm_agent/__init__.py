@@ -211,6 +211,8 @@ class LLMAgent(SubModule):
             image_b64 = None
             if event.include_vision and self._enable_vision:
                 image_b64 = self._capture_frame_b64()
+                if image_b64 is None:
+                    logger.debug("[LLMAgent] 视觉模式已启用但未捕获到帧")
 
             # 3. 调用 LLM（通过 llm_service provider）
             result = self._call_llm(messages, image_b64)
@@ -315,8 +317,11 @@ class LLMAgent(SubModule):
 
         # 构建知识上下文
         knowledge_text = ""
-        if knowledge_base:
-            knowledge_base.load_documents()
+        try:
+            if knowledge_base:
+                knowledge_base.load_documents()
+        except Exception as e:
+            logger.warning(f"[LLMAgent] 知识库加载失败: {e}")
 
         context = {
             "actions": actions_text or self._default_actions_text(),
@@ -388,7 +393,11 @@ class LLMAgent(SubModule):
             logger.error("[LLMAgent] LLM Provider 不可用（llm_service 未就绪）")
             return None
 
-        raw_response = provider.chat(messages, image_b64)
+        try:
+            raw_response = provider.chat(messages, image_b64)
+        except Exception as e:
+            logger.error(f"[LLMAgent] LLM 调用失败: {e}")
+            return None
         if not raw_response:
             return None
 
