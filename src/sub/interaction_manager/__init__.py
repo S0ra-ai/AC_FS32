@@ -2,11 +2,14 @@
 :brief 交互管理器子模块
 :desc 编排语音交互流水线：唤醒词 → TTS提示 → ASR → LLM → 动作 → TTS反馈。
       使用状态机管理交互生命周期，支持多轮对话。
+      支持动作执行结果反馈（ActionResultEvent）。
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2025/07/15
+        :brief 新增 ActionResultEvent 订阅，动作失败时 TTS 告警
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
@@ -123,7 +126,7 @@ class InteractionManager(SubModule):
             ASRTimeoutEvent,
             ASRNoSpeechDetectedEvent,
         )
-        from core.pub.event.ai import AgentResponseEvent
+        from core.pub.event.ai import AgentResponseEvent, ActionResultEvent
         from sub.text_to_speech.events import TTSSpeakEndEvent
         from core.pub.event.interaction import VoiceConfirmRequestEvent
 
@@ -134,6 +137,7 @@ class InteractionManager(SubModule):
         self.eventBus.subscribe(AgentResponseEvent, self._on_agent_response)
         self.eventBus.subscribe(TTSSpeakEndEvent, self._on_tts_end)
         self.eventBus.subscribe(VoiceConfirmRequestEvent, self._on_confirm_request)
+        self.eventBus.subscribe(ActionResultEvent, self._on_action_result)
 
     def unsubscribe_events(self) -> None:
         from sub.wakeup_word.events import WakeupDetectedEvent
@@ -142,7 +146,7 @@ class InteractionManager(SubModule):
             ASRTimeoutEvent,
             ASRNoSpeechDetectedEvent,
         )
-        from core.pub.event.ai import AgentResponseEvent
+        from core.pub.event.ai import AgentResponseEvent, ActionResultEvent
         from sub.text_to_speech.events import TTSSpeakEndEvent
         from core.pub.event.interaction import VoiceConfirmRequestEvent
 
@@ -153,6 +157,7 @@ class InteractionManager(SubModule):
         self.eventBus.unsubscribe(AgentResponseEvent, self._on_agent_response)
         self.eventBus.unsubscribe(TTSSpeakEndEvent, self._on_tts_end)
         self.eventBus.unsubscribe(VoiceConfirmRequestEvent, self._on_confirm_request)
+        self.eventBus.unsubscribe(ActionResultEvent, self._on_action_result)
 
     # ============ 事件处理 ============
 
@@ -266,6 +271,27 @@ class InteractionManager(SubModule):
             self._set_state(STATE_RESPONDING)
 
         logger.info("[Interaction] 收到 Agent 响应，等待 TTS 播报完成")
+
+    def _on_action_result(self, event) -> None:
+        '''
+        :brief 处理动作执行结果
+        :desc 失败时通过 TTS 告警用户，成功时记录日志
+        :param event: ActionResultEvent
+        '''
+        if event.success:
+            logger.info(f"[Interaction] 动作成功: {event.action_type}")
+            return
+
+        logger.warning(f"[Interaction] 动作失败: {event.action_type} - {event.message}")
+        try:
+            from sub.text_to_speech.events import TTSRequestEvent
+            warning_text = event.message if event.message else f"{event.action_type} 执行失败"
+            self.eventBus.publish(TTSRequestEvent(
+                text=warning_text,
+                source=self.module_name,
+            ))
+        except Exception as e:
+            self.handle_error(e, fatal=False)
 
     def _on_tts_end(self, event) -> None:
         '''

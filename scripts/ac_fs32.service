@@ -1,0 +1,16 @@
+[Unit]
+Description=AC_FS32 Robot Control System
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/AC_FS32
+ExecStart=/home/ubuntu/.local/bin/uv run python src/main.py
+Restart=always
+RestartSec=10
+KillMode=mixed
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

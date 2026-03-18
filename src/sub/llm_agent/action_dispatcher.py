@@ -2,12 +2,14 @@
 :brief LLM 动作分发器
 :desc 配置驱动的动作注册与分发。从 config/llm_agent.json 的 action_registry
       加载动作定义，动态导入事件类并发布事件。支持 function calling 格式和
-      正则 fallback。
+      正则 fallback。支持前置条件检查与 ActionResultEvent 反馈。
 
 :author AI
 :date 2025/07/15
-:version 2.0.0
+:version 2.1.0
 :history
+    2.1.0 - 2025/07/15
+        :brief 新增前置条件检查与 ActionResultEvent 反馈
     2.0.0 - 2025/07/15
         :brief 重构为配置驱动，支持动态动作注册
     1.0.0 - 2026/03/18
@@ -20,10 +22,11 @@ import re
 import logging
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from core.pub.event.ai import AgentActionEvent
+from core.pub.event.ai import AgentActionEvent, ActionResultEvent
 
 if TYPE_CHECKING:
     from core.EventBus import EventBus
+    from core.StateStore import StateStore
 
 logger = logging.getLogger(__name__)
 
@@ -123,16 +126,19 @@ class ActionDispatcher:
         event_bus: "EventBus",
         action_registry: ActionRegistry,
         source: str = "llm_agent",
+        state_store: Optional["StateStore"] = None,
     ):
         '''
         :brief 初始化动作分发器
         :param event_bus: 事件总线实例
         :param action_registry: 动作注册表
         :param source: 事件来源标识
+        :param state_store: 状态存储实例（用于前置条件检查）
         '''
         self._event_bus = event_bus
         self._registry = action_registry
         self._source = source
+        self._state_store = state_store
 
     def dispatch(self, actions: List[str]) -> List[bool]:
         '''
@@ -149,7 +155,8 @@ class ActionDispatcher:
     def _dispatch_single(self, action: str) -> bool:
         '''
         :brief 分发单个动作
-        :desc 优先尝试配置驱动匹配，失败则用 RGB 正则 fallback
+        :desc 优先尝试配置驱动匹配，失败则用 RGB 正则 fallback。
+              分发前检查前置条件，分发后发布 ActionResultEvent。
         :param action: 动作字符串
         :return: True 表示成功分发
         '''
@@ -163,13 +170,30 @@ class ActionDispatcher:
             if func_name:
                 action_def = self._registry.get_action(func_name)
                 if action_def:
-                    return self._dispatch_by_config(func_name, action_def, args)
+                    # 前置条件检查
+                    ok, msg = self._check_preconditions(func_name, action_def)
+                    if not ok:
+                        logger.warning(f"[ActionDispatcher] 前置条件不满足 '{func_name}': {msg}")
+                        self._publish_action_result(func_name, False, msg)
+                        return False
+                    result = self._dispatch_by_config(func_name, action_def, args)
+                    self._publish_action_result(func_name, result,
+                                                "动作执行成功" if result else "动作分发失败")
+                    return result
 
             # 2. 简单关键词匹配（action 本身就是动作名）
             action_lower = action.lower().strip()
             action_def = self._registry.get_action(action_lower)
             if action_def:
-                return self._dispatch_by_config(action_lower, action_def, [])
+                ok, msg = self._check_preconditions(action_lower, action_def)
+                if not ok:
+                    logger.warning(f"[ActionDispatcher] 前置条件不满足 '{action_lower}': {msg}")
+                    self._publish_action_result(action_lower, False, msg)
+                    return False
+                result = self._dispatch_by_config(action_lower, action_def, [])
+                self._publish_action_result(action_lower, result,
+                                            "动作执行成功" if result else "动作分发失败")
+                return result
 
             # 3. RGB 正则 fallback: (R, G, B)
             rgb_match = _PATTERN_RGB.search(action)
@@ -179,10 +203,13 @@ class ActionDispatcher:
                 b = max(0, min(255, int(rgb_match.group(3))))
                 rgb_def = self._registry.get_action("rgb_control")
                 if rgb_def:
-                    return self._dispatch_by_config(
+                    result = self._dispatch_by_config(
                         "rgb_control", rgb_def,
                         [], {"colors": [(0, r, g, b)]}
                     )
+                    self._publish_action_result("rgb_control", result,
+                                                "灯光设置成功" if result else "灯光设置失败")
+                    return result
 
             logger.warning(f"[ActionDispatcher] 未识别的动作: {action}")
             self._event_bus.publish(AgentActionEvent(
@@ -190,10 +217,12 @@ class ActionDispatcher:
                 action_type="unknown",
                 action_params={"raw": action},
             ))
+            self._publish_action_result("unknown", False, f"未识别的动作: {action}")
             return False
 
         except Exception as e:
             logger.error(f"[ActionDispatcher] 分发动作失败 '{action}': {e}")
+            self._publish_action_result(action, False, str(e))
             return False
 
     def _dispatch_by_config(
@@ -248,6 +277,49 @@ class ActionDispatcher:
         except Exception as e:
             logger.error(f"[ActionDispatcher] 创建事件失败 {action_name}: {e}")
             return False
+
+    def _check_preconditions(self, action_name: str, action_def: Dict) -> tuple:
+        '''
+        :brief 检查动作前置条件
+        :param action_name: 动作名称
+        :param action_def: 动作配置（可含 preconditions 字段）
+        :return: (ok: bool, message: str)
+        '''
+        preconditions = action_def.get("preconditions")
+        if not preconditions or not self._state_store:
+            return (True, "")
+
+        checks = preconditions.get("checks", [])
+        for check in checks:
+            state_key = check.get("state_key", "")
+            expected = check.get("expected")
+            message = check.get("message", f"前置条件不满足: {state_key}")
+
+            if not state_key:
+                continue
+
+            actual = self._state_store.get(state_key)
+            if actual != expected:
+                return (False, message)
+
+        return (True, "")
+
+    def _publish_action_result(self, action_type: str, success: bool, message: str) -> None:
+        '''
+        :brief 发布动作执行结果事件
+        :param action_type: 动作类型
+        :param success: 是否成功
+        :param message: 结果描述
+        '''
+        try:
+            self._event_bus.publish(ActionResultEvent(
+                source=self._source,
+                action_type=action_type,
+                success=success,
+                message=message,
+            ))
+        except Exception as e:
+            logger.error(f"[ActionDispatcher] 发布 ActionResultEvent 失败: {e}")
 
     @staticmethod
     def _cast_param(value: str, param_spec: Dict) -> Any:

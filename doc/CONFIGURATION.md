@@ -561,9 +561,154 @@ Ackermann 底盘运动学和电机控制参数。
 | `modes.patrol.radius` | float | `1.0` | 巡逻半径 (m) |
 | `pid.yaw_kp` | float | `1.6` | 偏航 PID 比例 |
 | `pid.yaw_kd` | float | `0.16` | 偏航 PID 微分 |
-| `pid.distance_kp` | float | `1.7` | 距离 PID 比例 |
-| `pid.distance_kd` | float | `0.16` | 距离 PID 微分 |
-| `scan_interval` | float | `0.02` | 扫描间隔（秒） |
+
+---
+
+## calibration.json — 校准工具配置
+
+硬件设备校准参数与校准结果存储。
+
+### 底盘校准
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `linear.speed` | float | `0.2` | 线速度校准时的速度 (m/s) |
+| `linear.duration` | float | `5.0` | 线速度校准持续时间（秒） |
+| `linear.repeat_count` | int | `3` | 校准重复次数 |
+| `angular.speed` | float | `1.0` | 角速度校准时的转速 (rad/s) |
+| `angular.target_angle` | float | `6.2832` | 目标旋转角度（2π = 一圈） |
+| `angular.repeat_count` | int | `3` | 校准重复次数 |
+| `servo.step_size` | int | `10` | 舵机校准步长 |
+| `servo.min_position` | int | `500` | 舵机最小位置 (μs) |
+| `servo.max_position` | int | `2500` | 舵机最大位置 (μs) |
+
+### IMU 校准
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `imu.sensor_matrix` | float[][] | 单位矩阵 | 传感器校正矩阵（3×3） |
+| `imu.bias` | float[] | `[0, 0, 0]` | 加速度计偏差 [x, y, z] |
+| `imu.calibrated` | bool | `false` | 是否已校准 |
+| `imu.calibrated_at` | string\|null | `null` | 校准时间戳 |
+
+### 摄像头校准
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `camera.resolution` | int[] | `[640, 480]` | 标定分辨率 |
+| `camera.camera_matrix` | float[][] | 默认内参 | 相机内参矩阵（3×3） |
+| `camera.distortion_coefficients` | float[] | `[0,0,0,0,0]` | 畸变系数（5 参数） |
+| `camera.calibrated` | bool | `false` | 是否已校准 |
+| `camera.calibrated_at` | string\|null | `null` | 校准时间戳 |
+
+### LiDAR 校准
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `lidar.model` | string | `"ld19"` | LiDAR 型号 |
+| `lidar.filters.angle_min_rad` | float | `-1.6` | 最小扫描角度 (rad) |
+| `lidar.filters.angle_max_rad` | float | `1.6` | 最大扫描角度 (rad) |
+| `lidar.filters.range_min_m` | float | `0.2` | 最小测量距离 (m) |
+| `lidar.filters.range_max_m` | float | `12.0` | 最大测量距离 (m) |
+| `lidar.calibrated` | bool | `false` | 是否已校准 |
+| `lidar.calibrated_at` | string\|null | `null` | 校准时间戳 |
+
+---
+
+## models.json — 模型管理配置
+
+AI 模型注册和管理。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `first_start` | bool | `false` | 是否首次启动（首次时下载模型） |
+| `verify_by_loading` | bool | `true` | 是否通过实际加载验证模型（较慢但可靠） |
+
+### 已注册模型
+
+| 模型名 | 默认大小 | 说明 |
+|--------|----------|------|
+| `model_whisper` | `base` | OpenAI Whisper 语音识别模型，可选 `tiny`/`base`/`small`/`medium`/`large` |
+| `model_nanotrack` | `sim` | NanoTrack 轻量化单目标跟踪模型，用于颜色追踪锁定后的持续跟踪 |
+
+---
+
+## llm_agent.json — LLM Agent 配置（v2.0 升级）
+
+### 新增字段
+
+v2.0 版本新增了前置条件检查和更多动作注册。
+
+#### preconditions — 前置条件
+
+每个 `action_registry` 条目可配置 `preconditions` 字段：
+
+```json
+{
+    "preconditions": {
+        "description": "前置条件说明",
+        "checks": [
+            {
+                "state_key": "hal.camera.is_open",
+                "expected": true,
+                "message": "摄像头未启动"
+            }
+        ]
+    }
+}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `preconditions.description` | string | 前置条件说明文本 |
+| `preconditions.checks` | array | 检查项列表 |
+| `checks[].state_key` | string | 要检查的 StateStore 键 |
+| `checks[].expected` | any | 期望值 |
+| `checks[].message` | string | 检查失败时的 TTS 提示语 |
+
+#### 新增校准动作
+
+| 动作名 | 事件类 | 说明 |
+|--------|--------|------|
+| `calibrate_imu` | `HardwareCalibrationStartEvent` | 校准 IMU 传感器，需要保持静止约 30 秒 |
+| `calibrate_camera` | `HardwareCalibrationStartEvent` | 校准摄像头畸变参数，需要棋盘格标定板 |
+| `calibrate_lidar` | `HardwareCalibrationStartEvent` | 配置 LiDAR 滤波参数 |
+| `calibration_status` | `HardwareCalibrationStartEvent` | 查询各设备校准状态 |
+
+#### 新增 LiDAR 模式控制动作
+
+| 动作名 | 事件类 | mode 值 | 说明 |
+|--------|--------|---------|------|
+| `set_lidar_avoid` | `LidarModeChangeEvent` | `1` | 开启避障模式 |
+| `set_lidar_follow` | `LidarModeChangeEvent` | `2` | 开启跟随模式 |
+| `set_lidar_guard` | `LidarModeChangeEvent` | `3` | 开启守卫模式（面向最近物体） |
+| `set_lidar_off` | `LidarModeChangeEvent` | `0` | 关闭 LiDAR 行为控制 |
+
+---
+
+## prompts/robot_assistant.md — 系统提示词
+
+LLM Agent 的系统提示词模板，定义了意图分类和输出格式。
+
+### 输出格式
+
+LLM 返回 JSON 格式，包含以下字段：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `intent` | string | 意图类型：`question` / `command` / `calibration` / `config` |
+| `action` | string[] | 动作函数调用列表（如 `["object_tracking('red')"]`） |
+| `response` | string | TTS 回复文本（10-30 字） |
+| `need_confirm` | bool | 是否需要用户确认（危险/不可逆操作） |
+| `need_vision` | bool | 是否需要视觉信息（多模态场景） |
+
+### 模板变量
+
+| 变量 | 说明 |
+|------|------|
+| `{{actions}}` | 运行时注入的可用动作列表（来自 `action_registry`） |
+| `{{platform}}` | 当前平台类型（测试/小车/小狗） |
+| `{{knowledge}}` | RAG 知识库检索结果 |
 
 ---
 
@@ -632,49 +777,6 @@ Ackermann 底盘运动学和电机控制参数。
 
 ---
 
-## llm_agent.json — LLM Agent 配置
-
-对话管理与动作分发。
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `max_history` | int | `20` | 最大对话历史轮数 |
-| `enable_vision` | bool | `true` | 启用视觉（多模态）对话 |
-| `system_prompt` | string | `""` | 系统提示词（空则使用内置默认） |
-| `action_registry` | object | — | 动作注册表（见下方） |
-
-### action_registry — 动作注册表
-
-配置 LLM 可以调度的动作。每个动作条目包含：
-
-| 字段 | 说明 |
-|------|------|
-| `description` | 动作描述 |
-| `event_class` | 对应的事件类路径 |
-| `params` | 参数定义（类型、默认值） |
-| `examples` | 示例用法 |
-| `function_schema` | OpenAI Function Calling 格式（可选） |
-
-已注册动作：`object_tracking`、`line_following`、`follow_person`、`stop_follow`、`stop`、`forward`、`backward`、`turn_left`、`turn_right`、`stop_tracking`、`rgb_control`
-
----
-
-## calibration.json — 校准工具配置
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `linear.speed` | float | `0.2` | 线速度校准速度 (m/s) |
-| `linear.duration` | float | `5.0` | 校准运行时长（秒） |
-| `linear.repeat_count` | int | `3` | 重复次数 |
-| `angular.speed` | float | `1.0` | 角速度校准速度 (rad/s) |
-| `angular.target_angle` | float | `6.2832` | 目标转角（≈2π，即一圈） |
-| `angular.repeat_count` | int | `3` | 重复次数 |
-| `servo.step_size` | int | `10` | 舵机校准步长 (μs) |
-| `servo.min_position` | int | `500` | 舵机最小位置 (μs) |
-| `servo.max_position` | int | `2500` | 舵机最大位置 (μs) |
-
----
-
 ## teleop.json — 遥控控制配置
 
 | 字段 | 类型 | 默认值 | 说明 |
@@ -712,15 +814,3 @@ Ackermann 底盘运动学和电机控制参数。
 | `aliyun.tts_model` | string | `"sambert-zhinan-v1"` | 在线语音合成模型 |
 
 > **注意**：LLM 相关的 API 配置已移至 `llm_service.json`。此文件仅用于 ASR/TTS 云端服务。
-
----
-
-## models.json — AI 模型管理配置
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `first_start` | bool | `false` | 是否首次启动（触发模型下载/验证） |
-| `verify_by_loading` | bool | `true` | 是否通过实际加载验证模型（较慢但可靠） |
-| `models.model_whisper.default_size` | string | `"base"` | Whisper 模型默认大小：`tiny`/`base`/`small`/`medium`/`large` |
-
-> **注意**：推荐使用 `base` 大小，在性能和准确率之间取得平衡。

@@ -1,0 +1,4 @@
+# AC_FS32 - STM32 Motor Controller
+# Creates /dev/rrc symlink for the STM32 motor controller board
+KERNEL=="ttyACM*", SUBSYSTEM=="tty", GROUP="users", MODE="0777", SYMLINK+="rrc"
+ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d4", ENV{ID_MM_PORT_IGNORE}="1"

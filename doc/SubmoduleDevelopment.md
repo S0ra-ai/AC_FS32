@@ -2380,6 +2380,102 @@ doc/
 
 ---
 
-**最后更新**: 2026/03/15
-**文档版本**: 3.2.0
+## LLM 语音指令扩展
+
+### 注册新的语音指令
+
+通过 `config/llm_agent.json` 的 `action_registry` 字段即可注册新的语音指令，无需修改代码：
+
+```json
+{
+    "action_registry": {
+        "your_action": {
+            "description": "动作说明",
+            "event_class": "sub.your_module.events.YourEvent",
+            "params": {
+                "param1": {"type": "string", "default": "value"}
+            },
+            "examples": ["your_action('arg')"],
+            "preconditions": {
+                "description": "前置条件说明",
+                "checks": [
+                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
+                ]
+            },
+            "function_schema": {
+                "name": "your_action",
+                "description": "Function Call 描述",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "param1": {"type": "string", "description": "参数说明"}
+                    },
+                    "required": ["param1"]
+                }
+            }
+        }
+    }
+}
+```
+
+### 配置字段说明
+
+| 字段 | 必填 | 说明 |
+|------|------|------|
+| `description` | ✅ | 动作描述，用于提示词生成 |
+| `event_class` | ✅ | 要发布的事件类全路径（如 `sub.your_module.events.YourEvent`） |
+| `params` | ✅ | 事件参数映射，含类型和默认值 |
+| `examples` | ❌ | 示例调用，用于提示词 |
+| `preconditions` | ❌ | 前置条件检查配置 |
+| `function_schema` | ❌ | OpenAI Function Call 兼容 schema |
+
+### 添加前置条件
+
+前置条件用于在动作执行前检查系统状态，避免在条件不满足时执行操作：
+
+```python
+# 前置条件检查流程（ActionDispatcher 自动执行）：
+# 1. 从 action_registry 获取动作配置
+# 2. 读取 preconditions.checks 列表
+# 3. 对每个 check，从 StateStore 读取 state_key 的值
+# 4. 比较值与 expected 是否相等
+# 5. 不相等 → TTS 播报 message，中止执行
+# 6. 全部通过 → 发布事件
+```
+
+常用的 state_key：
+
+| state_key | 类型 | 说明 |
+|-----------|------|------|
+| `hal.camera.is_open` | bool | 摄像头是否已打开 |
+| `hal.microphone.is_open` | bool | 麦克风是否已打开 |
+| `hal.motor.is_connected` | bool | 电机驱动是否已连接 |
+| `system.initialized` | bool | 系统是否已完成初始化 |
+
+### 完整示例：注册 LiDAR 避障指令
+
+```json
+{
+    "set_lidar_avoid": {
+        "description": "开启激光雷达避障模式",
+        "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+        "params": {
+            "mode": {"type": "int", "default": 1}
+        },
+        "examples": ["set_lidar_avoid()", "开启避障"],
+        "function_schema": {
+            "name": "set_lidar_avoid",
+            "description": "开启LiDAR避障模式",
+            "parameters": {"type": "object", "properties": {}}
+        }
+    }
+}
+```
+
+注册后，用户说"开启避障"，LLM 会识别意图并调用 `set_lidar_avoid()`，ActionDispatcher 自动发布 `LidarModeChangeEvent(mode=1)` 到 EventBus。
+
+---
+
+**最后更新**: 2026/07/15
+**文档版本**: 3.3.0
 **作者**: AC_FS32 开发团队

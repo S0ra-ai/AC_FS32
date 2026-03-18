@@ -11,11 +11,15 @@
     - 配置驱动的动作分发（action_registry）
     - 对话历史管理（可配置轮次上限）
     - RAG 知识注入
+    - 意图分类（question/command/calibration/config）
+    - 前置条件检查与动作结果反馈
 
 :author AI
 :date 2025/07/15
-:version 2.0.0
+:version 2.1.0
 :history
+    2.1.0 - 2025/07/15
+        :brief 新增意图分类、need_confirm/need_vision、ActionResultEvent 支持
     2.0.0 - 2025/07/15
         :brief 重构：Provider 管理移交 llm_service，提示词模板化，动作注册表配置化
     1.0.0 - 2026/03/18
@@ -91,7 +95,8 @@ class LLMAgent(SubModule):
             registry_config = config.get("action_registry", {})
             self._action_registry = ActionRegistry(registry_config)
             self._dispatcher = ActionDispatcher(
-                self.eventBus, self._action_registry, self.module_name
+                self.eventBus, self._action_registry, self.module_name,
+                state_store=self.stateStore,
             )
 
             # 2. 构建系统提示词（从 llm_service 的 PromptManager）
@@ -220,12 +225,18 @@ class LLMAgent(SubModule):
             if result:
                 response_text = result.get("response", "")
                 actions = result.get("action", [])
+                intent = result.get("intent", "command" if actions else "question")
+                need_confirm = result.get("need_confirm", False)
+                need_vision = result.get("need_vision", False)
 
                 # 4. 发布 AgentResponseEvent
                 self.eventBus.publish(AgentResponseEvent(
                     source=self.module_name,
                     response_text=response_text,
                     actions=actions,
+                    intent=intent,
+                    need_confirm=need_confirm,
+                    need_vision=need_vision,
                 ))
 
                 # 5. 分发动作
@@ -406,7 +417,8 @@ class LLMAgent(SubModule):
     def _parse_llm_response(self, raw: str) -> Optional[Dict]:
         '''
         :brief 解析 LLM 响应为结构化字典
-        :desc 支持 JSON 和 Markdown 代码块包裹的 JSON
+        :desc 支持 JSON 和 Markdown 代码块包裹的 JSON。
+              提取 intent/need_confirm/need_vision 字段，兼容旧格式。
         '''
         text = raw.strip()
 
@@ -430,12 +442,23 @@ class LLMAgent(SubModule):
                     if not isinstance(action, list):
                         action = []
                     response = result.get("response", "")
-                    return {"action": action, "response": str(response)}
+                    # 兼容旧格式：无 intent 时从 action 推断
+                    intent = result.get("intent", "command" if action else "question")
+                    need_confirm = bool(result.get("need_confirm", False))
+                    need_vision = bool(result.get("need_vision", False))
+                    return {
+                        "action": action,
+                        "response": str(response),
+                        "intent": intent,
+                        "need_confirm": need_confirm,
+                        "need_vision": need_vision,
+                    }
             except json.JSONDecodeError:
                 logger.warning(f"[LLMAgent] JSON 解析失败: {json_str[:100]}")
 
         logger.debug("[LLMAgent] 未找到 JSON，使用纯文本响应")
-        return {"action": [], "response": text[:200]}
+        return {"action": [], "response": text[:200], "intent": "question",
+                "need_confirm": False, "need_vision": False}
 
     # ============ 对话历史 ============
 

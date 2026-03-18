@@ -484,9 +484,267 @@ InteractionManager 在原有语音交互流水线基础上新增了 `CONFIRMING`
 
 ---
 
-## §10 四足平台（小狗）
+## 10. 语义处理流水线
 
-### 10.1 架构总览
+### 10.1 概述
+
+AC_FS32 的语义处理系统在 v2.0 中进行了重大升级，引入了**意图分类**、**前置条件检查**和**执行反馈闭环**，使语音指令处理更加智能和可靠。
+
+### 10.2 流水线架构
+
+```
+用户语音 → ASR → AgentRequestEvent → LLM Agent
+                                        │
+                                        ▼
+                                   系统提示词
+                                   (意图分类)
+                                        │
+                                        ▼
+                               ┌─── intent ───┐
+                               │              │
+                          question         command
+                               │              │
+                               ▼              ▼
+                          直接 TTS      前置条件检查
+                           回复        ┌───┤
+                                      │   ▼
+                                    失败  通过
+                                      │   │
+                                      ▼   ▼
+                                    TTS  ActionDispatcher
+                                   提示    │
+                                           ▼
+                                      发布事件
+                                           │
+                                           ▼
+                                    ActionResultEvent
+                                    ┌───┤
+                                    │   ▼
+                                  失败  成功
+                                    │   │
+                                    ▼   ▼
+                              TTS告警  TTS确认
+                              注入LLM  注入LLM
+                              历史     历史
+```
+
+### 10.3 意图分类
+
+LLM 根据系统提示词将用户输入分为 4 种意图：
+
+| 意图 | 说明 | 处理方式 |
+|------|------|----------|
+| `question` | 纯问答，不执行动作 | LLM 直接生成回答，通过 TTS 播报 |
+| `command` | 执行机器人动作 | 经前置条件检查后，由 ActionDispatcher 分发事件 |
+| `calibration` | 硬件校准操作 | 触发 HardwareCalibrationStartEvent，进入校准流程 |
+| `config` | 系统配置修改 | 修改唤醒词、切换模式等运行时配置变更 |
+
+### 10.4 前置条件检查
+
+每个注册动作可配置 `preconditions` 字段，在执行前自动检查系统状态：
+
+```json
+{
+    "preconditions": {
+        "description": "需要摄像头已启动",
+        "checks": [
+            {
+                "state_key": "hal.camera.is_open",
+                "expected": true,
+                "message": "摄像头未启动"
+            }
+        ]
+    }
+}
+```
+
+检查流程：
+1. ActionDispatcher 解析 LLM 输出中的动作
+2. 查询 `action_registry` 获取该动作的 `preconditions`
+3. 逐项检查 `state_key` 是否等于 `expected` 值
+4. 任一检查失败 → TTS 播报 `message` 并中止执行
+5. 全部通过 → 动态导入事件类并发布到 EventBus
+
+### 10.5 执行反馈闭环 (ActionResultEvent)
+
+动作执行后，子模块通过 `ActionResultEvent` 报告结果：
+
+```
+ActionDispatcher → 发布动作事件 → 目标子模块执行
+                                       │
+                                       ▼
+                              ActionResultEvent(success, message)
+                                       │
+                                       ▼
+                              LLM Agent 接收结果
+                              ├── 成功: TTS 确认 + 注入 LLM 对话历史
+                              └── 失败: TTS 告警 + 注入 LLM 对话历史（含错误信息）
+```
+
+反馈注入 LLM 历史的目的是让后续对话具备上下文，例如用户说"刚才为什么失败了"，LLM 可以基于历史回答。
+
+---
+
+## 11. 音效系统
+
+### 11.1 架构
+
+AC_FS32 提供独立的音效播放系统，与 TTS 语音合成分离，用于播放系统提示音。
+
+```
+PlaySoundEvent → AudioPlayer → PyAudio 播放
+                     │
+                src/data/audio/
+                ├── dong.wav        # 通用提示音
+                ├── wakeup.wav      # 唤醒确认音
+                └── ...
+```
+
+### 11.2 使用方式
+
+```python
+# 发布音效播放事件
+event_bus.publish(PlaySoundEvent(sound_name="wakeup"))
+```
+
+音效文件存放在 `src/data/audio/` 目录，支持 WAV 格式。AudioPlayer 通过 PyAudio 直接输出到扬声器设备，不经过 TTS 流水线。
+
+---
+
+## 12. 校准系统
+
+### 12.1 概述
+
+校准系统支持 IMU、摄像头和 LiDAR 三种硬件设备的校准，通过语音指令触发，TTS 全程语音引导。
+
+### 12.2 校准流程
+
+```
+语音 "校准IMU" → LLM → calibrate_imu()
+                         │
+                         ▼
+              HardwareCalibrationStartEvent
+                         │
+                         ▼
+                CalibrationManager
+                ├── TTS: "请将机器人放在水平面上"
+                ├── 采集 30s IMU 数据
+                ├── CalibrationProgressEvent (进度)
+                ├── 计算偏差矩阵
+                └── CalibrationCompleteEvent
+                         │
+                         ▼
+                 TTS: "IMU 校准完成"
+```
+
+### 12.3 支持的校准类型
+
+| 设备 | 语音指令 | 说明 | 校准结果 |
+|------|----------|------|----------|
+| IMU | "校准IMU" | 采集静止数据，计算偏差矩阵 | `sensor_matrix` + `bias` → `calibration.json` |
+| 摄像头 | "校准摄像头" | 棋盘格标定，计算内参和畸变 | `camera_matrix` + `distortion_coefficients` → `calibration.json` |
+| LiDAR | "校准雷达" | 自动配置滤波参数 | `filters` → `calibration.json` |
+| 状态查询 | "校准状态" | 查询各设备校准情况 | 通过 TTS 报告 |
+
+### 12.4 事件流
+
+| 事件 | 说明 |
+|------|------|
+| `HardwareCalibrationStartEvent` | 触发校准，包含 `device_type` 和 `calibration_type` |
+| `CalibrationProgressEvent` | 校准进度通知（百分比） |
+| `CalibrationCompleteEvent` | 校准完成，包含结果数据 |
+
+---
+
+## 13. 视觉算法库
+
+### 13.1 概述
+
+AC_FS32 提供多种视觉算法子模块，覆盖颜色追踪、巡线、目标跟踪和手势识别等场景。
+
+### 13.2 算法一览
+
+| 模块 | 类名 | 算法 | 说明 |
+|------|------|------|------|
+| `object_tracking` | `ColorTracker` | LAB 色彩空间追踪 + PID 控制 | 将图像转换到 LAB 色彩空间，通过阈值分割提取目标颜色区域，PID 控制偏航和距离 |
+| `line_following` | `LineFollower` | 三级加权 ROI 巡线 | 图像分为近/中/远三个 ROI 区域，各区域独立检测线条位置，按权重加权融合计算偏差 |
+| `lidar_controller` | `LidarController` | 三模式 LiDAR 控制 | 支持避障（mode=1）、跟随（mode=2）、守卫（mode=3）三种行为模式 |
+| `hand_gesture` | `GestureClassifier` | fitLine 方向分类 | 基于 MediaPipe 手部关键点，使用 `cv2.fitLine` 拟合手指方向进行手势分类 |
+
+### 13.3 NanoTrack 目标跟踪
+
+系统通过 ModelManager 注册了 NanoTrack 轻量化跟踪模型：
+
+```python
+model_mgr.register_loader("model_nanotrack", loader_func, default_size="sim")
+```
+
+NanoTrack 用于单目标实时跟踪，在用户通过颜色追踪锁定目标后，可切换到 NanoTrack 进行持续跟踪，降低光照变化的影响。
+
+---
+
+## 14. 部署工具
+
+### 14.1 概述
+
+`scripts/` 目录提供树莓派一键部署工具，包括 udev 规则、systemd 服务和自动安装脚本。
+
+### 14.2 目录结构
+
+```
+scripts/
+├── install.sh          # 一键部署脚本（udev + 依赖 + .env + systemd）
+├── setup_udev.sh       # udev 规则安装脚本
+├── ac_fs32.service     # systemd 服务单元文件
+└── rules/              # udev 规则文件
+    ├── 99-camera.rules     # 摄像头设备规则
+    ├── 99-lidar.rules      # LiDAR 设备规则 → /dev/ldlidar
+    ├── 99-mic.rules        # 麦克风设备规则
+    └── 99-rrc.rules        # STM32 电机驱动 → /dev/rrc
+```
+
+### 14.3 部署流程
+
+```
+sudo bash scripts/install.sh
+  ├── [1/4] 安装 udev 规则（设备符号链接）
+  ├── [2/4] uv sync 安装 Python 依赖
+  ├── [3/4] 创建 .env 配置文件
+  └── [4/4] 安装 systemd 服务
+```
+
+### 14.4 systemd 服务
+
+```ini
+[Unit]
+Description=AC_FS32 Robot Control System
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=uv run python src/main.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+服务管理命令：
+
+```bash
+sudo systemctl enable ac_fs32    # 开机自启
+sudo systemctl start ac_fs32     # 启动服务
+sudo systemctl status ac_fs32    # 查看状态
+sudo systemctl stop ac_fs32      # 停止服务
+journalctl -u ac_fs32 -f         # 查看日志
+```
+
+---
+
+## 15. 四足平台（小狗）
+
+### 15.1 架构总览
 
 四足平台（PLATFORM_DOG）复用核心框架（EventBus + StateStore + HAL），通过运动学策略模式实现与小车平台的解耦。
 
@@ -500,7 +758,7 @@ ChassisController (kinematics_type=quadruped)
               └─ ActionGroupPlayer (30+ 预录动作)
 ```
 
-### 10.2 硬件映射
+### 15.2 硬件映射
 
 | 组件 | 数量 | ID 范围 | 说明 |
 |------|------|---------|------|
@@ -508,7 +766,7 @@ ChassisController (kinematics_type=quadruped)
 | 机械臂舵机 | 3 | 9-11 | 舵机 9 底座 + 10/11 夹爪 |
 | IMU | 1 | — | MPU6050 六轴（加速度 + 陀螺仪） |
 
-### 10.3 运动学策略
+### 15.3 运动学策略
 
 `QuadrupedKinematics` 继承 `KinematicsBase`，但与阿克曼策略不同：
 
@@ -516,7 +774,7 @@ ChassisController (kinematics_type=quadruped)
 - **compute_odometry()**: 返回零值（无编码器，后续可融合 IMU）
 - **init_engine()**: ChassisController 初始化时注入 `motor_driver`，创建引擎实例
 
-### 10.4 PuppyMotionEngine
+### 15.4 PuppyMotionEngine
 
 封装闭源 `puppy_kinematics.so` 库（仅 Linux/ARM 可用），提供：
 
@@ -532,7 +790,7 @@ ChassisController (kinematics_type=quadruped)
 
 **Windows 降级**：库不可用时所有方法安全降级为空操作，支持 Windows 开发调试。
 
-### 10.5 动作组系统
+### 15.5 动作组系统
 
 `ActionGroupPlayer` 从 SQLite 数据库文件（`.d6ac` / `.d6a`）中回放预录动作序列。
 
@@ -546,7 +804,7 @@ ChassisController (kinematics_type=quadruped)
 - 播放完成发布 `PuppyActionCompleteEvent`
 - 30+ 预录动作（sit, wave, bow, push_up, twist 等）
 
-### 10.6 四足专有事件
+### 15.6 四足专有事件
 
 | 事件 | 说明 |
 |------|------|
@@ -558,7 +816,7 @@ ChassisController (kinematics_type=quadruped)
 | `PuppyArmEvent` | 机械臂控制 |
 | `PuppySelfBalanceEvent` | IMU 自平衡开关 |
 
-### 10.7 配置文件
+### 15.7 配置文件
 
 四足平台使用 `config/controller_quadruped.json`，包含：
 - `gaits`: 8 种步态参数（overlap_time, swing_time, clearance_time, z_clearance）
@@ -568,7 +826,7 @@ ChassisController (kinematics_type=quadruped)
 - `self_balancing`: IMU 自平衡参数（update_rate, filter_k2）
 - `action_groups_dir`: 动作组文件目录路径
 
-### 10.8 LLM 语音指令
+### 15.8 LLM 语音指令
 
 通过 `config/llm_agent.json` 注册四足专属动作：
 

@@ -4,8 +4,10 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2025/07/15
+        :brief 新增 LidarModeChangeEvent（LiDAR 行为模式切换事件）
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
@@ -63,3 +65,12 @@ class MapUpdateEvent(Event):
     resolution: float = 0.05   # 栅格分辨率 (m/cell)
     width: int = 0
     height: int = 0
+
+
+@dataclass
+class LidarModeChangeEvent(Event):
+    '''LiDAR 行为模式切换事件'''
+    mode: int = 0              # 0=关闭, 1=避障, 2=跟随, 3=守卫
+    threshold: float = 0.6     # 距离阈值 (m)
+    scan_angle: int = 90       # 扫描角度范围 (度)
+    speed: float = 0.2         # 基础速度 (m/s)

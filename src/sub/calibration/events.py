@@ -4,13 +4,15 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 新增硬件设备校准状态事件（HardwareCalibrationStatusEvent）
     1.0.0 - 2025/01/15
         :brief 初始创建
 '''
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Optional, Dict, Any
 from core.EventBus import Event
 
 
@@ -73,6 +75,17 @@ class ServoConfirmEvent(Event):
     '''舵机 ID'''
 
 
+@dataclass
+class HardwareCalibrationStatusEvent(Event):
+    '''硬件校准状态查询结果事件'''
+    status: Optional[Dict[str, Any]] = None
+    '''各设备校准状态'''
+
+    def __post_init__(self):
+        if self.status is None:
+            self.status = {}
+
+
 __all__ = [
     "CalibrationStartEvent",
     "CalibrationStopEvent",
@@ -80,4 +93,5 @@ __all__ = [
     "CalibrationProgressEvent",
     "ServoAdjustEvent",
     "ServoConfirmEvent",
+    "HardwareCalibrationStatusEvent",
 ]

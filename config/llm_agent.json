@@ -18,6 +18,12 @@
                 "target_value": {"type": "string"}
             },
             "examples": ["object_tracking('red')", "object_tracking('blue')"],
+            "preconditions": {
+                "description": "需要摄像头已启动",
+                "checks": [
+                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
+                ]
+            },
             "function_schema": {
                 "name": "object_tracking",
                 "description": "追踪颜色物体",
@@ -37,7 +43,13 @@
                 "target_type": {"type": "string", "default": "line"},
                 "target_value": {"type": "string"}
             },
-            "examples": ["line_following('black')", "line_following('white')"]
+            "examples": ["line_following('black')", "line_following('white')"],
+            "preconditions": {
+                "description": "需要摄像头已启动",
+                "checks": [
+                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
+                ]
+            }
         },
         "follow_person": {
             "description": "跟随人员",
@@ -47,6 +59,12 @@
                 "follow_distance": {"type": "float", "default": 1.0}
             },
             "examples": ["follow_person()", "follow_person('person')"],
+            "preconditions": {
+                "description": "需要摄像头已启动",
+                "checks": [
+                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
+                ]
+            },
             "function_schema": {
                 "name": "follow_person",
                 "description": "开始跟随人员，机器人会检测到人后询问用户确认",
@@ -313,6 +331,116 @@
                     },
                     "required": ["action_name"]
                 }
+            }
+        },
+        "calibrate_imu": {
+            "description": "校准IMU传感器，需要保持静止约30秒",
+            "event_class": "core.pub.event.hardware.HardwareCalibrationStartEvent",
+            "params": {
+                "device_type": {"type": "string", "default": "imu"},
+                "calibration_type": {"type": "string", "default": "full"}
+            },
+            "examples": ["calibrate_imu()", "calibrate_imu('quick')"],
+            "function_schema": {
+                "name": "calibrate_imu",
+                "description": "校准IMU传感器（需要静止30秒）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "calibration_type": {"type": "string", "enum": ["quick", "full"], "description": "校准类型"}
+                    }
+                }
+            }
+        },
+        "calibrate_camera": {
+            "description": "校准摄像头，需要棋盘格标定板",
+            "event_class": "core.pub.event.hardware.HardwareCalibrationStartEvent",
+            "params": {
+                "device_type": {"type": "string", "default": "camera"}
+            },
+            "examples": ["calibrate_camera()"],
+            "function_schema": {
+                "name": "calibrate_camera",
+                "description": "校准摄像头畸变参数",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "calibrate_lidar": {
+            "description": "配置激光雷达滤波参数",
+            "event_class": "core.pub.event.hardware.HardwareCalibrationStartEvent",
+            "params": {
+                "device_type": {"type": "string", "default": "lidar"}
+            },
+            "examples": ["calibrate_lidar()"],
+            "function_schema": {
+                "name": "calibrate_lidar",
+                "description": "校准LiDAR滤波参数",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "calibration_status": {
+            "description": "查询各设备校准状态",
+            "event_class": "core.pub.event.hardware.HardwareCalibrationStartEvent",
+            "params": {
+                "device_type": {"type": "string", "default": "status"}
+            },
+            "examples": ["calibration_status()"],
+            "function_schema": {
+                "name": "calibration_status",
+                "description": "查询校准状态",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "set_lidar_avoid": {
+            "description": "开启激光雷达避障模式",
+            "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+            "params": {
+                "mode": {"type": "int", "default": 1}
+            },
+            "examples": ["set_lidar_avoid()", "开启避障"],
+            "function_schema": {
+                "name": "set_lidar_avoid",
+                "description": "开启LiDAR避障模式",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "set_lidar_follow": {
+            "description": "开启激光雷达跟随模式",
+            "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+            "params": {
+                "mode": {"type": "int", "default": 2}
+            },
+            "examples": ["set_lidar_follow()", "雷达跟随"],
+            "function_schema": {
+                "name": "set_lidar_follow",
+                "description": "开启LiDAR跟随模式",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "set_lidar_guard": {
+            "description": "开启激光雷达守卫模式",
+            "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+            "params": {
+                "mode": {"type": "int", "default": 3}
+            },
+            "examples": ["set_lidar_guard()", "守卫模式"],
+            "function_schema": {
+                "name": "set_lidar_guard",
+                "description": "开启LiDAR守卫模式（面向最近物体）",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "set_lidar_off": {
+            "description": "关闭激光雷达行为控制",
+            "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+            "params": {
+                "mode": {"type": "int", "default": 0}
+            },
+            "examples": ["set_lidar_off()", "关闭雷达"],
+            "function_schema": {
+                "name": "set_lidar_off",
+                "description": "关闭LiDAR行为控制",
+                "parameters": {"type": "object", "properties": {}}
             }
         }
     }

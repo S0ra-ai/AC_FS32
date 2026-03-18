@@ -15,9 +15,10 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 
 - 🧩 **模块化架构** — 20 个独立子模块，JSON 配置驱动启停与热重载
 - 📡 **事件驱动** — EventBus 发布-订阅模式，松耦合，支持事件继承与多态分发
-- 🤖 **多模态交互** — 唤醒词 → ASR → LLM 语义解析 → 动作分发 → TTS 反馈，支持多轮对话
+- 🤖 **多模态交互** — 唤醒词 → ASR → LLM 语义解析（意图分类 / 前置条件检查 / 反馈闭环）→ 动作分发 → TTS 反馈
 - 🧠 **LLM 智能** — 多 Provider 支持 (Aliyun / OpenAI / 自定义)，提示词模板，RAG 知识库
 - 🔧 **硬件抽象** — HAL 层自动检测平台 (Linux / Windows)，统一设备 API
+- 🎯 **语义处理** — 4 种意图分类（question / command / calibration / config），前置条件自动检查，ActionResult 反馈闭环
 - 🗺️ **自主导航** — 2D SLAM 建图 + A* 全局规划 + DWA 局部避障
 - 👁️ **视觉感知** — YOLOv5 检测、颜色追踪、手势识别、人员跟随 (PID + LiDAR 避障)
 - 📊 **实时监控** — FastAPI + WebSocket Web 面板，REST API，性能指标，快捷指令
@@ -149,6 +150,26 @@ uv run python src/main.py
 
 ---
 
+## 🚀 树莓派部署
+
+```bash
+# 一键部署（udev + 依赖 + .env + systemd）
+sudo bash scripts/install.sh
+
+# 仅安装 udev 规则（设备符号链接）
+sudo bash scripts/setup_udev.sh
+
+# systemd 服务管理
+sudo systemctl enable ac_fs32     # 开机自启
+sudo systemctl start ac_fs32      # 启动服务
+sudo systemctl status ac_fs32     # 查看状态
+journalctl -u ac_fs32 -f          # 查看日志
+```
+
+> 📖 完整部署流程参见 [部署指南](doc/DEPLOYMENT.md)
+
+---
+
 ## 🐳 Docker
 
 ```bash
@@ -217,6 +238,20 @@ docker compose build && docker compose up -d
 | 唤醒词 | Snowboy (VAD) | WonderEcho Pro (硬件) | config `method` |
 | LLM | — | OpenAI / Aliyun / 自定义 | config `provider` |
 | 运动学 | Ackermann | Quadruped (占位) | config `strategy` |
+
+---
+
+## 🔧 校准指南
+
+系统支持语音触发硬件校准，TTS 全程引导：
+
+| 设备 | 语音指令 | 操作要求 |
+|------|----------|----------|
+| IMU | "校准IMU" | 将机器人放在水平面上，保持静止 30 秒 |
+| 摄像头 | "校准摄像头" | 将棋盘格标定板放置在摄像头前 |
+| LiDAR | "校准雷达" | 无需操作，系统自动配置滤波参数 |
+
+校准结果自动保存到 `config/calibration.json`，查询校准状态可语音说"校准状态"。
 
 ---
 
