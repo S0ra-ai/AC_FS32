@@ -365,6 +365,12 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供 Web 监控界面。
 
 AC_FS32 以**语音作为唯一的用户交互方式**。整个语音交互流水线由 InteractionManager 编排：
 
+<p align="center">
+  <img src="diagrams/interaction_flow.svg" alt="多模态交互流程" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/interaction_flow.drawio)
+
 ```
 唤醒词检测 → 语音识别(ASR) → LLM 理解 → 动作执行 → 语音合成(TTS) 反馈
 ```
@@ -491,6 +497,12 @@ InteractionManager 在原有语音交互流水线基础上新增了 `CONFIRMING`
 AC_FS32 的语义处理系统在 v2.0 中进行了重大升级，引入了**意图分类**、**前置条件检查**和**执行反馈闭环**，使语音指令处理更加智能和可靠。
 
 ### 10.2 流水线架构
+
+<p align="center">
+  <img src="diagrams/semantic_pipeline.svg" alt="语义处理流水线" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/semantic_pipeline.drawio)
 
 ```
 用户语音 → ASR → AgentRequestEvent → LLM Agent
@@ -619,6 +631,12 @@ event_bus.publish(PlaySoundEvent(sound_name="wakeup"))
 
 ### 12.2 校准流程
 
+<p align="center">
+  <img src="diagrams/calibration_flow.svg" alt="校准系统流程" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/calibration_flow.drawio)
+
 ```
 语音 "校准IMU" → LLM → calibrate_imu()
                          │
@@ -663,6 +681,12 @@ event_bus.publish(PlaySoundEvent(sound_name="wakeup"))
 AC_FS32 提供多种视觉算法子模块，覆盖颜色追踪、巡线、目标跟踪和手势识别等场景。
 
 ### 13.2 算法一览
+
+<p align="center">
+  <img src="diagrams/vision_algorithms.svg" alt="视觉算法库" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/vision_algorithms.drawio)
 
 | 模块 | 类名 | 算法 | 说明 |
 |------|------|------|------|
