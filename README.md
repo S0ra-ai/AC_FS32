@@ -15,7 +15,7 @@
 git clone <repo-url> && cd AC_FS32
 
 # 安装依赖
-pip install -r src/requirements.txt
+uv sync
 ```
 
 > **Windows 开发环境**：PyAudio 可能需要手动安装，可从 [非官方预编译包](https://www.lfd.uci.edu/~gohlke/pythonlibs/#pyaudio) 下载 `.whl` 安装。  
@@ -52,6 +52,18 @@ python src/main.py
 | `voice_recognition.json` | 语音识别配置 |
 | `wakeup_word.json` | 唤醒词检测配置 |
 | `text_to_speech.json` | 语音合成配置 |
+| `object_tracking.json` | 颜色追踪配置 |
+| `line_following.json` | 巡线配置 |
+| `yolo_detector.json` | YOLO 检测配置 |
+| `hand_gesture.json` | 手势识别配置 |
+| `lidar_controller.json` | LiDAR 控制配置 |
+| `slam.json` | SLAM 配置 |
+| `navigation.json` | 导航配置 |
+| `llm_agent.json` | LLM Agent 配置 |
+| `calibration.json` | 校准配置 |
+| `teleop.json` | 遥控配置 |
+| `perception_fusion.json` | 感知融合配置 |
+| `cloud_api.json` | 云端 API 密钥（gitignored） |
 
 **启用/禁用子模块**：编辑 `config/submodules.json`，设置模块的 `enabled` 字段：
 
@@ -160,18 +172,55 @@ AC_FS32/
 │   │   ├── MonitorAPI.py        # 监控服务（FastAPI + WebSocket）
 │   │   ├── pub/                 # 公共事件/状态定义
 │   │   ├── hal/                 # 硬件抽象层
+│   │   │   ├── base.py          # 抽象基类（含 LidarDevice, ScanPoint）
+│   │   │   ├── motor_driver.py  # STM32 电机驱动
+│   │   │   ├── lidar_driver.py  # LiDAR 串口驱动（MS200/LD19）
+│   │   │   ├── hal_win/         # Windows 平台实现
+│   │   │   └── hal_linux/       # Linux/ARM 平台实现
 │   │   └── init/                # 初始化系统
 │   ├── sub/                     # 子模块（业务逻辑）
 │   │   ├── logger/              # 日志
 │   │   ├── controller/          # 底盘控制
+│   │   │   └── kinematics/      # 运动学策略（Ackermann/Quadruped）
 │   │   ├── voice_recognition/   # 语音识别
+│   │   │   └── providers/       # ASR 提供者（Whisper/Aliyun）
 │   │   ├── wakeup_word/         # 唤醒词检测
 │   │   ├── text_to_speech/      # 语音合成
-│   │   ├── perception_fusion/   # 感知融合
+│   │   │   └── engines/         # TTS 引擎（Piper/Aliyun）
+│   │   ├── perception_fusion/   # 感知融合（卡尔曼滤波 + 障碍物跟踪）
+│   │   ├── object_tracking/     # 颜色追踪（LAB + PID）
+│   │   ├── line_following/      # 巡线（多 ROI + PID）
+│   │   ├── yolo_detector/       # YOLOv5 目标检测
+│   │   ├── hand_gesture/        # MediaPipe 手势识别
+│   │   ├── lidar_controller/    # LiDAR 避障/跟随/巡逻
+│   │   ├── slam/                # 2D 栅格 SLAM
+│   │   ├── navigation/          # A* + DWA 导航
+│   │   ├── llm_agent/           # LLM Agent（通义千问）
+│   │   ├── calibration/         # 校准工具
+│   │   ├── teleop/              # 遥控（手柄/控制器）
 │   │   └── test/                # 测试脚本
 │   ├── model/                   # AI 模型文件
 │   └── web/                     # 监控前端（HTML/JS/CSS）
 ├── config/                      # 运行时配置（JSON）
+│   ├── system.json              # 系统级配置
+│   ├── submodules.json          # 子模块注册与启停
+│   ├── chassis.json             # 底盘参数
+│   ├── hal.json                 # HAL 设备配置
+│   ├── voice_recognition.json   # 语音识别配置
+│   ├── wakeup_word.json         # 唤醒词检测配置
+│   ├── text_to_speech.json      # 语音合成配置
+│   ├── object_tracking.json     # 颜色追踪配置
+│   ├── line_following.json      # 巡线配置
+│   ├── yolo_detector.json       # YOLO 检测配置
+│   ├── hand_gesture.json        # 手势识别配置
+│   ├── lidar_controller.json    # LiDAR 控制配置
+│   ├── slam.json                # SLAM 配置
+│   ├── navigation.json          # 导航配置
+│   ├── llm_agent.json           # LLM Agent 配置
+│   ├── calibration.json         # 校准配置
+│   ├── teleop.json              # 遥控配置
+│   ├── perception_fusion.json   # 感知融合配置
+│   └── cloud_api.json           # 云端 API 密钥（gitignored）
 ├── doc/                         # 文档
 ├── CONTRIBUTING.md              # 贡献指南
 ├── CHANGELOG                    # 变更日志
@@ -196,6 +245,38 @@ AC_FS32/
 - **模块化设计**: 子模块独立开发、热重载、配置驱动
 - **硬件抽象**: HAL 层自动检测平台（Linux/Windows），统一 API
 - **监控面板**: FastAPI + WebSocket 实时监控，纯 HTML/JS 无需 npm
+
+### Provider/Engine 可插拔架构
+
+部分子模块支持多实现切换，通过配置文件选择：
+
+| 模块 | 模式 | 离线 | 在线 |
+|------|------|------|------|
+| 语音识别 | Provider | Whisper | Aliyun Paraformer |
+| 语音合成 | Engine | Piper | Aliyun Sambert |
+| 唤醒词 | Method | Snowboy (软件VAD) | WonderEchoPro (硬件) |
+| 运动学 | Strategy | Ackermann | Quadruped (占位) |
+
+### 子模块一览
+
+| 子模块 | 说明 |
+|--------|------|
+| `logger` | 日志系统（最先初始化） |
+| `controller` | 底盘控制 + 运动学策略 + 里程计 |
+| `voice_recognition` | 语音识别（Whisper / Aliyun Provider） |
+| `wakeup_word` | 唤醒词检测（Snowboy / WonderEchoPro） |
+| `text_to_speech` | 语音合成（Piper / Aliyun Engine） |
+| `perception_fusion` | 感知融合（卡尔曼滤波 + 多传感器） |
+| `object_tracking` | LAB 颜色追踪 + PID 控制 |
+| `line_following` | 多 ROI 巡线 + PID 控制 |
+| `yolo_detector` | YOLOv5 目标检测（CUDA/CPU） |
+| `hand_gesture` | MediaPipe 手势识别 |
+| `lidar_controller` | LiDAR 避障 / 跟随 / 巡逻 |
+| `slam` | 2D 栅格地图 + Bresenham 射线投射 |
+| `navigation` | A* 全局规划 + DWA 局部规划 |
+| `llm_agent` | 大语言模型 Agent（通义千问 / DashScope） |
+| `calibration` | 线速度 / 角速度 / 舵机校准 |
+| `teleop` | 手柄 / 游戏控制器遥控 |
 
 ## 许可证
 

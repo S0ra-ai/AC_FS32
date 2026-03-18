@@ -1,6 +1,6 @@
 [project]
 name = "ac-fs32"
-version = "0.3.0"
+version = "0.7.0"
 description = "AC_FS32 智能机器人控制系统"
 requires-python = ">=3.11,<3.12"
 dependencies = [
@@ -20,6 +20,10 @@ dependencies = [
     "opencc-python-reimplemented>=0.1.7",
     "piper-tts>=1.2.0",
     "pillow>=12.0.0",
+    "mediapipe>=0.10.0",
+    "ultralytics>=8.0.0",
+    "dashscope>=1.0.0",
+    "openai>=1.0.0",
 ]
 
 [tool.uv]

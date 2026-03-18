@@ -117,6 +117,13 @@
       "class_name": "CalibrationModule",
       "config_file": "calibration.json",
       "comment": "校准工具（线速度/角速度/舵机）"
+    },
+    "teleop": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "TeleopController",
+      "config_file": "teleop.json",
+      "comment": "手柄/遥控控制"
     }
   }
 }

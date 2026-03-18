@@ -2,13 +2,16 @@
 :brief 文字转语音模块
 
 :desc
-    提供基于Piper TTS的文字转语音功能
-    实现了离线语音合成，支持自动模型下载和管理，采用事件驱动架构
+    提供语音合成功能，支持多引擎切换（Piper 离线 / Aliyun 在线）
+    通过 config/text_to_speech.json 的 engine 字段选择引擎，采用事件驱动架构
 
 :author xwj
 :date 2026/01/09
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 引擎模式重构
+        :details 抽象 TTSEngine 基类，支持 piper / aliyun 引擎动态切换
     1.0.0 - 2026/01/09
         :brief 初始版本
         :details 实现基本的TTS功能，支持Piper TTS引擎
@@ -16,22 +19,16 @@
 from __future__ import annotations
 import logging
 import threading
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Optional
 import uuid
-import time
-from pathlib import Path
 
-# 第三方库
-import numpy as np
-
-from config import CONFIG_PATH, MODEL_PATH
+from config import CONFIG_PATH
 CONFIG_FILE = CONFIG_PATH / "text_to_speech.json"
 
 # 核心组件
 from core import EventBus, StateStore, DataBuffer, StreamChannel
 from core.pub.event import SystemStoppingEvent
 from core.init.submod import SubModule
-from core.ModelManager import get_model_manager
 
 # 日志系统
 from sub.logger import Logger
@@ -79,13 +76,14 @@ from .events import (
     TTSEngineConfigEvent,
 )
 
-# Piper TTS相关导入
-try:
-    from piper.voice import PiperVoice
-    _PIPER_AVAILABLE = True
-except ImportError:
-    PiperVoice = None  # type: ignore
-    _PIPER_AVAILABLE = False
+# TTS 引擎
+from .engines import TTSEngine, PiperTTSEngine, AliyunTTSEngine
+
+# 引擎名称 → 类 映射
+_ENGINE_MAP: dict[str, type[TTSEngine]] = {
+    "piper": PiperTTSEngine,
+    "aliyun": AliyunTTSEngine,
+}
 
 if TYPE_CHECKING:
     pass
@@ -99,10 +97,10 @@ class TextToSpeechController(SubModule):
         self.logger = Logger.get_logger(self.module_name)
 
         self._enabled = DEFAULT_TTS_ENABLED
-        self._engine = "piper"  # 强制使用Piper TTS
+        self._engine = DEFAULT_TTS_ENGINE
         self._rate = DEFAULT_TTS_RATE
         self._volume = DEFAULT_TTS_VOLUME
-        self._model = "zh_CN-huayan-medium"  # 强制使用指定模型
+        self._model = DEFAULT_TTS_MODEL
         self._sample_rate = DEFAULT_TTS_SAMPLE_RATE
         self._channels = DEFAULT_TTS_CHANNELS
         self._chunk_size = DEFAULT_TTS_CHUNK_SIZE
@@ -117,7 +115,7 @@ class TextToSpeechController(SubModule):
         self._is_speaking = False
         self._current_request_id = None
         self._current_text = ""
-        self._tts_engine_instance = None
+        self._tts_engine_instance: Optional[TTSEngine] = None
         self._tts_engine_lock = threading.Lock()
         self._speak_thread = None
         self._shutdown_event = threading.Event()
@@ -243,12 +241,10 @@ class TextToSpeechController(SubModule):
         
         # 从配置设置参数
         self._enabled = config_data.get("TTS_ENABLED", DEFAULT_TTS_ENABLED)
-        # 始终使用Piper TTS
-        self._engine = "piper"
+        self._engine = config_data.get("engine", config_data.get("TTS_ENGINE", DEFAULT_TTS_ENGINE))
         self._rate = config_data.get("TTS_RATE", DEFAULT_TTS_RATE)
         self._volume = config_data.get("TTS_VOLUME", DEFAULT_TTS_VOLUME)
-        # 始终使用指定的中文模型
-        self._model = "zh_CN-huayan-medium"
+        self._model = config_data.get("TTS_MODEL", DEFAULT_TTS_MODEL)
         self._sample_rate = config_data.get("TTS_SAMPLE_RATE", DEFAULT_TTS_SAMPLE_RATE)
         self._channels = config_data.get("TTS_CHANNELS", DEFAULT_TTS_CHANNELS)
         self._chunk_size = config_data.get("TTS_CHUNK_SIZE", DEFAULT_TTS_CHUNK_SIZE)
@@ -292,110 +288,85 @@ class TextToSpeechController(SubModule):
         self._is_speaking = is_speaking
         self.stateStore.set(KEY_TTS_IS_SPEAKING, is_speaking)
 
+    def _create_engine(self, engine_name: str) -> Optional[TTSEngine]:
+        '''
+        :brief 根据引擎名称创建 TTSEngine 实例
+        :param engine_name: 引擎名称（piper / aliyun）
+        :return TTSEngine 实例，不支持的引擎返回 None
+        '''
+        engine_cls = _ENGINE_MAP.get(engine_name)
+        if engine_cls is None:
+            self.logger.error(f"[Engine] 不支持的 TTS 引擎: '{engine_name}'，可选: {list(_ENGINE_MAP.keys())}")
+            return None
+        config_dict = {
+            "TTS_MODEL": self._model,
+            "model": self._model,
+            "TTS_SAMPLE_RATE": self._sample_rate,
+            "sample_rate": self._sample_rate,
+        }
+        return engine_cls(config_dict)
+
     def _initialize_engine(self):
+        '''
+        :brief 创建并初始化当前配置的 TTS 引擎
+        '''
         try:
-            self.logger.info(f"[Model] 初始化Piper TTS引擎 (模型: {self._model})")
-            # Piper TTS不需要预初始化，直接使用即可
-            self._tts_engine_instance = None  # 不需要存根，直接在使用时加载
-            self.logger.info(f"Piper TTS引擎初始化完成")
+            self.logger.info(f"[Engine] 初始化 TTS 引擎: {self._engine}")
+            engine = self._create_engine(self._engine)
+            if engine is None:
+                raise RuntimeError(f"无法创建 TTS 引擎: {self._engine}")
+
+            if not engine.initialize():
+                raise RuntimeError(f"TTS 引擎初始化失败: {self._engine}")
+
+            self._tts_engine_instance = engine
+            # 同步引擎实际采样率
+            self._sample_rate = engine.sample_rate
+            self.logger.info(f"[Engine] {engine.engine_name} 引擎初始化完成 (采样率: {self._sample_rate} Hz)")
         except Exception as e:
-            self.logger.error(f"[Model] 初始化TTS引擎失败: {e}")
+            self.logger.error(f"[Engine] 初始化 TTS 引擎失败: {e}")
             raise
 
     def _cleanup_engine(self):
+        '''
+        :brief 关闭并释放当前 TTS 引擎
+        '''
         with self._tts_engine_lock:
             if self._tts_engine_instance is not None:
                 try:
-                    # Piper TTS没有特殊的清理需求
-                    self._tts_engine_instance = None
-                    self.logger.info("Piper TTPiper TTS引擎资源已清理")
+                    self._tts_engine_instance.shutdown()
+                    self.logger.info(f"[Engine] {self._tts_engine_instance.engine_name} 引擎资源已清理")
                 except Exception as e:
-                    self.logger.error(f"源失败: {e}")
-                    # 强制设置为None，确保资源释放
+                    self.logger.error(f"[Engine] 引擎清理失败: {e}")
+                finally:
                     self._tts_engine_instance = None
 
     def _synthesize_speech(self, text, **kwargs):
         with self._tts_engine_lock:
             if self._tts_engine_instance is None:
-                self._initialize_engine()
+                self.logger.error("[Engine] TTS 引擎未初始化，尝试重新初始化")
+                try:
+                    self._initialize_engine()
+                except Exception as e:
+                    self.logger.error(f"[Engine] 重新初始化失败: {e}")
+                    return b""
+
             try:
-                self.logger.info(f"[Process] Piper TTS合成语音: {text}")
-                
-                # 智能计算超时时间：根据文本长度动态调整
+                self.logger.info(f"[Process] 合成语音 ({self._engine}): {text}")
+
                 text_length = len(text)
                 estimated_time = text_length / 3 + 3.0
                 self.logger.debug(f"{text_length} 汉字，预计播放时间: {estimated_time:.1f}秒")
-                
-                try:
-                    # 通过ModelManager获取模型路径
-                    model_manager = get_model_manager()
-                    
-                    # 尝试获取模型路径
-                    model_path = None
-                    config_path = None
-                    
-                    if model_manager and model_manager.is_registered("model_piper"):
-                        model_path = model_manager.get_model_path("model_piper", self._model, ".onnx")
-                        config_path = model_manager.get_model_path("model_piper", self._model, ".onnx.json")
-                    
-                    # 如果ModelManager不可用或模型未注册，使用默认路径
-                    if model_path is None or config_path is None:
-                        model_dir = MODEL_PATH / "piper"
-                        model_path = model_dir / f"{self._model}.onnx"
-                        config_path = model_dir / f"{self._model}.onnx.json"
-                    
-                    # 检查模型文件是否存在
-                    if not model_path.exists() or not config_path.exists():
-                        self.logger.error(f"[Model] Piper TTS模型文件不存在: {model_path} 或 {config_path}")
-                        self.logger.error(f"[Model] 请手动将模型文件下载到 {model_dir} 目录下")
-                        self.logger.error(f"模型名称: {self._model}.onnx 和 {self._model}.onnx.json")
-                        return b""
-                    
-                    # 初始化PiperVoice
-                    self.logger.info(f"加载Piper TTS模型: {model_path}")
-                    self.logger.info(f"模型文件存在: {model_path.exists()}, 配置文件存在: {config_path.exists()}")
-                    voice = PiperVoice.load(model_path, config_path)
-                    self.logger.info(f"[Model] Piper TTS模型加载完成，采样率: {voice.config.sample_rate} Hz")
-                    
-                    # 生成音频数据
-                    audio_bytes_list = []
-                    chunk_count = 0
-                    self.logger.info(f"[Process] 开始合成语音，文本: {text}")
-                    try:
-                        for audio_chunk in voice.synthesize(text):
-                            chunk_count += 1
-                            # 获取int16字节数据
-                            audio_bytes_list.append(audio_chunk.audio_int16_bytes)
-                            if chunk_count % 10 == 0:
-                                self.logger.debug(f"已处理 {chunk_count} 个音频块")
-                    except Exception as e:
-                        self.logger.error(f"[Process] 语音合成过程中发生错误: {e}")
-                        raise
-                    
-                    self.logger.info(f"[Process] 语音合成完成，共 {chunk_count} 个音频块")
-                    
-                    # 合并所有音频字节
-                    audio_bytes = b''.join(audio_bytes_list)
-                    
-                    # 转换为float32格式（范围[-1, 1]）
-                    audio_int16 = np.frombuffer(audio_bytes, dtype=np.int16)
-                    audio_data = audio_int16.astype(np.float32) / 32768.0
-                    
-                    self.logger.info(f"[Audio] Piper TTS合成的音频数据大小: {len(audio_data)} samples")
-                    self.logger.info(f"Piper TTS合成的音频采样率: {voice.config.sample_rate} Hz")
-                    
-                    # 转换为float32的bytes格式
-                    audio_bytes = audio_data.tobytes()
-                    
-                    self.logger.info("Piper TTS语音合成完成")
-                    return audio_bytes
-                except ImportError as e:
-                    self.logger.error(f"Piper模块导入失败: {e}")
-                    self.logger.error("请运行 pip install piper-tts")
+
+                audio_bytes = self._tts_engine_instance.synthesize(text)
+
+                if audio_bytes is None:
+                    self.logger.error("[Process] 引擎合成返回空数据")
                     return b""
-                except Exception as e:
-                    self.logger.error(f"[Process] Piper TTS合成失败: {e}")
-                    return b""
+
+                self.logger.info(f"[Audio] 合成完成，数据大小: {len(audio_bytes)} bytes")
+                return audio_bytes
+
             except Exception as e:
                 self.logger.exception(f"语音合成失败: {e}")
                 return b""
@@ -499,7 +470,24 @@ class TextToSpeechController(SubModule):
     def _on_engine_config(self, event):
         self.logger.debug("[Event] 收到引擎配置变更请求")
         config_changed = False
-        # 忽略引擎变更请求，始终使用Piper TTS
+
+        # 引擎切换
+        if event.engine is not None and event.engine != self._engine:
+            new_engine = event.engine
+            if new_engine not in _ENGINE_MAP:
+                self.logger.warning(f"[Event] 不支持的引擎: '{new_engine}'，忽略")
+            else:
+                self.logger.info(f"[Event] 切换 TTS 引擎: {self._engine} → {new_engine}")
+                self._cleanup_engine()
+                self._engine = new_engine
+                self.stateStore.set(KEY_TTS_ENGINE, self._engine)
+                try:
+                    self._initialize_engine()
+                    config_changed = True
+                except Exception as e:
+                    self.logger.error(f"[Event] 切换引擎失败: {e}")
+                    self._set_state(STATE_TTS_ERROR, f"引擎切换失败: {e}")
+
         if event.rate is not None and event.rate != self._rate:
             self._rate = event.rate
             self.stateStore.set(KEY_TTS_RATE, self._rate)
@@ -508,7 +496,6 @@ class TextToSpeechController(SubModule):
             self._volume = event.volume
             self.stateStore.set(KEY_TTS_VOLUME, self._volume)
             config_changed = True
-        # 忽略模型变更请求，始终使用指定模型
 
 
 __all__ = [

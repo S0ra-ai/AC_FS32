@@ -1,11 +1,13 @@
 '''
 :brief 语音识别模块
-:desc 提供基于Whisper的实时语音识别功能，支持多语言识别、音频增强、语音活动检测等
+:desc 提供基于 ASR 提供者模式的实时语音识别功能，支持 Whisper 离线和阿里云在线识别
 
 :author xwj
 :date 2026/01/04
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 重构为 ASR 提供者模式，支持 Whisper/Aliyun 动态切换
     1.0.0 - 2026/01/04
         :brief 初始版本
 '''
@@ -20,20 +22,21 @@ from pathlib import Path
 
 try:
     import numpy as np
-    import pyaudio
-    import torch
-    import whisper
-    import librosa
-    import scipy
-    import opencc
     _VR_DEPS_AVAILABLE = True
 except ImportError as _e:
     _VR_DEPS_AVAILABLE = False
     _VR_DEPS_ERROR = str(_e)
 
+try:
+    import pyaudio
+    _PYAUDIO_AVAILABLE = True
+except ImportError:
+    _PYAUDIO_AVAILABLE = False
+
 from core.init.submod import SubModule
-from core.ModelManager import get_model_manager
 from config import CONFIG_PATH
+
+from .providers import ASRProvider, ASRResult, WhisperASRProvider, AliyunASRProvider
 
 from .events import (
     MicrophoneStartedEvent,
@@ -144,7 +147,7 @@ class VoiceRecognition(SubModule):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
         self.module_name = "VoiceRecognition"
         
-        self.model = None
+        self._provider: Optional[ASRProvider] = None
         self.is_recording = False
         self.audio_queue = queue.Queue()
         self.recording_thread = None
@@ -242,7 +245,7 @@ class VoiceRecognition(SubModule):
             # 设置 HAL 音频设备
             self._setup_audio_device()
             
-            self._load_model()
+            self._init_provider(config)
             
             self.subscribe_events()
             
@@ -270,11 +273,9 @@ class VoiceRecognition(SubModule):
             # 清理音频设备
             self._cleanup_audio_device()
             
-            if self.model is not None:
-                del self.model
-                self.model = None
-                if self.stateStore.get(KEY_VR_DEVICE) == "cuda":
-                    torch.cuda.empty_cache()
+            if self._provider is not None:
+                self._provider.shutdown()
+                self._provider = None
             
             self.stateStore.set(KEY_VR_MODEL_LOADED, False)
             self.stateStore.set(KEY_VR_RUNNING, False)
@@ -376,8 +377,9 @@ class VoiceRecognition(SubModule):
         # 回退到 PyAudio
         self._use_hal = False
         logger.info("HAL device not available, using PyAudio fallback")
+        if not _PYAUDIO_AVAILABLE:
+            raise RuntimeError("No audio input available: HAL device not found and PyAudio not installed")
         try:
-            import pyaudio
             self._pyaudio_instance = pyaudio.PyAudio()
         except Exception as e:
             logger.error(f"Failed to initialize PyAudio: {e}")
@@ -398,64 +400,78 @@ class VoiceRecognition(SubModule):
                 logger.debug(f"Error terminating PyAudio: {e}")
             self._pyaudio_instance = None
 
-    def _load_model(self):
+    def _create_provider(self, config: dict) -> ASRProvider:
         '''
-        :brief 加载Whisper模型
-        :desc 通过ModelManager获取模型路径并加载Whisper模型，发布模型加载完成事件
-        :raises Exception: 模型加载失败时抛出异常
+        :brief 根据配置创建 ASR 提供者实例
+        :param config: 模块配置字典
+        :return ASR 提供者实例
+        :raises ValueError: 不支持的提供者类型
+        '''
+        provider_name = config.get("provider", "whisper")
+        providers = {
+            "whisper": WhisperASRProvider,
+            "aliyun": AliyunASRProvider,
+        }
+
+        provider_cls = providers.get(provider_name)
+        if provider_cls is None:
+            raise ValueError(f"Unknown ASR provider: '{provider_name}'. Supported: {list(providers.keys())}")
+
+        logger.info(f"[ASR] Creating provider: {provider_name}")
+        return provider_cls(config)
+
+    def _init_provider(self, config: dict) -> None:
+        '''
+        :brief 初始化 ASR 提供者
+        :desc 按配置创建提供者，初始化失败时尝试回退到 whisper
+        :param config: 模块配置字典
+        :raises Exception: 所有提供者均初始化失败
         '''
         try:
             model_name = self.stateStore.get(KEY_VR_MODEL_NAME, "base")
             model_size = self.stateStore.get(KEY_VR_MODEL_SIZE, "base")
-            device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
-            
-            # CUDA 不可用时自动回退到 CPU
-            if device == "cuda" and not torch.cuda.is_available():
-                logger.warning("CUDA not available, falling back to CPU")
-                device = "cpu"
-                self.stateStore.set(KEY_VR_DEVICE, device)
-            
-            model_manager = get_model_manager()
-            model_path = model_manager.get_model_path("model_whisper", model_size) if model_manager else None
-            
-            model_dir = None
-            if model_path is None or not model_path.exists():
-                logger.warning(f"Model file not found: {model_path}, using Whisper's default download mechanism")
-                # 使用Whisper的默认下载机制
-                model_dir = None
-            else:
-                model_dir = str(model_path.parent)
-            
-            logger.info(f"Loading Whisper model: {model_name}, size: {model_size}, device: {device}")
-            logger.debug(f"Model path: {model_path or 'default'}")
-            
+
+            provider_name = config.get("provider", "whisper")
+
+            self._provider = self._create_provider(config)
+
             start_time = time.time()
-            # model_dir 可能为 None，whisper.load_model 接受 Optional[str]
-            self.model = whisper.load_model(model_size, device=device, download_root=model_dir)  # type: ignore
+            if not self._provider.initialize():
+                # 初始化失败，尝试回退
+                if provider_name != "whisper":
+                    logger.warning(f"[ASR] Provider '{provider_name}' 初始化失败，回退到 whisper")
+                    fallback_config = dict(config)
+                    fallback_config["provider"] = "whisper"
+                    self._provider = self._create_provider(fallback_config)
+                    if not self._provider.initialize():
+                        raise RuntimeError("Whisper fallback provider initialization failed")
+                else:
+                    raise RuntimeError("Whisper provider initialization failed")
             load_time = time.time() - start_time
-            
+
             self.stateStore.set(KEY_VR_MODEL_LOADED, True)
             self.stateStore.set(KEY_VR_MODEL_LOAD_TIME, load_time)
-            
-            logger.info(f"Model loaded successfully in {load_time:.2f}s")
-            
+
+            logger.info(f"[ASR] Provider '{self._provider.provider_name}' initialized in {load_time:.2f}s")
+
             event = ModelLoadedEvent(
                 model_name=model_name,
                 model_size=model_size,
                 load_time=load_time
             )
             self.eventBus.publish(event)
-            
+
         except Exception as e:
-            logger.error(f"Failed to load model: {e}")
+            logger.error(f"[ASR] Provider initialization failed: {e}")
             self.stateStore.set(KEY_VR_MODEL_LOADED, False)
-            
+            self._provider = None
+
             event = ModelLoadErrorEvent(
                 model_name=self.stateStore.get(KEY_VR_MODEL_NAME, "unknown"),
                 error_message=str(e)
             )
             self.eventBus.publish(event)
-            
+
             self.handle_error(e, fatal=True)
             raise
 
@@ -820,41 +836,29 @@ class VoiceRecognition(SubModule):
     def _process_audio(self, audio_data):
         '''
         :brief 处理音频数据
-        :desc 对音频数据进行增强、VAD和转录，发布识别结果
-        :param audio_data: 音频数据（numpy数组）
+        :desc 通过 ASR 提供者进行识别，发布识别结果
+        :param audio_data: 音频数据（numpy数组，float32）
         '''
         try:
             # 测试模式下，忽略唤醒词检测
             if not self.wakeup_detected:
                 logger.debug("测试模式：忽略唤醒词检测，直接处理音频")
-                # 设置唤醒词检测为True，以便处理音频
                 self.wakeup_detected = True
             
-            if self.stateStore.get(KEY_VR_AUDIO_ENHANCEMENT_ENABLED, True):
-                audio_data = self._enhance_audio(audio_data)
-            
-            if self.stateStore.get(KEY_VR_VAD_ENABLED, True):
-                audio_data = self._voice_activity_detection(audio_data)
-            
-            if len(audio_data) == 0:
-                logger.debug("音频数据为空，跳过处理")
+            if self._provider is None:
+                logger.error("[ASR] Provider 未初始化，跳过处理")
                 return
             
-            # 检查音频数据长度，确保至少有1秒的有效音频（16000采样率下为16000个样本）
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
-            min_samples = sample_rate  # 至少1秒
-            if len(audio_data) < min_samples:
-                logger.debug(f"音频数据过短（{len(audio_data)}样本），小于最小要求（{min_samples}样本），跳过处理")
-                return
-            
             logger.debug(f"处理音频数据，长度：{len(audio_data)}")
-            result = self._transcribe(audio_data)
             
-            if result and result.get("text", "").strip():
-                text = result["text"].strip()
+            asr_result = self._provider.recognize(audio_data.astype(np.float32).tobytes(), sample_rate)
+            
+            if asr_result and asr_result.text.strip():
+                text = asr_result.text.strip()
                 logger.info(f"识别到文本：{text}")
-                logger.debug(f"ASR识别成功: text='{text}', language={result.get('language', 'unknown')}")
-                self._publish_result(text, result)
+                logger.debug(f"ASR识别成功: text='{text}', language={asr_result.language}")
+                self._publish_result(asr_result)
             else:
                 logger.debug("未识别到文本或文本为空")
                     
@@ -862,141 +866,15 @@ class VoiceRecognition(SubModule):
             logger.error(f"Audio processing error: {e}")
             self.handle_error(e, fatal=False)
 
-    def _enhance_audio(self, audio_data):
-        '''
-        :brief 音频增强
-        :desc 对音频进行归一化、高通滤波和预加重处理
-        :param audio_data: 原始音频数据 (np.ndarray)
-        :return: 增强后的音频数据 (np.ndarray)
-        '''
-        try:
-            audio_data = librosa.util.normalize(audio_data).astype(np.float32)
-            
-            sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
-            nyquist = 0.5 * sample_rate
-            normal_cutoff = 80 / nyquist
-            b, a = scipy.signal.butter(4, normal_cutoff, btype='high', analog=False)
-            audio_data = scipy.signal.filtfilt(b, a, audio_data).astype(np.float32)
-            
-            pre_emphasis = 0.97
-            audio_data = np.append(audio_data[0], audio_data[1:] - pre_emphasis * audio_data[:-1]).astype(np.float32)
-            
-            logger.debug(f"[Process] 音频增强完成: shape={audio_data.shape}")
-            return audio_data
-            
-        except Exception as e:
-            logger.warning(f"[Process] 音频增强失败: {e}")
-            return audio_data
-
-    def _voice_activity_detection(self, audio_data):
-        '''
-        :brief 语音活动检测
-        :desc 检测音频中的语音片段，去除静音部分
-        :param audio_data: 音频数据 (np.ndarray)
-        :return: 包含语音的音频片段 (np.ndarray)
-        '''
-        try:
-            sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
-            frame_length = int(0.025 * sample_rate)
-            hop_length = int(0.010 * sample_rate)
-            
-            rms = librosa.feature.rms(y=audio_data, frame_length=frame_length, hop_length=hop_length)[0]
-            energy_threshold = 0.01
-            
-            voice_frames = rms > energy_threshold
-            
-            if not np.any(voice_frames):
-                return np.array([], dtype=np.float32)
-            
-            voice_indices = np.where(voice_frames)[0]
-            start_frame = voice_indices[0]
-            end_frame = voice_indices[-1]
-            
-            start_sample = start_frame * hop_length
-            end_sample = min((end_frame + 1) * hop_length, len(audio_data))
-            
-            return audio_data[start_sample:end_sample].astype(np.float32)
-            
-        except Exception as e:
-            logger.warning(f"VAD failed: {e}")
-            return audio_data.astype(np.float32)
-
-    def _transcribe(self, audio_data):
-        '''
-        :brief 转录音频
-        :desc 使用Whisper模型将音频转换为文本，并转换为简体中文
-        :param audio_data: 音频数据 (np.ndarray)
-        :return: 转录结果字典，包含text、language等信息 (dict)
-        '''
-        if not self.model:
-            return None
-        
-        duration = len(audio_data)/16000
-        logger.debug(f"[ASR] 转录开始: 音频长度={len(audio_data)}样本, 时长={duration:.2f}s")
-        
-        try:
-            language = self.stateStore.get(KEY_VR_LANGUAGE, "zh")
-            device = self.stateStore.get(KEY_VR_DEVICE, "cpu")
-            
-            result = self.model.transcribe(
-                audio_data,
-                language=language if language != "auto" else None,
-                fp16=(device == "cuda"),
-                temperature=0.0,
-                best_of=5,
-                beam_size=5,
-                condition_on_previous_text=False  # 禁用基于之前文本的条件生成，减少张量不匹配问题
-            )
-            
-            text = str(result["text"]).strip()
-            simplified_text = self._convert_to_simplified(text)
-            
-            logger.debug(f"[ASR] 转录完成: text='{simplified_text[:50]}{'...' if len(simplified_text) > 50 else ''}', lang={result.get('language', 'unknown')}")
-            
-            return {
-                "text": simplified_text,
-                "original_text": text,
-                "language": result.get("language", "unknown"),
-                "processing_time": 0.0
-            }
-            
-        except RuntimeError as e:
-            # 捕获特定的张量尺寸不匹配错误
-            if "size of tensor a" in str(e) and "must match" in str(e):
-                logger.warning(f"[ASR] 跳过处理: Whisper张量尺寸不匹配错误")
-                return None
-            else:
-                logger.error(f"[ASR] 转录错误: {e}")
-                self.handle_error(e, fatal=False)
-                return None
-        except Exception as e:
-            logger.error(f"[ASR] 转录错误: {e}")
-            self.handle_error(e, fatal=False)
-            return None
-
-    def _convert_to_simplified(self, text):
-        '''
-        :brief 转换为简体中文
-        :desc 使用OpenCC将繁体中文转换为简体中文
-        :param text: 原始文本 (str)
-        :return: 简体中文文本 (str)
-        '''
-        try:
-            converter = opencc.OpenCC('t2s.json')
-            return converter.convert(text)
-        except Exception as e:
-            logger.warning(f"OpenCC conversion failed: {e}")
-            return text
-
-    def _publish_result(self, text, result):
+    def _publish_result(self, asr_result: ASRResult):
         '''
         :brief 发布识别结果事件
         :desc 将识别结果存储到DataBuffer并发布相关事件，包括完成事件
-        :param text: 识别文本 (str)
-        :param result: 识别结果字典 (dict)
+        :param asr_result: ASR 提供者返回的识别结果
         '''
+        text = asr_result.text.strip()
         logger.info(f"[ASR] 识别结果: {text}")
-        logger.debug(f"[ASR] data_id: {self.current_data_id}, language: {result.get('language', 'unknown')}")
+        logger.debug(f"[ASR] data_id: {self.current_data_id}, language: {asr_result.language}")
         
         # 将识别结果存储到data_buffer中
         data_id = self.dataBuffer.put(text)
@@ -1025,9 +903,9 @@ class VoiceRecognition(SubModule):
         # 向后兼容的事件
         legacy_event = VoiceRecognitionResultEvent(
             text=text,
-            language=result.get("language", ""),
-            confidence=0.0,
-            processing_time=result.get("processing_time", 0.0),
+            language=asr_result.language,
+            confidence=asr_result.confidence,
+            processing_time=0.0,
             data_id=self.current_data_id or ""
         )
         self.eventBus.publish(legacy_event)
@@ -1035,18 +913,26 @@ class VoiceRecognition(SubModule):
     def transcribe_file(self, audio_path):
         '''
         :brief 转录音频文件
-        :desc 从文件加载音频并进行转录
+        :desc 从文件加载音频并通过 ASR 提供者进行转录
         :param audio_path: 音频文件路径 (str)
-        :return: 转录结果或错误信息 (dict)
+        :return: 转录结果字典或错误信息 (dict)
         '''
-        if not self.model:
-            logger.error("Model not loaded")
-            return {"error": "Model not loaded"}
+        if self._provider is None or not self._provider.is_initialized:
+            logger.error("ASR provider not initialized")
+            return {"error": "ASR provider not initialized"}
         
         try:
-            audio, sr = librosa.load(audio_path, sr=self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000))
-            result = self._transcribe(audio)
-            return result
+            import librosa
+            sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
+            audio, sr = librosa.load(audio_path, sr=sample_rate)
+            asr_result = self._provider.recognize(audio.astype(np.float32).tobytes(), sr)
+            if asr_result:
+                return {
+                    "text": asr_result.text,
+                    "language": asr_result.language,
+                    "confidence": asr_result.confidence,
+                }
+            return None
         except Exception as e:
             logger.error(f"File transcription error: {e}")
             self.handle_error(e, fatal=False)

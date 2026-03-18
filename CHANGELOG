@@ -5,6 +5,84 @@
 
 :history
 
+    0.7.0 - 2026/03/18
+        :added
+            ROS2 → 事件驱动架构全能力迁移
+                - 从 bak/src/ (ROS2) 迁移全部能力到 src/ (EventBus + HAL + SubModule)
+                - 不再依赖 ROS2，纯 Python 实现
+            
+            LiDAR 设备层
+                - core/hal/lidar_driver.py: MS200/LD19 串口驱动
+                - core/hal/hal_win/lidar.py: Windows LiDAR 模拟器
+                - core/hal/hal_linux/lidar.py: Linux LiDAR 设备封装
+                - core/hal/base.py 新增 LidarDevice, ScanPoint 基类
+                - MainController 新增 LiDAR 设备初始化和 lidar_stream 通道
+            
+            运动学策略模式
+                - sub/controller/kinematics/: KinematicsBase, AckermannKinematics, QuadrupedKinematics(占位)
+                - 底盘控制器集成里程计 (OdometryUpdateEvent/OdometryResetEvent)
+            
+            语音混合架构
+                - sub/voice_recognition/providers/: ASRProvider 抽象 + Whisper(离线) / Aliyun(在线)
+                - sub/text_to_speech/engines/: TTSEngine 抽象 + Piper(离线) / Aliyun(在线)
+                - sub/wakeup_word/ 新增 WonderEchoPro 硬件唤醒支持
+            
+            视觉子模块 (4个)
+                - sub/object_tracking/: LAB 颜色追踪 + PID 控制
+                - sub/line_following/: 多 ROI 巡线 + PID 控制
+                - sub/yolo_detector/: YOLOv5 目标检测 (CUDA/CPU)
+                - sub/hand_gesture/: MediaPipe 手势识别
+            
+            导航子模块 (3个)
+                - sub/lidar_controller/: 避障/跟随/巡逻模式 + PID
+                - sub/slam/: 2D 栅格地图 + Bresenham 射线投射
+                - sub/navigation/: A* 全局规划 + DWA 局部规划 + 恢复行为
+            
+            AI 子模块
+                - sub/llm_agent/: 大语言模型 Agent (通义千问/DashScope)
+                - ActionDispatcher: LLM JSON 动作 → EventBus 事件映射
+            
+            感知融合升级
+                - sub/perception_fusion/ 重写: 卡尔曼滤波 + 障碍物跟踪
+                - FusionEngine: LiDAR + 视觉多传感器融合
+            
+            校准工具
+                - sub/calibration/: 线速度/角速度/舵机校准
+            
+            遥控子模块
+                - sub/teleop/: 手柄/游戏控制器遥控
+            
+            公共事件与状态键
+                - core/pub/event/vision.py: 视觉相关事件
+                - core/pub/event/navigation.py: 导航相关事件
+                - core/pub/event/ai.py: AI 相关事件
+                - core/pub/states/vision.py: 视觉状态键
+                - core/pub/states/navigation.py: 导航状态键
+                - core/pub/states/hal.py 新增 LiDAR 状态键
+            
+            配置文件 (12个)
+                - config/: object_tracking, line_following, yolo_detector, hand_gesture, lidar_controller, slam, navigation, llm_agent, calibration, teleop, perception_fusion, cloud_api(gitignored)
+        
+        :changed
+            MainController
+                - 新增 LiDAR 设备初始化 (_setup_lidar)
+                - 新增 lidar_stream 通道
+                - get_hal_device() 支持 "lidar" 设备类型
+                - stop() 和重启逻辑包含 LiDAR 清理
+            
+            voice_recognition
+                - 接入 ASR Provider 模式 (原硬编码 Whisper)
+            
+            text_to_speech
+                - 接入 TTS Engine 模式 (原硬编码 Piper)
+            
+            config/submodules.json
+                - 新增 10 个子模块注册
+            
+            pyproject.toml
+                - 新增依赖: mediapipe, ultralytics, dashscope, openai
+                - 版本升级 0.3.0 → 0.7.0
+
     0.6.0 - 2026/03/15
         :added
             平台类型配置系统
@@ -231,5 +309,5 @@
             - 原始代码存放在 bak/ 目录下
             - 建立基础文档结构
 
-:last_update 2026/01/07
+:last_update 2026/03/18
 
