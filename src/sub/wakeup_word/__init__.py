@@ -83,12 +83,6 @@ from .states import (
     DEFAULT_WAKEUP_COOLDOWN,
 )
 
-from .stream import (
-    AudioStreamChannel,
-    AudioStreamPublisher,
-    AudioStreamSubscriber,
-)
-
 from .events import (
     WakeupDetectedEvent,
     WakeupStartEvent,
@@ -190,12 +184,9 @@ class WakeupController(SubModule):
         self._energy_history_size: int = 5
 
         self._wakeup_pattern: dict[str, Any] = {}
-        self._pyaudio = None  # type: ignore
-        self._stream = None  # type: ignore
         
-        # HAL 音频设备 (优先使用)
-        self._hal_mic = None
-        self._use_hal: bool = False
+        # 音频输入通道（从 MainController 获取 audio_input StreamChannel）
+        self._audio_channel = None
         
         # 唤醒方式: "software" 或 "wonderecho"
         self._wakeup_method: str = "software"
@@ -334,24 +325,24 @@ class WakeupController(SubModule):
         '''
         :brief 设置音频系统
         :desc 根据 wakeup_method 选择：
-              - software: 优先使用 HAL 音频设备，回退到 PyAudio
+              - software: 从 MainController 获取 audio_input StreamChannel
               - wonderecho: 打开 WonderEchoPro 串口
         '''
         if self._wakeup_method == "wonderecho":
             self._setup_wonderecho()
             return
 
-        # software 模式：尝试使用 HAL 设备
-        self._hal_mic = self.get_hal_device("microphone")
-        if self._hal_mic:
-            self._use_hal = True
-            logger.info("[Wakeup] 使用 HAL 音频设备")
-        else:
-            # 回退到 PyAudio
-            self._use_hal = False
-            import pyaudio
-            self._pyaudio = pyaudio.PyAudio()
-            logger.info("[Wakeup] 使用 PyAudio 音频设备")
+        # software 模式：获取 audio_input StreamChannel
+        try:
+            if self._main_controller is not None:
+                self._audio_channel = self._main_controller.get_channel("audio_input")
+            if self._audio_channel is not None:
+                logger.info("[Wakeup] 已获取 audio_input StreamChannel")
+            else:
+                logger.warning("[Wakeup] audio_input StreamChannel 不可用")
+        except Exception as e:
+            logger.warning(f"[Wakeup] 获取 audio_input StreamChannel 失败: {e}")
+            self._audio_channel = None
 
     def _setup_wonderecho(self) -> None:
         '''
@@ -386,7 +377,7 @@ class WakeupController(SubModule):
     def _cleanup_audio(self) -> None:
         '''
         :brief 清理音频资源
-        :desc 释放音频设备资源和 WonderEchoPro 串口
+        :desc 取消 StreamChannel 订阅和释放 WonderEchoPro 串口
         '''
         # WonderEchoPro 串口清理
         if self._wonderecho_serial is not None:
@@ -398,14 +389,13 @@ class WakeupController(SubModule):
                 logger.debug(f"[Wakeup] 关闭 WonderEchoPro 串口错误: {e}")
             self._wonderecho_serial = None
 
-        # 音频设备清理
-        if self._use_hal and self._hal_mic:
-            if self._hal_mic.is_open:
-                self._hal_mic.close()
-            self._hal_mic = None
-        elif self._pyaudio:
-            self._pyaudio.terminate()
-            self._pyaudio = None
+        # 取消 StreamChannel 订阅
+        if self._audio_channel:
+            try:
+                self._audio_channel.unsubscribe(self._on_audio_chunk)
+            except Exception:
+                pass
+            self._audio_channel = None
 
     def start(self) -> bool:
         '''
@@ -425,22 +415,15 @@ class WakeupController(SubModule):
             if self._wakeup_method == "wonderecho":
                 return self._start_wonderecho()
 
-            # software 模式
-            if self._use_hal and self._hal_mic:
-                # 使用 HAL 设备
-                if not self._hal_mic.is_open:
-                    self._hal_mic.open()
-                self._stream = None  # HAL 模式不使用 stream
+            # software 模式：初始化内部音频队列并订阅 StreamChannel
+            import queue as _queue
+            self._audio_input_queue = _queue.Queue(maxsize=20)
+            
+            if self._audio_channel:
+                self._audio_channel.subscribe(self._on_audio_chunk, maxsize=5)
+                logger.debug("[Wakeup] 已订阅 audio_input StreamChannel")
             else:
-                # 使用 PyAudio
-                import pyaudio
-                self._stream = self._pyaudio.open(  # type: ignore
-                    format=pyaudio.paInt16,
-                    channels=self._channels,
-                    rate=self._sample_rate,
-                    input=True,
-                    frames_per_buffer=self._chunk_size
-                )
+                logger.warning("[Wakeup] audio_input StreamChannel 不可用，检测可能无数据")
 
             self._running = True
             self._detect_thread = threading.Thread(target=self._detect_loop)
@@ -450,7 +433,6 @@ class WakeupController(SubModule):
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_LISTENING)
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, True)
             logger.info("[Wakeup] 检测已启动 (software 模式)")
-            logger.debug(f"[State] 运行状态: running=True, state={STATE_WAKEUP_LISTENING}")
 
             return True
 
@@ -484,7 +466,7 @@ class WakeupController(SubModule):
     def stop(self) -> bool:
         '''
         :brief 停止唤醒词检测
-        :desc 停止检测线程（software 或 wonderecho），关闭音频流，重置检测状态
+        :desc 停止检测线程（software 或 wonderecho），取消 StreamChannel 订阅，重置检测状态
         :return: 是否成功停止 (bool)
         '''
         if not self._running:
@@ -503,20 +485,16 @@ class WakeupController(SubModule):
                 self._wonderecho_thread.join(timeout=2.0)
                 self._wonderecho_thread = None
 
-            # 清理 software 模式音频流
-            if self._wakeup_method != "wonderecho":
-                if self._use_hal and self._hal_mic:
-                    if self._hal_mic.is_open:
-                        self._hal_mic.close()
-                elif self._stream:
-                    self._stream.stop_stream()
-                    self._stream.close()
-                    self._stream = None
+            # 取消 StreamChannel 订阅（software 模式）
+            if self._wakeup_method != "wonderecho" and self._audio_channel:
+                try:
+                    self._audio_channel.unsubscribe(self._on_audio_chunk)
+                except Exception:
+                    pass
 
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
             logger.info("[Wakeup] 检测已停止")
-            logger.debug(f"[State] 运行状态: running=False, state={STATE_WAKEUP_IDLE}")
 
             return True
 
@@ -524,30 +502,48 @@ class WakeupController(SubModule):
             self.handle_error(e, fatal=False)
             return False
 
+    def _on_audio_chunk(self, data):
+        '''
+        :brief StreamChannel 音频数据回调
+        :desc 接收来自 audio_input 通道的音频数据块，
+              放入内部队列供 _detect_loop 消费
+        '''
+        if not self._running:
+            return
+        try:
+            self._audio_input_queue.put_nowait(data)
+        except Exception:
+            # 队列满时丢弃，保证实时性
+            try:
+                self._audio_input_queue.get_nowait()
+                self._audio_input_queue.put_nowait(data)
+            except Exception:
+                pass
+
     def _detect_loop(self) -> None:
         '''
         :brief 唤醒词检测主循环
-        :desc 持续读取音频数据，进行 VAD 检测和唤醒词识别
-              当语音识别正在录音时，暂停读取麦克风以避免并发访问
+        :desc 从内部队列读取音频数据，进行 VAD 检测和唤醒词识别。
+              音频数据由 _on_audio_chunk 回调从 StreamChannel 写入队列。
+              当语音识别正在录音时，暂停处理以避免冲突。
         '''
+        import queue as _queue
+        
         logger.info(f"[Wakeup] 开始监听唤醒词: '{self._wakeup_word}'")
         logger.debug(f"[Audio] 音频参数: rate={self._sample_rate}, channels={self._channels}, chunk={self._chunk_size}")
 
         while self._running:
             try:
-                # 语音识别正在录音时，暂停读取以避免并发访问同一音频流
+                # 语音识别正在录音时，暂停处理以避免冲突
                 if self.stateStore.get("vr.running", False):
                     time.sleep(0.1)
                     continue
 
-                # 根据音频源读取数据
-                if self._use_hal and self._hal_mic:
-                    data = self._hal_mic.read()
-                    if data is None:
-                        time.sleep(0.01)
-                        continue
-                else:
-                    data = self._stream.read(self._chunk_size, exception_on_overflow=False)  # type: ignore
+                # 从内部队列读取音频数据
+                try:
+                    data = self._audio_input_queue.get(timeout=0.1)
+                except _queue.Empty:
+                    continue
 
                 is_speech = self._energy_vad_detect(data)
 
@@ -568,6 +564,10 @@ class WakeupController(SubModule):
                         self._vad_silence_count += 1
                         if self._vad_silence_count >= self._vad_silence_threshold:
                             self._process_audio()
+
+            except Exception as e:
+                self.handle_error(e, fatal=False)
+                time.sleep(0.1)
 
             except Exception as e:
                 self.handle_error(e, fatal=False)
@@ -856,9 +856,6 @@ class WakeupController(SubModule):
 
 __all__ = [
     'WakeupController',
-    'AudioStreamChannel',
-    'AudioStreamPublisher',
-    'AudioStreamSubscriber',
     'KEY_WAKEUP_ENABLED',
     'KEY_WAKEUP_WORD',
     'KEY_WAKEUP_SENSITIVITY',

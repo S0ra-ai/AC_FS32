@@ -15,7 +15,6 @@ from typing import Any, Callable, Dict, List, Optional, Union
 import time
 import threading
 import logging
-import queue
 import json
 import uuid
 from pathlib import Path
@@ -26,12 +25,6 @@ try:
 except ImportError as _e:
     _VR_DEPS_AVAILABLE = False
     _VR_DEPS_ERROR = str(_e)
-
-try:
-    import pyaudio
-    _PYAUDIO_AVAILABLE = True
-except ImportError:
-    _PYAUDIO_AVAILABLE = False
 
 from core.init.submod import SubModule
 from config import CONFIG_PATH
@@ -149,18 +142,17 @@ class VoiceRecognition(SubModule):
         
         self._provider: Optional[ASRProvider] = None
         self.is_recording = False
-        self.audio_queue = queue.Queue()
         self.recording_thread = None
         self.last_transcription_time = 0
         self.should_stop = False
         
-        # 存储streamChannel作为音频输入通道
-        self.audio_channel = streamChannel
+        # 音频输入通道（从 MainController 获取 audio_input StreamChannel）
+        self._audio_channel = None
         
-        # HAL 音频设备 (优先使用)
-        self._hal_mic = None
-        self._use_hal: bool = False
-        self._pyaudio_instance = None
+        # 录音缓冲（由 StreamChannel 回调写入）
+        self._audio_buffer: List[bytes] = []
+        self._buffer_duration: float = 0.0
+        self._buffer_lock = threading.Lock()
         
         # 唤醒词相关属性
         self.wakeup_detected = False
@@ -242,8 +234,8 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_AUDIO_ENHANCEMENT_ENABLED, audio_enhancement_enabled)
             self.stateStore.set(KEY_VR_VAD_ENABLED, vad_enabled)
             
-            # 设置 HAL 音频设备
-            self._setup_audio_device()
+            # 获取 audio_input StreamChannel
+            self._setup_audio_channel()
             
             self._init_provider(config)
             
@@ -270,8 +262,12 @@ class VoiceRecognition(SubModule):
             
             self.stop_recording()
             
-            # 清理音频设备
-            self._cleanup_audio_device()
+            # 取消 StreamChannel 订阅
+            if self._audio_channel:
+                try:
+                    self._audio_channel.unsubscribe(self._on_audio_chunk)
+                except Exception:
+                    pass
             
             if self._provider is not None:
                 self._provider.shutdown()
@@ -359,46 +355,21 @@ class VoiceRecognition(SubModule):
         
         logger.debug("[Event] 事件取消订阅完成")
 
-    def _setup_audio_device(self) -> None:
+    def _setup_audio_channel(self) -> None:
         '''
-        :brief 设置音频采集设备
-        :desc 优先使用 HAL 设备，如不可用则回退到 PyAudio
+        :brief 获取 audio_input StreamChannel
+        :desc 从 MainController 获取共享音频输入通道
         '''
-        # 尝试获取 HAL 麦克风设备
         try:
-            self._hal_mic = self.get_hal_device("microphone")
-            if self._hal_mic is not None:
-                self._use_hal = True
-                logger.info("Using HAL AudioInput device for voice recognition")
-                return
+            if self._main_controller is not None:
+                self._audio_channel = self._main_controller.get_channel("audio_input")
+            if self._audio_channel is not None:
+                logger.info("[Audio] 已获取 audio_input StreamChannel")
+            else:
+                logger.warning("[Audio] audio_input StreamChannel 不可用")
         except Exception as e:
-            logger.debug(f"Failed to get HAL device: {e}")
-        
-        # 回退到 PyAudio
-        self._use_hal = False
-        logger.info("HAL device not available, using PyAudio fallback")
-        if not _PYAUDIO_AVAILABLE:
-            raise RuntimeError("No audio input available: HAL device not found and PyAudio not installed")
-        try:
-            self._pyaudio_instance = pyaudio.PyAudio()
-        except Exception as e:
-            logger.error(f"Failed to initialize PyAudio: {e}")
-            raise
-
-    def _cleanup_audio_device(self) -> None:
-        '''
-        :brief 清理音频设备资源
-        :desc HAL 设备为共享实例，仅释放引用，不关闭设备
-        '''
-        if self._use_hal:
-            self._hal_mic = None
-        
-        if self._pyaudio_instance:
-            try:
-                self._pyaudio_instance.terminate()
-            except Exception as e:
-                logger.debug(f"Error terminating PyAudio: {e}")
-            self._pyaudio_instance = None
+            logger.warning(f"[Audio] 获取 audio_input StreamChannel 失败: {e}")
+            self._audio_channel = None
 
     def _create_provider(self, config: dict) -> ASRProvider:
         '''
@@ -478,7 +449,7 @@ class VoiceRecognition(SubModule):
     def start_recording(self):
         '''
         :brief 开始录音和识别
-        :desc 启动录音线程，开始音频采集和语音识别
+        :desc 订阅 audio_input StreamChannel，启动监控线程
         :return: 是否成功启动 (bool)
         '''
         if not self._initialized:
@@ -492,14 +463,26 @@ class VoiceRecognition(SubModule):
         try:
             self.is_recording = True
             self.should_stop = False
-            self.audio_queue = queue.Queue()
             self.last_transcription_time = 0
-            self.last_audio_time = time.time()  # 重置超时计时器
+            self.last_audio_time = time.time()
+            
+            # 重置录音缓冲
+            with self._buffer_lock:
+                self._audio_buffer = []
+                self._buffer_duration = 0.0
             
             # 生成新的data_id
             self.current_data_id = str(uuid.uuid4())
             logger.debug(f"Generated new data_id: {self.current_data_id} for recording session")
             
+            # 订阅 audio_input StreamChannel
+            if self._audio_channel:
+                self._audio_channel.subscribe(self._on_audio_chunk, maxsize=10)
+                logger.debug("[Audio] 已订阅 audio_input StreamChannel")
+            else:
+                logger.warning("[Audio] audio_input StreamChannel 不可用，录音可能无数据")
+            
+            # 启动监控线程（检测超时/静默）
             self.recording_thread = threading.Thread(target=self._recording_worker)
             self.recording_thread.daemon = True
             self.recording_thread.start()
@@ -508,13 +491,11 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_MICROPHONE_ACTIVE, True)
             
             logger.info(f"Recording started with data_id: {self.current_data_id}")
-            logger.debug(f"[Session] 录音线程已启动, data_id: {self.current_data_id}")
             
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
             channels = self.stateStore.get(KEY_VR_CHANNELS, 1)
             event = MicrophoneStartedEvent(sample_rate=sample_rate, channels=channels)
             self.eventBus.publish(event)
-            logger.debug(f"[Event] → MicrophoneStartedEvent, rate={sample_rate}, ch={channels}")
             
             return True
             
@@ -526,7 +507,7 @@ class VoiceRecognition(SubModule):
     def stop_recording(self):
         '''
         :brief 停止录音
-        :desc 停止录音线程，关闭音频流，重置唤醒词检测状态
+        :desc 取消 StreamChannel 订阅，停止监控线程，重置唤醒词检测状态
         '''
         if not self.is_recording:
             return
@@ -535,6 +516,13 @@ class VoiceRecognition(SubModule):
             self.is_recording = False
             self.should_stop = True
             
+            # 取消订阅 StreamChannel
+            if self._audio_channel:
+                try:
+                    self._audio_channel.unsubscribe(self._on_audio_chunk)
+                except Exception:
+                    pass
+            
             if self.recording_thread:
                 self.recording_thread.join(timeout=3)
             
@@ -542,14 +530,12 @@ class VoiceRecognition(SubModule):
             self.stateStore.set(KEY_VR_MICROPHONE_ACTIVE, False)
             
             logger.info(f"[Recording] 已停止 (data_id: {self.current_data_id})")
-            logger.debug(f"[State] VR_RUNNING=False, VR_MICROPHONE_ACTIVE=False")
             
             # 重置唤醒词检测状态，确保下次需要重新检测唤醒词
             self.wakeup_detected = False
             
             event = MicrophoneStoppedEvent(reason="user_requested")
             self.eventBus.publish(event)
-            logger.debug(f"[Event] → MicrophoneStoppedEvent, reason=user_requested")
             
         except Exception as e:
             logger.error(f"Error stopping recording: {e}")
@@ -633,170 +619,116 @@ class VoiceRecognition(SubModule):
         # 启动录音
         self.start_recording()
 
-    def _recording_worker(self):
+    def _on_audio_chunk(self, data):
         '''
-        :brief 录音工作线程
-        :desc 持续采集音频数据，定期进行语音识别，检测超时
-              支持 HAL 音频设备和 PyAudio 两种模式
+        :brief StreamChannel 音频数据回调
+        :desc 接收来自 audio_input 通道的音频数据块，
+              转换为 float32 并放入缓冲区
         '''
-        p = None
-        stream = None
-        
+        if not self.is_recording:
+            return
         try:
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
-            chunk_size = 1024
+            # data 是 HAL mic 返回的 int16 PCM 原始字节
+            audio_np = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
+            audio_chunk = audio_np.tobytes()
+            
+            with self._buffer_lock:
+                self._audio_buffer.append(audio_chunk)
+                self._buffer_duration += len(audio_np) / sample_rate
+            
+            self.last_audio_time = time.time()
+        except Exception as e:
+            logger.error(f"[Audio] Error processing chunk: {e}")
+
+    def _recording_worker(self):
+        '''
+        :brief 录音监控线程
+        :desc 监控音频缓冲区，定期进行语音识别，检测超时和静默。
+              音频数据由 _on_audio_chunk 回调写入缓冲区。
+        '''
+        try:
+            sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
             transcription_interval = self.stateStore.get(KEY_VR_TRANSCRIPTION_INTERVAL, 3.0)
             
-            # 根据是否使用 HAL 选择不同的初始化方式
-            if self._use_hal and self._hal_mic:
-                # HAL 模式：打开设备
-                if not self._hal_mic._is_open:
-                    if not self._hal_mic.open():
-                        raise RuntimeError("Failed to open HAL microphone")
-                logger.info("Recording worker started (HAL mode)")
-            else:
-                # PyAudio 模式
-                p = pyaudio.PyAudio()
-                stream = p.open(
-                    format=pyaudio.paFloat32,
-                    channels=1,
-                    rate=sample_rate,
-                    input=True,
-                    frames_per_buffer=chunk_size,
-                    stream_callback=self._audio_callback
-                )
-                stream.start_stream()
-                logger.info("Recording worker started (PyAudio mode)")
+            logger.info("Recording worker started (StreamChannel mode)")
             
-            audio_buffer = []
-            buffer_duration = 0
             chunk_count = 0
             silence_start_time = None
             has_speech = False
             
             while self.is_recording and not self.should_stop:
                 try:
-                    # HAL 模式：直接从设备读取
-                    if self._use_hal and self._hal_mic:
-                        audio_chunk = self._hal_mic.read()
-                        if audio_chunk:
-                            # HAL 返回的是 int16，转换为 float32
-                            audio_np = np.frombuffer(audio_chunk, dtype=np.int16).astype(np.float32) / 32768.0
-                            audio_chunk = audio_np.tobytes()
-                            audio_buffer.append(audio_chunk)
-                            buffer_duration += len(audio_np) / sample_rate
-                            chunk_count += 1
-                            self.last_audio_time = time.time()
-                            has_speech = True
-                            silence_start_time = None
-                            
-                            if chunk_count % 100 == 0:
-                                logger.debug(f"[Audio] Buffer: {buffer_duration:.2f}s, chunks: {chunk_count}")
-                        else:
-                            # 无数据，检查超时
-                            current_time = time.time()
-                            if not has_speech and current_time - self.last_audio_time > self.recognize_timeout:
-                                silence_duration = current_time - self.last_audio_time
-                                logger.info(f"[ASR] 未检测到语音: {silence_duration:.1f}s")
-                                no_speech_event = ASRNoSpeechDetectedEvent(
-                                    data_id=self.current_data_id or "",
-                                    duration=silence_duration
-                                )
-                                self.eventBus.publish(no_speech_event)
-                                self.stop_recording()
-                                break
-                            time.sleep(0.01)
-                            continue
-                    else:
-                        # PyAudio 模式：从队列读取
-                        try:
-                            audio_chunk = self.audio_queue.get(timeout=0.1)
-                            audio_buffer.append(audio_chunk)
-                            buffer_duration += len(audio_chunk) / (4 * sample_rate)
-                            chunk_count += 1
-                            self.last_audio_time = time.time()
-                            has_speech = True
-                            silence_start_time = None  # 重置静默计时
-                        
-                            if chunk_count % 100 == 0:
-                                logger.debug(f"[Audio] Buffer: {buffer_duration:.2f}s, chunks: {chunk_count}")
-                            
-                        except queue.Empty:
-                            current_time = time.time()
-                            
-                            # 检查是否有有效语音
-                            if not has_speech and current_time - self.last_audio_time > self.recognize_timeout:
-                                silence_duration = current_time - self.last_audio_time
-                                logger.info(f"[ASR] 未检测到语音: {silence_duration:.1f}s")
-                                logger.debug(f"[Event] 发布 ASRNoSpeechDetectedEvent, data_id: {self.current_data_id}")
-                                
-                                # 发布无语音检测事件
-                                no_speech_event = ASRNoSpeechDetectedEvent(
-                                    data_id=self.current_data_id or "",
-                                    duration=silence_duration
-                                )
-                                self.eventBus.publish(no_speech_event)
-                                self.stop_recording()
-                                break
-                            
-                            # 检查静默超时（说话完毕）
-                            if has_speech and buffer_duration > self.min_audio_length:
-                                if silence_start_time is None:
-                                    silence_start_time = current_time
-                                elif current_time - silence_start_time > self.silence_timeout:
-                                    logger.info(f"[ASR] 检测到静默，用户已说完")
-                                    logger.debug(f"[Audio] 总时长: {buffer_duration:.2f}s, 静默: {current_time - silence_start_time:.1f}s")
-                                    # 处理最后的音频缓冲
-                                    if audio_buffer:
-                                        audio_data = b''.join(audio_buffer)
-                                        audio_np = np.frombuffer(audio_data, dtype=np.float32)
-                                        self._process_audio(audio_np)
-                                    
-                                    self.stop_recording()
-                                    break
-                            continue
-                    
-                    # 公共处理逻辑：定期转录和最大时长检查
-                    # HAL 模式也需要检查静默超时
-                    if self._use_hal and has_speech and buffer_duration > self.min_audio_length:
-                        current_time = time.time()
-                        if silence_start_time is None:
-                            silence_start_time = current_time
-                        elif current_time - silence_start_time > self.silence_timeout:
-                            logger.info(f"[ASR] 检测到静默，用户已说完 (HAL)")
-                            if audio_buffer:
-                                audio_data = b''.join(audio_buffer)
-                                audio_np = np.frombuffer(audio_data, dtype=np.float32)
-                                self._process_audio(audio_np)
-                            self.stop_recording()
-                            break
-                    
                     current_time = time.time()
+                    
+                    with self._buffer_lock:
+                        buffer_duration = self._buffer_duration
+                        buffer_len = len(self._audio_buffer)
+                    
+                    if buffer_len > 0:
+                        has_speech = True
+                        silence_start_time = None
+                        chunk_count = buffer_len
+                        
+                        if chunk_count % 100 == 0:
+                            logger.debug(f"[Audio] Buffer: {buffer_duration:.2f}s, chunks: {chunk_count}")
+                    
+                    # 检查无语音超时
+                    if not has_speech and current_time - self.last_audio_time > self.recognize_timeout:
+                        silence_duration = current_time - self.last_audio_time
+                        logger.info(f"[ASR] 未检测到语音: {silence_duration:.1f}s")
+                        no_speech_event = ASRNoSpeechDetectedEvent(
+                            data_id=self.current_data_id or "",
+                            duration=silence_duration
+                        )
+                        self.eventBus.publish(no_speech_event)
+                        self.stop_recording()
+                        break
+                    
+                    # 检查静默超时（用户说完话后一段静默）
+                    if has_speech and buffer_duration > self.min_audio_length:
+                        time_since_audio = current_time - self.last_audio_time
+                        if time_since_audio > 0.3:
+                            if silence_start_time is None:
+                                silence_start_time = current_time
+                            elif current_time - silence_start_time > self.silence_timeout:
+                                logger.info(f"[ASR] 检测到静默，用户已说完")
+                                logger.debug(f"[Audio] 总时长: {buffer_duration:.2f}s")
+                                with self._buffer_lock:
+                                    if self._audio_buffer:
+                                        audio_data = b''.join(self._audio_buffer)
+                                        audio_np = np.frombuffer(audio_data, dtype=np.float32)
+                                        self._audio_buffer = []
+                                        self._buffer_duration = 0.0
+                                self._process_audio(audio_np)
+                                self.stop_recording()
+                                break
+                        else:
+                            silence_start_time = None
+                    
                     # 定期转录处理
-                    if (buffer_duration >= 2.0 and 
+                    if (buffer_duration >= 2.0 and
                         current_time - self.last_transcription_time >= transcription_interval):
                         
                         logger.debug(f"[Process] 处理音频缓冲: {buffer_duration:.2f}s")
-                        audio_data = b''.join(audio_buffer)
+                        with self._buffer_lock:
+                            audio_data = b''.join(self._audio_buffer)
+                            self._audio_buffer = []
+                            self._buffer_duration = 0.0
                         audio_np = np.frombuffer(audio_data, dtype=np.float32)
                         
                         self._process_audio(audio_np)
-                        
                         self.last_transcription_time = current_time
-                        audio_buffer = []
-                        buffer_duration = 0
-                        chunk_count = 0
                     
                     # 检查最大时长
                     if buffer_duration > self.max_audio_length:
                         logger.warning(f"[Audio] 超过最大时长 {self.max_audio_length}s，强制处理")
-                        audio_data = b''.join(audio_buffer)
+                        with self._buffer_lock:
+                            audio_data = b''.join(self._audio_buffer)
+                            self._audio_buffer = []
+                            self._buffer_duration = 0.0
                         audio_np = np.frombuffer(audio_data, dtype=np.float32)
                         self._process_audio(audio_np)
-                        
-                        audio_buffer = []
-                        buffer_duration = 0
-                        chunk_count = 0
                     
                     time.sleep(0.05)
                     
@@ -810,28 +742,7 @@ class VoiceRecognition(SubModule):
             self.handle_error(e, fatal=False)
             
         finally:
-            # 清理音频资源（仅清理 PyAudio 模式的资源，HAL 设备由拥有者管理）
-            if not self._use_hal:
-                if stream:
-                    stream.stop_stream()
-                    stream.close()
-                if p:
-                    p.terminate()
             logger.info("Recording worker terminated")
-
-    def _audio_callback(self, in_data, frame_count, time_info, status):
-        '''
-        :brief 音频回调函数
-        :desc PyAudio的回调函数，将音频数据放入队列
-        :param in_data: 音频数据
-        :param frame_count: 帧数
-        :param time_info: 时间信息
-        :param status: 状态
-        :return: (输出数据, 继续标志) (tuple)
-        '''
-        if self.is_recording:
-            self.audio_queue.put(in_data)
-        return (None, pyaudio.paContinue)
 
     def _process_audio(self, audio_data):
         '''
