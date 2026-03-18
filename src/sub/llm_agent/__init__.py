@@ -70,6 +70,8 @@ _DEFAULT_SYSTEM_PROMPT = '''# 角色
 - 关灯：(0,0,0)
 - 追踪颜色色块：object_tracking('颜色名')
 - 巡线：line_following('颜色名')
+- 跟随人员：follow_person()
+- 停止跟随：stop_follow
 - 停止：stop
 - 前进：forward
 - 后退：backward
@@ -84,6 +86,10 @@ _DEFAULT_SYSTEM_PROMPT = '''# 角色
 输出: {"action":["(255,0,0)"], "response":"红灯亮起！"}
 输入: 沿着黑线前行
 输出: {"action":["line_following('black')"], "response":"沿着黑线前行，一路无阻!"}
+输入: 跟着我
+输出: {"action":["follow_person()"], "response":"好的，我来跟着你！"}
+输入: 不要跟了
+输出: {"action":["stop_follow"], "response":"好的，已停止跟随。"}
 输入: 你好
 输出: {"action":[], "response":"你好呀！有什么我可以帮你的吗？"}
 '''

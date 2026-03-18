@@ -5,6 +5,31 @@
 
 :history
 
+    0.8.0 - 2026/03/18
+        多模态交互系统
+        
+        :added
+            交互管理器 (interaction_manager)
+                - 唤醒→TTS提示→ASR→LLM→动作→TTS反馈 全流程编排
+                - 状态机：IDLE→AWAKENED→LISTENING→PROCESSING→RESPONDING
+                - 支持多轮对话（可配置超时）
+            人员跟随 (person_follower)
+                - YOLO 人体检测 + LiDAR 避障
+                - 双 PID 跟随控制（线速度+角速度）
+                - 状态机：IDLE→SEARCHING→FOLLOWING→LOST
+                - 可配置跟随距离、安全距离、PID 参数
+            行为事件 (core/pub/event/behavior.py)
+                - FollowStartEvent / FollowStopEvent / FollowStatusEvent
+        
+        :changed
+            LLM Agent 动作扩展
+                - ActionDispatcher 新增 follow_person() / stop_follow 动作
+                - 系统提示词增加跟随指令示例
+            配置文件规范化
+                - 统一 _meta 版本字段为 version（9 文件）
+                - text_to_speech.json / wakeup_word.json 键名 UPPERCASE → snake_case
+                - chassis.json → controller.json（匹配子模块名）
+
     0.7.6 - 2026/03/20
         文档整理与规范化
         

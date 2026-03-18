@@ -64,6 +64,11 @@ from .ai import (
     AgentResponseEvent,
     AgentActionEvent,
 )
+from .behavior import (
+    FollowStartEvent,
+    FollowStopEvent,
+    FollowStatusEvent,
+)
 
 __all__ = [
     'HardwareControlEvent',
@@ -110,4 +115,8 @@ __all__ = [
     'AgentRequestEvent',
     'AgentResponseEvent',
     'AgentActionEvent',
+    # 行为事件
+    'FollowStartEvent',
+    'FollowStopEvent',
+    'FollowStatusEvent',
 ]

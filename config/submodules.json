@@ -17,7 +17,9 @@
     "lidar_controller",
     "slam",
     "navigation",
-    "llm_agent"
+    "llm_agent",
+    "interaction_manager",
+    "person_follower"
   ],
   "modules": {
     "logger": {
@@ -109,6 +111,13 @@
       "config_file": "llm_agent.json",
       "comment": "大语言模型 Agent，需要云端 API"
     },
+    "interaction_manager": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "InteractionManager",
+      "config_file": "interaction_manager.json",
+      "comment": "交互管理器，编排语音交互流水线"
+    },
     "perception_fusion": {
       "enabled": false,
       "auto_start": false,
@@ -129,6 +138,13 @@
       "class_name": "TeleopController",
       "config_file": "teleop.json",
       "comment": "手柄/遥控控制"
+    },
+    "person_follower": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "PersonFollower",
+      "config_file": "person_follower.json",
+      "comment": "人员跟随，需要 YOLO 检测 + LiDAR + 底盘控制"
     }
   }
 }

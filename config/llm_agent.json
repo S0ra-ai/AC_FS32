@@ -17,6 +17,8 @@
     "action_mapping": {
         "object_tracking": "追踪颜色物体",
         "line_following": "巡线",
-        "rgb_control": "控制RGB灯"
+        "rgb_control": "控制RGB灯",
+        "follow_person": "跟随人员",
+        "stop_follow": "停止跟随"
     }
 }

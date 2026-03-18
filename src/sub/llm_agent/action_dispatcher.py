@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from core.pub.event.vision import TrackingStartEvent, TrackingStopEvent
 from core.pub.event.ai import AgentActionEvent
+from core.pub.event.behavior import FollowStartEvent, FollowStopEvent
 from sub.controller.events import ChassisMoveEvent, ChassisStopEvent, RGBEvent
 
 if TYPE_CHECKING:
@@ -27,6 +28,7 @@ logger = logging.getLogger(__name__)
 # 动作函数名正则
 _PATTERN_TRACKING = re.compile(r"object_tracking\(['\"]?(.*?)['\"]?\)")
 _PATTERN_FOLLOWING = re.compile(r"line_following\(['\"]?(.*?)['\"]?\)")
+_PATTERN_FOLLOW_PERSON = re.compile(r"follow_person\((.*?)\)")
 _PATTERN_RGB = re.compile(r"\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)")
 _PATTERN_FUNC_CALL = re.compile(r"(\w+)\((.*?)\)")
 
@@ -81,6 +83,11 @@ class ActionDispatcher:
                 color = match.group(1)
                 return self._dispatch_line_following(color)
 
+            # 人员跟随: follow_person()
+            match = _PATTERN_FOLLOW_PERSON.search(action)
+            if match:
+                return self._dispatch_follow_person()
+
             # RGB 灯: (255, 0, 0)
             match = _PATTERN_RGB.search(action)
             if match:
@@ -101,6 +108,8 @@ class ActionDispatcher:
                 return self._dispatch_move(angular_speed=0.5)
             if action_lower == "stop_tracking":
                 return self._dispatch_stop_tracking()
+            if action_lower == "stop_follow":
+                return self._dispatch_stop_follow()
 
             logger.warning(f"[ActionDispatcher] 未识别的动作: {action}")
             self._event_bus.publish(AgentActionEvent(
@@ -208,6 +217,36 @@ class ActionDispatcher:
                 "linear_speed": linear_speed,
                 "angular_speed": angular_speed,
             },
+        ))
+        return True
+
+    def _dispatch_follow_person(self) -> bool:
+        '''
+        :brief 分发人员跟随动作
+        '''
+        logger.info("[ActionDispatcher] 启动人员跟随")
+        self._event_bus.publish(FollowStartEvent(
+            source=self._source,
+            target_type="person",
+        ))
+        self._event_bus.publish(AgentActionEvent(
+            source=self._source,
+            action_type="follow_person",
+        ))
+        return True
+
+    def _dispatch_stop_follow(self) -> bool:
+        '''
+        :brief 分发停止跟随动作
+        '''
+        logger.info("[ActionDispatcher] 停止跟随")
+        self._event_bus.publish(FollowStopEvent(
+            source=self._source,
+            reason="user_command",
+        ))
+        self._event_bus.publish(AgentActionEvent(
+            source=self._source,
+            action_type="stop_follow",
         ))
         return True
 
