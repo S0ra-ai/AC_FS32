@@ -5,7 +5,7 @@
 
 :history
 
-    0.9.2 - 2025/07/18
+    0.9.2 - 2026/03/18
         最终完善 — 依赖清理、文档补全、监控改进
 
         :added
@@ -28,7 +28,7 @@
             - 移除 src/script/monitor.py（已弃用，迁移至 bak/deprecated/）
             - 删除 5 个冗余 requirements.txt 文件
 
-    0.9.1 - 2025/03/18
+    0.9.1 - 2026/03/18
         代码质量修复（48 项审计问题）
 
         :fixed
@@ -60,7 +60,7 @@
                 - voice_recognition: 录音线程 Event 信号 + 音频缓冲区上限
                 - wakeup_word: 串口泄漏修复 + 双重订阅防护 + 队列初始化
 
-    0.9.0 - 2025/07/15
+    0.9.0 - 2026/03/18
         LLM 智能交互架构重构
 
         :added
@@ -120,7 +120,7 @@
                 - text_to_speech.json / wakeup_word.json 键名 UPPERCASE → snake_case
                 - chassis.json → controller.json（匹配子模块名）
 
-    0.7.6 - 2026/03/20
+    0.7.6 - 2026/03/18
         文档整理与规范化
         
         :changed
@@ -131,7 +131,7 @@
                 - 删除废弃的 run_monitor.py
                 - 更新 README.md 文档引用路径
 
-    0.7.5 - 2026/03/20
+    0.7.5 - 2026/03/18
         ROS2 硬件挂载配置平移
         
         :added
@@ -150,7 +150,7 @@
                 - _setup_audio() 支持从 hal.json 指定输入/输出设备和采样参数
                 - _setup_lidar() 传递 scan_frequency 配置
 
-    0.7.4 - 2026/03/20
+    0.7.4 - 2026/03/18
         架构升级 & 线程安全修复
         
         :changed
@@ -170,7 +170,7 @@
                 - 删除 legacy MonitorServer.py
                 - 更新文档（单文件子模块、StreamChannel 使用指南）
 
-    0.7.3 - 2026/03/20
+    0.7.3 - 2026/03/18
         主控优化 & 结构整理
         
         :changed
@@ -193,7 +193,7 @@
                 - stop() 异常处理: 统一所有硬件设备 close() 的 try/except 保护
                 - HAL Windows Camera: 添加缺失的 is_open 公共属性
 
-    0.7.2 - 2026/03/19
+    0.7.2 - 2026/03/18
         :fixed
             深度审计修复
                 - 添加 SIGTERM 信号处理，支持 Docker 优雅关闭
