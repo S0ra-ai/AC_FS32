@@ -356,3 +356,128 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供 Web 监控界面。
 | 端口 | 默认 9090，可配置 |
 
 访问地址：`http://<host>:9090`
+
+---
+
+## 9. 语音交互与人员跟随
+
+### 9.1 语音交互概述
+
+AC_FS32 以**语音作为唯一的用户交互方式**。整个语音交互流水线由 InteractionManager 编排：
+
+```
+唤醒词检测 → 语音识别(ASR) → LLM 理解 → 动作执行 → 语音合成(TTS) 反馈
+```
+
+在此基础上，系统提供了**通用语音确认机制**（VoiceConfirmation），使任意子模块能在关键决策点请求用户确认，无需每个模块自行实现 TTS+ASR 流程。
+
+### 9.2 通用语音确认机制
+
+#### 架构
+
+```
+请求方模块 → VoiceConfirmRequestEvent(prompt, confirmation_id, timeout)
+                    ↓
+         InteractionManager（进入 CONFIRMING 状态）
+                    ↓
+         TTS 播报 prompt → ASR 监听用户回答 → 关键词匹配
+                    ↓
+         VoiceConfirmResponseEvent(confirmation_id, confirmed, timed_out)
+                    ↓
+请求方模块 ← 根据 confirmation_id 匹配并处理结果
+```
+
+#### 事件定义
+
+| 事件 | 文件 | 字段 | 说明 |
+|------|------|------|------|
+| `VoiceConfirmRequestEvent` | `core/pub/event/interaction.py` | `prompt`, `confirmation_id`, `timeout` | 请求语音确认 |
+| `VoiceConfirmResponseEvent` | `core/pub/event/interaction.py` | `confirmation_id`, `confirmed`, `response_text`, `timed_out` | 确认结果 |
+
+#### 关键词匹配
+
+为节省 RPi5 算力，确认对话使用**关键词匹配**（非 LLM）判断用户意图：
+
+| 类型 | 关键词 |
+|------|--------|
+| **肯定** | 是、好、好的、对、嗯、可以、行、没问题、确认、跟随、开始、继续 |
+| **否定** | 不、不要、不是、算了、取消、停、别、不用、不了、停止 |
+
+匹配规则：**否定词优先检查**（避免"好的不要"误判为肯定），都不匹配时默认否定。
+
+#### 时序图
+
+<p align="center">
+  <img src="diagrams/voice_confirm_sequence.svg" alt="语音确认时序" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/voice_confirm_sequence.drawio)
+
+### 9.3 人员跟随状态机
+
+PersonFollower 在检测到人和目标丢失超时两个关键节点接入语音确认：
+
+#### 状态定义
+
+| 状态 | 含义 |
+|------|------|
+| `IDLE` | 空闲，等待指令 |
+| `SEARCHING` | 搜索目标中（旋转扫描） |
+| `CONFIRMING` | 检测到人，等待用户确认是否跟随 |
+| `FOLLOWING` | 正在跟随目标（PID 控制） |
+| `LOST` | 目标丢失，短暂等待重新捕获 |
+| `CONFIRMING_LOST` | 丢失超时，询问用户是否继续搜索 |
+
+#### 状态转换
+
+```
+             FollowStartEvent                  检测到人                确认跟随
+  IDLE ──────────────────────▶ SEARCHING ──────────────▶ CONFIRMING ────────────▶ FOLLOWING
+                                   ▲                       │                       │
+                                   │                       │ 拒绝/超时              │ 目标丢失
+                                   │                       ▼                       ▼
+                                   │                     IDLE                     LOST
+                                   │                                               │
+                                   │    确认继续搜索                    丢失超时      │ 重新捕获
+                                   ◄────────────────── CONFIRMING_LOST ◄───────────┤
+                                                           │                       │
+                                                           │ 拒绝/超时              ▼
+                                                           ▼                   FOLLOWING
+                                                         IDLE              (TTS: "重新找到目标")
+```
+
+#### 语音交互场景
+
+| 场景 | 触发条件 | 语音提示 | 用户回应 | 结果 |
+|------|----------|----------|----------|------|
+| **确认跟随** | SEARCHING 中检测到人 | "我看到前方有一个人，要跟随吗？" | "好的" | 进入 FOLLOWING |
+| **拒绝跟随** | 同上 | 同上 | "不要" / 超时 | 回到 IDLE |
+| **目标丢失** | FOLLOWING 中目标消失 | "目标丢失了，正在搜索" | — | 进入 LOST，短暂等待 |
+| **确认继续搜索** | LOST 状态超时 | "找不到目标了，要继续搜索吗？" | "继续" | 回到 SEARCHING |
+| **放弃搜索** | 同上 | 同上 | "算了" / 超时 | 回到 IDLE |
+| **重新捕获** | LOST 中重新检测到人 | "重新找到目标，继续跟随" | — | 直接恢复 FOLLOWING |
+
+#### 状态流程图
+
+<p align="center">
+  <img src="diagrams/person_follow_voice.svg" alt="人员跟随状态机" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/person_follow_voice.drawio)
+
+### 9.4 InteractionManager 状态扩展
+
+InteractionManager 在原有语音交互流水线基础上新增了 `CONFIRMING` 状态：
+
+```
+原有流程:  IDLE → AWAKENED → LISTENING → PROCESSING → RESPONDING → IDLE
+新增状态:  任意状态 → 收到 VoiceConfirmRequestEvent → CONFIRMING → TTS → ASR → 关键词匹配 → IDLE
+```
+
+当进入 CONFIRMING 状态时：
+1. **中断当前交互**（取消多轮对话计时器等）
+2. 发起 TTS 播放确认提示语
+3. TTS 结束后启动 ASR 监听
+4. ASR 返回结果后进行关键词匹配
+5. 发布 `VoiceConfirmResponseEvent`，回到 IDLE
+6. 若 ASR 超时，发布 `timed_out=True` 的响应
