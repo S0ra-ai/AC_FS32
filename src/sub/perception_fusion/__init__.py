@@ -310,10 +310,11 @@ class PerceptionFusion(SubModule):
 
     def _start_fusion_loop(self) -> None:
         '''启动后台融合循环线程'''
-        if self._running:
-            return
+        with self._lock:
+            if self._running:
+                return
+            self._running = True
 
-        self._running = True
         self.stateStore.set(KEY_FUSION_ACTIVE, True)
 
         self._fusion_thread = threading.Thread(
@@ -326,7 +327,8 @@ class PerceptionFusion(SubModule):
 
     def _stop_fusion_loop(self) -> None:
         '''停止后台融合循环线程'''
-        self._running = False
+        with self._lock:
+            self._running = False
         if self._fusion_thread and self._fusion_thread.is_alive():
             self._fusion_thread.join(timeout=2.0)
         self._fusion_thread = None

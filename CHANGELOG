@@ -5,6 +5,36 @@
 
 :history
 
+    0.7.1 - 2026/03/19
+        :fixed
+            LiDAR 与感知模块
+                - 修复 LidarStreamControlEvent 未在公共事件模块导出
+                - 修复 lidar_controller 回调空指针崩溃和竞态条件
+                - 修复 perception_fusion _running 标志竞态条件
+                - 修复 SLAM 自动保存线程未正确回收
+                - 修复 SLAM occupancy_grid numpy 导入未保护
+            
+            视觉与语音模块
+                - 修复 hand_gesture 帧缓冲内存泄漏
+                - 修复 text_to_speech 合成线程未回收
+                - 修复 yolo_detector cv2 循环内导入性能问题
+            
+            其他
+                - 修复 calibration 电机驱动空指针
+        
+        :changed
+            代码质量改进
+                - 提取共享 PID 控制器（src/sub/common/pid_controller.py）
+                - YOLOv5 接入 ModelManager 统一管理
+                - Piper 模型目录重命名为 model_piper（符合自动发现规范）
+        
+        :added
+            Docker 部署支持
+                - Dockerfile（多阶段构建，支持 ARM64/AMD64）
+                - docker-compose.yml（设备映射、卷挂载、健康检查）
+                - .dockerignore
+                - README Docker 部署文档
+
     0.7.0 - 2026/03/18
         :added
             ROS2 → 事件驱动架构全能力迁移
@@ -309,5 +339,5 @@
             - 原始代码存放在 bak/ 目录下
             - 建立基础文档结构
 
-:last_update 2026/03/18
+:last_update 2026/03/19
 

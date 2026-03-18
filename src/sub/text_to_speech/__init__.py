@@ -142,6 +142,12 @@ class TextToSpeechController(SubModule):
             return
         try:
             self.stop()
+            # 等待正在运行的 speak 线程结束
+            if self._speak_thread is not None and self._speak_thread.is_alive():
+                self._speak_thread.join(timeout=5.0)
+                if self._speak_thread.is_alive():
+                    self.logger.warning("[Shutdown] speak 线程未能在超时内退出")
+            self._speak_thread = None
             self.unsubscribe_events()
             self._cleanup_engine()
             self._reset_states()
@@ -402,7 +408,8 @@ class TextToSpeechController(SubModule):
             self.logger.warning("[TTS] 模块未启用或未运行")
             return None
         request_id = str(uuid.uuid4())
-        threading.Thread(target=self._speak_async, args=(request_id, text), kwargs=kwargs, daemon=True).start()
+        self._speak_thread = threading.Thread(target=self._speak_async, args=(request_id, text), kwargs=kwargs, daemon=True)
+        self._speak_thread.start()
         return request_id
     
     def _speak_async(self, request_id, text, **kwargs):

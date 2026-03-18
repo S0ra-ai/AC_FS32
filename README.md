@@ -154,6 +154,52 @@ python src/sub/test/test_peripherals.py
 | 串口连接失败 | 检查 `/dev/rrc` 权限：`sudo chmod 666 /dev/rrc`，或将用户加入 `dialout` 组 |
 | 子模块未加载 | 检查 `config/submodules.json` 中对应模块的 `enabled` 是否为 `true` |
 
+### 7. Docker 部署
+
+#### 快速开始
+```bash
+# 构建镜像
+docker compose build
+
+# 启动服务
+docker compose up -d
+
+# 查看日志
+docker compose logs -f
+
+# 停止服务
+docker compose down
+```
+
+#### 配置说明
+- `config/` — 配置文件目录（只读挂载）
+- `logs/` — 日志输出目录
+- `src/model/` — AI 模型文件（卷挂载，不打入镜像）
+- `config/cloud_api.json` — 云服务 API 密钥（不提交 Git）
+
+#### 设备映射
+| 设备 | 路径 | 用途 |
+|------|------|------|
+| STM32 电机驱动 | `/dev/rrc` | 底盘控制 |
+| LiDAR 激光雷达 | `/dev/ttyUSB0` | 障碍检测/SLAM |
+| USB 摄像头 | `/dev/video0` | 视觉感知 |
+| 音频设备 | `/dev/snd` | 语音交互 |
+
+#### 多平台构建
+```bash
+# ARM64 (树莓派)
+docker buildx build --platform linux/arm64 -t ac_fs32:arm64 .
+
+# AMD64 (开发机)
+docker buildx build --platform linux/amd64 -t ac_fs32:amd64 .
+```
+
+#### 环境变量
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `PYTHONUNBUFFERED` | `1` | 禁用输出缓冲 |
+| `AC_FS32_PLATFORM` | `car` | 平台类型：car / dog |
+
 ## 项目结构
 
 ```
@@ -222,6 +268,8 @@ AC_FS32/
 │   ├── perception_fusion.json   # 感知融合配置
 │   └── cloud_api.json           # 云端 API 密钥（gitignored）
 ├── doc/                         # 文档
+├── Dockerfile                   # Docker 镜像构建（多阶段）
+├── docker-compose.yml           # Docker Compose 编排
 ├── CONTRIBUTING.md              # 贡献指南
 ├── CHANGELOG                    # 变更日志
 ├── LICENSE                      # MPL-2.0 许可证

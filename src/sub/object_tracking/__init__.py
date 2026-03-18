@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from typing import Any, Dict, Optional, TYPE_CHECKING
 
 from core.init.submod import SubModule
@@ -39,47 +38,13 @@ from .states import (
     KEY_TRACKING_TARGET_Y,
     KEY_TRACKING_TARGET_AREA,
 )
+from sub.common.pid_controller import PIDController
 from .color_detector import ColorDetector
 
 if TYPE_CHECKING:
     import numpy as np
 
 logger = logging.getLogger(__name__)
-
-
-class _PIDController:
-    '''
-    :brief 简易 PID 控制器
-    '''
-
-    def __init__(self, kp: float = 0.0, ki: float = 0.0, kd: float = 0.0):
-        self.kp = kp
-        self.ki = ki
-        self.kd = kd
-        self._integral: float = 0.0
-        self._prev_error: float = 0.0
-        self._last_time: float = 0.0
-
-    def reset(self) -> None:
-        self._integral = 0.0
-        self._prev_error = 0.0
-        self._last_time = 0.0
-
-    def update(self, error: float) -> float:
-        '''
-        :brief 计算 PID 输出
-        :param error: 当前误差
-        :return: PID 控制量
-        '''
-        now = time.monotonic()
-        dt = now - self._last_time if self._last_time > 0 else 0.033
-        self._last_time = now
-
-        self._integral += error * dt
-        derivative = (error - self._prev_error) / dt if dt > 0 else 0.0
-        self._prev_error = error
-
-        return self.kp * error + self.ki * self._integral + self.kd * derivative
 
 
 class ObjectTracker(SubModule):
@@ -97,8 +62,8 @@ class ObjectTracker(SubModule):
         self._tracking: bool = False
         self._target_color: str = ""
         self._color_detector: Optional[ColorDetector] = None
-        self._pid_yaw: Optional[_PIDController] = None
-        self._pid_dist: Optional[_PIDController] = None
+        self._pid_yaw: Optional[PIDController] = None
+        self._pid_dist: Optional[PIDController] = None
         self._max_speed: float = 0.3
         self._lost_count: int = 0
         self._max_lost_count: int = 30
@@ -130,12 +95,12 @@ class ObjectTracker(SubModule):
             )
 
             # 3. 初始化 PID 控制器
-            self._pid_yaw = _PIDController(
+            self._pid_yaw = PIDController(
                 kp=pid_cfg.get("yaw_kp", 0.006),
                 ki=pid_cfg.get("yaw_ki", 0.0),
                 kd=pid_cfg.get("yaw_kd", 0.0),
             )
-            self._pid_dist = _PIDController(
+            self._pid_dist = PIDController(
                 kp=pid_cfg.get("distance_kp", 0.002),
                 ki=pid_cfg.get("distance_ki", 0.0),
                 kd=pid_cfg.get("distance_kd", 0.0),
@@ -283,13 +248,13 @@ class ObjectTracker(SubModule):
                 linear_speed = 0.0
 
                 if self._pid_yaw and abs(x_error) > 20:
-                    angular_speed = self._pid_yaw.update(x_error)
+                    angular_speed = self._pid_yaw.compute(x_error)
                     angular_speed = max(-self._max_speed * 5, min(self._max_speed * 5, angular_speed))
                 elif self._pid_yaw:
                     self._pid_yaw.reset()
 
                 if self._pid_dist and abs(y_error) > 20:
-                    linear_speed = self._pid_dist.update(y_error)
+                    linear_speed = self._pid_dist.compute(y_error)
                     linear_speed = max(-self._max_speed, min(self._max_speed, linear_speed))
                 elif self._pid_dist:
                     self._pid_dist.reset()

@@ -50,7 +50,7 @@ from .states import (
     KEY_LIDAR_NEAREST_ANGLE,
     KEY_LIDAR_OBSTACLE_PRESENT,
 )
-from .pid import PIDController
+from sub.common.pid_controller import PIDController
 from .scan_processor import ScanProcessor
 
 logger = logging.getLogger(__name__)
@@ -318,14 +318,15 @@ class LidarController(SubModule):
         :brief LiDAR 扫描回调
         :param scan_data: 一圈完整的扫描点列表
         '''
-        if not self._initialized:
+        if self._lidar is None or not self._initialized:
             return
 
         # 节流：按 scan_interval 控制处理频率
         now = time.time()
-        if now - self._last_scan_time < self._scan_interval:
-            return
-        self._last_scan_time = now
+        with self._lock:
+            if now - self._last_scan_time < self._scan_interval:
+                return
+            self._last_scan_time = now
 
         with self._lock:
             mode = self._mode
@@ -441,8 +442,8 @@ class LidarController(SubModule):
 
         dt = self._scan_interval if self._scan_interval > 0 else 0.02
 
-        angular_output = self._pid_yaw.update(yaw_error_rad, dt)
-        linear_output = self._pid_dist.update(-dist_error, dt)
+        angular_output = self._pid_yaw.compute(yaw_error_rad, dt)
+        linear_output = self._pid_dist.compute(-dist_error, dt)
 
         # 限幅
         angular_output = max(-self._max_output, min(self._max_output, angular_output))
@@ -490,8 +491,8 @@ class LidarController(SubModule):
 
         dt = self._scan_interval if self._scan_interval > 0 else 0.02
 
-        angular_output = self._pid_yaw.update(yaw_error_rad, dt)
-        linear_output = self._pid_dist.update(dist_error, dt)
+        angular_output = self._pid_yaw.compute(yaw_error_rad, dt)
+        linear_output = self._pid_dist.compute(dist_error, dt)
 
         # 限幅
         angular_output = max(-self._max_output, min(self._max_output, angular_output))
@@ -544,7 +545,7 @@ class LidarController(SubModule):
         yaw_error_rad = math.radians(yaw_error)
 
         dt = self._scan_interval if self._scan_interval > 0 else 0.02
-        angular_output = self._pid_yaw.update(yaw_error_rad, dt)
+        angular_output = self._pid_yaw.compute(yaw_error_rad, dt)
         angular_output = max(-self._max_output, min(self._max_output, angular_output))
 
         # 减速转弯

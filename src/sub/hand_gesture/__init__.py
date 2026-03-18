@@ -148,6 +148,8 @@ class HandGestureRecognizer(SubModule):
             self._hands.close()
             self._hands = None
 
+        self._latest_frame = None
+
         self.unsubscribe_events()
         self._initialized = False
         logger.info("[HandGesture] 已关闭")

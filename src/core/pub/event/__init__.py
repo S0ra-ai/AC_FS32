@@ -15,7 +15,8 @@ from .hardware import (
     HardwareControlEvent,
     VideoStreamControlEvent,
     AudioInputStreamControlEvent,
-    AudioOutputStreamControlEvent
+    AudioOutputStreamControlEvent,
+    LidarStreamControlEvent
 )
 from .errors import (
     BaseErrorEvent,
@@ -69,6 +70,7 @@ __all__ = [
     'VideoStreamControlEvent',
     'AudioInputStreamControlEvent',
     'AudioOutputStreamControlEvent',
+    'LidarStreamControlEvent',
     'BaseErrorEvent',
     'SubsystemErrorEvent',
     'FatalSubsystemErrorEvent',

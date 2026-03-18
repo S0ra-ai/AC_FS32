@@ -1,0 +1,33 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# 文档与备份
+bak/
+doc/
+*.md
+
+# 运行时产物（通过 volume 挂载）
+logs/
+src/model/
+
+# Python 缓存
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.venv/
+.env
+
+# Docker 自身
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# 敏感配置
+config/cloud_api.json
+
+# IDE
+.vscode/
+.idea/

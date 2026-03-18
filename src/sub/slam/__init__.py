@@ -185,6 +185,8 @@ class SlamModule(SubModule):
         # 等待自动保存线程退出
         if self._auto_save_thread is not None and self._auto_save_thread.is_alive():
             self._auto_save_thread.join(timeout=5.0)
+            if self._auto_save_thread.is_alive():
+                self.logger.warning("[Shutdown] 自动保存线程未能在超时内退出")
         self._auto_save_thread = None
 
         # 取消订阅事件

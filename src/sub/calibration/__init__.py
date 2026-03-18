@@ -340,6 +340,16 @@ class CalibrationModule(SubModule):
 
         # 获取 MotorDriver
         motor_driver = self.get_hal_device("motor")
+        if motor_driver is None:
+            self.logger.warning("[Calibration] MotorDriver 不可用，无法进行舵机校准")
+            self.eventBus.publish(CalibrationResultEvent(
+                source="CalibrationModule",
+                calibration_type="servo",
+                correction_factor=float(initial_position),
+                message="MotorDriver 不可用",
+                success=False,
+            ))
+            return
 
         new_position = self._servo_calibrator.run(
             servo_id=servo_id,

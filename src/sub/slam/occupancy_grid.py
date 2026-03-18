@@ -13,10 +13,15 @@
 '''
 from __future__ import annotations
 
+import logging
 import math
 from typing import List, Tuple, Optional
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    np = None
+    logging.getLogger(__name__).warning("numpy 未安装，OccupancyGrid 不可用")
 
 
 class OccupancyGrid:

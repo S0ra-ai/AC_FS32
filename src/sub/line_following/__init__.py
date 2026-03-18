@@ -14,7 +14,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from core.init.submod import SubModule
@@ -31,6 +30,7 @@ from core.pub.states.vision import (
     KEY_VISION_TRACKING_TARGET_VALUE,
 )
 from sub.controller.events import ChassisMoveEvent, ChassisStopEvent
+from sub.common.pid_controller import PIDController
 from sub.object_tracking.color_detector import ColorDetector
 
 from .events import LineFollowingStartEvent, LineFollowingStopEvent
@@ -45,39 +45,6 @@ if TYPE_CHECKING:
     import numpy as np
 
 logger = logging.getLogger(__name__)
-
-
-class _PIDController:
-    '''
-    :brief 简易 PID 控制器
-    '''
-
-    def __init__(self, kp: float = 0.0, ki: float = 0.0, kd: float = 0.0):
-        self.kp = kp
-        self.ki = ki
-        self.kd = kd
-        self._integral: float = 0.0
-        self._prev_error: float = 0.0
-        self._last_time: float = 0.0
-
-    def reset(self) -> None:
-        self._integral = 0.0
-        self._prev_error = 0.0
-        self._last_time = 0.0
-
-    def update(self, error: float) -> float:
-        '''
-        :brief 计算 PID 输出
-        '''
-        now = time.monotonic()
-        dt = now - self._last_time if self._last_time > 0 else 0.033
-        self._last_time = now
-
-        self._integral += error * dt
-        derivative = (error - self._prev_error) / dt if dt > 0 else 0.0
-        self._prev_error = error
-
-        return self.kp * error + self.ki * self._integral + self.kd * derivative
 
 
 class LineFollower(SubModule):
@@ -96,7 +63,7 @@ class LineFollower(SubModule):
         self._following: bool = False
         self._target_color: str = "black"
         self._color_detector: Optional[ColorDetector] = None
-        self._pid: Optional[_PIDController] = None
+        self._pid: Optional[PIDController] = None
         self._speed: float = 0.2
         self._roi_zones: List[Dict] = []
         self._weight_sum: float = 1.0
@@ -139,7 +106,7 @@ class LineFollower(SubModule):
 
             # PID 控制器
             pid_cfg = config.get("pid", {})
-            self._pid = _PIDController(
+            self._pid = PIDController(
                 kp=pid_cfg.get("kp", 0.008),
                 ki=pid_cfg.get("ki", 0.0),
                 kd=pid_cfg.get("kd", 0.002),
@@ -286,7 +253,7 @@ class LineFollower(SubModule):
                 # PID 控制
                 angular_speed = 0.0
                 if self._pid:
-                    angular_speed = self._pid.update(offset * 100)
+                    angular_speed = self._pid.compute(offset * 100)
                     angular_speed = max(-2.0, min(2.0, angular_speed))
 
                 self.eventBus.publish(ChassisMoveEvent(

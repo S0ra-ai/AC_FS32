@@ -1,0 +1,39 @@
+# AC_FS32 Docker Compose 部署配置
+# 用法：docker compose up -d
+
+services:
+  ac_fs32:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ac_fs32:latest
+    container_name: ac_fs32
+    restart: unless-stopped
+
+    # 硬件访问需要特权模式（串口/摄像头/音频）
+    privileged: true
+    network_mode: host
+
+    devices:
+      - /dev/rrc:/dev/rrc             # STM32 电机驱动
+      - /dev/ttyUSB0:/dev/ttyUSB0     # LiDAR
+      - /dev/video0:/dev/video0       # 摄像头
+      - /dev/snd:/dev/snd             # 音频设备
+
+    volumes:
+      - ./config:/app/config:ro         # 配置文件（只读）
+      - ./logs:/app/logs                # 日志输出
+      - ./src/model:/app/src/model      # AI 模型（大文件，外部挂载）
+      - ac_fs32_data:/app/data          # 持久数据（地图、标定等）
+
+    environment:
+      - PYTHONUNBUFFERED=1
+      - AC_FS32_PLATFORM=car            # car 或 dog
+
+    # network_mode: host 时 ports 映射不生效，仅作文档用途
+    # ports:
+    #   - "9090:9090"
+
+volumes:
+  ac_fs32_data:
+    name: ac_fs32_data

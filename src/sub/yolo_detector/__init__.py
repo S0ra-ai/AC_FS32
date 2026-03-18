@@ -44,6 +44,12 @@ except ImportError:
     torch = None
     logger.debug("[YoloDetector] torch 未安装")
 
+try:
+    import cv2
+except ImportError:
+    cv2 = None
+    logger.debug("[YoloDetector] cv2 未安装")
+
 
 class YoloDetector(SubModule):
     '''
@@ -91,9 +97,9 @@ class YoloDetector(SubModule):
             self._filter_classes = inference_cfg.get("classes", [])
             self._throttle_interval = config.get("throttle_interval", 0.1)
 
-            # 尝试加载模型
+            # 通过 ModelManager 解析模型路径，回退到配置文件路径
             model_name = model_cfg.get("name", "yolov5s")
-            model_path = model_cfg.get("path", "")
+            model_path = self._resolve_model_path(model_cfg)
             auto_load = config.get("auto_start", False)
 
             if auto_load:
@@ -102,11 +108,6 @@ class YoloDetector(SubModule):
             # 视频流通道
             if self._main_controller:
                 self._video_channel = self._main_controller.get_channel("video_stream")
-
-            # 注册模型到 ModelManager
-            model_mgr = self.get_config_manager()
-            if model_mgr and hasattr(model_mgr, 'register_loader'):
-                pass  # ModelManager 注册在 MainController 层处理
 
             # 初始化状态
             self.stateStore.set(KEY_VISION_YOLO_ACTIVE, False)
@@ -138,6 +139,32 @@ class YoloDetector(SubModule):
         self.initialize(**saved_config)
 
     # ============ 模型管理 ============
+
+    def _resolve_model_path(self, model_cfg: Dict[str, Any]) -> str:
+        '''
+        :brief 通过 ModelManager 解析模型路径，回退到配置文件路径
+        :param model_cfg: 模型配置字典
+        :return: 解析后的模型路径字符串
+        '''
+        # 优先通过 ModelManager 获取模型路径
+        try:
+            from core.ModelManager import get_model_manager
+            model_mgr = get_model_manager()
+            if model_mgr.is_registered("model_yolo"):
+                resolved = model_mgr.get_model_path("model_yolo")
+                if resolved is not None and resolved.exists():
+                    logger.info(f"[YoloDetector] 通过 ModelManager 解析模型路径: {resolved}")
+                    return str(resolved)
+                elif resolved is not None:
+                    logger.debug(f"[YoloDetector] ModelManager 路径不存在: {resolved}")
+        except Exception as e:
+            logger.debug(f"[YoloDetector] ModelManager 不可用: {e}")
+
+        # 回退到配置文件中的路径
+        config_path = model_cfg.get("path", "")
+        if config_path:
+            logger.info(f"[YoloDetector] 使用配置文件模型路径: {config_path}")
+        return config_path
 
     def _load_model(self, model_name: str, model_path: str) -> bool:
         '''
@@ -216,9 +243,10 @@ class YoloDetector(SubModule):
         '''
         if not self._model_loaded:
             model_cfg = self._current_config.get("model", {})
+            model_path = self._resolve_model_path(model_cfg)
             if not self._load_model(
                 model_cfg.get("name", "yolov5s"),
-                model_cfg.get("path", ""),
+                model_path,
             ):
                 logger.error("[YoloDetector] 模型未加载，无法启动检测")
                 return
@@ -249,7 +277,7 @@ class YoloDetector(SubModule):
         :brief 处理视频帧，执行 YOLO 推理
         :param frame: BGR 格式图像帧
         '''
-        if not self._detecting or self._model is None:
+        if not self._detecting or self._model is None or cv2 is None:
             return
 
         # 频率节流
@@ -259,8 +287,6 @@ class YoloDetector(SubModule):
         self._last_inference_time = now
 
         try:
-            import cv2
-
             h, w = frame.shape[:2]
             self._frame_count += 1
 
