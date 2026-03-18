@@ -43,9 +43,20 @@
             "description": "跟随人员",
             "event_class": "core.pub.event.behavior.FollowStartEvent",
             "params": {
-                "target_type": {"type": "string", "default": "person"}
+                "target_type": {"type": "string", "default": "person"},
+                "follow_distance": {"type": "float", "default": 1.0}
             },
-            "examples": ["follow_person()"]
+            "examples": ["follow_person()", "follow_person('person')"],
+            "function_schema": {
+                "name": "follow_person",
+                "description": "开始跟随人员，机器人会检测到人后询问用户确认",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "distance": {"type": "number", "description": "跟随距离（米），默认1.0"}
+                    }
+                }
+            }
         },
         "stop_follow": {
             "description": "停止跟随",
@@ -53,7 +64,15 @@
             "params": {
                 "reason": {"type": "string", "default": "user_command"}
             },
-            "examples": ["stop_follow"]
+            "examples": ["stop_follow"],
+            "function_schema": {
+                "name": "stop_follow",
+                "description": "停止跟随人员",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
         },
         "stop": {
             "description": "停止小车",

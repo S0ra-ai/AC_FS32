@@ -1,6 +1,6 @@
 {
     "_meta": {
-        "version": "1.0.0",
+        "version": "1.1.0",
         "module": "person_follower",
         "description": "人员跟随模块配置"
     },
@@ -16,6 +16,7 @@
     "obstacle_distance": 0.4,
     "camera_fov": 60.0,
     "person_height_ref": 1.7,
+    "confirm_timeout": 10.0,
     "pid": {
         "linear": {
             "kp": 0.5,
@@ -29,10 +30,17 @@
         }
     },
     "tts_feedback": {
-        "searching": "开始搜索目标",
+        "searching": "好的，我来找你",
         "found": "已锁定目标，开始跟随",
-        "lost": "目标丢失，正在搜索",
+        "lost": "目标丢失了，正在搜索",
         "timeout": "找不到跟随目标，已停止",
-        "stopped": "已停止跟随"
+        "stopped": "好的，已停止跟随",
+        "confirm_prompt": "我看到前方有一个人，要跟随吗？",
+        "confirm_accepted": "好的，开始跟随",
+        "confirm_rejected": "好的，已取消",
+        "confirm_timeout": "没有收到确认，已取消",
+        "lost_confirm_prompt": "找不到目标了，要继续搜索吗？",
+        "lost_confirm_accepted": "好的，继续搜索",
+        "reacquired": "重新找到目标，继续跟随"
     }
 }

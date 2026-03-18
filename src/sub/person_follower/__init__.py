@@ -18,6 +18,7 @@ import math
 import logging
 import threading
 import time
+import uuid
 from typing import Optional, Dict, Any, List, Tuple, TYPE_CHECKING
 
 from core.init.submod import SubModule
@@ -26,6 +27,7 @@ from core.init.submod import SubModule
 from core.pub.event.behavior import FollowStartEvent, FollowStopEvent, FollowStatusEvent
 from core.pub.event.vision import DetectionResultEvent
 from core.pub.event.navigation import LidarScanEvent
+from core.pub.event.interaction import VoiceConfirmRequestEvent, VoiceConfirmResponseEvent
 
 # 底盘事件
 from sub.controller.events import ChassisMoveEvent, ChassisStopEvent
@@ -41,8 +43,10 @@ from .states import (
     KEY_PERSON_FOLLOWER_TARGET_FOUND,
     STATE_IDLE,
     STATE_SEARCHING,
+    STATE_CONFIRMING,
     STATE_FOLLOWING,
     STATE_LOST,
+    STATE_CONFIRMING_LOST,
 )
 
 logger = logging.getLogger(__name__)
@@ -162,6 +166,10 @@ class PersonFollower(SubModule):
         self._last_detection_time: float = 0.0
         self._last_control_time: float = 0.0
 
+        # 语音确认相关
+        self._confirm_id: Optional[str] = None
+        self._confirm_timeout: float = 10.0
+
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
@@ -231,6 +239,7 @@ class PersonFollower(SubModule):
         self.eventBus.subscribe(FollowStopEvent, self._on_follow_stop)
         self.eventBus.subscribe(DetectionResultEvent, self._on_detection_result)
         self.eventBus.subscribe(LidarScanEvent, self._on_lidar_scan)
+        self.eventBus.subscribe(VoiceConfirmResponseEvent, self._on_confirm_response)
 
     def unsubscribe_events(self) -> None:
         '''
@@ -240,6 +249,7 @@ class PersonFollower(SubModule):
         self.eventBus.unsubscribe(FollowStopEvent, self._on_follow_stop)
         self.eventBus.unsubscribe(DetectionResultEvent, self._on_detection_result)
         self.eventBus.unsubscribe(LidarScanEvent, self._on_lidar_scan)
+        self.eventBus.unsubscribe(VoiceConfirmResponseEvent, self._on_confirm_response)
 
     # ============ 事件处理 ============
 
@@ -304,7 +314,6 @@ class PersonFollower(SubModule):
 
         # 粗略估算距离（基于人体高度参考值和 bbox 高度比例）
         if bbox_height > 0.01:
-            # 假设图像高度归一化，使用焦距模型粗略估算
             target_distance = self._person_height_ref / (bbox_height * 2.0 * math.tan(fov_rad / 2.0))
         else:
             target_distance = float('inf')
@@ -318,14 +327,41 @@ class PersonFollower(SubModule):
             self._last_detection_time = now
 
             if self._state == STATE_SEARCHING:
+                # 首次检测到人 → 进入确认状态
+                self._set_state(STATE_CONFIRMING)
+                logger.info(f"[Detection] 检测到目标，距离: {target_distance:.2f}m, 角度: {math.degrees(target_angle):.1f}°，等待用户确认")
+                self._update_state_store(target_distance, target_angle, True)
+
+                # 停止搜索旋转
+                self.eventBus.publish(ChassisStopEvent(source=self.module_name))
+
+                # 请求语音确认
+                self._request_voice_confirm("confirm_prompt", "follow_confirm")
+                return
+
+            elif self._state == STATE_CONFIRMING:
+                # 确认等待中，持续更新目标信息但不开始跟随
+                self._update_state_store(target_distance, target_angle, True)
+                return
+
+            elif self._state == STATE_CONFIRMING_LOST:
+                # 丢失确认等待中，目标重新出现 → 直接恢复跟随
+                self._cancel_lost_watchdog()
+                self._confirm_id = None
                 self._set_state(STATE_FOLLOWING)
-                logger.info(f"[Detection] 目标锁定，距离: {target_distance:.2f}m, 角度: {math.degrees(target_angle):.1f}°")
-                self._publish_tts("found")
+                logger.info(f"[Detection] 确认等待中目标重新出现，距离: {target_distance:.2f}m，恢复跟随")
+                self._update_state_store(target_distance, target_angle, True)
+                self._publish_tts("reacquired")
+                # 继续执行跟随控制
 
             elif self._state == STATE_LOST:
                 self._cancel_lost_watchdog()
                 self._set_state(STATE_FOLLOWING)
                 logger.info(f"[Detection] 目标重新捕获，距离: {target_distance:.2f}m")
+                self._publish_tts("reacquired")
+
+            elif self._state == STATE_FOLLOWING:
+                pass  # 正常跟随，继续控制
 
             # 更新 StateStore
             self._update_state_store(target_distance, target_angle, True)
@@ -438,6 +474,7 @@ class PersonFollower(SubModule):
         '''
         with self._lock:
             self._cancel_lost_watchdog()
+            self._confirm_id = None
             self._set_state(STATE_IDLE)
             self._reset_tracking_data()
 
@@ -482,11 +519,10 @@ class PersonFollower(SubModule):
             elif current_state == STATE_LOST:
                 elapsed = now - self._lost_timer
                 if elapsed > self._lost_timeout:
-                    # 丢失超时 → IDLE
-                    self._set_state(STATE_IDLE)
-                    logger.info(f"[Detection] 丢失超时 ({self._lost_timeout:.1f}s)，停止跟随")
-                    self._publish_tts("timeout")
-                    self._reset_tracking_data()
+                    # 丢失超时 → 请求语音确认是否继续搜索
+                    self._cancel_lost_watchdog()
+                    self._set_state(STATE_CONFIRMING_LOST)
+                    logger.info(f"[Detection] 丢失超时 ({self._lost_timeout:.1f}s)，询问用户是否继续")
                     self._update_state_store(0.0, 0.0, False)
 
                     self.eventBus.publish(ChassisStopEvent(source=self.module_name))
@@ -494,7 +530,18 @@ class PersonFollower(SubModule):
                         self._linear_pid.reset()
                     if self._angular_pid:
                         self._angular_pid.reset()
+
+                    self._request_voice_confirm("lost_confirm_prompt", "lost_confirm")
                     return
+
+            elif current_state == STATE_CONFIRMING:
+                # 确认等待中目标消失，仍然等待用户确认
+                self._update_state_store(0.0, 0.0, False)
+                return
+
+            elif current_state == STATE_CONFIRMING_LOST:
+                # 已在确认中，不做额外处理
+                return
 
             elif current_state == STATE_SEARCHING:
                 elapsed = now - self._search_timer
@@ -532,6 +579,7 @@ class PersonFollower(SubModule):
         self._camera_fov = config.get("camera_fov", 60.0)
         self._person_height_ref = config.get("person_height_ref", 1.7)
         self._tts_feedback = config.get("tts_feedback", {})
+        self._confirm_timeout = config.get("confirm_timeout", 10.0)
 
     def _init_pid_controllers(self, config: Dict[str, Any]) -> None:
         '''
@@ -579,26 +627,25 @@ class PersonFollower(SubModule):
 
     def _on_lost_timeout(self) -> None:
         '''
-        :brief LOST 状态超时回调，停止跟随
+        :brief LOST 状态超时回调，询问用户是否继续搜索
         :desc 由 Timer 线程调用，需获取锁并检查状态防止竞态
         '''
         with self._lock:
             if self._state != STATE_LOST:
                 return
             self._lost_watchdog = None
-            self._set_state(STATE_IDLE)
-            self._reset_tracking_data()
+            self._set_state(STATE_CONFIRMING_LOST)
             self._update_state_store(0.0, 0.0, False)
 
-        # 锁外执行可能触发事件回调的操作
+        # 停止底盘
         self.eventBus.publish(ChassisStopEvent(source=self.module_name))
         if self._linear_pid:
             self._linear_pid.reset()
         if self._angular_pid:
             self._angular_pid.reset()
-        logger.info("[PersonFollower] 目标丢失超时，停止跟随")
-        self._publish_tts("timeout")
-        self.eventBus.publish(FollowStopEvent(reason="lost_timeout"))
+
+        logger.info("[PersonFollower] 目标丢失超时，询问用户是否继续搜索")
+        self._request_voice_confirm("lost_confirm_prompt", "lost_confirm")
 
     def _reset_tracking_data(self) -> None:
         '''
@@ -637,6 +684,104 @@ class PersonFollower(SubModule):
                 ))
             except Exception as e:
                 logger.debug(f"[Follow] TTS 发布失败: {e}")
+
+    # ============ 语音确认 ============
+
+    def _on_confirm_response(self, event: VoiceConfirmResponseEvent) -> None:
+        '''
+        :brief 处理语音确认响应
+        :param event: VoiceConfirmResponseEvent
+        '''
+        with self._lock:
+            # 只处理自己发出的确认请求
+            if self._confirm_id is None or event.confirmation_id != self._confirm_id:
+                return
+            current_state = self._state
+            self._confirm_id = None
+
+        if current_state == STATE_CONFIRMING:
+            self._handle_follow_confirm(event)
+        elif current_state == STATE_CONFIRMING_LOST:
+            self._handle_lost_confirm(event)
+
+    def _handle_follow_confirm(self, event: VoiceConfirmResponseEvent) -> None:
+        '''
+        :brief 处理跟随确认结果
+        :desc 用户确认后开始跟随，拒绝或超时则回到 IDLE
+        '''
+        if event.confirmed:
+            with self._lock:
+                self._set_state(STATE_FOLLOWING)
+            logger.info("[Follow] 用户确认跟随")
+            self._publish_tts("confirm_accepted")
+            self._update_follow_control()
+        else:
+            reason = "用户拒绝" if not event.timed_out else "确认超时"
+            with self._lock:
+                self._set_state(STATE_IDLE)
+                self._reset_tracking_data()
+            self._update_state_store(0.0, 0.0, False)
+            self.eventBus.publish(ChassisStopEvent(source=self.module_name))
+
+            tts_key = "confirm_timeout" if event.timed_out else "confirm_rejected"
+            logger.info(f"[Follow] {reason}，取消跟随")
+            self._publish_tts(tts_key)
+            self.eventBus.publish(FollowStopEvent(reason=reason))
+
+    def _handle_lost_confirm(self, event: VoiceConfirmResponseEvent) -> None:
+        '''
+        :brief 处理丢失确认结果
+        :desc 用户确认继续搜索，否则停止跟随
+        '''
+        if event.confirmed:
+            with self._lock:
+                self._set_state(STATE_SEARCHING)
+                self._search_timer = time.time()
+                self._reset_tracking_data()
+            logger.info("[Follow] 用户确认继续搜索")
+            self._publish_tts("lost_confirm_accepted")
+            self._start_search_rotation()
+        else:
+            with self._lock:
+                self._set_state(STATE_IDLE)
+                self._reset_tracking_data()
+            self._update_state_store(0.0, 0.0, False)
+            logger.info("[Follow] 用户放弃搜索，停止跟随")
+            self._publish_tts("stopped")
+            self.eventBus.publish(FollowStopEvent(reason="user_cancelled"))
+
+    def _request_voice_confirm(self, tts_key: str, confirm_prefix: str) -> None:
+        '''
+        :brief 发起语音确认请求
+        :param tts_key: tts_feedback 中的提示语键名
+        :param confirm_prefix: 确认 ID 前缀
+        '''
+        prompt = self._tts_feedback.get(tts_key, "")
+        if not prompt:
+            # 没有配置提示语，降级为直接确认（跟随）或直接停止（丢失）
+            logger.warning(f"[Follow] 未配置 TTS 提示语 '{tts_key}'，跳过确认")
+            if "lost" in confirm_prefix:
+                with self._lock:
+                    self._set_state(STATE_IDLE)
+                    self._reset_tracking_data()
+                self._update_state_store(0.0, 0.0, False)
+                self.eventBus.publish(FollowStopEvent(reason="lost_timeout"))
+            else:
+                with self._lock:
+                    self._set_state(STATE_FOLLOWING)
+                self._publish_tts("found")
+            return
+
+        confirm_id = f"{confirm_prefix}_{uuid.uuid4().hex[:8]}"
+        with self._lock:
+            self._confirm_id = confirm_id
+
+        self.eventBus.publish(VoiceConfirmRequestEvent(
+            source=self.module_name,
+            prompt=prompt,
+            confirmation_id=confirm_id,
+            timeout=self._confirm_timeout,
+        ))
 
     @staticmethod
     def _bbox_area(bbox: List[float]) -> float:

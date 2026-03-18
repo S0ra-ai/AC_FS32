@@ -21,11 +21,13 @@ from sub.interaction_manager.states import (
     KEY_INTERACTION_STATE,
     KEY_INTERACTION_MULTI_TURN_ACTIVE,
     KEY_INTERACTION_LAST_USER_TEXT,
+    KEY_INTERACTION_CONFIRM_ID,
     STATE_IDLE,
     STATE_AWAKENED,
     STATE_LISTENING,
     STATE_PROCESSING,
     STATE_RESPONDING,
+    STATE_CONFIRMING,
 )
 
 logger = Logger.get_logger("InteractionManager")
@@ -39,6 +41,15 @@ _DEFAULTS = {
     "error_prompt": "出了点问题，请再试一次",
     "goodbye_prompt": "好的，有需要再叫我",
     "include_vision": False,
+    "confirm_positive_keywords": [
+        "是", "好", "好的", "对", "嗯", "可以", "行",
+        "没问题", "确认", "跟随", "开始", "继续",
+    ],
+    "confirm_negative_keywords": [
+        "不", "不要", "不是", "算了", "取消", "停",
+        "别", "不用", "不了", "停止",
+    ],
+    "confirm_timeout": 10.0,
 }
 
 
@@ -57,6 +68,11 @@ class InteractionManager(SubModule):
         self._multi_turn_timer: Optional[threading.Timer] = None
         self._current_config: Dict[str, Any] = dict(_DEFAULTS)
 
+        # 语音确认相关
+        self._confirm_id: Optional[str] = None
+        self._confirm_timeout_timer: Optional[threading.Timer] = None
+        self._confirm_previous_state: Optional[str] = None
+
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs: Any) -> None:
@@ -71,6 +87,7 @@ class InteractionManager(SubModule):
         self.stateStore.set(KEY_INTERACTION_STATE, STATE_IDLE)
         self.stateStore.set(KEY_INTERACTION_MULTI_TURN_ACTIVE, False)
         self.stateStore.set(KEY_INTERACTION_LAST_USER_TEXT, "")
+        self.stateStore.set(KEY_INTERACTION_CONFIRM_ID, "")
 
         self.subscribe_events()
         self._initialized = True
@@ -82,6 +99,7 @@ class InteractionManager(SubModule):
         '''
         with self._lock:
             self._cancel_multi_turn_timer()
+            self._cancel_confirm_timer()
         self.unsubscribe_events()
         self._initialized = False
         logger.info("[Interaction] 交互管理器已关闭")
@@ -107,6 +125,7 @@ class InteractionManager(SubModule):
         )
         from core.pub.event.ai import AgentResponseEvent
         from sub.text_to_speech.events import TTSSpeakEndEvent
+        from core.pub.event.interaction import VoiceConfirmRequestEvent
 
         self.eventBus.subscribe(WakeupDetectedEvent, self._on_wakeup_detected)
         self.eventBus.subscribe(VoiceRecognitionResultEvent, self._on_voice_result)
@@ -114,6 +133,7 @@ class InteractionManager(SubModule):
         self.eventBus.subscribe(ASRNoSpeechDetectedEvent, self._on_no_speech)
         self.eventBus.subscribe(AgentResponseEvent, self._on_agent_response)
         self.eventBus.subscribe(TTSSpeakEndEvent, self._on_tts_end)
+        self.eventBus.subscribe(VoiceConfirmRequestEvent, self._on_confirm_request)
 
     def unsubscribe_events(self) -> None:
         from sub.wakeup_word.events import WakeupDetectedEvent
@@ -124,6 +144,7 @@ class InteractionManager(SubModule):
         )
         from core.pub.event.ai import AgentResponseEvent
         from sub.text_to_speech.events import TTSSpeakEndEvent
+        from core.pub.event.interaction import VoiceConfirmRequestEvent
 
         self.eventBus.unsubscribe(WakeupDetectedEvent, self._on_wakeup_detected)
         self.eventBus.unsubscribe(VoiceRecognitionResultEvent, self._on_voice_result)
@@ -131,6 +152,7 @@ class InteractionManager(SubModule):
         self.eventBus.unsubscribe(ASRNoSpeechDetectedEvent, self._on_no_speech)
         self.eventBus.unsubscribe(AgentResponseEvent, self._on_agent_response)
         self.eventBus.unsubscribe(TTSSpeakEndEvent, self._on_tts_end)
+        self.eventBus.unsubscribe(VoiceConfirmRequestEvent, self._on_confirm_request)
 
     # ============ 事件处理 ============
 
@@ -163,17 +185,42 @@ class InteractionManager(SubModule):
     def _on_voice_result(self, event) -> None:
         '''
         :brief 处理语音识别结果
-        :desc 仅在 LISTENING 状态响应，将文本转发给 LLM Agent
+        :desc LISTENING 状态下转发给 LLM Agent；
+              CONFIRMING 状态下进行关键词匹配判断是否确认
         '''
         with self._lock:
-            if self._state != STATE_LISTENING:
-                logger.debug("[StateMachine] 非 LISTENING 状态收到 ASR 结果，忽略")
+            if self._state == STATE_CONFIRMING:
+                self._cancel_confirm_timer()
+                confirm_id = self._confirm_id
+                self._set_state(STATE_IDLE)
+                self._confirm_id = None
+                self.stateStore.set(KEY_INTERACTION_CONFIRM_ID, "")
+            elif self._state == STATE_LISTENING:
+                self._cancel_multi_turn_timer()
+                self._set_state(STATE_PROCESSING)
+                confirm_id = None
+            else:
+                logger.debug("[StateMachine] 非 LISTENING/CONFIRMING 状态收到 ASR 结果，忽略")
                 return
 
-            self._cancel_multi_turn_timer()
-            self._set_state(STATE_PROCESSING)
-
         self.stateStore.set(KEY_INTERACTION_LAST_USER_TEXT, event.text)
+
+        if confirm_id is not None:
+            # CONFIRMING 模式：关键词匹配
+            confirmed = self._match_confirmation(event.text)
+            logger.info(f"[Confirm] 用户回答: '{event.text}' → {'确认' if confirmed else '拒绝'}")
+
+            from core.pub.event.interaction import VoiceConfirmResponseEvent
+            self.eventBus.publish(VoiceConfirmResponseEvent(
+                source=self.module_name,
+                confirmation_id=confirm_id,
+                confirmed=confirmed,
+                response_text=event.text,
+                timed_out=False,
+            ))
+            return
+
+        # 正常 LISTENING → PROCESSING 流程
         logger.info(f"[Interaction] 用户说: {event.text}")
 
         try:
@@ -192,15 +239,19 @@ class InteractionManager(SubModule):
     def _on_asr_timeout(self, event) -> None:
         '''
         :brief 处理 ASR 超时
-        :desc 多轮模式下提示并继续监听，否则告别并回到 IDLE
+        :desc CONFIRMING 状态下发布超时响应；正常模式下走 ASR 失败流程
         '''
+        if self._handle_confirm_timeout_if_needed():
+            return
         self._handle_asr_failure()
 
     def _on_no_speech(self, event) -> None:
         '''
         :brief 处理未检测到语音
-        :desc 多轮模式下提示并继续监听，否则告别并回到 IDLE
+        :desc CONFIRMING 状态下发布超时响应；正常模式下走 ASR 失败流程
         '''
+        if self._handle_confirm_timeout_if_needed():
+            return
         self._handle_asr_failure()
 
     def _on_agent_response(self, event) -> None:
@@ -219,9 +270,15 @@ class InteractionManager(SubModule):
     def _on_tts_end(self, event) -> None:
         '''
         :brief 处理 TTS 播放结束
-        :desc 多轮模式下继续监听，否则回到 IDLE
+        :desc CONFIRMING 状态下 TTS 播完提示语后无需额外操作（ASR 由唤醒/管线自动触发）；
+              RESPONDING 状态下多轮继续监听，否则回到 IDLE。
         '''
         with self._lock:
+            if self._state == STATE_CONFIRMING:
+                # TTS 播完确认提示语，等待 ASR 结果（ASR 已由管线自动触发）
+                logger.debug("[Confirm] TTS 播报完成，等待用户语音回答")
+                return
+
             if self._state != STATE_RESPONDING:
                 return
 
@@ -349,3 +406,138 @@ class InteractionManager(SubModule):
             ))
         except Exception as e:
             self.handle_error(e, fatal=False)
+
+    # ============ 语音确认 ============
+
+    def _on_confirm_request(self, event) -> None:
+        '''
+        :brief 处理语音确认请求
+        :desc 收到 VoiceConfirmRequestEvent 后，中断当前交互（如有），
+              进入 CONFIRMING 状态，播报提示语并等待用户语音回答。
+        :param event: VoiceConfirmRequestEvent
+        '''
+        with self._lock:
+            # 保存当前状态，以便确认完成后恢复（如果需要）
+            self._confirm_previous_state = self._state
+
+            # 取消所有活跃的定时器
+            self._cancel_multi_turn_timer()
+            self._cancel_confirm_timer()
+
+            self._confirm_id = event.confirmation_id
+            self.stateStore.set(KEY_INTERACTION_CONFIRM_ID, event.confirmation_id)
+
+            timeout = event.timeout or self._current_config.get("confirm_timeout", 10.0)
+
+            self._set_state(STATE_CONFIRMING)
+
+            # 启动确认超时定时器
+            self._confirm_timeout_timer = threading.Timer(timeout, self._on_confirm_timeout)
+            self._confirm_timeout_timer.daemon = True
+            self._confirm_timeout_timer.start()
+
+        logger.info(f"[Confirm] 收到确认请求 [{event.confirmation_id}]: {event.prompt}")
+
+        # 播报提示语
+        try:
+            from sub.text_to_speech.events import TTSRequestEvent
+            self.eventBus.publish(TTSRequestEvent(
+                text=event.prompt,
+                source=self.module_name,
+                priority=8,
+            ))
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+            self._publish_confirm_response(event.confirmation_id, False, "", True)
+
+    def _on_confirm_timeout(self) -> None:
+        '''
+        :brief 确认超时回调
+        :desc 用户未在超时时间内回答，发布超时响应
+        '''
+        with self._lock:
+            if self._state != STATE_CONFIRMING:
+                return
+
+            confirm_id = self._confirm_id
+            self._confirm_timeout_timer = None
+            self._confirm_id = None
+            self.stateStore.set(KEY_INTERACTION_CONFIRM_ID, "")
+            self._set_state(STATE_IDLE)
+
+        logger.info(f"[Confirm] 确认超时 [{confirm_id}]")
+        self._publish_confirm_response(confirm_id, False, "", True)
+
+    def _handle_confirm_timeout_if_needed(self) -> bool:
+        '''
+        :brief 检查是否在 CONFIRMING 状态下处理 ASR 超时
+        :return: True 表示已处理（CONFIRMING 状态），False 表示非 CONFIRMING 状态
+        '''
+        with self._lock:
+            if self._state != STATE_CONFIRMING:
+                return False
+
+            self._cancel_confirm_timer()
+            confirm_id = self._confirm_id
+            self._confirm_id = None
+            self.stateStore.set(KEY_INTERACTION_CONFIRM_ID, "")
+            self._set_state(STATE_IDLE)
+
+        logger.info(f"[Confirm] ASR 超时，确认失败 [{confirm_id}]")
+        self._publish_confirm_response(confirm_id, False, "", True)
+        return True
+
+    def _match_confirmation(self, text: str) -> bool:
+        '''
+        :brief 关键词匹配判断用户是否确认
+        :desc 优先匹配否定词（避免"好的不要"被误判为肯定），
+              然后匹配肯定词。都不匹配则默认否定。
+        :param text: 用户语音识别文本
+        :return: True 表示肯定，False 表示否定
+        '''
+        text = text.strip()
+        if not text:
+            return False
+
+        negative_keywords = self._current_config.get("confirm_negative_keywords", [])
+        positive_keywords = self._current_config.get("confirm_positive_keywords", [])
+
+        # 优先检查否定词
+        for keyword in negative_keywords:
+            if keyword in text:
+                return False
+
+        # 检查肯定词
+        for keyword in positive_keywords:
+            if keyword in text:
+                return True
+
+        # 默认否定
+        return False
+
+    def _publish_confirm_response(
+        self, confirm_id: str, confirmed: bool, text: str, timed_out: bool
+    ) -> None:
+        '''
+        :brief 发布语音确认响应事件
+        '''
+        try:
+            from core.pub.event.interaction import VoiceConfirmResponseEvent
+            self.eventBus.publish(VoiceConfirmResponseEvent(
+                source=self.module_name,
+                confirmation_id=confirm_id,
+                confirmed=confirmed,
+                response_text=text,
+                timed_out=timed_out,
+            ))
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+
+    def _cancel_confirm_timer(self) -> None:
+        '''
+        :brief 取消确认超时定时器
+        :attention 调用者必须持有 self._lock
+        '''
+        if self._confirm_timeout_timer is not None:
+            self._confirm_timeout_timer.cancel()
+            self._confirm_timeout_timer = None

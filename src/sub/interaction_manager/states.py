@@ -14,7 +14,7 @@ from typing import Literal
 '''
 交互状态机当前状态
 :type str
-:values IDLE | AWAKENED | LISTENING | PROCESSING | RESPONDING
+:values IDLE | AWAKENED | LISTENING | PROCESSING | RESPONDING | CONFIRMING
 '''
 KEY_INTERACTION_STATE = "interaction.state"
 
@@ -32,6 +32,13 @@ KEY_INTERACTION_MULTI_TURN_ACTIVE = "interaction.multi_turn_active"
 '''
 KEY_INTERACTION_LAST_USER_TEXT = "interaction.last_user_text"
 
+'''
+当前确认请求 ID
+:type str
+:values 确认请求的唯一标识符，空字符串表示无活跃确认
+'''
+KEY_INTERACTION_CONFIRM_ID = "interaction.confirm_id"
+
 
 # 状态值枚举
 STATE_IDLE = "IDLE"
@@ -39,6 +46,7 @@ STATE_AWAKENED = "AWAKENED"
 STATE_LISTENING = "LISTENING"
 STATE_PROCESSING = "PROCESSING"
 STATE_RESPONDING = "RESPONDING"
+STATE_CONFIRMING = "CONFIRMING"
 
 ALL_INTERACTION_STATES = [
     STATE_IDLE,
@@ -46,6 +54,9 @@ ALL_INTERACTION_STATES = [
     STATE_LISTENING,
     STATE_PROCESSING,
     STATE_RESPONDING,
+    STATE_CONFIRMING,
 ]
 
-InteractionState = Literal["IDLE", "AWAKENED", "LISTENING", "PROCESSING", "RESPONDING"]
+InteractionState = Literal[
+    "IDLE", "AWAKENED", "LISTENING", "PROCESSING", "RESPONDING", "CONFIRMING"
+]

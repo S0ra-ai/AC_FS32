@@ -4,8 +4,10 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 新增 CONFIRMING / CONFIRMING_LOST 状态
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
@@ -17,7 +19,7 @@ from typing import Literal
 '''
 跟随状态
 :type str
-:values idle | searching | following | lost
+:values idle | searching | confirming | following | lost | confirming_lost
 '''
 KEY_PERSON_FOLLOWER_STATE = "person_follower.state"
 
@@ -47,17 +49,23 @@ KEY_PERSON_FOLLOWER_TARGET_FOUND = "person_follower.target_found"
 
 STATE_IDLE = "idle"
 STATE_SEARCHING = "searching"
+STATE_CONFIRMING = "confirming"
 STATE_FOLLOWING = "following"
 STATE_LOST = "lost"
+STATE_CONFIRMING_LOST = "confirming_lost"
 
 ALL_PERSON_FOLLOWER_STATES = [
     STATE_IDLE,
     STATE_SEARCHING,
+    STATE_CONFIRMING,
     STATE_FOLLOWING,
     STATE_LOST,
+    STATE_CONFIRMING_LOST,
 ]
 
-PersonFollowerState = Literal["idle", "searching", "following", "lost"]
+PersonFollowerState = Literal[
+    "idle", "searching", "confirming", "following", "lost", "confirming_lost"
+]
 
 
 # ============ 默认值常量 ============
@@ -69,3 +77,4 @@ DEFAULT_MIN_SPEED = 0.05            # 默认最小线速度 (m/s)
 DEFAULT_LOST_TIMEOUT = 5.0          # 默认丢失超时 (s)
 DEFAULT_SEARCH_TIMEOUT = 30.0       # 默认搜索超时 (s)
 DEFAULT_OBSTACLE_DISTANCE = 0.4     # 默认障碍物安全距离 (m)
+DEFAULT_CONFIRM_TIMEOUT = 10.0      # 默认确认超时 (s)
