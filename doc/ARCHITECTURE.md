@@ -37,58 +37,19 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 
 ### 2.2 组件交互图
 
-```
-                        ┌─────────────────────────────┐
-                        │       MainController         │
-                        │   (生命周期 & 编排中心)       │
-                        │                              │
-                        │  ┌─────────┐ ┌────────────┐  │
-                        │  │ Config  │ │  Model     │  │
-                        │  │ Manager │ │  Manager   │  │
-                        │  └─────────┘ └────────────┘  │
-                        └──────┬───────────┬───────────┘
-                               │           │
-         ┌──────────┬──────────┼───────────┼──────────┬──────────┐
-         │          │          │           │          │          │
-    ┌────▼────┐ ┌───▼───┐ ┌───▼────┐ ┌────▼────┐ ┌──▼───┐ ┌───▼───────┐
-    │EventBus │ │State  │ │ Data   │ │Stream  │ │ HAL  │ │MonitorAPI │
-    │(pub/sub)│ │Store  │ │Buffer  │ │Channel │ │(硬件) │ │(REST+WS)  │
-    └────┬────┘ └───┬───┘ └───┬────┘ └────┬───┘ └──┬───┘ └───────────┘
-         │          │         │            │        │
-    ┌────▼──────────▼─────────▼────────────▼────────▼────────────────┐
-    │                       SubModules (子模块)                       │
-    │                                                                │
-    │  logger │ controller │ voice_recognition │ wakeup_word │ tts   │
-    │  llm_service │ llm_agent │ interaction_manager │ yolo_detector │
-    │  object_tracking │ line_following │ hand_gesture │ person_follower│
-    │  lidar_controller │ slam │ navigation │ perception_fusion      │
-    │  calibration │ teleop                                          │
-    └────────────────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <img src="diagrams/architecture.svg" alt="系统架构总览" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/architecture.drawio)
 
 ### 2.3 数据流向
 
-```
-    硬件设备                StreamChannel              子模块
-  ┌──────────┐          ┌───────────────┐
-  │ Camera   │──帧数据──▶│ video_stream  │──▶ yolo_detector, object_tracking, ...
-  │ (V4L2)   │          │ (maxsize=2)   │
-  └──────────┘          └───────────────┘
-  ┌──────────┐          ┌───────────────┐
-  │ Mic      │──音频块──▶│ audio_input   │──▶ wakeup_word, voice_recognition
-  │ (ALSA)   │          │ (maxsize=10)  │
-  └──────────┘          └───────────────┘
-  ┌──────────┐          ┌───────────────┐
-  │ LiDAR    │──扫描数据─▶│ lidar_stream  │──▶ lidar_controller, slam
-  │ (串口)   │          │ (maxsize=5)   │
-  └──────────┘          └───────────────┘
+<p align="center">
+  <img src="diagrams/event_driven.svg" alt="事件驱动通信模型" width="100%"/>
+</p>
 
-    子模块                  EventBus                   子模块
-  ┌──────────┐          ┌───────────────┐
-  │ llm_agent│──动作事件──▶│  EventBus    │──▶ controller (执行运动)
-  │          │          │  (pub/sub)    │──▶ object_tracking (开始追踪)
-  └──────────┘          └───────────────┘
-```
+> [📐 在 draw.io 中编辑](diagrams/event_driven.drawio)
 
 ---
 

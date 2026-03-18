@@ -73,7 +73,7 @@ Uint16 2000: 0xD0 0x07            (LSB 在前)
 
 ### 2.4 帧解析状态机
 
-固件使用 6 状态状态机解析接收帧：
+固件使用 6 状态状态机解析接收帧（详见 [状态机图](diagrams/protocol_state_machine.svg)）：
 
 ```
 IDLE → 收到 0xAA → STARTBYTE1_FOUND
