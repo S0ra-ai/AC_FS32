@@ -156,7 +156,7 @@ git branch -d hotfix/bug-description
 | `perception` | `src/sub/perception_fusion/` |
 | `config` | `config/*.json` |
 | `doc` | `doc/` + `README.md` |
-| `deps` | `requirements.txt` 依赖 |
+| `deps` | `pyproject.toml` 依赖 |
 
 ### 3.4 示例
 
