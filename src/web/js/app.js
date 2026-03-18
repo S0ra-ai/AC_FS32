@@ -57,6 +57,8 @@
         $status.className = 'ws-' + state;
         const labels = { connected: '● 已连接', disconnected: '● 未连接', connecting: '● 连接中...' };
         $status.textContent = labels[state] || state;
+        document.getElementById('reconnectBtn').style.display =
+            (state === 'disconnected') ? 'inline-block' : 'none';
     }
 
     function sendCommand(command, params) {
@@ -99,6 +101,15 @@
         document.getElementById('metric-handlers').textContent = handlers;
         document.getElementById('metric-states').textContent = Object.keys(states).length;
         document.getElementById('metric-databuffer').textContent = databuffer.total_count || 0;
+
+        // Performance metrics
+        var perf = data.performance || {};
+        document.getElementById('metric-cpu').textContent =
+            perf.cpu_percent != null ? perf.cpu_percent + '%' : '-';
+        document.getElementById('metric-memory').textContent =
+            perf.memory_percent != null ? perf.memory_percent + '%' : '-';
+        document.getElementById('metric-uptime').textContent =
+            perf.uptime_seconds != null ? formatUptime(perf.uptime_seconds) : '-';
 
         // Streams overview
         var streams = data.streams || {};
@@ -211,6 +222,23 @@
         }
     }
 
+    // ============ 快捷指令 ============
+
+    const PRESETS = {
+        emergency_stop: { event_type: 'ChassisStopEvent', params: {} },
+        follow_person: { event_type: 'FollowStartEvent', params: { target_type: 'person' } },
+        stop_follow: { event_type: 'FollowStopEvent', params: { reason: 'manual' } },
+        track_red: { event_type: 'TrackingStartEvent', params: { color: 'red' } },
+        track_green: { event_type: 'TrackingStartEvent', params: { color: 'green' } },
+        stop_track: { event_type: 'TrackingStopEvent', params: {} },
+    };
+
+    function publishPreset(name) {
+        const preset = PRESETS[name];
+        if (!preset) return;
+        publishEvent(preset.event_type, preset.params);
+    }
+
     // ============ 控制面板 ============
 
     function publishEvent(eventType, params) {
@@ -231,8 +259,14 @@
 
     // Speed slider
     var speedSlider = document.getElementById('speed-slider');
+    var savedSpeed = localStorage.getItem('ac_fs32_speed');
+    if (savedSpeed) {
+        speedSlider.value = savedSpeed;
+        document.getElementById('speed-val').textContent = parseFloat(savedSpeed).toFixed(2);
+    }
     speedSlider.addEventListener('input', function () {
         document.getElementById('speed-val').textContent = parseFloat(this.value).toFixed(2);
+        localStorage.setItem('ac_fs32_speed', this.value);
     });
 
     // Chassis controls
@@ -296,6 +330,15 @@
             String(d.getMilliseconds()).padStart(3, '0');
     }
 
+    function formatUptime(seconds) {
+        var h = Math.floor(seconds / 3600);
+        var m = Math.floor((seconds % 3600) / 60);
+        var s = seconds % 60;
+        return String(h).padStart(2, '0') + ':' +
+            String(m).padStart(2, '0') + ':' +
+            String(s).padStart(2, '0');
+    }
+
     function esc(str) {
         if (typeof str !== 'string') str = String(str);
         var div = document.createElement('div');
@@ -304,6 +347,10 @@
     }
 
     // ============ 启动 ============
+    // Expose functions for HTML onclick handlers
+    window.connectWebSocket = connectWebSocket;
+    window.publishPreset = publishPreset;
+
     connectWebSocket();
 
 })();

@@ -106,3 +106,13 @@ nav {
     padding: 0.5rem 1rem;
     border-bottom: 1px solid var(--pico-muted-border-color);
 }
+
+/* Preset command grid */
+.preset-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+}
+.preset-grid button {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.85rem;
+}

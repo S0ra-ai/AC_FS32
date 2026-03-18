@@ -25,6 +25,13 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Set, Optional, Any, Dict
 
+try:
+    import psutil
+    _PSUTIL_AVAILABLE = True
+except ImportError:
+    psutil = None
+    _PSUTIL_AVAILABLE = False
+
 if TYPE_CHECKING:
     from core.EventBus import EventBus
     from core.StateStore import StateStore
@@ -91,6 +98,7 @@ class MonitorAPI:
         self._thread: Optional[threading.Thread] = None
         self._server: Optional[Any] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._start_time = time.time()
         
         # 订阅所有事件
         from core.EventBus import Event
@@ -136,6 +144,11 @@ class MonitorAPI:
         async def get_streams():
             '''StreamChannel 统计'''
             return self._get_stream_stats()
+        
+        @app.get("/api/performance")
+        async def get_performance():
+            '''系统性能指标'''
+            return self._get_performance()
         
         @app.get("/api/modules")
         async def get_modules():
@@ -285,6 +298,7 @@ class MonitorAPI:
             'databuffer': self._get_databuffer_status(),
             'streams': self._get_stream_stats(),
             'event_history': recent_events,
+            'performance': self._get_performance(),
         }
     
     def _get_event_subscribers(self) -> dict:
@@ -338,6 +352,24 @@ class MonitorAPI:
                 if mod not in ('system', 'hal'):
                     modules.setdefault(mod, {})
         return {"modules": modules}
+    
+    def _get_performance(self) -> dict:
+        '''获取系统性能指标'''
+        data = {
+            'cpu_percent': 0,
+            'memory_percent': 0,
+            'uptime_seconds': round(time.time() - self._start_time),
+        }
+        if _PSUTIL_AVAILABLE:
+            mem = psutil.virtual_memory()
+            data['cpu_percent'] = psutil.cpu_percent(interval=None)
+            data['memory_percent'] = mem.percent
+            data['memory'] = {
+                'total_mb': round(mem.total / 1024 / 1024),
+                'used_mb': round(mem.used / 1024 / 1024),
+                'percent': mem.percent,
+            }
+        return data
     
     # ============ 事件发布 ============
     
