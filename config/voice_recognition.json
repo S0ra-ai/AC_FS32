@@ -1,6 +1,6 @@
 {
     "_meta": {
-        "config_version": "1.0.0",
+        "version": "1.0.0",
         "description": "语音识别模块配置"
     },
 

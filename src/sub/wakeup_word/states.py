@@ -181,24 +181,24 @@ def _load_wakeup_config() -> dict:
     '''
     # 内部默认值（硬编码作为最后回退）
     fallback = {
-        "WAKEUP_WORD": "小车",
-        "WAKEUP_ENABLED": True,
-        "WAKEUP_SENSITIVITY": 0.5,
-        "WAKEUP_SAMPLE_RATE": 16000,
-        "WAKEUP_CHANNELS": 1,
-        "WAKEUP_CHUNK_SIZE": 1024,
-        "WAKEUP_VAD_ENERGY_THRESHOLD": 0.01,
-        "WAKEUP_VAD_SILENCE_THRESHOLD": 10,
-        "WAKEUP_VAD_SPEECH_THRESHOLD": 3,
-        "WAKEUP_SPEECH_TIMEOUT": 5.0,
-        "WAKEUP_MIN_SYLLABLES": 2,
-        "WAKEUP_MAX_SYLLABLES": 4,
-        "WAKEUP_MIN_DURATION": 0.3,
-        "WAKEUP_MAX_DURATION": 2.0,
-        "WAKEUP_MIN_ENERGY": 0.001,
-        "WAKEUP_MAX_ENERGY": 1.0,
-        "WAKEUP_CONFIRMATION_NEEDED": 1,
-        "WAKEUP_COOLDOWN": 2.0,
+        "wakeup_word": "小车",
+        "enabled": True,
+        "sensitivity": 0.5,
+        "sample_rate": 16000,
+        "channels": 1,
+        "chunk_size": 1024,
+        "vad_energy_threshold": 0.01,
+        "vad_silence_threshold": 10,
+        "vad_speech_threshold": 3,
+        "speech_timeout": 5.0,
+        "min_syllables": 2,
+        "max_syllables": 4,
+        "min_duration": 0.3,
+        "max_duration": 2.0,
+        "min_energy": 0.001,
+        "max_energy": 1.0,
+        "confirmation_needed": 1,
+        "cooldown": 2.0,
     }
     
     # 尝试使用 ConfigManager
@@ -233,24 +233,24 @@ config_data = _load_wakeup_config()
 # 设置默认值常量
 defaults = config_data
 
-DEFAULT_WAKEUP_WORD = defaults.get("WAKEUP_WORD", "小车")
-DEFAULT_WAKEUP_ENABLED = defaults.get("WAKEUP_ENABLED", True)
-DEFAULT_WAKEUP_SENSITIVITY = defaults.get("WAKEUP_SENSITIVITY", 0.5)
-DEFAULT_WAKEUP_SAMPLE_RATE = defaults.get("WAKEUP_SAMPLE_RATE", 16000)
-DEFAULT_WAKEUP_CHANNELS = defaults.get("WAKEUP_CHANNELS", 1)
-DEFAULT_WAKEUP_CHUNK_SIZE = defaults.get("WAKEUP_CHUNK_SIZE", 1024)
-DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD = defaults.get("WAKEUP_VAD_ENERGY_THRESHOLD", 0.01)
-DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD = defaults.get("WAKEUP_VAD_SILENCE_THRESHOLD", 10)
-DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD = defaults.get("WAKEUP_VAD_SPEECH_THRESHOLD", 3)
-DEFAULT_WAKEUP_SPEECH_TIMEOUT = defaults.get("WAKEUP_SPEECH_TIMEOUT", 5.0)
-DEFAULT_WAKEUP_MIN_SYLLABLES = defaults.get("WAKEUP_MIN_SYLLABLES", 2)
-DEFAULT_WAKEUP_MAX_SYLLABLES = defaults.get("WAKEUP_MAX_SYLLABLES", 4)
-DEFAULT_WAKEUP_MIN_DURATION = defaults.get("WAKEUP_MIN_DURATION", 0.3)
-DEFAULT_WAKEUP_MAX_DURATION = defaults.get("WAKEUP_MAX_DURATION", 2.0)
-DEFAULT_WAKEUP_MIN_ENERGY = defaults.get("WAKEUP_MIN_ENERGY", 0.001)
-DEFAULT_WAKEUP_MAX_ENERGY = defaults.get("WAKEUP_MAX_ENERGY", 1.0)
-DEFAULT_WAKEUP_CONFIRMATION_NEEDED = defaults.get("WAKEUP_CONFIRMATION_NEEDED", 1)
-DEFAULT_WAKEUP_COOLDOWN = defaults.get("WAKEUP_COOLDOWN", 2.0)
+DEFAULT_WAKEUP_WORD = defaults.get("wakeup_word", "小车")
+DEFAULT_WAKEUP_ENABLED = defaults.get("enabled", True)
+DEFAULT_WAKEUP_SENSITIVITY = defaults.get("sensitivity", 0.5)
+DEFAULT_WAKEUP_SAMPLE_RATE = defaults.get("sample_rate", 16000)
+DEFAULT_WAKEUP_CHANNELS = defaults.get("channels", 1)
+DEFAULT_WAKEUP_CHUNK_SIZE = defaults.get("chunk_size", 1024)
+DEFAULT_WAKEUP_VAD_ENERGY_THRESHOLD = defaults.get("vad_energy_threshold", 0.01)
+DEFAULT_WAKEUP_VAD_SILENCE_THRESHOLD = defaults.get("vad_silence_threshold", 10)
+DEFAULT_WAKEUP_VAD_SPEECH_THRESHOLD = defaults.get("vad_speech_threshold", 3)
+DEFAULT_WAKEUP_SPEECH_TIMEOUT = defaults.get("speech_timeout", 5.0)
+DEFAULT_WAKEUP_MIN_SYLLABLES = defaults.get("min_syllables", 2)
+DEFAULT_WAKEUP_MAX_SYLLABLES = defaults.get("max_syllables", 4)
+DEFAULT_WAKEUP_MIN_DURATION = defaults.get("min_duration", 0.3)
+DEFAULT_WAKEUP_MAX_DURATION = defaults.get("max_duration", 2.0)
+DEFAULT_WAKEUP_MIN_ENERGY = defaults.get("min_energy", 0.001)
+DEFAULT_WAKEUP_MAX_ENERGY = defaults.get("max_energy", 1.0)
+DEFAULT_WAKEUP_CONFIRMATION_NEEDED = defaults.get("confirmation_needed", 1)
+DEFAULT_WAKEUP_COOLDOWN = defaults.get("cooldown", 2.0)
 
 
 __all__ = [

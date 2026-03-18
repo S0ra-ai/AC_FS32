@@ -46,13 +46,13 @@ class KinematicsBase(ABC):
     :attention
         - 子类必须实现所有抽象方法
         - compute() 返回 KinematicsResult，不直接操作硬件
-        - config 字典来自 ConfigManager 加载的 chassis.json
+        - config 字典来自 ConfigManager 加载的 controller.json
     '''
 
     def __init__(self, config: dict) -> None:
         '''
         :brief 初始化运动学策略
-        :param config: 底盘配置字典（来自 chassis.json）
+        :param config: 底盘配置字典（来自 controller.json）
         '''
         self._config = config
         self._load_params(config)

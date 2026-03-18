@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "config_version": "1.0.0",
+    "version": "1.0.0",
     "module": "calibration",
     "description": "校准工具配置"
   },

@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "config_version": "1.0.0",
+    "version": "1.0.0",
     "description": "系统级配置（平台、监控服务等）"
   },
 

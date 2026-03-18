@@ -1,6 +1,6 @@
 {
     "_meta": {
-        "config_version": "1.0.0",
+        "version": "1.0.0",
         "module": "perception_fusion",
         "description": "感知融合配置"
     },

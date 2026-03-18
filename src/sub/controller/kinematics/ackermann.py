@@ -76,7 +76,7 @@ class AckermannKinematics(KinematicsBase):
 
     def _load_params(self, config: dict) -> None:
         '''
-        :brief 从 chassis.json 配置加载阿克曼参数
+        :brief 从 controller.json 配置加载阿克曼参数
         :param config: 底盘配置字典（支持嵌套结构）
         '''
         geometry = config.get('geometry', {})

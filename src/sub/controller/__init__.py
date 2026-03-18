@@ -313,7 +313,7 @@ class ChassisController(SubModule):
         config_mgr = self.get_config_manager()
         if config_mgr:
             try:
-                chassis_cfg = config_mgr.load("chassis")
+                chassis_cfg = config_mgr.load("controller")
                 
                 # 解析嵌套结构
                 geometry = chassis_cfg.get('geometry', {})
@@ -339,7 +339,7 @@ class ChassisController(SubModule):
                 logger.debug("从 ConfigManager 加载底盘配置")
                 
             except FileNotFoundError:
-                logger.debug("chassis.json 不存在，使用默认配置")
+                logger.debug("controller.json 不存在，使用默认配置")
             except Exception as e:
                 logger.warning(f"加载配置失败: {e}")
         
@@ -867,7 +867,7 @@ class ChassisController(SubModule):
         '''
         kinematics_type = config_dict.get('kinematics_type', 'ackermann')
         
-        # 构建 chassis.json 风格的嵌套配置供运动学使用
+        # 构建 controller.json 风格的嵌套配置供运动学使用
         kinematics_config = self._build_kinematics_config(config_dict)
         
         if kinematics_type == 'quadruped':
@@ -923,7 +923,7 @@ class ChassisController(SubModule):
         config_mgr = self.get_config_manager()
         if config_mgr:
             try:
-                chassis_cfg = config_mgr.load("chassis")
+                chassis_cfg = config_mgr.load("controller")
                 odom_config = chassis_cfg.get('odometry', {})
             except Exception:
                 pass

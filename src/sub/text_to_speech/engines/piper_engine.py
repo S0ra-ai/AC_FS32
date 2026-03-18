@@ -43,12 +43,12 @@ class PiperTTSEngine(TTSEngine):
         '''
         :brief 构造函数
         :param config: 配置字典，支持以下键：
-            - TTS_MODEL / model: 模型名称
-            - TTS_SAMPLE_RATE / sample_rate: 采样率
+            - model: 模型名称
+            - sample_rate: 采样率
         '''
         super().__init__(config)
-        self._model_name: str = config.get("TTS_MODEL", config.get("model", "zh_CN-huayan-medium"))
-        self._sample_rate_val: int = config.get("TTS_SAMPLE_RATE", config.get("sample_rate", 22050))
+        self._model_name: str = config.get("model", "zh_CN-huayan-medium")
+        self._sample_rate_val: int = config.get("sample_rate", 22050)
         self._voice = None  # type: Optional[PiperVoice]
         self._lock = threading.Lock()
 

@@ -2,7 +2,7 @@
 :brief 校准工具子模块
 :desc
     提供底盘线速度、角速度和舵机中位的交互式校准工具。
-    通过事件触发校准流程，校准结果保存到 chassis.json 配置文件。
+    通过事件触发校准流程，校准结果保存到 controller.json 配置文件。
     所有校准在后台线程中执行，不阻塞事件循环。
 
 :author Hiwonder
@@ -55,7 +55,7 @@ class CalibrationModule(SubModule):
     :desc
         协调线速度、角速度和舵机中位校准流程。
         通过 CalibrationStartEvent 触发校准，CalibrationStopEvent 取消。
-        校准结果通过 CalibrationResultEvent 发布并保存到 chassis.json。
+        校准结果通过 CalibrationResultEvent 发布并保存到 controller.json。
     '''
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
@@ -327,12 +327,12 @@ class CalibrationModule(SubModule):
         '''
         servo_id = int(target_value) if target_value > 0 else 1
 
-        # 从 chassis.json 读取当前中位值
+        # 从 controller.json 读取当前中位值
         initial_position = 1500
         config_mgr = self.get_config_manager()
         if config_mgr:
             try:
-                chassis_cfg = config_mgr.load("chassis")
+                chassis_cfg = config_mgr.load("controller")
                 servo_cfg = chassis_cfg.get("servo", {})
                 initial_position = servo_cfg.get("steering_center", 1500)
             except Exception:
@@ -392,7 +392,7 @@ class CalibrationModule(SubModule):
 
     def _save_correction_factor(self, cal_type: str, factor: float) -> None:
         '''
-        :brief 保存修正系数到 chassis.json
+        :brief 保存修正系数到 controller.json
         :param cal_type: "linear" 或 "angular"
         :param factor: 修正系数
         '''
@@ -402,7 +402,7 @@ class CalibrationModule(SubModule):
             return
 
         try:
-            chassis_cfg = config_mgr.load("chassis")
+            chassis_cfg = config_mgr.load("controller")
             odometry = chassis_cfg.get("odometry", {})
 
             if cal_type == "linear":
@@ -417,15 +417,15 @@ class CalibrationModule(SubModule):
                 )
 
             chassis_cfg["odometry"] = odometry
-            config_mgr.save("chassis", chassis_cfg)
-            self.logger.info("[Calibration] chassis.json 已更新")
+            config_mgr.save("controller", chassis_cfg)
+            self.logger.info("[Calibration] controller.json 已更新")
 
         except Exception as e:
             self.logger.error(f"[Calibration] 保存修正系数失败: {e}")
 
     def _save_servo_neutral(self, position: int) -> None:
         '''
-        :brief 保存舵机中位值到 chassis.json
+        :brief 保存舵机中位值到 controller.json
         :param position: 中位 PWM 值 (μs)
         '''
         config_mgr = self.get_config_manager()
@@ -434,11 +434,11 @@ class CalibrationModule(SubModule):
             return
 
         try:
-            chassis_cfg = config_mgr.load("chassis")
+            chassis_cfg = config_mgr.load("controller")
             servo = chassis_cfg.get("servo", {})
             servo["steering_center"] = position
             chassis_cfg["servo"] = servo
-            config_mgr.save("chassis", chassis_cfg)
+            config_mgr.save("controller", chassis_cfg)
             self.logger.info(
                 f"[Calibration] 舵机中位值已保存: {position}μs"
             )

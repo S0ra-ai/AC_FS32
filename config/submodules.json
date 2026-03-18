@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "config_version": "1.0.0",
+    "version": "1.0.0",
     "description": "子模块注册与启用配置"
   },
 
@@ -50,7 +50,7 @@
       "enabled": false,
       "auto_start": false,
       "class_name": "ChassisController",
-      "config_file": "chassis.json",
+      "config_file": "controller.json",
       "comment": "底盘控制器，需要 MotorDriver HAL 设备"
     },
     "object_tracking": {

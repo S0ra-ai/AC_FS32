@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "config_version": "1.0.0",
+    "version": "1.0.0",
     "description": "唤醒词检测模块配置"
   },
 
@@ -11,31 +11,31 @@
   "_comment_wonderecho_port": "WonderEchoPro 串口设备路径",
   "wonderecho_baudrate": 115200,
   
-  "WAKEUP_WORD": ["小车", "小狗"],
-  "WAKEUP_ENABLED": true,
-  "WAKEUP_THRESHOLD": 500,
-  "WAKEUP_SENSITIVITY": 20,
-  "_comment_SENSITIVITY": "灵敏度1-100，越高越易触发，建议15-25",
+  "wakeup_word": ["小车", "小狗"],
+  "enabled": true,
+  "threshold": 500,
+  "sensitivity": 20,
+  "_comment_sensitivity": "灵敏度1-100，越高越易触发，建议15-25",
   
-  "WAKEUP_SAMPLE_RATE": 16000,
-  "WAKEUP_CHANNELS": 1,
-  "WAKEUP_CHUNK_SIZE": 1024,
+  "sample_rate": 16000,
+  "channels": 1,
+  "chunk_size": 1024,
   
-  "WAKEUP_VAD_ENERGY_THRESHOLD": 50,
-  "WAKEUP_VAD_SILENCE_THRESHOLD": 2,
-  "WAKEUP_VAD_SPEECH_THRESHOLD": 1,
-  "WAKEUP_SPEECH_TIMEOUT": 2.0,
+  "vad_energy_threshold": 50,
+  "vad_silence_threshold": 2,
+  "vad_speech_threshold": 1,
+  "speech_timeout": 2.0,
   
-  "WAKEUP_NOISE_FRAMES_NEEDED": 30,
+  "noise_frames_needed": 30,
   
-  "WAKEUP_MIN_SYLLABLES": 1,
-  "WAKEUP_MAX_SYLLABLES": 4,
-  "WAKEUP_MIN_DURATION": 0.1,
-  "WAKEUP_MAX_DURATION": 2.5,
-  "WAKEUP_MIN_ENERGY": 50,
-  "WAKEUP_MAX_ENERGY": 20000,
+  "min_syllables": 1,
+  "max_syllables": 4,
+  "min_duration": 0.1,
+  "max_duration": 2.5,
+  "min_energy": 50,
+  "max_energy": 20000,
   
-  "WAKEUP_CONFIRMATION_NEEDED": 1,
-  "WAKEUP_COOLDOWN": 1.0,
-  "_comment_COOLDOWN": "冷却时间(秒)，防止重复触发"
+  "confirmation_needed": 1,
+  "cooldown": 1.0,
+  "_comment_cooldown": "冷却时间(秒)，防止重复触发"
 }
