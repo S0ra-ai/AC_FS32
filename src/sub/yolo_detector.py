@@ -15,20 +15,15 @@
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
+from core.EventBus import Event
 from core.init.submod import SubModule
 from core.pub.event.vision import DetectionResultEvent
 from core.pub.states.vision import (
     KEY_VISION_YOLO_ACTIVE,
     KEY_VISION_YOLO_MODEL_LOADED,
-)
-
-from .events import YoloStartEvent, YoloStopEvent
-from .states import (
-    KEY_YOLO_DETECTION_COUNT,
-    KEY_YOLO_INFERENCE_TIME_MS,
-    KEY_YOLO_FRAME_COUNT,
 )
 from sub.logger import Logger
 
@@ -50,6 +45,52 @@ except ImportError:
     cv2 = None
     logger.debug("[YoloDetector] cv2 未安装")
 
+
+# ================================================================
+# Events
+# ================================================================
+
+@dataclass
+class YoloStartEvent(Event):
+    '''YOLO 检测启动事件'''
+    pass
+
+
+@dataclass
+class YoloStopEvent(Event):
+    '''YOLO 检测停止事件'''
+    pass
+
+
+# ================================================================
+# States
+# ================================================================
+
+'''
+YOLO 最近一次检测目标数量
+:type int
+:values 非负整数
+'''
+KEY_YOLO_DETECTION_COUNT = "yolo_detector.detection_count"
+
+'''
+YOLO 推理耗时（毫秒）
+:type float
+:values 正浮点数
+'''
+KEY_YOLO_INFERENCE_TIME_MS = "yolo_detector.inference_time_ms"
+
+'''
+YOLO 已处理帧数
+:type int
+:values 非负整数
+'''
+KEY_YOLO_FRAME_COUNT = "yolo_detector.frame_count"
+
+
+# ================================================================
+# Main Class
+# ================================================================
 
 class YoloDetector(SubModule):
     '''

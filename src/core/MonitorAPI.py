@@ -263,8 +263,10 @@ class MonitorAPI:
     
     def _get_event_subscribers(self) -> dict:
         result = {}
-        for event_type, handlers in self.event_bus._subscribers.items():
-            result[event_type.__name__] = [h.__name__ for h in handlers]
+        for event_type, handlers in self.event_bus.get_subscribers().items():
+            result[event_type.__name__] = [
+                getattr(h, '__name__', str(h)) for h in handlers
+            ]
         return result
     
     def _get_states(self) -> dict:
@@ -296,13 +298,7 @@ class MonitorAPI:
     def _get_stream_stats(self) -> dict:
         stats = {}
         for name, channel in self.channels.items():
-            stats[name] = {
-                'name': name,
-                'subscribers': len(channel._subscribers),
-                'queue_size': channel._queue.qsize(),
-                'max_size': channel._maxsize,
-                'running': channel._running
-            }
+            stats[name] = channel.get_stats()
         return stats
     
     def _get_modules(self) -> dict:
@@ -328,11 +324,7 @@ class MonitorAPI:
             return {"error": "event_type is required"}
         
         # 在已注册的事件类型中查找
-        event_class = None
-        for et in self.event_bus._subscribers.keys():
-            if et.__name__ == event_type_name:
-                event_class = et
-                break
+        event_class = self.event_bus.find_event_class(event_type_name)
         
         if event_class is None:
             return {"error": f"Unknown event type: {event_type_name}"}
@@ -355,7 +347,10 @@ class MonitorAPI:
             self.event_bus.publish(SubmoduleReloadRequestEvent(module_name=module_name))
             return {"status": "ok", "action": "reload", "module": module_name}
         
-        return {"error": f"Action '{action}' not yet implemented for '{module_name}'"}
+        return {
+            "error": f"Action '{action}' for '{module_name}' requires MainController reference. "
+                     f"Use 'reload' action or control modules via lifecycle events."
+        }
     
     # ============ 生命周期 ============
     

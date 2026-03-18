@@ -5,6 +5,29 @@
 
 :history
 
+    0.7.3 - 2026/03/20
+        主控优化 & 结构整理
+        
+        :changed
+            重构
+                - MainController 方法拆分: __init__ 拆分为 _init_core_infrastructure、_init_logging、_init_channels、_init_submodule_vars、_init_hal_vars 5 个专注方法
+                - MainController 职责提取: 提取 _resolve_submodule_class（类解析）、_setup_camera、_setup_audio（硬件初始化）
+                - 消除私有属性访问: MainController 中 7 处 _is_open 改用公共 is_open 属性
+                - EventBus 公共 API: 新增 get_subscribers()、find_event_class() 方法
+                - StreamChannel 公共 API: 新增 get_stats() 方法
+                - MonitorAPI 优化: 消除所有 EventBus/StreamChannel 私有属性访问
+            
+            优化
+                - 单文件子模块转换: yolo_detector、line_following、teleop 从目录转为单 .py 文件
+                - 生产环境配置: system.json 默认关闭监控服务 (monitor.enabled: false)
+                - Docker 健康检查: HEALTHCHECK 改用进程存活检查，不依赖监控 API
+        
+        :fixed
+            修复
+                - 子模块重启逻辑: 实现 _on_submodule_restart_request 完整重启流程（shutdown → reload → init）
+                - stop() 异常处理: 统一所有硬件设备 close() 的 try/except 保护
+                - HAL Windows Camera: 添加缺失的 is_open 公共属性
+
     0.7.2 - 2026/03/19
         :fixed
             深度审计修复
@@ -356,5 +379,5 @@
             - 原始代码存放在 bak/ 目录下
             - 建立基础文档结构
 
-:last_update 2026/03/19
+:last_update 2026/03/20
 

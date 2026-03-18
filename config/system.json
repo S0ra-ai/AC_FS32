@@ -11,7 +11,7 @@
 
   "monitor": {
     "_comment": "监控服务配置",
-    "enabled": true,
+    "enabled": false,
     "host": "127.0.0.1",
     "port": 9090,
     "update_interval": 0.5,

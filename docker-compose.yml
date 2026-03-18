@@ -30,6 +30,10 @@ services:
       - PYTHONUNBUFFERED=1
       - AC_FS32_PLATFORM=car            # car 或 dog
 
+    # 开发环境启用监控服务：
+    # 1. 修改 config/system.json 中 monitor.enabled 为 true
+    # 2. 或通过 volume 覆盖配置文件
+
     # network_mode: host 时 ports 映射不生效，仅作文档用途
     # ports:
     #   - "9090:9090"

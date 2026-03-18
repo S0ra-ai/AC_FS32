@@ -48,6 +48,11 @@ class Camera:
         self.cap: Optional[cv2.VideoCapture] = None
         self._is_open = False
 
+    @property
+    def is_open(self) -> bool:
+        '''设备是否已打开'''
+        return self._is_open
+
     def open(self) -> bool:
         if self._is_open:
             return True

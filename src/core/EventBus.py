@@ -15,7 +15,7 @@ import time
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Type, TypeVar, Generic
+from typing import Any, Callable, Dict, List, Optional, Type, TypeVar, Generic
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +107,26 @@ class EventBus:
                         del self._subscribers[event_type]
                 except ValueError:
                     logger.warning(f"Handler {handler} not found for event {event_type}")
+
+    def get_subscribers(self) -> Dict[Type[Event], List[EventHandler]]:
+        '''
+        :brief 获取所有事件订阅关系（只读副本）
+        :return {事件类型: [处理函数列表]}
+        '''
+        with self._lock:
+            return {et: list(handlers) for et, handlers in self._subscribers.items()}
+
+    def find_event_class(self, class_name: str) -> Optional[Type[Event]]:
+        '''
+        :brief 按名称查找已注册的事件类型
+        :param class_name: 事件类名（如 "ChassisMoveEvent"）
+        :return 事件类型，未找到返回 None
+        '''
+        with self._lock:
+            for et in self._subscribers.keys():
+                if et.__name__ == class_name:
+                    return et
+        return None
 
     def publish(self, event: Event) -> None:
         '''

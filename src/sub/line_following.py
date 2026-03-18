@@ -13,8 +13,10 @@
 '''
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
+from core.EventBus import Event
 from core.init.submod import SubModule
 from core.pub.event.vision import (
     TrackingStartEvent,
@@ -31,14 +33,6 @@ from core.pub.states.vision import (
 from sub.controller.events import ChassisMoveEvent, ChassisStopEvent
 from sub.common.pid_controller import PIDController
 from sub.object_tracking.color_detector import ColorDetector
-
-from .events import LineFollowingStartEvent, LineFollowingStopEvent
-from .states import (
-    KEY_LINE_TARGET_COLOR,
-    KEY_LINE_OFFSET,
-    KEY_LINE_DETECTED,
-    KEY_LINE_LOST_COUNT,
-)
 from sub.logger import Logger
 
 if TYPE_CHECKING:
@@ -46,6 +40,59 @@ if TYPE_CHECKING:
 
 logger = Logger.get_logger("LineFollowing")
 
+
+# ================================================================
+# Events
+# ================================================================
+
+@dataclass
+class LineFollowingStartEvent(Event):
+    '''巡线启动事件'''
+    target_color: str = "black"
+
+
+@dataclass
+class LineFollowingStopEvent(Event):
+    '''巡线停止事件'''
+    pass
+
+
+# ================================================================
+# States
+# ================================================================
+
+'''
+巡线目标颜色
+:type str
+:values 颜色名称，如 "black"、"red"
+'''
+KEY_LINE_TARGET_COLOR = "line_following.target_color"
+
+'''
+巡线偏移量（归一化）
+:type float
+:values -1.0 到 1.0，负值表示偏左，正值表示偏右
+'''
+KEY_LINE_OFFSET = "line_following.offset"
+
+'''
+巡线是否检测到线
+:type bool
+:values True - 检测到线 | False - 未检测到
+'''
+KEY_LINE_DETECTED = "line_following.detected"
+
+'''
+巡线丢失计数
+:type int
+:values 连续未检测到线的帧数
+'''
+KEY_LINE_LOST_COUNT = "line_following.lost_count"
+
+
+# ================================================================
+# Main Class
+# ================================================================
 
 class LineFollower(SubModule):
     '''

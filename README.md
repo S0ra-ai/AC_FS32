@@ -200,6 +200,29 @@ docker buildx build --platform linux/amd64 -t ac_fs32:amd64 .
 | `PYTHONUNBUFFERED` | `1` | 禁用输出缓冲 |
 | `AC_FS32_PLATFORM` | `car` | 平台类型：car / dog |
 
+### 开发与生产配置
+
+默认配置面向生产环境，监控服务（MonitorAPI）已关闭。
+
+**开发环境启用监控**：修改 `config/system.json` 中 `monitor.enabled` 为 `true`，然后重启服务：
+
+```json
+{
+  "monitor": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 9090
+  }
+}
+```
+
+启用后可通过 `http://localhost:9090` 访问监控面板，支持：
+- REST API 查询系统状态、事件历史、子模块信息
+- WebSocket 实时数据推送
+- 事件发布与子模块控制
+
+> ⚠️ 监控服务仅绑定 localhost，不建议在公网环境暴露。
+
 ## 项目结构
 
 ```
@@ -235,15 +258,15 @@ AC_FS32/
 │   │   │   └── engines/         # TTS 引擎（Piper/Aliyun）
 │   │   ├── perception_fusion/   # 感知融合（卡尔曼滤波 + 障碍物跟踪）
 │   │   ├── object_tracking/     # 颜色追踪（LAB + PID）
-│   │   ├── line_following/      # 巡线（多 ROI + PID）
-│   │   ├── yolo_detector/       # YOLOv5 目标检测
+│   │   ├── line_following.py    # 巡线（多 ROI + PID）—— 单文件子模块
+│   │   ├── yolo_detector.py     # YOLOv5 目标检测 —— 单文件子模块
 │   │   ├── hand_gesture/        # MediaPipe 手势识别
 │   │   ├── lidar_controller/    # LiDAR 避障/跟随/巡逻
 │   │   ├── slam/                # 2D 栅格 SLAM
 │   │   ├── navigation/          # A* + DWA 导航
 │   │   ├── llm_agent/           # LLM Agent（通义千问）
 │   │   ├── calibration/         # 校准工具
-│   │   ├── teleop/              # 遥控（手柄/控制器）
+│   │   ├── teleop.py            # 遥控（手柄/控制器）—— 单文件子模块
 │   │   └── test/                # 测试脚本
 │   ├── model/                   # AI 模型文件
 │   └── web/                     # 监控前端（HTML/JS/CSS）
@@ -306,6 +329,8 @@ AC_FS32/
 | 运动学 | Strategy | Ackermann | Quadruped (占位) |
 
 ### 子模块一览
+
+> **注**：部分轻量子模块为单 `.py` 文件（如 `line_following.py`、`yolo_detector.py`、`teleop.py`），无需目录结构。
 
 | 子模块 | 说明 |
 |--------|------|

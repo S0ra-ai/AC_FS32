@@ -49,7 +49,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libopencv-videoio-dev \
     v4l-utils \
     ffmpeg \
-    curl \
+    procps \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -72,11 +72,8 @@ COPY config/ ./config/
 # 创建日志和数据目录
 RUN mkdir -p /app/logs /app/data
 
-# 监控服务端口
-EXPOSE 9090
-
-# 健康检查：通过监控 API 状态接口
+# 健康检查：验证主进程存活
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -sf http://localhost:9090/api/status || exit 1
+    CMD pgrep -f "python src/main.py" || exit 1
 
 CMD ["python", "src/main.py"]

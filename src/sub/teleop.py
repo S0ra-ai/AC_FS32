@@ -31,18 +31,12 @@ from __future__ import annotations
 import threading
 import time
 import logging
+from dataclasses import dataclass
 from typing import Optional, Dict, Any, TYPE_CHECKING
 
+from core.EventBus import Event
 from core.init.submod import SubModule
 from sub.logger import Logger
-
-from .events import TeleopEnableEvent, TeleopModeChangeEvent, TeleopSpeedScaleEvent
-from .states import (
-    KEY_TELEOP_ACTIVE,
-    KEY_TELEOP_MODE,
-    KEY_TELEOP_SPEED_SCALE,
-    KEY_TELEOP_DEVICE,
-)
 from sub.controller.events import (
     ChassisMoveEvent,
     ChassisStopEvent,
@@ -64,6 +58,65 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+
+# ================================================================
+# Events
+# ================================================================
+
+@dataclass
+class TeleopEnableEvent(Event):
+    """启用/禁用遥控"""
+    enabled: bool = True
+
+
+@dataclass
+class TeleopModeChangeEvent(Event):
+    """切换遥控输入源"""
+    mode: str = "usb_gamepad"  # "usb_gamepad" | "stm32"
+
+
+@dataclass
+class TeleopSpeedScaleEvent(Event):
+    """速度缩放变更通知"""
+    scale: float = 0.5
+
+
+# ================================================================
+# States
+# ================================================================
+
+'''
+遥控是否激活
+:type bool
+:values True - 遥控激活 | False - 遥控未激活
+'''
+KEY_TELEOP_ACTIVE = "teleop.active"
+
+'''
+遥控输入模式
+:type str
+:values "usb_gamepad" | "stm32" | "none"
+'''
+KEY_TELEOP_MODE = "teleop.mode"
+
+'''
+速度缩放比例
+:type float
+:values 0.0 ~ 1.0
+'''
+KEY_TELEOP_SPEED_SCALE = "teleop.speed_scale"
+
+'''
+遥控设备名称
+:type str
+:values 设备名称字符串，如 "Xbox Controller"
+'''
+KEY_TELEOP_DEVICE = "teleop.device"
+
+
+# ================================================================
+# Constants
+# ================================================================
 
 # USB 手柄轴名到内部名称的映射
 _USB_AXIS_MAP: Dict[str, str] = {
@@ -96,6 +149,10 @@ _RGB_COLORS = [
     [(0, 0, 0, 0), (1, 0, 0, 0)],            # 关
 ]
 
+
+# ================================================================
+# Main Class
+# ================================================================
 
 class TeleopController(SubModule):
     '''

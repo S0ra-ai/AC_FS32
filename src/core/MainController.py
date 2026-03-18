@@ -194,61 +194,91 @@ class MainController:
     MAX_RESTART_ATTEMPTS = 3
     
     def __init__(self):
-        # 记录启动时间
         self._start_time = time.time()
         
-        # 1. 初始化核心基础设施
+        # 1. 核心基础设施
+        self._init_core_infrastructure()
+        
+        # 2. 日志系统
+        self._init_logging()
+        
+        # 3. 平台与私有状态
+        self._load_platform_config()
+        self._init_private_states()
+        self._subscribe_events()
+        self._run_initializers()
+        
+        # 4. 数据流通道
+        self._init_channels()
+        
+        # 5. 子模块与硬件变量
+        self._init_submodule_vars()
+        self._init_hal_vars()
+        
+        # 6. 监控服务
+        self._init_monitor_server()
+        
+        self._fatal_monitor.start()
+    
+    def _init_core_infrastructure(self):
+        '''
+        :brief 初始化核心基础设施
+        :desc EventBus、StateStore、DataBuffer、ConfigManager
+        '''
         self.event_bus = EventBus()
         self.state_store = StateStore()
         self.data_buffer = DataBuffer()
         
-        # 2. 初始化配置管理器
         self.config_manager: Optional[ConfigManager] = None
         if _CONFIG_MANAGER_AVAILABLE and ConfigManager:
             from config import CONFIG_PATH
             self.config_manager = ConfigManager.get_instance()
             self.config_manager.initialize(CONFIG_PATH)
         
-        # 3. 初始化日志系统（StreamChannel 暂时为 None）
+        self._platform_type: int = PLATFORM_TEST
+    
+    def _init_logging(self):
+        '''
+        :brief 初始化日志系统
+        :desc Logger 子模块初始化，输出系统环境信息
+        '''
         # type: ignore - Logger 接受 None 作为 StreamChannel 参数
         self.logger_mod = Logger(self.event_bus, self.state_store, self.data_buffer, None)  # type: ignore
         self.logger_mod.initialize(default_level="INFO")
         self.logger = Logger.get_logger("MainController")
         
         self.logger.info("System initializing...")
-        
-        # 输出系统环境信息
         self._log_system_info()
-        
-        # 3.5 加载平台类型
-        self._platform_type: int = PLATFORM_TEST
-        self._load_platform_config()
-        
-        # 4. 初始化私有状态（需要在 logger 之后）
-        self._init_private_states()
-        
-        self._subscribe_events()
-        self._run_initializers()
-
-        # 5. 创建实时数据流通道 (Topics) - 用于模块间数据传输
+    
+    def _init_channels(self):
+        '''
+        :brief 创建实时数据流通道
+        :desc 用于模块间数据传输的 StreamChannel 字典
+        '''
         self.channels: Dict[str, StreamChannel] = {
             "video_stream": StreamChannel("video_stream", maxsize=2),
             "audio_input": StreamChannel("audio_input", maxsize=10),
             "audio_output": StreamChannel("audio_output", maxsize=10),
             "lidar_stream": StreamChannel("lidar_stream", maxsize=5),
         }
-        
-        # 6. 子模块管理
+    
+    def _init_submodule_vars(self):
+        '''
+        :brief 初始化子模块管理变量
+        '''
         self.submodules: Dict[str, Any] = {}
         self.submodule_configs: Dict[str, Dict] = {}
-        self._submodule_lock = threading.RLock()  # 子模块操作锁
-        
-        # 7. 硬件设备实例 (HAL)
+        self._submodule_lock = threading.RLock()
+    
+    def _init_hal_vars(self):
+        '''
+        :brief 初始化硬件设备变量与线程控制
+        '''
         self.camera: Optional[Camera] = None
         self.mic: Optional[AudioInput] = None
         self.speaker: Optional[AudioOutput] = None
-        self.motor_driver: Optional[Any] = None  # MotorDriver 实例
-        self.lidar: Optional[Any] = None  # LidarDriver 实例
+        self.motor_driver: Optional[Any] = None
+        self.lidar: Optional[Any] = None
         self._lidar_thread: Optional[threading.Thread] = None
         
         # 线程控制
@@ -268,11 +298,8 @@ class MainController:
         self.audio_in_enabled = False
         self.audio_out_enabled = False
         
-        # 8. 监控服务器（根据配置启用）
+        # 监控服务器
         self.monitor_server: Optional[Any] = None
-        self._init_monitor_server()
-
-        self._fatal_monitor.start()
     
     def _init_monitor_server(self):
         '''
@@ -485,6 +512,45 @@ class MainController:
         
         self.logger.info(f"Initialized {len(self.submodules)} submodule(s)")
     
+    def _resolve_submodule_class(self, module, module_name: str, module_cfg: Dict[str, Any]):
+        '''
+        :brief 解析子模块主类
+        :desc 优先使用配置中指定的 class_name，否则按命名规范自动检测
+        :param module: 已导入的模块对象
+        :param module_name: 模块名称
+        :param module_cfg: 模块配置
+        :return: 模块主类
+        :raises AttributeError: 找不到主类时抛出
+        '''
+        # 优先使用配置中指定的类名
+        explicit_class_name = module_cfg.get("class_name")
+        
+        if explicit_class_name:
+            module_class = getattr(module, explicit_class_name, None)
+            if module_class:
+                self.logger.debug(f"Found explicit class '{explicit_class_name}' for module '{module_name}'")
+                return module_class
+            else:
+                self.logger.warning(f"Configured class '{explicit_class_name}' not found for module '{module_name}', trying auto-detect")
+        
+        # 自动检测：尝试多种命名规范
+        class_name = ''.join(word.capitalize() for word in module_name.split('_'))
+        
+        possible_names = [
+            class_name,                          # WakeupWord
+            f"{class_name}Controller",           # WakeupWordController
+            f"{class_name}Module",               # WakeupWordModule
+            module_name.replace('_', '').title() # wakeupword
+        ]
+        
+        for name in possible_names:
+            module_class = getattr(module, name, None)
+            if module_class:
+                self.logger.debug(f"Auto-detected class '{name}' for module '{module_name}'")
+                return module_class
+        
+        raise AttributeError(f"Cannot find main class for module '{module_name}'")
+    
     def _load_and_init_submodule(self, module_name: str, module_cfg: Dict[str, Any]):
         '''
         :brief 加载并初始化单个子模块
@@ -499,39 +565,8 @@ class MainController:
         try:
             module = __import__(f"sub.{module_name}", fromlist=[''])
             
-            # 优先使用配置中指定的类名
-            explicit_class_name = module_cfg.get("class_name")
-            
-            if explicit_class_name:
-                module_class = getattr(module, explicit_class_name, None)
-                if module_class:
-                    self.logger.debug(f"Found explicit class '{explicit_class_name}' for module '{module_name}'")
-                else:
-                    self.logger.warning(f"Configured class '{explicit_class_name}' not found for module '{module_name}', trying auto-detect")
-            else:
-                module_class = None
-            
-            # 如果没有显式指定或找不到，尝试自动检测
-            if module_class is None:
-                # 获取模块主类（尝试多种命名规范）
-                class_name = ''.join(word.capitalize() for word in module_name.split('_'))
-                
-                # 尝试的命名规范列表
-                possible_names = [
-                    class_name,                          # WakeupWord
-                    f"{class_name}Controller",           # WakeupWordController
-                    f"{class_name}Module",               # WakeupWordModule
-                    module_name.replace('_', '').title() # wakeupword
-                ]
-                
-                for name in possible_names:
-                    module_class = getattr(module, name, None)
-                    if module_class:
-                        self.logger.debug(f"Auto-detected class '{name}' for module '{module_name}'")
-                        break
-            
-            if module_class is None:
-                raise AttributeError(f"Cannot find main class for module '{module_name}'")
+            # 解析子模块主类
+            module_class = self._resolve_submodule_class(module, module_name, module_cfg)
             
             # 实例化模块
             instance = module_class(
@@ -850,44 +885,8 @@ class MainController:
         
         audio_mgr = None
         try:
-            # --- 视频设备 ---
-            cameras = VideoDeviceManager.list_devices()
-            self.logger.debug(f"Found {len(cameras)} camera device(s)")
-            if cameras:
-                cam_info = cameras[0]
-                self.logger.info(f"Selected Camera: {cam_info['name']}")
-                self.camera = Camera(device_id=cam_info['id'])
-                self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, True)
-            else:
-                self.logger.warning("No camera found.")
-                self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
-
-            # --- 音频设备 ---
-            audio_mgr = AudioDeviceManager()
-            input_devices = audio_mgr.list_input_devices()
-            output_devices = audio_mgr.list_output_devices()
-            self.logger.debug(f"Found {len(input_devices)} input device(s), {len(output_devices)} output device(s)")
-            
-            if input_devices:
-                mic_info = input_devices[0]
-                self.logger.info(f"Selected Mic: {mic_info['name']}")
-                # 使用默认采样率 44100，如果设备不支持，可能需要动态获取
-                rate = int(mic_info.get('rate', 44100))
-                self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
-                self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, True)
-            else:
-                self.logger.warning("No microphone found.")
-                self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
-                
-            if output_devices:
-                spk_info = output_devices[0]
-                self.logger.info(f"Selected Speaker: {spk_info['name']}")
-                rate = int(spk_info.get('rate', 44100))
-                self.speaker = AudioOutput(device_id=spk_info['id'], rate=rate)
-                self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
-            else:
-                self.logger.warning("No speaker found.")
-                self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
+            self._setup_camera()
+            audio_mgr = self._setup_audio()
             
             # --- 电机驱动器 (MotorDriver) ---
             self._setup_motor_driver()
@@ -900,6 +899,53 @@ class MainController:
         finally:
             if audio_mgr:
                 audio_mgr.terminate()
+    
+    def _setup_camera(self):
+        '''
+        :brief 初始化摄像头设备
+        '''
+        cameras = VideoDeviceManager.list_devices()
+        self.logger.debug(f"Found {len(cameras)} camera device(s)")
+        if cameras:
+            cam_info = cameras[0]
+            self.logger.info(f"Selected Camera: {cam_info['name']}")
+            self.camera = Camera(device_id=cam_info['id'])
+            self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, True)
+        else:
+            self.logger.warning("No camera found.")
+            self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
+    
+    def _setup_audio(self) -> Optional[Any]:
+        '''
+        :brief 初始化音频设备
+        :return: AudioDeviceManager 实例（调用方负责 terminate）
+        '''
+        audio_mgr = AudioDeviceManager()
+        input_devices = audio_mgr.list_input_devices()
+        output_devices = audio_mgr.list_output_devices()
+        self.logger.debug(f"Found {len(input_devices)} input device(s), {len(output_devices)} output device(s)")
+        
+        if input_devices:
+            mic_info = input_devices[0]
+            self.logger.info(f"Selected Mic: {mic_info['name']}")
+            rate = int(mic_info.get('rate', 44100))
+            self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
+            self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, True)
+        else:
+            self.logger.warning("No microphone found.")
+            self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
+            
+        if output_devices:
+            spk_info = output_devices[0]
+            self.logger.info(f"Selected Speaker: {spk_info['name']}")
+            rate = int(spk_info.get('rate', 44100))
+            self.speaker = AudioOutput(device_id=spk_info['id'], rate=rate)
+            self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
+        else:
+            self.logger.warning("No speaker found.")
+            self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
+        
+        return audio_mgr
     
     def _setup_motor_driver(self):
         '''
@@ -1130,20 +1176,26 @@ class MainController:
             t.join(timeout=1.0)
         
         self.logger.debug("Closing hardware devices...")
-        if self.camera: self.camera.close()
-        if self.mic: self.mic.close()
-        if self.speaker: self.speaker.close()
+        for device_name, device in [("camera", self.camera), ("microphone", self.mic), ("speaker", self.speaker)]:
+            if device:
+                try:
+                    device.close()
+                except Exception as e:
+                    self.logger.debug(f"Failed to close {device_name}: {e}")
+        
         if self.motor_driver:
             try:
                 self.motor_driver.close()
             except Exception as e:
                 self.logger.debug(f"Failed to close motor driver: {e}")
+        
         if self.lidar:
             try:
                 self.lidar.stop_scan()
                 self.lidar.close()
             except Exception as e:
                 self.logger.debug(f"Failed to close LiDAR: {e}")
+        
         self.camera = None
         self.mic = None
         self.speaker = None
@@ -1214,8 +1266,42 @@ class MainController:
             self._update_submodule_status(module_name, "failed")
             return
         
-        # TODO: 实际的子模块重启逻辑
+        # 执行子模块重启
         self._update_submodule_status(module_name, "restarting")
+        
+        def _do_restart():
+            try:
+                # 关闭旧实例
+                with self._submodule_lock:
+                    old_instance = self.submodules.get(module_name)
+                    old_config = self.submodule_configs.get(module_name, {})
+                
+                if old_instance:
+                    try:
+                        if hasattr(old_instance, 'shutdown'):
+                            old_instance.shutdown()
+                    except Exception as e:
+                        self.logger.warning(f"Error shutting down module '{module_name}': {e}")
+                
+                # 重新加载
+                with self._submodule_lock:
+                    self.submodules.pop(module_name, None)
+                    self.submodule_configs.pop(module_name, None)
+                
+                self._load_and_init_submodule(module_name, old_config)
+                self._update_submodule_status(module_name, "running")
+                self.logger.info(f"Module '{module_name}' restarted successfully (attempt {attempt})")
+            except Exception as e:
+                self.logger.error(f"Failed to restart module '{module_name}': {e}")
+                self._update_submodule_status(module_name, "error")
+        
+        # 异步执行重启（避免阻塞事件总线）
+        restart_thread = threading.Thread(
+            target=_do_restart,
+            name=f"Restart-{module_name}",
+            daemon=True
+        )
+        restart_thread.start()
     
     def _on_submodule_reload_request(self, event: SubmoduleReloadRequestEvent):
         '''
@@ -1433,7 +1519,7 @@ class MainController:
         try:
             while self.running:
                 if self.video_enabled:
-                    if not camera._is_open:
+                    if not camera.is_open:
                         if not camera.open():
                             time.sleep(1)
                             continue
@@ -1443,7 +1529,7 @@ class MainController:
                         channel.publish(frame)
                     time.sleep(0.03)
                 else:
-                    if camera._is_open:
+                    if camera.is_open:
                         camera.close()
                     time.sleep(0.1)
         except Exception as exc:
@@ -1465,7 +1551,7 @@ class MainController:
         try:
             while self.running:
                 if self.audio_in_enabled:
-                    if not mic._is_open:
+                    if not mic.is_open:
                         if not mic.open():
                             time.sleep(1)
                             continue
@@ -1476,7 +1562,7 @@ class MainController:
                         channel.publish(data)
                 else:
                     # 仅关闭本线程打开的麦克风
-                    if opened_by_worker and mic._is_open:
+                    if opened_by_worker and mic.is_open:
                         mic.close()
                         opened_by_worker = False
                     time.sleep(0.1)
@@ -1494,10 +1580,10 @@ class MainController:
         try:
             while self.running:
                 if self.audio_out_enabled:
-                    if not speaker._is_open:
+                    if not speaker.is_open:
                         speaker.open()
                 else:
-                    if speaker._is_open:
+                    if speaker.is_open:
                         speaker.close()
                 time.sleep(0.1)
         except Exception as exc:
@@ -1508,7 +1594,7 @@ class MainController:
         :brief 音频播放回调
         '''
         try:
-            if self.audio_out_enabled and self.speaker and self.speaker._is_open:
+            if self.audio_out_enabled and self.speaker and self.speaker.is_open:
                 self.speaker.write(data)
         except Exception as exc:
             self._publish_controller_error("play_audio_callback", exc)

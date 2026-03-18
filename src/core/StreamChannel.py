@@ -124,6 +124,21 @@ class StreamChannel:
                 self._subscribers.remove(callback)
                 logger.debug(f"StreamChannel '{self.name}': Subscriber removed.")
 
+    def get_stats(self) -> dict:
+        '''
+        :brief 获取通道统计信息
+        :return 包含 name, subscriber_count, queue_size, max_size, running 的字典
+        '''
+        with self._sub_lock:
+            subscriber_count = len(self._subscribers)
+        return {
+            'name': self.name,
+            'subscribers': subscriber_count,
+            'queue_size': self._queue.qsize(),
+            'max_size': self._maxsize,
+            'running': self._running
+        }
+
     def close(self) -> None:
         '''
         :brief 关闭流通道，停止工作线程
