@@ -102,14 +102,28 @@ uv run python src/main.py
 
 首次部署时复制 `.env.example` → `.env`，填写后启动系统自动导入。**后续修改请直接编辑 `config/*.json`。**
 
+所有 LLM 提供商均使用 **OpenAI 兼容协议**（`base_url` + `api_key`），可接入阿里云 DashScope、DeepSeek、Moonshot、智谱等任意兼容服务。
+
 | 环境变量 | 说明 | 默认值 | 写入目标 |
 |----------|------|--------|----------|
-| `AC_FS32_PLATFORM` | 平台类型 (`test` / `car` / `dog`) | `test` | `system.json` |
+| `AC_FS32_PLATFORM` | 平台类型 (`test` / `car` / `dog`) | `car` | `system.json` |
+| **LLM 服务** | | | |
 | `AC_FS32_LLM_PROVIDER` | 默认 LLM 提供商 (`aliyun` / `openai`) | `aliyun` | `llm_service.json` |
 | `AC_FS32_ALIYUN_API_KEY` | 阿里云 DashScope API Key | — | `llm_service.json` |
+| `AC_FS32_ALIYUN_BASE_URL` | 阿里云 Base URL | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `llm_service.json` |
 | `AC_FS32_ALIYUN_MODEL` | 阿里云默认模型 | `qwen-max-latest` | `llm_service.json` |
-| `AC_FS32_OPENAI_API_KEY` | OpenAI API Key（可选） | — | `llm_service.json` |
-| `AC_FS32_OPENAI_BASE_URL` | OpenAI Base URL | `https://api.openai.com/v1` | `llm_service.json` |
+| `AC_FS32_OPENAI_API_KEY` | OpenAI 兼容 API Key（可选） | — | `llm_service.json` |
+| `AC_FS32_OPENAI_BASE_URL` | OpenAI 兼容 Base URL | `https://api.openai.com/v1` | `llm_service.json` |
+| `AC_FS32_OPENAI_MODEL` | OpenAI 兼容默认模型 | `gpt-4o` | `llm_service.json` |
+| **语音识别 (ASR)** | | | |
+| `AC_FS32_ASR_PROVIDER` | ASR 引擎 (`whisper` / `aliyun`) | `whisper` | `voice_recognition.json` |
+| `AC_FS32_ASR_MODEL_SIZE` | Whisper 模型大小 (`tiny`/`base`/`small`/`medium`/`large`) | `base` | `voice_recognition.json` |
+| `AC_FS32_ASR_DEVICE` | 推理设备 (`cpu` / `cuda`) | `cpu` | `voice_recognition.json` |
+| **语音合成 (TTS)** | | | |
+| `AC_FS32_TTS_ENGINE` | TTS 引擎 (`piper` / `aliyun`) | `piper` | `text_to_speech.json` |
+| **唤醒词** | | | |
+| `AC_FS32_WAKEUP_WORDS` | 唤醒词列表（逗号分隔，运行时可语音修改） | `小车,小狗` | `wakeup_word.json` |
+| **系统** | | | |
 | `AC_FS32_MONITOR_ENABLED` | 监控面板开关 | `false` | `system.json` |
 | `AC_FS32_MONITOR_HOST` | 监控绑定地址 | `0.0.0.0` | `system.json` |
 | `AC_FS32_MONITOR_PORT` | 监控端口 | `9090` | `system.json` |
@@ -120,12 +134,14 @@ uv run python src/main.py
 | 配置文件 | 说明 |
 |----------|------|
 | `config/system.json` | 平台类型、监控面板、日志级别、硬件开关 |
-| `config/llm_service.json` | LLM 提供商（API Key、模型、Base URL） |
+| `config/llm_service.json` | LLM 提供商（API Key、模型、Base URL），OpenAI 兼容协议 |
+| `config/llm_agent.json` | LLM Agent 配置、Function Call 动作注册表 |
 | `config/submodules.json` | 子模块注册与启用控制 |
 | `config/controller.json` | 底盘运动学参数、PID、安全限速 |
 | `config/hal.json` | HAL 硬件设备配置（摄像头、音频、串口） |
-| `config/voice_recognition.json` | 语音识别（Whisper / Aliyun Paraformer） |
-| `config/text_to_speech.json` | 语音合成（Piper / Aliyun Sambert） |
+| `config/voice_recognition.json` | 语音识别（Whisper 离线 / Aliyun 在线） |
+| `config/text_to_speech.json` | 语音合成（Piper 离线 / Aliyun 在线） |
+| `config/wakeup_word.json` | 唤醒词配置（词表、灵敏度、检测方式） |
 
 > 📖 全部配置字段说明参见 [配置参考文档](doc/CONFIGURATION.md)
 

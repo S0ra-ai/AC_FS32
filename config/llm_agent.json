@@ -112,6 +112,66 @@
                 "colors": {"type": "rgb_tuple_list"}
             },
             "examples": ["(255,0,0)", "(0,255,0)", "(0,0,0)"]
+        },
+        "set_wakeup_word": {
+            "description": "替换唤醒词为指定词",
+            "event_class": "sub.wakeup_word.events.WakeupWordChangeEvent",
+            "params": {
+                "word": {"type": "string"},
+                "mode": {"type": "string", "default": "set"}
+            },
+            "examples": ["set_wakeup_word('小猫')"],
+            "function_schema": {
+                "name": "set_wakeup_word",
+                "description": "将唤醒词替换为用户指定的新词",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "word": {"type": "string", "description": "新的唤醒词"}
+                    },
+                    "required": ["word"]
+                }
+            }
+        },
+        "add_wakeup_word": {
+            "description": "添加一个唤醒词（保留已有的）",
+            "event_class": "sub.wakeup_word.events.WakeupWordChangeEvent",
+            "params": {
+                "word": {"type": "string"},
+                "mode": {"type": "string", "default": "add"}
+            },
+            "examples": ["add_wakeup_word('小猫')"],
+            "function_schema": {
+                "name": "add_wakeup_word",
+                "description": "在现有唤醒词的基础上添加一个新的唤醒词",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "word": {"type": "string", "description": "要添加的唤醒词"}
+                    },
+                    "required": ["word"]
+                }
+            }
+        },
+        "remove_wakeup_word": {
+            "description": "移除一个唤醒词",
+            "event_class": "sub.wakeup_word.events.WakeupWordChangeEvent",
+            "params": {
+                "word": {"type": "string"},
+                "mode": {"type": "string", "default": "remove"}
+            },
+            "examples": ["remove_wakeup_word('小狗')"],
+            "function_schema": {
+                "name": "remove_wakeup_word",
+                "description": "从唤醒词列表中移除一个唤醒词",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "word": {"type": "string", "description": "要移除的唤醒词"}
+                    },
+                    "required": ["word"]
+                }
+            }
         }
     }
 }

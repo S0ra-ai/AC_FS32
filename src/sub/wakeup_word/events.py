@@ -57,9 +57,20 @@ class WakeupStateChangeEvent(Event):
     new_state: str = ""
 
 
+@dataclass
+class WakeupWordChangeEvent(Event):
+    '''
+    :brief 唤醒词修改事件
+    :desc 通过语音交互或其他方式请求修改唤醒词列表
+    '''
+    word: str = ""
+    mode: str = "add"
+
+
 __all__ = [
     'WakeupDetectedEvent',
     'WakeupStartEvent',
     'WakeupStopEvent',
     'WakeupStateChangeEvent',
+    'WakeupWordChangeEvent',
 ]

@@ -33,9 +33,19 @@ _ENV_MAPPINGS = [
     # --- llm_service.json ---
     ("AC_FS32_LLM_PROVIDER", "llm_service", "default_provider", None),
     ("AC_FS32_ALIYUN_API_KEY", "llm_service", "providers.aliyun.api_key", None),
+    ("AC_FS32_ALIYUN_BASE_URL", "llm_service", "providers.aliyun.base_url", None),
     ("AC_FS32_ALIYUN_MODEL", "llm_service", "providers.aliyun.models.default", None),
     ("AC_FS32_OPENAI_API_KEY", "llm_service", "providers.openai.api_key", None),
     ("AC_FS32_OPENAI_BASE_URL", "llm_service", "providers.openai.base_url", None),
+    ("AC_FS32_OPENAI_MODEL", "llm_service", "providers.openai.models.default", None),
+    # --- voice_recognition.json ---
+    ("AC_FS32_ASR_PROVIDER", "voice_recognition", "provider", None),
+    ("AC_FS32_ASR_MODEL_SIZE", "voice_recognition", "model_size", None),
+    ("AC_FS32_ASR_DEVICE", "voice_recognition", "device", None),
+    # --- text_to_speech.json ---
+    ("AC_FS32_TTS_ENGINE", "text_to_speech", "engine", None),
+    # --- wakeup_word.json ---
+    ("AC_FS32_WAKEUP_WORDS", "wakeup_word", "wakeup_word", "_parse_comma_list"),
 ]
 
 
@@ -96,11 +106,19 @@ def _parse_upper(value: str) -> str:
     return value.strip().upper()
 
 
+def _parse_comma_list(value: str) -> list:
+    '''
+    :brief 逗号分隔字符串转列表
+    '''
+    return [item.strip() for item in value.split(',') if item.strip()]
+
+
 _TRANSFORMS = {
     "_parse_platform": _parse_platform,
     "_parse_bool": _parse_bool,
     "_parse_int": _parse_int,
     "_parse_upper": _parse_upper,
+    "_parse_comma_list": _parse_comma_list,
 }
 
 

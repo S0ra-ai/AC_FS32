@@ -27,6 +27,13 @@ KEY_WAKEUP_ENABLED = "wakeup.enabled"
 KEY_WAKEUP_WORD = "wakeup.word"
 
 '''
+唤醒词列表
+:type list[str]
+:values 所有已配置的唤醒词
+'''
+KEY_WAKEUP_WORDS = "wakeup.words"
+
+'''
 唤醒词检测灵敏度
 :type float
 :values 正数，数值越高越灵敏
@@ -256,6 +263,7 @@ DEFAULT_WAKEUP_COOLDOWN = defaults.get("cooldown", 2.0)
 __all__ = [
     'KEY_WAKEUP_ENABLED',
     'KEY_WAKEUP_WORD',
+    'KEY_WAKEUP_WORDS',
     'KEY_WAKEUP_SENSITIVITY',
     'KEY_WAKEUP_SAMPLE_RATE',
     'KEY_WAKEUP_CHANNELS',

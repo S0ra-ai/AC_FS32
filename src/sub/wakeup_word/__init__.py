@@ -89,6 +89,7 @@ from .events import (
     WakeupStartEvent,
     WakeupStopEvent,
     WakeupStateChangeEvent,
+    WakeupWordChangeEvent,
 )
 
 
@@ -265,6 +266,7 @@ class WakeupController(SubModule):
         '''
         self.eventBus.subscribe(WakeupStartEvent, self._on_start_event)
         self.eventBus.subscribe(WakeupStopEvent, self._on_stop_event)
+        self.eventBus.subscribe(WakeupWordChangeEvent, self._on_wakeup_word_change)
 
     def unsubscribe_events(self) -> None:
         '''
@@ -272,6 +274,7 @@ class WakeupController(SubModule):
         '''
         self.eventBus.unsubscribe(WakeupStartEvent, self._on_start_event)
         self.eventBus.unsubscribe(WakeupStopEvent, self._on_stop_event)
+        self.eventBus.unsubscribe(WakeupWordChangeEvent, self._on_wakeup_word_change)
 
     def _load_config(self) -> None:
         '''
@@ -783,6 +786,71 @@ class WakeupController(SubModule):
         :param event: 停止事件 (WakeupStopEvent)
         '''
         self.stop()
+
+    def _on_wakeup_word_change(self, event: WakeupWordChangeEvent) -> None:
+        '''
+        :brief 处理唤醒词修改事件
+        :desc 根据 mode 添加或替换唤醒词，更新运行时配置并持久化到 config 文件
+        :param event: WakeupWordChangeEvent(word, mode)
+        '''
+        word = event.word.strip()
+        if not word:
+            logger.warning("[Wakeup] 收到空唤醒词，忽略")
+            return
+
+        if event.mode == "add":
+            if word not in self._wakeup_words:
+                self._wakeup_words.append(word)
+                logger.info(f"[Wakeup] 新增唤醒词: '{word}' → {self._wakeup_words}")
+            else:
+                logger.info(f"[Wakeup] 唤醒词 '{word}' 已存在，跳过")
+                return
+        elif event.mode == "set":
+            self._wakeup_words = [word]
+            logger.info(f"[Wakeup] 唤醒词已替换为: ['{word}']")
+        elif event.mode == "remove":
+            if word in self._wakeup_words and len(self._wakeup_words) > 1:
+                self._wakeup_words.remove(word)
+                logger.info(f"[Wakeup] 已移除唤醒词: '{word}' → {self._wakeup_words}")
+            else:
+                logger.warning(f"[Wakeup] 无法移除唤醒词 '{word}'（不存在或仅剩一个）")
+                return
+        else:
+            logger.warning(f"[Wakeup] 未知 mode: {event.mode}")
+            return
+
+        # 更新运行时状态
+        self._wakeup_word = self._wakeup_words
+        self._wakeup_pattern['names'] = self._wakeup_words
+        self.stateStore.set(KEY_WAKEUP_WORD, self._wakeup_words)
+
+        # 持久化到配置文件
+        self._persist_wakeup_words()
+
+    def _persist_wakeup_words(self) -> None:
+        '''
+        :brief 将当前唤醒词列表写入 config/wakeup_word.json
+        '''
+        try:
+            from config import CONFIG_PATH
+            config_file = CONFIG_PATH / "wakeup_word.json"
+            if config_file.exists():
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    config_data = json.load(f)
+            else:
+                config_data = {}
+            config_data["wakeup_word"] = self._wakeup_words
+
+            import tempfile, os
+            tmp_fd, tmp_path = tempfile.mkstemp(
+                dir=str(CONFIG_PATH), suffix='.tmp'
+            )
+            with os.fdopen(tmp_fd, 'w', encoding='utf-8') as f:
+                json.dump(config_data, f, indent=2, ensure_ascii=False)
+            os.replace(tmp_path, str(config_file))
+            logger.info(f"[Wakeup] 唤醒词已持久化: {self._wakeup_words}")
+        except Exception as e:
+            logger.error(f"[Wakeup] 持久化唤醒词失败: {e}")
 
     def _wonderecho_listen_loop(self) -> None:
         '''
