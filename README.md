@@ -26,49 +26,31 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 
 ## 🏗️ 系统架构
 
-> 📐 [使用 draw.io 打开交互式架构图](doc/diagrams/architecture.drawio)
+<p align="center">
+  <img src="doc/diagrams/architecture.svg" alt="AC_FS32 系统架构" width="800"/>
+</p>
 
-```
-                        ┌────────────────────────────────┐
-                        │        MainController          │
-                        │     (Lifecycle & Orchestration) │
-                        └───────────┬────────────────────┘
-                                    │
-          ┌──────────┬──────────────┼──────────────┬──────────┐
-          │          │              │              │          │
-     ┌────▼────┐ ┌───▼────┐ ┌──────▼──────┐ ┌────▼────┐ ┌──▼───┐
-     │EventBus │ │State   │ │ DataBuffer  │ │Stream   │ │ HAL  │
-     │ Pub/Sub │ │ Store  │ │ Heavy Data  │ │Channel  │ │硬件层 │
-     └────┬────┘ └───┬────┘ └──────┬──────┘ └────┬────┘ └──┬───┘
-          │          │             │              │         │
-     ┌────▼──────────▼─────────────▼──────────────▼─────────▼────┐
-     │                      SubModules (20)                       │
-     ├──────────┬───────────┬───────────┬───────────┬────────────┤
-     │ 🎙️ 语音  │ 👁️ 视觉   │ 🗺️ 导航   │ 🧠 LLM    │ 🔧 控制   │
-     │ ASR      │ YOLO      │ SLAM      │ Service   │ Chassis    │
-     │ TTS      │ Tracking  │ A*+DWA    │ Agent     │ Motor      │
-     │ Wakeup   │ Gesture   │ LiDAR     │ Prompts   │ Calibrate  │
-     │ Interact │ Follower  │ Fusion    │ RAG       │ Teleop     │
-     └──────────┴───────────┴───────────┴───────────┴────────────┘
-```
+<details>
+<summary>📐 查看交互式架构图 (.drawio)</summary>
+
+> [使用 draw.io 打开](doc/diagrams/architecture.drawio)
+
+</details>
 
 ---
 
 ## 🔄 多模态交互流程
 
-> 📐 [使用 draw.io 打开交互式流程图](doc/diagrams/interaction_flow.drawio)
+<p align="center">
+  <img src="doc/diagrams/interaction_flow.svg" alt="多模态交互流程" width="800"/>
+</p>
 
-```
-  ┌─────────┐    ┌──────────┐    ┌─────────┐    ┌──────────┐    ┌─────────┐
-  │ Wakeup  │───▶│ TTS 提示  │───▶│  ASR    │───▶│   LLM    │───▶│ Action  │
-  │ "小车"   │    │ "我在听"  │    │语音识别  │    │语义解析   │    │ 动作分发 │
-  └─────────┘    └──────────┘    └─────────┘    └──────────┘    └────┬────┘
-                                                                     │
-                  ┌──────────┐    ┌──────────────────────────────────┘
-                  │TTS 反馈   │◀───│ EventBus 发布对应事件
-                  │"好的,跟着你"│    │ (底盘/LED/跟随/追踪...)
-                  └──────────┘    └─────────────────────────
-```
+<details>
+<summary>📐 查看交互式流程图 (.drawio)</summary>
+
+> [使用 draw.io 打开](doc/diagrams/interaction_flow.drawio)
+
+</details>
 
 **语音指令示例：**
 
