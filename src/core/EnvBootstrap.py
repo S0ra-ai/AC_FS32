@@ -144,8 +144,9 @@ def _save_config(config_path: Path, name: str, data: Dict[str, Any]) -> None:
 def run_env_bootstrap(config_path: Path, project_root: Path) -> bool:
     '''
     :brief 执行 .env 引导
-    :desc 读取项目根目录 .env 文件，将配置写入 config/ 下的 JSON 文件。
+    :desc 读取 .env 文件或 os.environ 中的 AC_FS32_* 变量，将配置写入 config/ 下的 JSON 文件。
           如果 system.json 中已标记 env_imported=true 则跳过。
+          优先级：os.environ > .env 文件（环境变量覆盖 .env）
     :param config_path: config/ 目录路径
     :param project_root: 项目根目录
     :return True 表示执行了导入，False 表示跳过
@@ -162,19 +163,24 @@ def run_env_bootstrap(config_path: Path, project_root: Path) -> bool:
         except Exception:
             pass
 
-    # 检查 .env 是否存在
+    # 收集环境变量：.env 文件为基础，os.environ 覆盖
+    env_vars: Dict[str, str] = {}
+
     env_file = project_root / ".env"
-    if not env_file.exists():
-        logger.debug("[EnvBootstrap] 未找到 .env 文件，跳过导入")
-        return False
+    if env_file.exists():
+        env_vars.update(_parse_env_file(env_file))
+        logger.info("[EnvBootstrap] 检测到 .env 文件")
 
-    logger.info("[EnvBootstrap] 检测到 .env 文件，开始首次配置导入...")
+    # os.environ 中的 AC_FS32_* 变量覆盖 .env（Docker 场景）
+    for key, value in os.environ.items():
+        if key.startswith("AC_FS32_"):
+            env_vars[key] = value
 
-    # 解析 .env
-    env_vars = _parse_env_file(env_file)
     if not env_vars:
-        logger.warning("[EnvBootstrap] .env 文件为空或无有效配置")
+        logger.debug("[EnvBootstrap] 未找到 AC_FS32_* 环境变量，跳过导入")
         return False
+
+    logger.info("[EnvBootstrap] 开始首次配置导入...")
 
     # 按配置文件分组修改
     config_updates: Dict[str, Dict[str, Any]] = {}

@@ -1,5 +1,8 @@
 # AC_FS32 Docker Compose 部署配置
-# 用法：docker compose up -d
+# 用法：
+#   1. cp .env.example .env && 编辑 .env 填写 API Key 等配置
+#   2. docker compose up -d
+# 首次启动自动将 .env 中的配置写入 config/*.json
 
 services:
   ac_fs32:
@@ -21,22 +24,28 @@ services:
       - /dev/snd:/dev/snd             # 音频设备
 
     volumes:
-      - ./config:/app/config:ro         # 配置文件（只读）
+      - ./config:/app/config            # 配置文件（首次启动需写入）
       - ./logs:/app/logs                # 日志输出
       - ./src/model:/app/src/model      # AI 模型（大文件，外部挂载）
       - ac_fs32_data:/app/data          # 持久数据（地图、标定等）
 
+    # 从 .env 文件加载环境变量（可选，不存在则跳过）
+    env_file:
+      - path: .env
+        required: false
+
     environment:
       - PYTHONUNBUFFERED=1
-      - AC_FS32_PLATFORM=car            # car 或 dog
-
-    # 开发环境启用监控服务：
-    # 1. 修改 config/system.json 中 monitor.enabled 为 true
-    # 2. 或通过 volume 覆盖配置文件
 
     # network_mode: host 时 ports 映射不生效，仅作文档用途
     # ports:
     #   - "9090:9090"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   ac_fs32_data:
