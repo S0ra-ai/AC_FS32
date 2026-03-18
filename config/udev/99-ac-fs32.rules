@@ -1,0 +1,33 @@
+# AC_FS32 Robot Hardware Device Rules
+# 
+# 安装方法:
+#   sudo cp config/udev/99-ac-fs32.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger
+#
+# 查看设备信息:
+#   udevadm info -a /dev/ttyUSB0
+#   udevadm info -a /dev/ttyAMA0
+
+# STM32 Robot Controller Board (树莓派 UART → /dev/rrc)
+# 通过 ttyAMA0 (Pi GPIO UART) 连接到 STM32F4 控制板
+KERNEL=="ttyAMA0", SYMLINK+="rrc", MODE="0666"
+
+# MS200 / LD19 LiDAR (USB-Serial → /dev/ldlidar)
+# CH340 芯片: idVendor=1a86, idProduct=7523
+# CP2102 芯片: idVendor=10c4, idProduct=ea60
+KERNEL=="ttyUSB*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="ldlidar", MODE="0666"
+
+# A1 / G4 LiDAR (USB-Serial → /dev/lidar)
+# Silicon Labs CP2102: idVendor=10c4, idProduct=ea60
+# 注意: 如果 MS200 和 A1 使用相同芯片，需要通过 serial 属性区分
+# KERNEL=="ttyUSB*", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="lidar", MODE="0666"
+
+# WonderEcho Pro 语音模块 (USB-Serial → /dev/wonderecho)
+# CH341 芯片: idVendor=1a86, idProduct=5523
+KERNEL=="ttyUSB*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="5523", SYMLINK+="wonderecho", MODE="0666"
+
+# Circle Microphone Array (USB-Serial → /dev/ttyCH341USB0)
+# CH341 芯片 (SER 模式): idVendor=1a86, idProduct=5523
+# 注意: 与 WonderEcho 使用相同芯片，可能需要通过 ATTRS{serial} 区分
+# KERNEL=="ttyUSB*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="5523", ATTRS{serial}=="xxx", SYMLINK+="circle_mic", MODE="0666"

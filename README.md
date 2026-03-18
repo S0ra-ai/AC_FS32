@@ -185,6 +185,26 @@ docker compose down
 | USB 摄像头 | `/dev/video0` | 视觉感知 |
 | 音频设备 | `/dev/snd` | 语音交互 |
 
+#### 设备规则配置 (Linux)
+
+在树莓派/Linux 环境下，需要安装 udev 规则以创建稳定的设备符号链接：
+
+```bash
+sudo cp config/udev/99-ac-fs32.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+安装后，硬件设备将自动映射为以下路径：
+
+| 设备 | 符号链接 | 说明 |
+|------|---------|------|
+| STM32 控制板 | `/dev/rrc` | 电机/舵机/传感器控制 |
+| MS200/LD19 LiDAR | `/dev/ldlidar` | 激光雷达 |
+| WonderEcho Pro | `/dev/wonderecho` | 语音唤醒模块 |
+
+> 注意：默认规则基于常见 USB 芯片 ID 配置。如设备未自动识别，请使用 `udevadm info -a /dev/ttyUSBx` 查看设备属性并调整规则。
+
 #### 多平台构建
 ```bash
 # ARM64 (树莓派)

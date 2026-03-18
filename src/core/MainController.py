@@ -939,43 +939,96 @@ class MainController:
     def _setup_camera(self):
         '''
         :brief 初始化摄像头设备
+        :desc 从 hal.json 读取视频配置，支持指定设备路径或自动检测
         '''
-        cameras = VideoDeviceManager.list_devices()
-        self.logger.debug(f"Found {len(cameras)} camera device(s)")
-        if cameras:
-            cam_info = cameras[0]
-            self.logger.info(f"Selected Camera: {cam_info['name']}")
-            self.camera = Camera(device_id=cam_info['id'])
+        # 从 hal.json 加载视频配置
+        video_config = {}
+        if self.config_manager:
+            try:
+                hal_config = self.config_manager.load("hal")
+                video_config = hal_config.get("video", {})
+            except FileNotFoundError:
+                self.logger.debug("HAL config not found, using camera defaults")
+        
+        width = video_config.get("width", 640)
+        height = video_config.get("height", 480)
+        fps = video_config.get("fps", 30)
+        device = video_config.get("device", None)
+        
+        # 优先使用配置指定的设备
+        if device is not None:
+            self.logger.info(f"Using configured camera device: {device}, {width}x{height}@{fps}")
+            self.camera = Camera(device_id=device, width=width, height=height, fps=fps)
             self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, True)
         else:
-            self.logger.warning("No camera found.")
-            self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
+            # 自动检测
+            cameras = VideoDeviceManager.list_devices()
+            self.logger.debug(f"Found {len(cameras)} camera device(s)")
+            if cameras:
+                cam_info = cameras[0]
+                self.logger.info(f"Selected Camera: {cam_info['name']}")
+                self.camera = Camera(device_id=cam_info['id'], width=width, height=height, fps=fps)
+                self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, True)
+            else:
+                self.logger.warning("No camera found.")
+                self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
     
     def _setup_audio(self) -> Optional[Any]:
         '''
         :brief 初始化音频设备
+        :desc 从 hal.json 读取音频配置，支持指定设备或自动检测
         :return: AudioDeviceManager 实例（调用方负责 terminate）
         '''
+        # 从 hal.json 加载音频配置
+        audio_config = {}
+        if self.config_manager:
+            try:
+                hal_config = self.config_manager.load("hal")
+                audio_config = hal_config.get("audio", {})
+            except FileNotFoundError:
+                self.logger.debug("HAL config not found, using audio defaults")
+        
+        sample_rate = audio_config.get("sample_rate", 44100)
+        channels = audio_config.get("channels", 1)
+        chunk_size = audio_config.get("chunk_size", 1024)
+        preferred_input = audio_config.get("input_device", None)
+        preferred_output = audio_config.get("output_device", None)
+        
         audio_mgr = AudioDeviceManager()
         input_devices = audio_mgr.list_input_devices()
         output_devices = audio_mgr.list_output_devices()
         self.logger.debug(f"Found {len(input_devices)} input device(s), {len(output_devices)} output device(s)")
         
+        # 音频输入
         if input_devices:
+            # 优先匹配配置中指定的设备
             mic_info = input_devices[0]
+            if preferred_input:
+                for dev in input_devices:
+                    if dev.get('id') == preferred_input or dev.get('name') == preferred_input:
+                        mic_info = dev
+                        break
+            
             self.logger.info(f"Selected Mic: {mic_info['name']}")
-            rate = int(mic_info.get('rate', 44100))
-            self.mic = AudioInput(device_id=mic_info['id'], rate=rate)
+            rate = int(mic_info.get('rate', sample_rate))
+            self.mic = AudioInput(device_id=mic_info['id'], sample_rate=rate, channels=channels, chunk_size=chunk_size)
             self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, True)
         else:
             self.logger.warning("No microphone found.")
             self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
             
+        # 音频输出
         if output_devices:
             spk_info = output_devices[0]
+            if preferred_output:
+                for dev in output_devices:
+                    if dev.get('id') == preferred_output or dev.get('name') == preferred_output:
+                        spk_info = dev
+                        break
+            
             self.logger.info(f"Selected Speaker: {spk_info['name']}")
-            rate = int(spk_info.get('rate', 44100))
-            self.speaker = AudioOutput(device_id=spk_info['id'], rate=rate)
+            rate = int(spk_info.get('rate', sample_rate))
+            self.speaker = AudioOutput(device_id=spk_info['id'], sample_rate=rate, channels=channels, chunk_size=chunk_size)
             self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
         else:
             self.logger.warning("No speaker found.")
@@ -1073,12 +1126,15 @@ class MainController:
             baudrate = lidar_config.get("baudrate", 230400)
             lidar_type = lidar_config.get("type", "MS200")
             
-            self.logger.info(f"Initializing LiDAR: type={lidar_type}, device={port}, baudrate={baudrate}")
+            scan_freq = lidar_config.get("scan_frequency", 10)
+            
+            self.logger.info(f"Initializing LiDAR: type={lidar_type}, device={port}, baudrate={baudrate}, scan_freq={scan_freq}Hz")
             
             self.lidar = LidarDriver(
                 port=port,
                 baudrate=baudrate,
                 lidar_type=lidar_type,
+                scan_frequency=scan_freq,
             )
             
             if self.lidar.open():

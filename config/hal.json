@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "module": "hal",
     "description": "硬件抽象层默认配置"
   },
@@ -8,12 +8,17 @@
     "sample_rate": 44100,
     "channels": 1,
     "chunk_size": 1024,
-    "format": "int16"
+    "format": "int16",
+    "input_device": "default",
+    "output_device": "default",
+    "_comment": "ALSA 设备名; 环形麦克风阵列使用串口 /dev/ttyCH341USB0, 不走 ALSA"
   },
   "video": {
+    "device": "/dev/video0",
     "width": 640,
     "height": 480,
-    "fps": 30
+    "fps": 30,
+    "pixel_format": "yuyv"
   },
   "motor": {
     "device": "/dev/rrc",
@@ -23,8 +28,32 @@
   "lidar": {
     "enabled": true,
     "type": "MS200",
-    "device": "/dev/ttyUSB0",
+    "device": "/dev/ldlidar",
     "baudrate": 230400,
-    "scan_frequency": 10
+    "scan_frequency": 10,
+    "angle_min": 0.0,
+    "angle_max": 360.0,
+    "range_min": 0.05,
+    "range_max": 12.0,
+    "_comment": "支持型号: MS200, LD19, A1, G4; 设备路径使用 udev 规则映射"
+  },
+  "mounts": {
+    "_comment": "传感器物理安装位置 (相对于 base_link, 单位: 米, 来自 URDF)",
+    "camera": {
+      "x": 0.064015,
+      "y": -0.00013463,
+      "z": 0.051155,
+      "roll": 0.0,
+      "pitch": 0.0,
+      "yaw": 0.0
+    },
+    "lidar": {
+      "x": -0.0096019,
+      "y": -0.00008533,
+      "z": 0.092501,
+      "roll": 0.0,
+      "pitch": 0.0,
+      "yaw": 0.0
+    }
   }
 }

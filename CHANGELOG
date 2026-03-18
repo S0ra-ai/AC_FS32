@@ -5,6 +5,25 @@
 
 :history
 
+    0.7.5 - 2026/03/20
+        ROS2 硬件挂载配置平移
+        
+        :added
+            硬件配置完善
+                - hal.json 完善：摄像头设备路径、音频设备配置、LiDAR 详细参数（角度/距离范围）
+                - 传感器物理安装位置（mounts）：摄像头、LiDAR 的 xyz/rpy 坐标（来自 URDF）
+                - LiDAR 设备路径更新为 udev 符号链接（/dev/ldlidar）
+                - udev 规则文件（config/udev/99-ac-fs32.rules）：设备自动映射
+                - LiDAR 驱动新增 A1（115200）和 G4（230400）型号支持
+                - LiDAR 自动检测优先搜索 /dev/ldlidar、/dev/lidar udev 路径
+                - 感知融合配置添加 camera/lidar 安装位置和距离范围
+        
+        :changed
+            主控硬件初始化改进
+                - _setup_camera() 支持从 hal.json 指定设备路径，回退自动检测
+                - _setup_audio() 支持从 hal.json 指定输入/输出设备和采样参数
+                - _setup_lidar() 传递 scan_frequency 配置
+
     0.7.4 - 2026/03/20
         架构升级 & 线程安全修复
         

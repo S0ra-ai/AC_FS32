@@ -1,6 +1,6 @@
 '''
 :brief LiDAR 设备驱动
-:desc MS200/LD19 等 LiDAR 设备的串口通信驱动
+:desc MS200/LD19/A1/G4 等 LiDAR 设备的串口通信驱动
 
 :author AI
 :date 2026/03/18
@@ -80,11 +80,11 @@ class LidarDriver(LidarDevice):
     '''
     :brief 串口 LiDAR 驱动
     :desc
-        支持 MS200 LiDAR 的串口通信驱动。
+        支持 MS200/LD19/A1/G4 LiDAR 的串口通信驱动。
         通过串口接收点云数据包，解析并累积为完整的 360° 扫描。
 
     :attention
-        - MS200 波特率默认 230400
+        - MS200/LD19/G4 波特率默认 230400，A1 波特率默认 115200
         - 数据包格式: Header(0x54) + VerLen + Speed(2B) + StartAngle(2B) +
           12×(Distance(2B)+Confidence(1B)) + EndAngle(2B) + Timestamp(2B) + CRC(1B)
     '''
@@ -93,6 +93,8 @@ class LidarDriver(LidarDevice):
     SUPPORTED_TYPES = {
         "MS200": {"baudrate": 230400, "points_per_packet": 12},
         "LD19":  {"baudrate": 230400, "points_per_packet": 12},
+        "A1":    {"baudrate": 115200, "points_per_packet": 12},
+        "G4":    {"baudrate": 230400, "points_per_packet": 12},
     }
 
     def __init__(
@@ -106,7 +108,7 @@ class LidarDriver(LidarDevice):
         :brief 初始化 LiDAR 驱动
         :param port: 串口设备路径 (如 "/dev/ttyUSB0" 或 "COM3")
         :param baudrate: 波特率
-        :param lidar_type: LiDAR 型号 ("MS200", "LD19")
+        :param lidar_type: LiDAR 型号 ("MS200", "LD19", "A1", "G4")
         :param scan_frequency: 目标扫描频率 (Hz)
         '''
         super().__init__(port, scan_frequency)

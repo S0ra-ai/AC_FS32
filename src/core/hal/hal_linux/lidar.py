@@ -2,7 +2,7 @@
 :brief Linux 平台 LiDAR 设备驱动
 :desc
     基于 LidarDriver 的 Linux 平台 LiDAR 实现。
-    支持自动检测串口设备。
+    支持自动检测串口设备，优先检查 udev 符号链接 (/dev/ldlidar, /dev/lidar)。
 
 :author AI
 :date 2026/03/18
@@ -28,11 +28,14 @@ class LinuxLidarDevice(LidarDriver):
     :brief Linux 平台 LiDAR 设备
     :desc
         封装 LidarDriver，提供 Linux 平台特定的初始化和设备检测。
-        默认检查 /dev/ttyUSB* 串口。
+        优先检查 udev 符号链接 (/dev/ldlidar, /dev/lidar)，
+        其次检查 /dev/ttyUSB* 等通用串口。
     '''
 
     # 自动检测的串口路径模式
     AUTO_DETECT_PATTERNS = [
+        "/dev/ldlidar",
+        "/dev/lidar",
         "/dev/ttyUSB*",
         "/dev/ttyACM*",
         "/dev/serial/by-id/*lidar*",
