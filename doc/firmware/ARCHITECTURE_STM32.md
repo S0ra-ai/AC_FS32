@@ -10,430 +10,128 @@
 
 ## SYSTEM BLOCK DIAGRAM
 
-\\\
-┌─────────────────────────────────────────────────────────────────┐
-│                    STM32F407 Microcontroller                     │
-│                         (168 MHz)                                │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  ┌──────────────────────────────────────────────────────────┐   │
-│  │                   FreeRTOS Kernel                        │   │
-│  │  (Task Scheduler, Timers, Message Queues, Mutexes)      │   │
-│  └──────────────────────────────────────────────────────────┘   │
-│                              │                                   │
-│    ┌─────────────────────────┼──────────────────────────────┐   │
-│    ▼                         ▼                              ▼   │
-│  ┌──────────────┐   ┌────────────────┐   ┌───────────────┐     │
-│  │  App Task    │   │ Periodic Tasks │   │ ISR Handlers  │     │
-│  │  (main app)  │   │ (timers)       │   │ (UART,DMA...)│     │
-│  └──────────────┘   └────────────────┘   └───────────────┘     │
-│         │                   │                      │             │
-└─────────┼───────────────────┼──────────────────────┼─────────────┘
-          │                   │                      │
-          ▼                   ▼                      ▼
-    ┌──────────────┐   ┌──────────────┐   ┌─────────────────┐
-    │ Driver Layer │   │ Sensor Read  │   │ Protocol Recv   │
-    │ (GPIO/PWM/   │   │ (IMU, ADC)   │   │ (UART RX ISR)   │
-    │  Timer/I2C)  │   └──────────────┘   └─────────────────┘
-    └──────────────┘           │                    │
-         │                      │                    │
-         ▼                      ▼                    ▼
-    ┌──────────────┐   ┌──────────────┐   ┌─────────────────┐
-    │ Peripheral   │   │   Global     │   │  Packet Parser  │
-    │ Objects      │   │   Variables  │   │  (State Machine)│
-    │ (motor, servo)   │               │   │                 │
-    └──────────────┘   └──────────────┘   └─────────────────┘
-                             │                    │
-                             └────────┬───────────┘
-                                      ▼
-                        ┌─────────────────────────┐
-                        │  Command Dispatcher     │
-                        │  (packet_handle.c)      │
-                        │  Callback handlers:     │
-                        │  - motor_handle()       │
-                        │  - servo_handle()       │
-                        │  - led_handle()         │
-                        │  - buzzer_handle()      │
-                        │  - battery_handle()     │
-                        │  - rgb_handle()         │
-                        │  - oled_handle()        │
-                        └─────────────────────────┘
-                             │
-                ┌────────────┼────────────┐
-                ▼            ▼            ▼
-            ┌────────┐  ┌────────┐  ┌────────┐
-            │ Motors │  │ Servos │  │ Other  │
-            │        │  │        │  │ Devices│
-            └────────┘  └────────┘  └────────┘
-\\\
+<p align="center">
+  <img src="diagrams/stm32_system_arch.svg" alt="STM32 系统架构总览" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/stm32_system_arch.drawio)
 
 ---
 
 ## HARDWARE INTERFACE MAP
 
-\\\
-┌──────────────────────────────────────────────────────────┐
-│              STM32F407VET6 Pinout & Interfaces           │
-├──────────────────────────────────────────────────────────┤
-│                                                          │
-│  UART1 (1000000 baud)                                  │
-│  ├─ PA9  (TX) ────────────────────────┐                │
-│  └─ PA10 (RX) ────────────────────────┼──► to Host    │
-│              (with DMA for RX)        │   (USB/BT)    │
-│                                       └────────────────┤
-│                                                        │
-│  MOTOR ENCODERS (4x motors)                           │
-│  ├─ Motor 0: PA0/PA1 (encoder AB)   ┐                │
-│  ├─ Motor 1: PA2/PA3 (encoder AB)   │                │
-│  ├─ Motor 2: PA6/PA7 (encoder AB)   ├──► TIM2/3/4  │
-│  └─ Motor 3: PD12/PD13 (encoder AB) ┘                │
-│                                                        │
-│  PWM CONTROL (4x motors + 4x servos)                   │
-│  ├─ Motor PWM: PE8-PE11  ──────────────► TIM1        │
-│  └─ Servo PWM: PH12-PH15 ──────────────► TIM5        │
-│                                                        │
-│  SERIAL SERVO (LX Bus Protocol)                        │
-│  ├─ UART3 (RX/TX) ─────────────────────────────────┐  │
-│  └─ (half-duplex control)                          │  │
-│                                                    │  │
-│  I2C (TWO INSTANCES)                              │  │
-│  ├─ I2C1: PB6/PB7                                │  │
-│  │  └─ OLED SSD1306 @ 0x3C                      │  │
-│  │                                                │  │
-│  └─ I2C_SOFT (Bit-Banged): PB8/PB9              │  │
-│     └─ IMU QMI8658 @ 0x6A (6-axis)              │  │
-│                                                    │  │
-│  SPI1 (RGB LED Control)                           │  │
-│  ├─ PA5  (CLK)   ──────────────────┐              │  │
-│  ├─ PA6  (MOSI)  ──────────────────┼──► WS2812B  │  │
-│  └─ PA7  (MISO)  ──────────────────┘   (2 pixels)│  │
-│                                                    │  │
-│  GPIO (Digital I/O)                               │  │
-│  ├─ PE2, PE3  : LED1, LED2 (status)             │  │
-│  ├─ PE4       : LED3                             │  │
-│  ├─ PE0, PE1  : Button0, Button1 (GPIO + debounce)   │
-│  ├─ PC1       : Buzzer (PWM frequency)          │  │
-│  └─ PC13      : Watchdog (IWDG)                 │  │
-│                                                    │  │
-│  ADC1 (Analog to Digital)                        │  │
-│  ├─ PC0  : Battery voltage (VIN)                │  │
-│  │         Divider: 100k + 10k → 11x attenuation    │
-│  └─ (DMA to mem for polling)                    │  │
-│                                                    │  │
-│  USB Host Support (DISABLED in Lite)             │  │
-│  ├─ PA11/PA12 : USB_DM/USB_DP                  │  │
-│  └─ (Gamepad support removed)                   │  │
-│                                                    │  │
-└────────────────────────────────────────────────────────┘
-\\\
+### STM32F407VET6 引脚与外设映射
+
+| 外设 | 接口 | 引脚 | 说明 |
+|------|------|------|------|
+| **主串口** | UART1 (1Mbps) | PA9 (TX), PA10 (RX) | DMA 接收，与 Host 通信 |
+| **编码电机 0** | TIM2 | PA0, PA1 | 正交编码器 AB 相 |
+| **编码电机 1** | TIM3 | PA2, PA3 | 正交编码器 AB 相 |
+| **编码电机 2** | TIM4 | PA6, PA7 | 正交编码器 AB 相 |
+| **编码电机 3** | TIM4 | PD12, PD13 | 正交编码器 AB 相 |
+| **电机 PWM** | TIM1 | PE8-PE11 | 4 路电机 PWM 输出 |
+| **舵机 PWM** | TIM5 | PH12-PH15 | 4 路舵机 (50Hz, 500-2500μs) |
+| **总线舵机** | UART3 | RX/TX | LX Bus 半双工协议 |
+| **OLED** | I2C1 (硬件) | PB6, PB7 | SSD1306 @ 0x3C |
+| **IMU** | I2C (软件) | PB8, PB9 | QMI8658 @ 0x6A (6 轴) |
+| **RGB LED** | SPI1 | PA5-PA7 | WS2812B × 2 |
+| **状态 LED** | GPIO | PE2, PE3, PE4 | LED1, LED2, LED3 |
+| **按键** | GPIO | PE0, PE1 | Button0, Button1 (去抖) |
+| **蜂鸣器** | GPIO/PWM | PC1 | 频率可调 |
+| **电池检测** | ADC1 Ch10 | PC0 | 分压比 11:1 (100k+10k) |
+| **看门狗** | IWDG | PC13 | 独立看门狗 |
+| **USB (禁用)** | USB OTG | PA11, PA12 | Lite 版已移除手柄支持 |
 
 ---
 
 ## SERIAL PROTOCOL STATE MACHINE
 
-\\\
-                    ┌─────────────────┐
-                    │                 │
-                    │   IDLE STATE    │
-                    │ (looking for AA) │
-                    │                 │
-                    └────────┬────────┘
-                             │
-                    Byte = 0xAA?
-                             │ Yes
-                             ▼
-                    ┌─────────────────┐
-                    │ STARTBYTE1_FOUND│
-                    │ (looking for 55) │
-                    └────────┬────────┘
-                             │
-                    Byte = 0x55?
-                             │ Yes
-                             ▼
-                    ┌─────────────────┐
-                    │ STARTBYTE2_FOUND│
-                    │ (read function) │
-                    └────────┬────────┘
-                             │
-                    Func < PACKET_FUNC_NONE?
-                             │ Yes
-                             ▼
-                    ┌─────────────────┐
-                    │ FUNC_READ       │
-                    │ (read length)   │
-                    └────────┬────────┘
-                             │
-                             ▼
-                    ┌─────────────────┐
-                    │ LENGTH_READ     │
-                    │ (read data)     │
-                    └────────┬────────┘
-                             │
-                    data_index >= data_length?
-                             │ Yes
-                             ▼
-                    ┌─────────────────┐
-                    │ CHECKSUM_READ   │
-                    │ (verify CRC8)   │
-                    └────────┬────────┘
-                             │
-                    CRC OK?  │ Yes     CRC Failed?
-                             │         │
-                             ▼         ▼
-                         ┌───────┐  ┌──────────┐
-                         │ CALL  │  │ DISCARD  │
-                         │HANDLER│  │ FRAME    │
-                         └───────┘  └──────────┘
-                             │           │
-                             └─────┬─────┘
-                                   │
-                                   ▼
-                    ┌─────────────────────────┐
-                    │ RESET TO IDLE_STATE     │
-                    │ (ready for next frame)  │
-                    └─────────────────────────┘
-\\\
+<p align="center">
+  <img src="diagrams/protocol_state_machine.svg" alt="串口帧解析状态机" width="80%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/protocol_state_machine.drawio)
 
 ---
 
-## COMMAND FLOW EXAMPLE: Set Motor Speed
+## COMMAND FLOW & SENSOR DATA FLOW
 
-\\\
-HOST                           STM32F407                  HARDWARE
- │                                │                          │
- │  [AA 55 03 05 00 00...]       │                          │
- │─────────────────────────────►│ UART1 ISR                │
- │                              ├─ DMA to rx_fifo          │
- │                              ├─ packet_recv()           │
- │                              │  (state machine parse)    │
- │                              ├─ CRC8 verify             │
- │                              ├─ Call packet_motor_handle│
- │                              │   ├─ Cast to MotorSingalCtrlCommand
- │                              │   ├─ Extract motor_id    │
- │                              │   ├─ Extract speed(float)│
- │                              │   └─ motors[id]->pid_controller.set_point = speed
- │                              │                          │
- │                              │ Motor Control Task       │
- │                              │ (50ms timer)             │
- │                              │  └─ encoder_motor_control()
- │                              │     ├─ Read encoder count
- │                              │     ├─ Calculate rps     │
- │                              │     ├─ PID update       │
- │                              │     └─ pwm_set_pulse()  ├──────────────────┐
- │                              │                          │  PWM (TIM1)      │
- │                              │                          │  PE8-PE11        │
- │                              │                          │  Updates motor   │
- │                              │                          │                  │
- │                              │                          ├──► Motor rotates │
- │                              │                          │    at set speed  │
- │                              │                          │                  │
- │◄─────────────── No response sent ──────────────────────┤  (no feedback)   │
- │                              │                          │                  │
- └──────────────────────────────┴──────────────────────────┴──────────────────┘
-\\\
+<p align="center">
+  <img src="diagrams/command_data_flow.svg" alt="命令与传感器数据流" width="100%"/>
+</p>
 
----
+> [📐 在 draw.io 中编辑](diagrams/command_data_flow.drawio)
 
-## SENSOR DATA FLOW EXAMPLE: Read IMU
+### 电池电压计算公式
 
-\\\
-STM32F407                      QMI8658 (I2C)
- │                                 │
- │ IMU Update Task (10ms)          │
- │  └─ read_sensor_data()          │
- │     ├─ I2C_ReadReg(0x35-0x3A)  ├─ Acceleration registers
- │     │   (soft I2C bitbang)      │
- │     │   (accel X/Y/Z)           │
- │     │                            │
- │     ├─ I2C_ReadReg(0x3B-0x3F)  ├─ Gyro registers
- │     │   (gyro X/Y/Z)            │
- │     │                            │
- │     └─ Convert raw to float     │
- │        (sensor calibration)     │
- │                                  │
- │ packet_transmit() [triggered manually or periodically]
- │  ├─ packet_serialize()
- │  │  ├─ Pack: [0xAA][0x55][0x07]...
- │  │  ├─ Data: accel[3] + gyro[3] (24 bytes)
- │  │  ├─ CRC8 checksum
- │  │  └─ Send via UART1 TX DMA
- │  │
- │  └─ UART1 TX ISR (triggered when done)
- │     └─ Buffer ready for next transmission
- │
- │ HOST receives:
- │  [AA 55 07 18 accel_x accel_y accel_z gyro_x gyro_y gyro_z CRC8]
- │         ▲  ▲
- │     FUNC_IMU  24 bytes
-\\\
-
----
-
-## BATTERY MONITORING FLOW
-
-\\\
-Battery (7.4V nominal)
- │
- ▼
-Voltage Divider (100k + 10k)
- │
- ├─ Actual: 7.4V → ADC: 7.4/11 ≈ 0.67V
- │
- ▼
-ADC1 Channel 10 (PC0) - 12-bit (0-4095 counts)
- │
- ├─ 0.67V → ~2744 counts
- │
- ▼
-battery_check_timer_callback() (100ms)
- │
- ├─ Read ADC: adc_value[1] = 2744
- ├─ Read Vref: adc_value[0] = known
- │
- ├─ Voltage calc:
- │   volt = 1210 / adc_value[0] * adc_value[1] * 11
- │        = 1210 / ref_count * 2744 * 11
- │        ≈ 7400 mV (7.4V)
- │
- ├─ Low-pass filter:
- │   battery_volt = battery_volt * 0.95 + volt * 0.05
- │
- ├─ Report every 1000ms:
- │   packet_transmit(PACKET_FUNC_SYS, [0x04, voltage_uint16])
- │
- └─ Check alarm (every 100ms):
-    If battery_volt < 6300mV for > 10 seconds:
-      buzzer_didi(freq=2100, on=800ms, off=200ms, repeat=5)
-\\\
+```
+ADC 采样: 7.4V → 分压(11:1) → 0.67V → ADC 12-bit ≈ 2744 counts
+电压计算: volt = 1210 / adc_ref × adc_value × 11 ≈ 7400 mV
+低通滤波: battery_volt = battery_volt × 0.95 + volt × 0.05
+低压报警: < 6300mV 持续 10s → buzzer_didi(2100Hz, 800ms/200ms, ×5)
+```
 
 ---
 
 ## TIMER TASK SCHEDULING
 
-\\\
-FreeRTOS Tick Rate: 1000 Hz (1ms ticks)
+> FreeRTOS Tick Rate: 1000 Hz (1ms ticks)
 
-Timer Callbacks (via osTimerCallback):
-
-LED Timer (50ms):
-  └─ led_timer_callback()
-     └─ Update 2x LED flashing patterns
-
-Buzzer Timer (50ms):
-  └─ buzzer_timer_callback()
-     └─ Generate frequency pulses
-
-Button Timer (20ms):
-  └─ button_timer_callback()
-     └─ Debounce & event detection
-     └─ Report key presses to host
-
-Battery Check (100ms):
-  └─ battery_check_timer_callback()
-     └─ Read ADC
-     └─ Calc voltage
-     └─ Report every 1000ms
-     └─ Check low-voltage alarm
-
-Motor Control (50ms - in app_task loop):
-  └─ encoder_motor_control()
-     └─ PID speed loop update
-     └─ Update PWM duty cycle
-
-IMU Update (10ms - in dedicated task):
-  └─ read_sensor_data()
-     └─ Poll QMI8658 via I2C
-     └─ Report to host (optional)
-\\\
+| 定时器 | 周期 | 回调函数 | 功能 |
+|--------|------|---------|------|
+| LED | 50ms | `led_timer_callback()` | 2 路 LED 闪烁模式 |
+| Buzzer | 50ms | `buzzer_timer_callback()` | 频率脉冲生成 |
+| Button | 20ms | `button_timer_callback()` | 去抖 + 按键事件上报 |
+| Battery | 100ms | `battery_check_timer_callback()` | ADC 采样 → 电压计算 → 低压报警 (每 1s 上报) |
+| Motor PID | 50ms | `encoder_motor_control()` | PID 速度闭环 → PWM 更新 (在 App Task 中) |
+| IMU | 10ms | `read_sensor_data()` | QMI8658 I2C 轮询 (独立任务) |
 
 ---
 
 ## MOTOR CONTROL LOOP (PID)
 
-\\\
-         Speed Setpoint (float, -1000 to +1000)
-         │
-         ▼
-    ┌─────────────┐
-    │ Encoder     │  Read 16/32-bit counter
-    │ Read        │  Calculate Δcounts over Δtime
-    └─────────────┘
-         │
-         ▼
-    ┌─────────────┐
-    │ RPS Calc    │  RPS = Δcounts / (ticks_per_circle × Δtime)
-    └─────────────┘
-         │
-         ▼
-    ┌─────────────┐   Error = setpoint - actual_rps
-    │ PID         │   P = Kp × error
-    │ Controller  │   I += Ki × error × dt
-    └─────────────┘   D = Kd × (error_rate)
-         │            Output = P + I + D
-         ▼
-    ┌─────────────┐
-    │ PWM Output  │  Clamp to -1000..+1000
-    │ Limiter     │  (or motor max RPS limit)
-    └─────────────┘
-         │
-         ▼
-    ┌─────────────┐
-    │ H-Bridge    │  PWM duty cycle
-    │ Control     │  Direction + Speed
-    └─────────────┘
-         │
-         ▼
-    Motor Rotation
-\\\
+<p align="center">
+  <img src="diagrams/pid_control_loop.svg" alt="PID 电机闭环控制" width="90%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/pid_control_loop.drawio)
 
 ---
 
 ## INTERRUPT PRIORITY HIERARCHY
 
-\\\
-Priority 0 (Highest):
-  └─ UART1 RX (DMA) - Protocol reception
-  └─ SysTick (FreeRTOS) - Task scheduling
-
-Priority 1:
-  └─ TIM Encoders - Encoder counting
-  └─ ADC DMA - Battery voltage read
-
-Priority 2:
-  └─ I2C - IMU communication
-
-Priority 3:
-  └─ GPIO External - Button interrupts
-
-Priority 15 (Lowest):
-  └─ Unused
-\\\
+| 优先级 | 中断源 | 说明 |
+|--------|--------|------|
+| **0 (最高)** | UART1 RX (DMA) | 串口协议接收 |
+| **0** | SysTick | FreeRTOS 任务调度 |
+| **1** | TIM Encoders | 编码器计数 |
+| **1** | ADC DMA | 电池电压采样 |
+| **2** | I2C | IMU 通信 |
+| **3** | GPIO External | 按键中断 |
+| **15 (最低)** | — | 未使用 |
 
 ---
 
 ## MEMORY MAP (Approximate)
 
-\\\
-0x08000000 ├─ Firmware Code
-           │  ├─ HAL drivers (100 KB)
-           │  ├─ FreeRTOS kernel (50 KB)
-           │  ├─ Application code (150 KB)
-           │  └─ Library code (150 KB)
-           │
-0x08080000 ├─ (End of Flash: 512 KB STM32F407VET6)
-           │
-0x20000000 ├─ SRAM
-           │  ├─ Stack (8 KB, grows down)
-           │  ├─ FreeRTOS heap (100 KB)
-           │  ├─ Global variables (50 KB)
-           │  ├─ UART RX ring buffer (1 KB)
-           │  ├─ DMA buffers (8 KB)
-           │  ├─ Motor objects (2 KB)
-           │  ├─ Servo objects (2 KB)
-           │  └─ Packet buffer (1 KB)
-           │
-0x20030000 └─ (End of SRAM: 192 KB)
-\\\
+| 地址范围 | 区域 | 大小 | 内容 |
+|----------|------|------|------|
+| `0x08000000` | **Flash** | 512 KB | 固件代码 |
+| | | ~100 KB | HAL 驱动 |
+| | | ~50 KB | FreeRTOS 内核 |
+| | | ~150 KB | 应用代码 |
+| | | ~150 KB | 库代码 |
+| `0x08080000` | Flash 末尾 | — | — |
+| `0x20000000` | **SRAM** | 192 KB | 运行时数据 |
+| | | 8 KB | 栈 (向下增长) |
+| | | 100 KB | FreeRTOS 堆 |
+| | | 50 KB | 全局变量 |
+| | | 1 KB | UART RX 环形缓冲 |
+| | | 8 KB | DMA 缓冲 |
+| | | 2 KB | 电机对象 |
+| | | 2 KB | 舵机对象 |
+| | | 1 KB | 帧解析缓冲 |
+| `0x20030000` | SRAM 末尾 | — | — |
 
 ---
 
