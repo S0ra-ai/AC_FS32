@@ -178,9 +178,7 @@ docker compose build && docker compose up -d
 
 **规划中 🔜**
 
-- [ ] ROS 2 桥接集成
 - [ ] 3D 点云 SLAM
-- [ ] 多机协同
 - [ ] 云端 OTA 升级
 - [ ] 语音情感识别
 - [ ] 手势控制交互
