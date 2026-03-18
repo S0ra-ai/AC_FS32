@@ -1,51 +1,126 @@
 '''
 :brief LLM 动作分发器
-:desc 解析 LLM 返回的动作字符串，映射为系统事件并发布
+:desc 配置驱动的动作注册与分发。从 config/llm_agent.json 的 action_registry
+      加载动作定义，动态导入事件类并发布事件。支持 function calling 格式和
+      正则 fallback。
 
 :author AI
-:date 2026/03/18
-:version 1.0.0
+:date 2025/07/15
+:version 2.0.0
 :history
+    2.0.0 - 2025/07/15
+        :brief 重构为配置驱动，支持动态动作注册
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
 from __future__ import annotations
 
+import importlib
 import re
 import logging
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from core.pub.event.vision import TrackingStartEvent, TrackingStopEvent
 from core.pub.event.ai import AgentActionEvent
-from core.pub.event.behavior import FollowStartEvent, FollowStopEvent
-from sub.controller.events import ChassisMoveEvent, ChassisStopEvent, RGBEvent
 
 if TYPE_CHECKING:
     from core.EventBus import EventBus
 
 logger = logging.getLogger(__name__)
 
-# 动作函数名正则
-_PATTERN_TRACKING = re.compile(r"object_tracking\(['\"]?(.*?)['\"]?\)")
-_PATTERN_FOLLOWING = re.compile(r"line_following\(['\"]?(.*?)['\"]?\)")
-_PATTERN_FOLLOW_PERSON = re.compile(r"follow_person\((.*?)\)")
-_PATTERN_RGB = re.compile(r"\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)")
+# 通用正则
 _PATTERN_FUNC_CALL = re.compile(r"(\w+)\((.*?)\)")
+_PATTERN_RGB = re.compile(r"\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)")
+
+
+class ActionRegistry:
+    '''
+    :brief 配置驱动的动作注册表
+    :desc 从配置加载动作定义，提供动作描述列表（用于提示词注入）
+    '''
+
+    def __init__(self, registry_config: Dict[str, Dict]):
+        '''
+        :brief 初始化动作注册表
+        :param registry_config: action_registry 配置段
+        '''
+        self._actions: Dict[str, Dict] = registry_config
+        self._event_cache: Dict[str, type] = {}
+
+    def get_action(self, name: str) -> Optional[Dict]:
+        '''
+        :brief 获取动作定义
+        :param name: 动作名称
+        :return: 动作配置或 None
+        '''
+        return self._actions.get(name)
+
+    def list_actions(self) -> List[str]:
+        return list(self._actions.keys())
+
+    def get_event_class(self, action_name: str) -> Optional[type]:
+        '''
+        :brief 动态导入并缓存事件类
+        :param action_name: 动作名称
+        :return: 事件类或 None
+        '''
+        if action_name in self._event_cache:
+            return self._event_cache[action_name]
+
+        action_def = self._actions.get(action_name)
+        if not action_def:
+            return None
+
+        event_path = action_def.get("event_class", "")
+        if not event_path:
+            return None
+
+        try:
+            module_path, class_name = event_path.rsplit(".", 1)
+            module = importlib.import_module(module_path)
+            cls = getattr(module, class_name)
+            self._event_cache[action_name] = cls
+            return cls
+        except Exception as e:
+            logger.error(f"[ActionRegistry] 导入事件类失败 {event_path}: {e}")
+            return None
+
+    def build_action_prompt(self) -> str:
+        '''
+        :brief 生成动作库描述文本（注入系统提示词）
+        :return: 动作库 Markdown 列表
+        '''
+        lines = []
+        for name, action_def in self._actions.items():
+            desc = action_def.get("description", name)
+            examples = action_def.get("examples", [])
+            if examples:
+                example_str = examples[0]
+                lines.append(f"- {desc}：{example_str}")
+            else:
+                lines.append(f"- {desc}：{name}")
+        return "\n".join(lines)
 
 
 class ActionDispatcher:
     '''
     :brief LLM 动作分发器
-    :desc 将 LLM 输出的动作字符串解析并映射为事件总线事件
+    :desc 配置驱动的动作解析与事件分发
     '''
 
-    def __init__(self, event_bus: "EventBus", source: str = "llm_agent"):
+    def __init__(
+        self,
+        event_bus: "EventBus",
+        action_registry: ActionRegistry,
+        source: str = "llm_agent",
+    ):
         '''
         :brief 初始化动作分发器
         :param event_bus: 事件总线实例
+        :param action_registry: 动作注册表
         :param source: 事件来源标识
         '''
         self._event_bus = event_bus
+        self._registry = action_registry
         self._source = source
 
     def dispatch(self, actions: List[str]) -> List[bool]:
@@ -63,7 +138,8 @@ class ActionDispatcher:
     def _dispatch_single(self, action: str) -> bool:
         '''
         :brief 分发单个动作
-        :param action: 动作字符串，如 "object_tracking('red')" 或 "(255,0,0)"
+        :desc 优先尝试配置驱动匹配，失败则用 RGB 正则 fallback
+        :param action: 动作字符串
         :return: True 表示成功分发
         '''
         action = action.strip()
@@ -71,45 +147,31 @@ class ActionDispatcher:
             return False
 
         try:
-            # 颜色追踪: object_tracking('red')
-            match = _PATTERN_TRACKING.search(action)
-            if match:
-                color = match.group(1)
-                return self._dispatch_object_tracking(color)
+            # 1. 尝试 function call 解析: func_name('arg1', ...)
+            func_name, args = self.parse_function_call(action)
+            if func_name:
+                action_def = self._registry.get_action(func_name)
+                if action_def:
+                    return self._dispatch_by_config(func_name, action_def, args)
 
-            # 巡线: line_following('black')
-            match = _PATTERN_FOLLOWING.search(action)
-            if match:
-                color = match.group(1)
-                return self._dispatch_line_following(color)
+            # 2. 简单关键词匹配（action 本身就是动作名）
+            action_lower = action.lower().strip()
+            action_def = self._registry.get_action(action_lower)
+            if action_def:
+                return self._dispatch_by_config(action_lower, action_def, [])
 
-            # 人员跟随: follow_person()
-            match = _PATTERN_FOLLOW_PERSON.search(action)
-            if match:
-                return self._dispatch_follow_person()
-
-            # RGB 灯: (255, 0, 0)
-            match = _PATTERN_RGB.search(action)
-            if match:
-                r, g, b = int(match.group(1)), int(match.group(2)), int(match.group(3))
-                return self._dispatch_rgb(r, g, b)
-
-            # 简单命令关键词
-            action_lower = action.lower()
-            if action_lower == "stop":
-                return self._dispatch_stop()
-            if action_lower == "forward":
-                return self._dispatch_move(linear_speed=0.2)
-            if action_lower == "backward":
-                return self._dispatch_move(linear_speed=-0.2)
-            if action_lower == "turn_left":
-                return self._dispatch_move(angular_speed=-0.5)
-            if action_lower == "turn_right":
-                return self._dispatch_move(angular_speed=0.5)
-            if action_lower == "stop_tracking":
-                return self._dispatch_stop_tracking()
-            if action_lower == "stop_follow":
-                return self._dispatch_stop_follow()
+            # 3. RGB 正则 fallback: (R, G, B)
+            rgb_match = _PATTERN_RGB.search(action)
+            if rgb_match:
+                r = int(rgb_match.group(1))
+                g = int(rgb_match.group(2))
+                b = int(rgb_match.group(3))
+                rgb_def = self._registry.get_action("rgb_control")
+                if rgb_def:
+                    return self._dispatch_by_config(
+                        "rgb_control", rgb_def,
+                        [], {"colors": [(0, r, g, b)]}
+                    )
 
             logger.warning(f"[ActionDispatcher] 未识别的动作: {action}")
             self._event_bus.publish(AgentActionEvent(
@@ -123,147 +185,76 @@ class ActionDispatcher:
             logger.error(f"[ActionDispatcher] 分发动作失败 '{action}': {e}")
             return False
 
-    # ============ 动作处理 ============
-
-    def _dispatch_object_tracking(self, color: str) -> bool:
-        '''
-        :brief 分发颜色追踪动作
-        :param color: 目标颜色名称
-        '''
-        logger.info(f"[ActionDispatcher] 启动颜色追踪: {color}")
-        self._event_bus.publish(TrackingStartEvent(
-            source=self._source,
-            target_type="color",
-            target_value=color,
-        ))
-        self._event_bus.publish(AgentActionEvent(
-            source=self._source,
-            action_type="object_tracking",
-            action_params={"color": color},
-        ))
-        return True
-
-    def _dispatch_line_following(self, color: str) -> bool:
-        '''
-        :brief 分发巡线动作
-        :param color: 线条颜色
-        '''
-        logger.info(f"[ActionDispatcher] 启动巡线: {color}")
-        self._event_bus.publish(TrackingStartEvent(
-            source=self._source,
-            target_type="line",
-            target_value=color,
-        ))
-        self._event_bus.publish(AgentActionEvent(
-            source=self._source,
-            action_type="line_following",
-            action_params={"color": color},
-        ))
-        return True
-
-    def _dispatch_rgb(self, r: int, g: int, b: int) -> bool:
-        '''
-        :brief 分发 RGB 灯控制动作
-        :param r: 红色分量 0-255
-        :param g: 绿色分量 0-255
-        :param b: 蓝色分量 0-255
-        '''
-        logger.info(f"[ActionDispatcher] 设置 RGB: ({r}, {g}, {b})")
-        self._event_bus.publish(RGBEvent(
-            source=self._source,
-            colors=[(0, r, g, b)],
-        ))
-        self._event_bus.publish(AgentActionEvent(
-            source=self._source,
-            action_type="rgb_control",
-            action_params={"r": r, "g": g, "b": b},
-        ))
-        return True
-
-    def _dispatch_stop(self) -> bool:
-        '''
-        :brief 分发停止底盘动作
-        '''
-        logger.info("[ActionDispatcher] 停止底盘")
-        self._event_bus.publish(ChassisStopEvent(source=self._source))
-        self._event_bus.publish(AgentActionEvent(
-            source=self._source,
-            action_type="stop",
-        ))
-        return True
-
-    def _dispatch_move(
+    def _dispatch_by_config(
         self,
-        linear_speed: float = 0.0,
-        angular_speed: float = 0.0,
+        action_name: str,
+        action_def: Dict,
+        args: List[str],
+        override_params: Optional[Dict[str, Any]] = None,
     ) -> bool:
         '''
-        :brief 分发底盘移动动作
-        :param linear_speed: 线速度 m/s
-        :param angular_speed: 角速度 rad/s
+        :brief 根据配置定义分发动作
+        :param action_name: 动作名称
+        :param action_def: 动作配置
+        :param args: 解析出的函数参数列表
+        :param override_params: 覆盖参数（如 RGB 值直接传入）
+        :return: True 表示成功
         '''
-        logger.info(
-            f"[ActionDispatcher] 移动 linear={linear_speed} angular={angular_speed}"
-        )
-        self._event_bus.publish(ChassisMoveEvent(
-            source=self._source,
-            linear_speed=linear_speed,
-            angular_speed=angular_speed,
-        ))
-        self._event_bus.publish(AgentActionEvent(
-            source=self._source,
-            action_type="move",
-            action_params={
-                "linear_speed": linear_speed,
-                "angular_speed": angular_speed,
-            },
-        ))
-        return True
+        event_cls = self._registry.get_event_class(action_name)
+        if event_cls is None:
+            logger.warning(f"[ActionDispatcher] 动作 '{action_name}' 无对应事件类")
+            return False
 
-    def _dispatch_follow_person(self) -> bool:
-        '''
-        :brief 分发人员跟随动作
-        '''
-        logger.info("[ActionDispatcher] 启动人员跟随")
-        self._event_bus.publish(FollowStartEvent(
-            source=self._source,
-            target_type="person",
-        ))
-        self._event_bus.publish(AgentActionEvent(
-            source=self._source,
-            action_type="follow_person",
-        ))
-        return True
+        # 构建事件参数
+        params_def = action_def.get("params", {})
+        event_kwargs: Dict[str, Any] = {"source": self._source}
 
-    def _dispatch_stop_follow(self) -> bool:
-        '''
-        :brief 分发停止跟随动作
-        '''
-        logger.info("[ActionDispatcher] 停止跟随")
-        self._event_bus.publish(FollowStopEvent(
-            source=self._source,
-            reason="user_command",
-        ))
-        self._event_bus.publish(AgentActionEvent(
-            source=self._source,
-            action_type="stop_follow",
-        ))
-        return True
+        if override_params:
+            event_kwargs.update(override_params)
+        else:
+            # 按配置中参数定义的顺序，映射 args 到参数名
+            param_names = list(params_def.keys())
+            for i, param_name in enumerate(param_names):
+                param_spec = params_def[param_name]
+                if i < len(args):
+                    event_kwargs[param_name] = self._cast_param(args[i], param_spec)
+                elif "default" in param_spec:
+                    event_kwargs[param_name] = param_spec["default"]
 
-    def _dispatch_stop_tracking(self) -> bool:
+        try:
+            event = event_cls(**event_kwargs)
+            self._event_bus.publish(event)
+
+            self._event_bus.publish(AgentActionEvent(
+                source=self._source,
+                action_type=action_name,
+                action_params={k: v for k, v in event_kwargs.items() if k != "source"},
+            ))
+
+            logger.info(f"[ActionDispatcher] 分发动作: {action_name} params={event_kwargs}")
+            return True
+
+        except Exception as e:
+            logger.error(f"[ActionDispatcher] 创建事件失败 {action_name}: {e}")
+            return False
+
+    @staticmethod
+    def _cast_param(value: str, param_spec: Dict) -> Any:
         '''
-        :brief 分发停止追踪动作
+        :brief 根据参数类型定义转换值
         '''
-        logger.info("[ActionDispatcher] 停止追踪")
-        self._event_bus.publish(TrackingStopEvent(
-            source=self._source,
-            target_type="color",
-        ))
-        self._event_bus.publish(AgentActionEvent(
-            source=self._source,
-            action_type="stop_tracking",
-        ))
-        return True
+        param_type = param_spec.get("type", "string")
+        try:
+            if param_type == "int":
+                return int(value)
+            elif param_type == "float":
+                return float(value)
+            elif param_type == "bool":
+                return value.lower() in ("true", "1", "yes")
+            else:
+                return value
+        except (ValueError, AttributeError):
+            return param_spec.get("default", value)
 
     @staticmethod
     def parse_function_call(action: str) -> Tuple[str, List[str]]:
@@ -285,4 +276,4 @@ class ActionDispatcher:
         return (func_name, args)
 
 
-__all__ = ["ActionDispatcher"]
+__all__ = ["ActionDispatcher", "ActionRegistry"]

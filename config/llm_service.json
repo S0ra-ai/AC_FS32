@@ -1,0 +1,42 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "llm_service",
+        "description": "LLM 接口管理服务配置"
+    },
+    "default_provider": "aliyun",
+    "providers": {
+        "aliyun": {
+            "class": "AliyunLLMProvider",
+            "enabled": true,
+            "api_key": "",
+            "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "models": {
+                "default": "qwen-max-latest",
+                "vision": "qwen-vl-max-latest"
+            }
+        },
+        "openai": {
+            "class": "OpenAIProvider",
+            "enabled": false,
+            "api_key": "",
+            "base_url": "https://api.openai.com/v1",
+            "models": {
+                "default": "gpt-4o",
+                "vision": "gpt-4o"
+            }
+        },
+        "ollama": {
+            "class": "OllamaProvider",
+            "enabled": false,
+            "host": "localhost",
+            "port": 11434,
+            "models": {
+                "default": "qwen2.5:7b"
+            }
+        }
+    },
+    "custom_providers_path": "",
+    "request_timeout": 30.0,
+    "max_retries": 2
+}

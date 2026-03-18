@@ -368,6 +368,91 @@ class YourModule(SubModule):
 - `text_to_speech`：TTSEngine（piper / aliyun）
 - `wakeup_word`：WakeupMethod（software / wonderecho）
 - `controller/kinematics`：Kinematics（ackermann / quadruped）
+- `llm_service`：LLMProvider（aliyun / openai / ollama / 自定义）
+
+### 自定义 LLM Provider 开发
+
+`llm_service` 子模块支持插件式自定义 Provider 扩展。只需 3 步：
+
+#### 1. 实现 LLMProvider 基类
+
+```python
+# my_custom_provider.py
+from sub.llm_service.providers.base import LLMProvider
+
+class MyCustomProvider(LLMProvider):
+    '''
+    :brief 自定义 LLM Provider
+    '''
+
+    def initialize(self, config: dict) -> None:
+        '''初始化连接、加载模型等'''
+        self._api_key = config.get("api_key", "")
+        self._model = config.get("models", {}).get("default", "my-model")
+        self._base_url = config.get("base_url", "https://api.example.com")
+
+    def chat(self, messages: list, **kwargs) -> str:
+        '''
+        :brief 发送对话请求并返回文本
+        :param messages: [{"role": "system"|"user"|"assistant", "content": "..."}]
+        :return 模型回复文本
+        '''
+        # 实现 API 调用逻辑
+        import urllib.request, json
+        req = urllib.request.Request(
+            f"{self._base_url}/v1/chat/completions",
+            data=json.dumps({
+                "model": self._model,
+                "messages": messages
+            }).encode(),
+            headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req) as resp:
+            result = json.loads(resp.read())
+        return result["choices"][0]["message"]["content"]
+
+    def shutdown(self) -> None:
+        '''释放资源'''
+        pass
+
+    # 可选重写
+    def supports_vision(self) -> bool:
+        return False
+
+    def supports_streaming(self) -> bool:
+        return False
+```
+
+#### 2. 放入自定义目录
+
+将 `.py` 文件放入 `config/llm_service.json` 中 `custom_providers_path` 指定的目录（默认 `src/sub/llm_service/custom_providers/`）。
+
+#### 3. 添加配置
+
+在 `config/llm_service.json` 的 `providers` 中添加条目：
+
+```json
+{
+    "providers": {
+        "my_custom": {
+            "class": "MyCustomProvider",
+            "enabled": true,
+            "api_key": "your-api-key",
+            "base_url": "https://api.example.com",
+            "models": {
+                "default": "my-model-v1",
+                "vision": ""
+            }
+        }
+    },
+    "default_provider": "my_custom"
+}
+```
+
+**要点**：
+- `class` 字段必须与 Python 类名一致
+- `ProviderRegistry` 在启动时自动扫描自定义目录加载
+- 运行时可通过 `LLMProviderSwitchEvent` 切换 Provider
 
 ---
 

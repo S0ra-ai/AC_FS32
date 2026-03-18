@@ -5,6 +5,41 @@
 
 :history
 
+    0.9.0 - 2025/07/15
+        LLM 智能交互架构重构
+
+        :added
+            LLM Service 子模块 (llm_service)
+                - 独立的 LLM 接口管理服务
+                - 多 Provider 支持：Aliyun DashScope / OpenAI 兼容 / Ollama 本地
+                - 插件式自定义 Provider 扩展（实现基类 + config 注册即用）
+                - 运行时 Provider 和模型热切换
+            提示词模板系统 (config/prompts/)
+                - PromptManager 加载 Markdown 模板
+                - 支持变量替换：{{actions}}, {{platform}}, {{knowledge}}
+                - 动作库自动生成，注入系统提示词
+            配置驱动动作注册表 (action_registry)
+                - 动作定义完全由 config/llm_agent.json 驱动
+                - 每个动作含描述、事件类、参数定义、function calling schema
+                - 动态导入事件类发布事件
+            RAG 知识库 (config/knowledge/)
+                - KnowledgeBase 轻量关键词检索
+                - 知识文档自动分块、匹配、注入提示词上下文
+                - 内置 robot_capabilities.md 和 command_reference.md
+
+        :changed
+            LLM Agent 重构
+                - Provider 管理移交 llm_service（删除 llm_agent/providers/）
+                - 系统提示词从硬编码迁移至模板文件
+                - ActionDispatcher 重构为配置驱动 ActionRegistry
+                - 通过 StateStore 获取 Provider（松耦合）
+                - LLMModelSwitchEvent 移至 llm_service 管理
+            配置文件重组
+                - llm_agent.json: v2.0.0，移除 provider/models，新增 action_registry
+                - cloud_api.json: v1.1.0，LLM 配置移至 llm_service.json
+                - submodules.json: 新增 llm_service（优先于 llm_agent 加载）
+                - 新增 config/llm_service.json（Provider 管理配置）
+
     0.8.0 - 2026/03/18
         多模态交互系统
         

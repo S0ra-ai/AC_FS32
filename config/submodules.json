@@ -17,6 +17,7 @@
     "lidar_controller",
     "slam",
     "navigation",
+    "llm_service",
     "llm_agent",
     "interaction_manager",
     "person_follower"
@@ -104,12 +105,19 @@
       "config_file": "navigation.json",
       "comment": "自主导航，需要 SLAM 地图"
     },
+    "llm_service": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "LLMService",
+      "config_file": "llm_service.json",
+      "comment": "LLM 接口管理服务，管理 Provider 连接和模型选择"
+    },
     "llm_agent": {
       "enabled": false,
       "auto_start": false,
       "class_name": "LLMAgent",
       "config_file": "llm_agent.json",
-      "comment": "大语言模型 Agent，需要云端 API"
+      "comment": "LLM Agent，对话管理与动作分发（依赖 llm_service）"
     },
     "interaction_manager": {
       "enabled": false,

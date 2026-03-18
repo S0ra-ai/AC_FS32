@@ -1,24 +1,117 @@
 {
     "_meta": {
-        "version": "1.0.0",
+        "version": "2.0.0",
         "module": "llm_agent",
-        "description": "大语言模型 Agent 子模块配置"
+        "description": "LLM Agent 子模块配置（Provider 管理由 llm_service 负责）"
     },
     "enabled": false,
     "auto_start": false,
-    "provider": "aliyun",
-    "models": {
-        "llm": "qwen-max-latest",
-        "vllm": "qwen-vl-max-latest"
-    },
-    "system_prompt": "你是一个智能小车机器人助手。你可以控制小车移动、追踪颜色物体、巡线、控制灯光等。",
     "max_history": 20,
     "enable_vision": true,
-    "action_mapping": {
-        "object_tracking": "追踪颜色物体",
-        "line_following": "巡线",
-        "rgb_control": "控制RGB灯",
-        "follow_person": "跟随人员",
-        "stop_follow": "停止跟随"
+    "system_prompt": "",
+    "action_registry": {
+        "object_tracking": {
+            "description": "追踪指定颜色的物体",
+            "event_class": "core.pub.event.vision.TrackingStartEvent",
+            "params": {
+                "target_type": {"type": "string", "default": "color"},
+                "target_value": {"type": "string"}
+            },
+            "examples": ["object_tracking('red')", "object_tracking('blue')"],
+            "function_schema": {
+                "name": "object_tracking",
+                "description": "追踪颜色物体",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "color": {"type": "string", "description": "目标颜色（英文）"}
+                    },
+                    "required": ["color"]
+                }
+            }
+        },
+        "line_following": {
+            "description": "沿指定颜色线条巡线",
+            "event_class": "core.pub.event.vision.TrackingStartEvent",
+            "params": {
+                "target_type": {"type": "string", "default": "line"},
+                "target_value": {"type": "string"}
+            },
+            "examples": ["line_following('black')", "line_following('white')"]
+        },
+        "follow_person": {
+            "description": "跟随人员",
+            "event_class": "core.pub.event.behavior.FollowStartEvent",
+            "params": {
+                "target_type": {"type": "string", "default": "person"}
+            },
+            "examples": ["follow_person()"]
+        },
+        "stop_follow": {
+            "description": "停止跟随",
+            "event_class": "core.pub.event.behavior.FollowStopEvent",
+            "params": {
+                "reason": {"type": "string", "default": "user_command"}
+            },
+            "examples": ["stop_follow"]
+        },
+        "stop": {
+            "description": "停止小车",
+            "event_class": "sub.controller.events.ChassisStopEvent",
+            "params": {},
+            "examples": ["stop"]
+        },
+        "forward": {
+            "description": "前进",
+            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "params": {
+                "linear_speed": {"type": "float", "default": 0.2},
+                "angular_speed": {"type": "float", "default": 0.0}
+            },
+            "examples": ["forward"]
+        },
+        "backward": {
+            "description": "后退",
+            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "params": {
+                "linear_speed": {"type": "float", "default": -0.2},
+                "angular_speed": {"type": "float", "default": 0.0}
+            },
+            "examples": ["backward"]
+        },
+        "turn_left": {
+            "description": "左转",
+            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "params": {
+                "linear_speed": {"type": "float", "default": 0.0},
+                "angular_speed": {"type": "float", "default": -0.5}
+            },
+            "examples": ["turn_left"]
+        },
+        "turn_right": {
+            "description": "右转",
+            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "params": {
+                "linear_speed": {"type": "float", "default": 0.0},
+                "angular_speed": {"type": "float", "default": 0.5}
+            },
+            "examples": ["turn_right"]
+        },
+        "stop_tracking": {
+            "description": "停止追踪",
+            "event_class": "core.pub.event.vision.TrackingStopEvent",
+            "params": {
+                "target_type": {"type": "string", "default": "color"}
+            },
+            "examples": ["stop_tracking"]
+        },
+        "rgb_control": {
+            "description": "控制 RGB 灯颜色",
+            "event_class": "sub.controller.events.RGBEvent",
+            "params": {
+                "colors": {"type": "rgb_tuple_list"}
+            },
+            "examples": ["(255,0,0)", "(0,255,0)", "(0,0,0)"]
+        }
     }
 }

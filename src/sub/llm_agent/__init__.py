@@ -1,20 +1,23 @@
 '''
 :brief LLM Agent 子模块
 :desc
-    集成大语言模型（阿里云 DashScope / OpenAI 兼容接口）实现语音控制机器人交互。
-    订阅 AgentRequestEvent 接收用户指令，调用 LLM 生成结构化响应，
-    通过 ActionDispatcher 将动作映射为系统事件，并通过 TTS 播报回复。
+    集成大语言模型实现语音控制机器人交互。
+    通过 llm_service 获取 Provider，使用 PromptManager 动态组装提示词，
+    通过配置驱动的 ActionDispatcher 分发动作事件。
 
     支持功能：
-    - 纯文本对话（qwen-max 等）
-    - 视觉多模态对话（qwen-vl-max，携带摄像头帧）
-    - 动作分发：颜色追踪、巡线、RGB 灯、底盘运动
+    - 纯文本对话
+    - 视觉多模态对话（携带摄像头帧）
+    - 配置驱动的动作分发（action_registry）
     - 对话历史管理（可配置轮次上限）
+    - RAG 知识注入
 
 :author AI
-:date 2026/03/18
-:version 1.0.0
+:date 2025/07/15
+:version 2.0.0
 :history
+    2.0.0 - 2025/07/15
+        :brief 重构：Provider 管理移交 llm_service，提示词模板化，动作注册表配置化
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
@@ -29,8 +32,9 @@ from typing import Any, Dict, List, Optional, TYPE_CHECKING
 from core.init.submod import SubModule
 from core.pub.event.ai import AgentRequestEvent, AgentResponseEvent
 from sub.text_to_speech.events import TTSRequestEvent
+from sub.llm_service.events import LLMServiceReadyEvent
 
-from .events import LLMConversationClearEvent, LLMModelSwitchEvent
+from .events import LLMConversationClearEvent
 from .states import (
     KEY_LLM_AGENT_READY,
     KEY_LLM_AGENT_MODEL,
@@ -40,77 +44,31 @@ from .states import (
     KEY_LLM_AGENT_LAST_SUCCESS,
     KEY_LLM_AGENT_BUSY,
 )
-from .action_dispatcher import ActionDispatcher
-from .providers.base import LLMProvider
-from .providers.aliyun_provider import AliyunLLMProvider
+from .action_dispatcher import ActionDispatcher, ActionRegistry
 
 if TYPE_CHECKING:
     import numpy as np
+    from sub.llm_service.providers.base import LLMProvider
 
 logger = logging.getLogger(__name__)
-
-# 默认系统提示词
-_DEFAULT_SYSTEM_PROMPT = '''# 角色
-你是一个智能小车机器人助手。你可以控制小车移动、追踪颜色物体、巡线、控制灯光等。
-
-## 要求与限制
-1. 根据用户输入的内容，在动作函数库中找到对应的指令，并输出对应的指令。
-2. 为动作序列编织一句精炼（10至30字）、风趣的反馈信息。
-3. 直接输出 JSON 结果，不要分析，不要输出多余内容。
-4. 格式：{"action":["xx"], "response":"xx"}
-
-## 结构要求
-- "action" 键承载按执行顺序排列的函数名称字符串数组，当找不到对应动作时 action 输出 []。
-- "response" 键配以简短回复。
-
-## 动作函数库
-- 红灯：(255,0,0)
-- 绿灯：(0,255,0)
-- 蓝灯：(0,0,255)
-- 关灯：(0,0,0)
-- 追踪颜色色块：object_tracking('颜色名')
-- 巡线：line_following('颜色名')
-- 跟随人员：follow_person()
-- 停止跟随：stop_follow
-- 停止：stop
-- 前进：forward
-- 后退：backward
-- 左转：turn_left
-- 右转：turn_right
-- 停止追踪：stop_tracking
-
-### 示例
-输入: 追踪红色的色块
-输出: {"action":["object_tracking('red')"], "response":"锁定红色目标，轻松追踪！"}
-输入: 亮红灯
-输出: {"action":["(255,0,0)"], "response":"红灯亮起！"}
-输入: 沿着黑线前行
-输出: {"action":["line_following('black')"], "response":"沿着黑线前行，一路无阻!"}
-输入: 跟着我
-输出: {"action":["follow_person()"], "response":"好的，我来跟着你！"}
-输入: 不要跟了
-输出: {"action":["stop_follow"], "response":"好的，已停止跟随。"}
-输入: 你好
-输出: {"action":[], "response":"你好呀！有什么我可以帮你的吗？"}
-'''
 
 
 class LLMAgent(SubModule):
     '''
     :brief LLM Agent 子模块
-    :desc 集成大语言模型实现语音控制机器人交互
+    :desc 对话管理、动作分发（Provider 由 llm_service 管理）
     '''
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
         self.module_name = "llm_agent"
 
-        self._provider: Optional[LLMProvider] = None
         self._dispatcher: Optional[ActionDispatcher] = None
+        self._action_registry: Optional[ActionRegistry] = None
         self._history: List[Dict[str, str]] = []
         self._history_lock = threading.Lock()
         self._max_history: int = 20
-        self._system_prompt: str = _DEFAULT_SYSTEM_PROMPT
+        self._system_prompt: str = ""
         self._enable_vision: bool = False
         self._video_channel = None
         self._latest_frame: Optional["np.ndarray"] = None
@@ -124,51 +82,50 @@ class LLMAgent(SubModule):
         :brief 初始化 LLM Agent 模块
         '''
         try:
-            # 1. 加载模块配置
             config = self._load_config("llm_agent", kwargs)
 
             self._max_history = config.get("max_history", 20)
-            self._system_prompt = config.get("system_prompt", _DEFAULT_SYSTEM_PROMPT)
             self._enable_vision = config.get("enable_vision", False)
 
-            # 2. 加载云 API 配置
-            provider_name = config.get("provider", "aliyun")
-            provider_config = self._build_provider_config(config, provider_name)
+            # 1. 初始化动作注册表（从配置加载）
+            registry_config = config.get("action_registry", {})
+            self._action_registry = ActionRegistry(registry_config)
+            self._dispatcher = ActionDispatcher(
+                self.eventBus, self._action_registry, self.module_name
+            )
 
-            # 3. 初始化 LLM 提供商
-            self._provider = self._create_provider(provider_name, provider_config)
-            provider_ready = False
-            if self._provider:
-                provider_ready = self._provider.initialize()
+            # 2. 构建系统提示词（从 llm_service 的 PromptManager）
+            self._system_prompt = self._build_system_prompt(config)
 
-            if not provider_ready:
-                logger.warning("[LLMAgent] LLM 提供商初始化失败，模块以降级模式运行")
+            # 3. 检查 llm_service 是否就绪
+            provider = self.stateStore.get("llm_service.provider")
+            provider_ready = provider is not None
 
-            # 4. 初始化动作分发器
-            self._dispatcher = ActionDispatcher(self.eventBus, self.module_name)
-
-            # 5. 获取视频流通道（视觉模式）
+            # 4. 获取视频流通道（视觉模式）
             if self._enable_vision and self._main_controller:
                 self._video_channel = self._main_controller.get_channel("video_stream")
                 if self._video_channel:
                     self._video_channel.subscribe(self._on_video_frame)
                     logger.info("[LLMAgent] 已订阅视频流")
 
-            # 6. 初始化状态
+            # 5. 初始化状态
             self._history.clear()
             self.stateStore.set(KEY_LLM_AGENT_READY, provider_ready)
-            self.stateStore.set(KEY_LLM_AGENT_MODEL, provider_config.get("llm_model", ""))
-            self.stateStore.set(KEY_LLM_AGENT_VLLM_MODEL, provider_config.get("vllm_model", ""))
             self.stateStore.set(KEY_LLM_AGENT_HISTORY_LENGTH, 0)
             self.stateStore.set(KEY_LLM_AGENT_VISION_ENABLED, self._enable_vision)
             self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, True)
             self.stateStore.set(KEY_LLM_AGENT_BUSY, False)
 
-            # 7. 订阅事件
+            if provider_ready:
+                model_info = provider.get_model_info()
+                self.stateStore.set(KEY_LLM_AGENT_MODEL, model_info.get("default", ""))
+                self.stateStore.set(KEY_LLM_AGENT_VLLM_MODEL, model_info.get("vision", ""))
+
+            # 6. 订阅事件
             self.subscribe_events()
 
             self._initialized = True
-            logger.info("[LLMAgent] 初始化完成")
+            logger.info(f"[LLMAgent] 初始化完成 provider_ready={provider_ready}")
 
         except Exception as e:
             self.handle_error(e, fatal=True)
@@ -179,17 +136,10 @@ class LLMAgent(SubModule):
         '''
         self.unsubscribe_events()
 
-        # 取消视频流订阅
         if self._video_channel:
             self._video_channel.unsubscribe(self._on_video_frame)
             self._video_channel = None
 
-        # 关闭提供商
-        if self._provider:
-            self._provider.shutdown()
-            self._provider = None
-
-        # 清理状态
         with self._history_lock:
             self._history.clear()
         self._latest_frame = None
@@ -201,9 +151,6 @@ class LLMAgent(SubModule):
         logger.info("[LLMAgent] 已关闭")
 
     def restart(self, **kwargs) -> None:
-        '''
-        :brief 重启模块
-        '''
         self._save_config_to_store()
         self.shutdown()
         saved_config = self._load_config_from_store()
@@ -215,14 +162,27 @@ class LLMAgent(SubModule):
     def subscribe_events(self) -> None:
         self.eventBus.subscribe(AgentRequestEvent, self._on_agent_request)
         self.eventBus.subscribe(LLMConversationClearEvent, self._on_clear_history)
-        self.eventBus.subscribe(LLMModelSwitchEvent, self._on_model_switch)
+        self.eventBus.subscribe(LLMServiceReadyEvent, self._on_llm_service_ready)
 
     def unsubscribe_events(self) -> None:
         self.eventBus.unsubscribe(AgentRequestEvent, self._on_agent_request)
         self.eventBus.unsubscribe(LLMConversationClearEvent, self._on_clear_history)
-        self.eventBus.unsubscribe(LLMModelSwitchEvent, self._on_model_switch)
+        self.eventBus.unsubscribe(LLMServiceReadyEvent, self._on_llm_service_ready)
 
     # ============ 事件处理 ============
+
+    def _on_llm_service_ready(self, event: LLMServiceReadyEvent) -> None:
+        '''
+        :brief LLM Service 就绪/切换时更新状态
+        '''
+        self.stateStore.set(KEY_LLM_AGENT_READY, True)
+        try:
+            model_info = json.loads(event.model_info) if event.model_info else {}
+            self.stateStore.set(KEY_LLM_AGENT_MODEL, model_info.get("default", ""))
+            self.stateStore.set(KEY_LLM_AGENT_VLLM_MODEL, model_info.get("vision", ""))
+        except json.JSONDecodeError:
+            pass
+        logger.info(f"[LLMAgent] LLM Service 就绪: provider={event.provider_name}")
 
     def _on_agent_request(self, event: AgentRequestEvent) -> None:
         '''
@@ -236,7 +196,6 @@ class LLMAgent(SubModule):
         if not text:
             return
 
-        # 防止并发请求
         if not self._processing_lock.acquire(blocking=False):
             logger.warning("[LLMAgent] 上一个请求仍在处理中，跳过")
             return
@@ -253,7 +212,7 @@ class LLMAgent(SubModule):
             if event.include_vision and self._enable_vision:
                 image_b64 = self._capture_frame_b64()
 
-            # 3. 调用 LLM
+            # 3. 调用 LLM（通过 llm_service provider）
             result = self._call_llm(messages, image_b64)
 
             if result:
@@ -304,29 +263,11 @@ class LLMAgent(SubModule):
         self.stateStore.set(KEY_LLM_AGENT_HISTORY_LENGTH, 0)
         logger.info("[LLMAgent] 对话历史已清除")
 
-    def _on_model_switch(self, event: LLMModelSwitchEvent) -> None:
-        '''
-        :brief 切换 LLM 模型
-        '''
-        if not event.model_name:
-            return
-
-        if isinstance(self._provider, AliyunLLMProvider):
-            self._provider.set_model(event.model_type, event.model_name)
-
-        if event.model_type == "llm":
-            self.stateStore.set(KEY_LLM_AGENT_MODEL, event.model_name)
-        elif event.model_type == "vllm":
-            self.stateStore.set(KEY_LLM_AGENT_VLLM_MODEL, event.model_name)
-
-        logger.info(f"[LLMAgent] 模型切换: {event.model_type}={event.model_name}")
-
     # ============ 视频流处理 ============
 
     def _on_video_frame(self, frame: "np.ndarray") -> None:
         '''
         :brief 接收视频帧，保留最新一帧
-        :param frame: BGR 格式图像帧
         '''
         with self._frame_lock:
             self._latest_frame = frame
@@ -334,7 +275,6 @@ class LLMAgent(SubModule):
     def _capture_frame_b64(self) -> Optional[str]:
         '''
         :brief 捕获最新帧并编码为 base64
-        :return: base64 编码的 JPEG 图像，或 None
         '''
         with self._frame_lock:
             frame = self._latest_frame
@@ -356,13 +296,78 @@ class LLMAgent(SubModule):
 
     # ============ LLM 调用 ============
 
+    def _build_system_prompt(self, config: Dict) -> str:
+        '''
+        :brief 构建系统提示词
+        :desc 优先使用 PromptManager 模板，fallback 到 config 中的 system_prompt
+        '''
+        prompt_mgr = self.stateStore.get("llm_service.prompt_manager")
+        knowledge_base = self.stateStore.get("llm_service.knowledge_base")
+
+        # 构建动作库描述
+        actions_text = ""
+        if self._action_registry:
+            actions_text = self._action_registry.build_action_prompt()
+
+        # 构建平台信息
+        platform_map = {0: "测试平台", 1: "智能小车", 2: "四足机器人"}
+        platform_text = platform_map.get(self.get_platform(), "未知")
+
+        # 构建知识上下文
+        knowledge_text = ""
+        if knowledge_base:
+            knowledge_base.load_documents()
+
+        context = {
+            "actions": actions_text or self._default_actions_text(),
+            "platform": platform_text,
+            "knowledge": "",
+        }
+
+        # 尝试从模板构建
+        if prompt_mgr:
+            prompt = prompt_mgr.build_system_prompt("robot_assistant", context)
+            if prompt:
+                return prompt
+
+        # Fallback: config 中的 system_prompt
+        return config.get("system_prompt", "你是一个智能小车机器人助手。")
+
+    @staticmethod
+    def _default_actions_text() -> str:
+        '''
+        :brief 默认动作库文本（当 action_registry 为空时）
+        '''
+        return """- 红灯：(255,0,0)
+- 绿灯：(0,255,0)
+- 蓝灯：(0,0,255)
+- 关灯：(0,0,0)
+- 追踪颜色色块：object_tracking('颜色名')
+- 巡线：line_following('颜色名')
+- 跟随人员：follow_person()
+- 停止跟随：stop_follow
+- 停止：stop
+- 前进：forward
+- 后退：backward
+- 左转：turn_left
+- 右转：turn_right
+- 停止追踪：stop_tracking"""
+
     def _build_messages(self, user_text: str) -> List[Dict[str, str]]:
         '''
         :brief 构建 LLM 消息列表
         :param user_text: 用户输入文本
         :return: OpenAI 格式消息列表
         '''
-        messages = [{"role": "system", "content": self._system_prompt}]
+        # RAG 知识注入
+        knowledge_base = self.stateStore.get("llm_service.knowledge_base")
+        enriched_prompt = self._system_prompt
+        if knowledge_base:
+            context = knowledge_base.get_context(user_text)
+            if context:
+                enriched_prompt = self._system_prompt + "\n\n" + context
+
+        messages = [{"role": "system", "content": enriched_prompt}]
 
         with self._history_lock:
             messages.extend(list(self._history))
@@ -376,16 +381,14 @@ class LLMAgent(SubModule):
         image_b64: Optional[str] = None,
     ) -> Optional[Dict]:
         '''
-        :brief 调用 LLM 并解析响应
-        :param messages: 消息列表
-        :param image_b64: 可选的 base64 编码图像
-        :return: 解析后的字典 {"action": [...], "response": "..."} 或 None
+        :brief 通过 llm_service provider 调用 LLM
         '''
-        if self._provider is None:
-            logger.error("[LLMAgent] LLM 提供商未初始化")
+        provider = self.stateStore.get("llm_service.provider")
+        if provider is None:
+            logger.error("[LLMAgent] LLM Provider 不可用（llm_service 未就绪）")
             return None
 
-        raw_response = self._provider.chat(messages, image_b64)
+        raw_response = provider.chat(messages, image_b64)
         if not raw_response:
             return None
 
@@ -394,16 +397,13 @@ class LLMAgent(SubModule):
     def _parse_llm_response(self, raw: str) -> Optional[Dict]:
         '''
         :brief 解析 LLM 响应为结构化字典
-        :desc 尝试从响应中提取 JSON，支持 Markdown 代码块包裹的 JSON
-        :param raw: LLM 原始响应文本
-        :return: 解析后的字典或 None
+        :desc 支持 JSON 和 Markdown 代码块包裹的 JSON
         '''
         text = raw.strip()
 
         # 移除 Markdown 代码块
         if text.startswith("```"):
             lines = text.split("\n")
-            # 去掉首尾的 ``` 行
             lines = [l for l in lines if not l.strip().startswith("```")]
             text = "\n".join(lines).strip()
 
@@ -414,7 +414,6 @@ class LLMAgent(SubModule):
             json_str = text[start:end + 1]
             try:
                 result = json.loads(json_str)
-                # 规范化结果
                 if isinstance(result, dict):
                     action = result.get("action", [])
                     if isinstance(action, str):
@@ -426,7 +425,6 @@ class LLMAgent(SubModule):
             except json.JSONDecodeError:
                 logger.warning(f"[LLMAgent] JSON 解析失败: {json_str[:100]}")
 
-        # JSON 解析失败，将整个响应作为纯文本回复
         logger.debug("[LLMAgent] 未找到 JSON，使用纯文本响应")
         return {"action": [], "response": text[:200]}
 
@@ -435,66 +433,13 @@ class LLMAgent(SubModule):
     def _add_to_history(self, role: str, content: str) -> None:
         '''
         :brief 添加消息到对话历史
-        :param role: "user" 或 "assistant"
-        :param content: 消息内容
         '''
         if not content:
             return
 
         with self._history_lock:
             self._history.append({"role": role, "content": content})
-            # 按轮次裁剪（每轮 = user + assistant = 2 条）
             while len(self._history) > self._max_history * 2:
                 self._history.pop(0)
 
         self.stateStore.set(KEY_LLM_AGENT_HISTORY_LENGTH, len(self._history) // 2)
-
-    # ============ 配置构建 ============
-
-    def _build_provider_config(self, module_config: Dict, provider_name: str) -> Dict:
-        '''
-        :brief 构建提供商配置
-        :desc 合并 cloud_api.json 和 llm_agent.json 中的模型配置
-        :param module_config: 模块配置
-        :param provider_name: 提供商名称
-        :return: 提供商配置字典
-        '''
-        provider_config: Dict[str, Any] = {}
-
-        # 从 cloud_api.json 加载 API 配置
-        config_mgr = self.get_config_manager()
-        if config_mgr:
-            try:
-                cloud_config = config_mgr.load("cloud_api")
-                api_section = cloud_config.get(provider_name, {})
-                provider_config.update(api_section)
-            except Exception as e:
-                logger.warning(f"[LLMAgent] 加载 cloud_api 配置失败: {e}")
-
-        # 合并模块配置中的模型设置
-        models = module_config.get("models", {})
-        if "llm" in models:
-            provider_config["llm_model"] = models["llm"]
-        if "vllm" in models:
-            provider_config["vllm_model"] = models["vllm"]
-
-        return provider_config
-
-    @staticmethod
-    def _create_provider(name: str, config: Dict) -> Optional[LLMProvider]:
-        '''
-        :brief 创建 LLM 提供商实例
-        :param name: 提供商名称
-        :param config: 提供商配置
-        :return: LLMProvider 实例或 None
-        '''
-        providers = {
-            "aliyun": AliyunLLMProvider,
-        }
-
-        provider_cls = providers.get(name)
-        if provider_cls is None:
-            logger.error(f"[LLMAgent] 未知的 LLM 提供商: {name}")
-            return None
-
-        return provider_cls(config)

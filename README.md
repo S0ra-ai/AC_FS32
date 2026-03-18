@@ -59,7 +59,8 @@ python src/main.py
 | `lidar_controller.json` | LiDAR 控制配置 |
 | `slam.json` | SLAM 配置 |
 | `navigation.json` | 导航配置 |
-| `llm_agent.json` | LLM Agent 配置 |
+| `llm_agent.json` | LLM Agent 配置（动作注册表） |
+| `llm_service.json` | LLM Provider 管理配置 |
 | `calibration.json` | 校准配置 |
 | `teleop.json` | 遥控配置 |
 | `perception_fusion.json` | 感知融合配置 |
@@ -284,7 +285,8 @@ AC_FS32/
 │   │   ├── lidar_controller/    # LiDAR 避障/跟随/巡逻
 │   │   ├── slam/                # 2D 栅格 SLAM
 │   │   ├── navigation/          # A* + DWA 导航
-│   │   ├── llm_agent/           # LLM Agent（通义千问）
+│   │   ├── llm_service/          # LLM 接口管理（多 Provider 支持）
+│   │   ├── llm_agent/           # LLM Agent（对话管理 + 动作分发）
 │   │   ├── calibration/         # 校准工具
 │   │   ├── teleop.py            # 遥控（手柄/控制器）—— 单文件子模块
 │   │   └── test/                # 测试脚本
@@ -305,11 +307,14 @@ AC_FS32/
 │   ├── lidar_controller.json    # LiDAR 控制配置
 │   ├── slam.json                # SLAM 配置
 │   ├── navigation.json          # 导航配置
-│   ├── llm_agent.json           # LLM Agent 配置
+│   ├── llm_service.json          # LLM Provider 管理配置
+│   ├── llm_agent.json           # LLM Agent 配置（动作注册表）
 │   ├── calibration.json         # 校准配置
 │   ├── teleop.json              # 遥控配置
 │   ├── perception_fusion.json   # 感知融合配置
-│   └── cloud_api.json           # 云端 API 密钥（gitignored）
+│   ├── cloud_api.json           # 云端 API 密钥（ASR/TTS，gitignored）
+│   ├── prompts/                 # LLM 提示词模板
+│   └── knowledge/               # RAG 知识文件
 ├── doc/                         # 文档
 │   ├── GitWorkflow.md           # Git Flow 与提交规范
 │   ├── SubmoduleDevelopment.md  # 子模块开发完整手册
@@ -377,7 +382,8 @@ AC_FS32/
 | `lidar_controller` | LiDAR 避障 / 跟随 / 巡逻 |
 | `slam` | 2D 栅格地图 + Bresenham 射线投射 |
 | `navigation` | A* 全局规划 + DWA 局部规划 |
-| `llm_agent` | 大语言模型 Agent（通义千问 / DashScope） |
+| `llm_service` | LLM 接口管理 — 多 Provider 支持（Aliyun/OpenAI/Ollama/自定义），插件式扩展 |
+| `llm_agent` | LLM Agent — 对话管理 + 配置驱动动作分发（依赖 llm_service） |
 | `calibration` | 线速度 / 角速度 / 舵机校准 |
 | `teleop` | 遥控 — 手柄/键盘远程控制（单文件模块） |
 
