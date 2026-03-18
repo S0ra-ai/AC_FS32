@@ -34,6 +34,16 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 
 ---
 
+## 📡 事件驱动通信
+
+<p align="center">
+  <img src="doc/diagrams/event_driven.svg" alt="事件驱动通信机制" width="100%"/>
+</p>
+
+> 📐 [使用 draw.io 编辑通信图](doc/diagrams/event_driven.drawio)
+
+---
+
 ## 🔄 多模态交互流程
 
 <p align="center">
@@ -41,17 +51,6 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 </p>
 
 > 📐 [使用 draw.io 编辑流程图](doc/diagrams/interaction_flow.drawio)
-
-**语音指令示例：**
-
-| 语音指令 | LLM 解析动作 | 系统响应 |
-|---------|-------------|---------|
-| "跟着我" | `follow_person` | YOLO 人体检测 + LiDAR 避障 + PID 跟随 |
-| "追踪红色" | `track_color(red)` | LAB 颜色追踪 + PID 控制转向 |
-| "亮红灯" | `set_rgb(255,0,0)` | STM32 RGB LED 控制 |
-| "停" | `emergency_stop` | 立即停止所有运动 |
-
-交互管理器支持多轮对话，唤醒后可连续下达多条指令。
 
 ---
 
@@ -142,7 +141,13 @@ docker compose build && docker compose up -d
 
 ---
 
-## 🔌 可插拔架构
+## 🔌 可插拔子模块架构
+
+<p align="center">
+  <img src="doc/diagrams/submodule_arch.svg" alt="子模块插件架构" width="100%"/>
+</p>
+
+> 📐 [使用 draw.io 编辑架构图](doc/diagrams/submodule_arch.drawio)
 
 部分模块支持离线 / 在线双方案，通过配置文件一键切换：
 
