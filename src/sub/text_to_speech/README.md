@@ -115,7 +115,7 @@ eventBus.subscribe(TTSSpeakEndEvent, on_speak_end)
 
 ### 模型文件位置
 
-模型文件默认位于 `src/model/piper/` 目录：
+模型文件默认位于 `src/model/model_piper/` 目录：
 
 - `zh_CN-huayan-medium.onnx`: 模型文件
 - `zh_CN-huayan-medium.onnx.json`: 模型配置文件

@@ -211,9 +211,9 @@ class PiperTTSEngine(TTSEngine):
         if model_path is None or config_path is None:
             try:
                 from config import MODEL_PATH
-                model_dir = MODEL_PATH / "piper"
+                model_dir = MODEL_PATH / "model_piper"
             except ImportError:
-                model_dir = Path("model/piper")
+                model_dir = Path("model/model_piper")
             model_path = model_dir / f"{self._model_name}.onnx"
             config_path = model_dir / f"{self._model_name}.onnx.json"
 
