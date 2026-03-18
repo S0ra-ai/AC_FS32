@@ -19,7 +19,7 @@ import time
 import threading
 import traceback
 import json
-from queue import Queue
+from queue import Queue, Empty
 from pathlib import Path
 from typing import Dict, Optional, TYPE_CHECKING, Any, List
 
@@ -99,19 +99,13 @@ except ImportError:
     initialize_all = None  # type: ignore
     _INIT_SYSTEM_AVAILABLE = False
 
-# 监控服务 - 优先使用 MonitorAPI (FastAPI)，回退到 MonitorServer (WebSocket)
+# 监控服务 - MonitorAPI (FastAPI)
 _MONITOR_API_AVAILABLE = False
-_MONITOR_SERVER_AVAILABLE = False
 try:
     from .MonitorAPI import MonitorAPI
     _MONITOR_API_AVAILABLE = True
 except ImportError:
     MonitorAPI = None  # type: ignore
-try:
-    from .MonitorServer import MonitorServer
-    _MONITOR_SERVER_AVAILABLE = True
-except ImportError:
-    MonitorServer = None  # type: ignore
 
 # 公共状态键 - 子模块也可访问
 from .pub.states import (
@@ -253,11 +247,14 @@ class MainController:
     def _init_channels(self):
         '''
         :brief 创建实时数据流通道
-        :desc 用于模块间数据传输的 StreamChannel 字典
+        :desc 用于模块间数据传输的 StreamChannel 字典。
+              视频和音频通道注册 on_subscriber_change 回调，实现订阅者驱动的自动启停。
         '''
         self.channels: Dict[str, StreamChannel] = {
-            "video_stream": StreamChannel("video_stream", maxsize=2),
-            "audio_input": StreamChannel("audio_input", maxsize=10),
+            "video_stream": StreamChannel("video_stream", maxsize=2,
+                                          on_subscriber_change=self._on_stream_subscriber_change),
+            "audio_input": StreamChannel("audio_input", maxsize=10,
+                                         on_subscriber_change=self._on_stream_subscriber_change),
             "audio_output": StreamChannel("audio_output", maxsize=10),
             "lidar_stream": StreamChannel("lidar_stream", maxsize=5),
         }
@@ -281,8 +278,8 @@ class MainController:
         self.lidar: Optional[Any] = None
         self._lidar_thread: Optional[threading.Thread] = None
         
-        # 线程控制
-        self.running = False
+        # 线程控制（使用 threading.Event 保证跨线程可见性）
+        self._running_event = threading.Event()
         self.threads = []
         self._restart_lock = threading.Lock()
         self._fatal_queue: "Queue[FatalSubsystemErrorEvent]" = Queue()
@@ -293,18 +290,64 @@ class MainController:
             daemon=True,
         )
         
-        # 硬件状态标志
-        self.video_enabled = False
-        self.audio_in_enabled = False
-        self.audio_out_enabled = False
+        # 硬件状态标志（使用 threading.Event 保证跨线程可见性）
+        self._video_enabled = threading.Event()
+        self._audio_in_enabled = threading.Event()
+        self._audio_out_enabled = threading.Event()
         
         # 监控服务器
         self.monitor_server: Optional[Any] = None
     
+    # --- 线程安全属性访问器 ---
+    
+    @property
+    def running(self) -> bool:
+        return self._running_event.is_set()
+    
+    @running.setter
+    def running(self, value: bool):
+        if value:
+            self._running_event.set()
+        else:
+            self._running_event.clear()
+    
+    @property
+    def video_enabled(self) -> bool:
+        return self._video_enabled.is_set()
+    
+    @video_enabled.setter
+    def video_enabled(self, value: bool):
+        if value:
+            self._video_enabled.set()
+        else:
+            self._video_enabled.clear()
+    
+    @property
+    def audio_in_enabled(self) -> bool:
+        return self._audio_in_enabled.is_set()
+    
+    @audio_in_enabled.setter
+    def audio_in_enabled(self, value: bool):
+        if value:
+            self._audio_in_enabled.set()
+        else:
+            self._audio_in_enabled.clear()
+    
+    @property
+    def audio_out_enabled(self) -> bool:
+        return self._audio_out_enabled.is_set()
+    
+    @audio_out_enabled.setter
+    def audio_out_enabled(self, value: bool):
+        if value:
+            self._audio_out_enabled.set()
+        else:
+            self._audio_out_enabled.clear()
+    
     def _init_monitor_server(self):
         '''
         :brief 初始化监控服务
-        :desc 优先使用 MonitorAPI (FastAPI)，回退到 MonitorServer (WebSocket)
+        :desc 使用 MonitorAPI (FastAPI) 提供监控服务
         '''
         from config import CONFIG_PATH
         
@@ -337,19 +380,8 @@ class MainController:
                     update_interval=update_interval
                 )
                 self.logger.info(f"Monitor API initialized: http://{host}:{port}")
-            elif _MONITOR_SERVER_AVAILABLE:
-                self.monitor_server = MonitorServer(  # type: ignore
-                    event_bus=self.event_bus,
-                    state_store=self.state_store,
-                    data_buffer=self.data_buffer,
-                    channels=self.channels,
-                    host=host,
-                    port=port,
-                    update_interval=update_interval
-                )
-                self.logger.info(f"Monitor server initialized (legacy): ws://{host}:{port}")
             else:
-                self.logger.warning("No monitor backend available (install fastapi+uvicorn or websockets)")
+                self.logger.warning("MonitorAPI not available (install fastapi+uvicorn)")
             
         except Exception as e:
             self.logger.warning(f"Failed to initialize monitor server: {e}")
@@ -718,6 +750,10 @@ class MainController:
         :param kwargs: 新的配置参数（可选）
         :return: 重载是否成功
         '''
+        if module_name not in self.submodules:
+            self.logger.warning(f"Cannot reload unknown submodule: {module_name}")
+            return False
+        
         with self._submodule_lock:
             self.logger.info(f"Reloading module: {module_name}")
             
@@ -1155,6 +1191,10 @@ class MainController:
         # 发布系统停止中事件
         self.event_bus.publish(SystemStoppingEvent(reason=reason, detail=detail))
         
+        # 停止 fatal error monitor
+        self._fatal_monitor_running = False
+        self._fatal_queue.put(None)  # Sentinel to wake up the monitor thread
+        
         self.running = False
         self.video_enabled = False
         self.audio_in_enabled = False
@@ -1399,8 +1439,11 @@ class MainController:
         :brief 专用线程处理致命错误：记录并重启系统
         '''
         while self._fatal_monitor_running:
-            event = self._fatal_queue.get()
-            if event is None:
+            try:
+                event = self._fatal_queue.get(timeout=1.0)
+                if event is None:  # Sentinel — exit
+                    break
+            except Empty:
                 continue
 
             self.logger.critical(
@@ -1431,13 +1474,17 @@ class MainController:
             
             self.logger.warning("Restarting system due to fatal error...")
             self.stop(reason="restart", detail="Fatal error triggered restart")
-            self.threads = []
-            self.camera = None
-            self.mic = None
-            self.speaker = None
-            self.motor_driver = None
-            self.lidar = None
+            
+            # Re-enable fatal monitor (stop() disables it, but we're still on this thread)
+            self._fatal_monitor_running = True
+            while not self._fatal_queue.empty():
+                try:
+                    self._fatal_queue.get_nowait()
+                except Empty:
+                    break
+            
             self.setup_hardware()
+            self.initialize_submodules()
             self.start()
             self.logger.info("System restart completed.")
             
@@ -1458,11 +1505,39 @@ class MainController:
         finally:
             self._restart_lock.release()
 
+    def _on_stream_subscriber_change(self, channel_name: str, count: int):
+        '''
+        :brief StreamChannel 订阅者数量变化回调
+        :desc 当视频/音频通道的订阅者数量变化时，自动启停对应硬件设备
+        :param channel_name: 通道名称
+        :param count: 当前订阅者数量
+        '''
+        if channel_name == "video_stream":
+            if count > 0 and not self._video_enabled.is_set():
+                self.logger.info(f"[AutoStream] video_stream has {count} subscriber(s), auto-starting camera")
+                self.video_enabled = True
+                self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, True)
+            elif count == 0 and self._video_enabled.is_set():
+                self.logger.info("[AutoStream] video_stream has no subscribers, auto-stopping camera")
+                self.video_enabled = False
+                self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, False)
+        elif channel_name == "audio_input":
+            if count > 0 and not self._audio_in_enabled.is_set():
+                self.logger.info(f"[AutoStream] audio_input has {count} subscriber(s), auto-starting microphone")
+                self.audio_in_enabled = True
+                self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, True)
+            elif count == 0 and self._audio_in_enabled.is_set():
+                self.logger.info("[AutoStream] audio_input has no subscribers, auto-stopping microphone")
+                self.audio_in_enabled = False
+                self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, False)
+
     def _on_video_control(self, event: VideoStreamControlEvent):
         '''
-        :brief 处理视频流控制事件
+        :brief 处理视频流控制事件（手动覆盖）
+        :desc 通常不需要手动控制——视频流由 StreamChannel 订阅者自动驱动。
+              此处理器用于手动覆盖场景。
         '''
-        self.logger.debug(f"Received video control event: action={event.action}")
+        self.logger.debug(f"Received manual video control event: action={event.action}")
         if event.action == "start":
             self.logger.info(f"Starting Video Stream ({event.width}x{event.height} @ {event.fps}fps)")
             # 可以在这里重新配置摄像头参数
@@ -1479,9 +1554,11 @@ class MainController:
 
     def _on_audio_in_control(self, event: AudioInputStreamControlEvent):
         '''
-        :brief 处理音频输入流控制事件
+        :brief 处理音频输入流控制事件（手动覆盖）
+        :desc 通常不需要手动控制——音频输入流由 StreamChannel 订阅者自动驱动。
+              此处理器用于手动覆盖场景。
         '''
-        self.logger.debug(f"Received audio input control event: action={event.action}")
+        self.logger.debug(f"Received manual audio input control event: action={event.action}")
         if event.action == "start":
             self.logger.info("Starting Audio Input")
             self.audio_in_enabled = True
@@ -1511,14 +1588,17 @@ class MainController:
         '''
         :brief 视频采集工作线程
         '''
-        channel = self.channels["video_stream"]
-        camera = self.camera
-        if not camera:
+        channel = self.channels.get("video_stream")
+        if not channel:
             return
 
         try:
             while self.running:
-                if self.video_enabled:
+                camera = self.camera  # Re-read each iteration (may become None during stop)
+                if camera is None:
+                    time.sleep(0.1)
+                    continue
+                if self._video_enabled.wait(timeout=0.1):
                     if not camera.is_open:
                         if not camera.open():
                             time.sleep(1)
@@ -1531,7 +1611,6 @@ class MainController:
                 else:
                     if camera.is_open:
                         camera.close()
-                    time.sleep(0.1)
         except Exception as exc:
             self._publish_controller_error("video_worker", exc)
 
@@ -1541,16 +1620,19 @@ class MainController:
         :desc 仅在 audio_in_enabled 激活时才打开/关闭麦克风，
               避免影响子模块直接使用 HAL 麦克风设备
         '''
-        channel = self.channels["audio_input"]
-        mic = self.mic
-        if not mic:
+        channel = self.channels.get("audio_input")
+        if not channel:
             return
 
         # 追踪本线程是否主动打开了麦克风
         opened_by_worker = False
         try:
             while self.running:
-                if self.audio_in_enabled:
+                mic = self.mic  # Re-read each iteration (may become None during stop)
+                if mic is None:
+                    time.sleep(0.1)
+                    continue
+                if self._audio_in_enabled.wait(timeout=0.1):
                     if not mic.is_open:
                         if not mic.open():
                             time.sleep(1)
@@ -1565,7 +1647,6 @@ class MainController:
                     if opened_by_worker and mic.is_open:
                         mic.close()
                         opened_by_worker = False
-                    time.sleep(0.1)
         except Exception as exc:
             self._publish_controller_error("audio_in_worker", exc)
 
@@ -1573,19 +1654,18 @@ class MainController:
         '''
         :brief 音频播放工作线程
         '''
-        speaker = self.speaker
-        if not speaker:
-            return
-        
         try:
             while self.running:
-                if self.audio_out_enabled:
+                speaker = self.speaker  # Re-read each iteration (may become None during stop)
+                if speaker is None:
+                    time.sleep(0.1)
+                    continue
+                if self._audio_out_enabled.wait(timeout=0.1):
                     if not speaker.is_open:
                         speaker.open()
                 else:
                     if speaker.is_open:
                         speaker.close()
-                time.sleep(0.1)
         except Exception as exc:
             self._publish_controller_error("audio_out_worker", exc)
 

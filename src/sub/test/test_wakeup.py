@@ -1,7 +1,7 @@
 '''
 :brief 唤醒词检测模块测试脚本
 :desc 测试WakeupController模块的初始化、配置加载、事件处理和音频流订阅等功能
-    采用AudioStreamChannel订阅音频流的方式进行测试
+    采用StreamChannel订阅音频流的方式进行测试
     基于VAD的唤醒词检测完整功能
 
 :author s0ra
@@ -31,11 +31,9 @@ from sub.logger import Logger
 from core.EventBus import EventBus
 from core.StateStore import StateStore
 from core.DataBuffer import DataBuffer
+from core.StreamChannel import StreamChannel
 from sub.wakeup_word import (
     WakeupController,
-    AudioStreamChannel,
-    AudioStreamPublisher,
-    AudioStreamSubscriber,
     WakeupDetectedEvent,
     WakeupStateChangeEvent,
     WakeupStartEvent,
@@ -71,13 +69,68 @@ from sub.wakeup_word import (
 logger = Logger.get_logger("TestWakeup")
 
 
+class AudioStreamPublisher:
+    '''
+    :brief 音频流发布器（测试用）
+    :desc 使用 PyAudio 采集麦克风音频并发布到 StreamChannel
+    '''
+
+    def __init__(self, channel: StreamChannel, sample_rate=16000, channels=1, chunk_size=1024):
+        self._channel = channel
+        self._sample_rate = sample_rate
+        self._channels = channels
+        self._chunk_size = chunk_size
+        self._running = False
+        self._thread = None
+        self._stream = None
+        self._pa = None
+
+    def start(self) -> bool:
+        try:
+            import pyaudio
+            self._pa = pyaudio.PyAudio()
+            self._stream = self._pa.open(
+                format=pyaudio.paInt16,
+                channels=self._channels,
+                rate=self._sample_rate,
+                input=True,
+                frames_per_buffer=self._chunk_size,
+            )
+            self._running = True
+            self._thread = threading.Thread(target=self._capture_loop, daemon=True)
+            self._thread.start()
+            return True
+        except Exception as e:
+            logger.error(f"音频流启动失败: {e}")
+            return False
+
+    def stop(self) -> bool:
+        self._running = False
+        if self._thread:
+            self._thread.join(timeout=2.0)
+        if self._stream:
+            self._stream.stop_stream()
+            self._stream.close()
+        if self._pa:
+            self._pa.terminate()
+        return True
+
+    def _capture_loop(self):
+        while self._running:
+            try:
+                data = self._stream.read(self._chunk_size, exception_on_overflow=False)
+                self._channel.put(data)
+            except Exception:
+                break
+
+
 class VADWakeupTester:
     '''
     :brief VAD唤醒词检测测试器
     :desc 基于VAD实现完整的唤醒词检测功能测试
     '''
 
-    def __init__(self, stream_channel: AudioStreamChannel):
+    def __init__(self, stream_channel: StreamChannel):
         '''
         :brief 初始化测试器
         :param stream_channel: 音频流通道
@@ -91,7 +144,6 @@ class VADWakeupTester:
 
         self._running = False
         self._detect_thread = None
-        self._subscriber = None
 
         self._audio_buffer = []
         self._speech_active = False
@@ -153,10 +205,7 @@ class VADWakeupTester:
             return True
 
         self._running = True
-        self._subscriber = AudioStreamSubscriber(
-            self.stream_channel,
-            callback=self._on_audio_data
-        )
+        self.stream_channel.subscribe(self._on_audio_data)
         self._detect_thread = threading.Thread(target=self._detect_loop)
         self._detect_thread.daemon = True
         self._detect_thread.start()
@@ -173,9 +222,7 @@ class VADWakeupTester:
 
         self._running = False
 
-        if self._subscriber:
-            self._subscriber.close()
-            self._subscriber = None
+        self.stream_channel.unsubscribe(self._on_audio_data)
 
         if self._detect_thread:
             self._detect_thread.join(timeout=1.0)
@@ -379,7 +426,7 @@ class TestMainController:
         self.state_store = StateStore()
         self.data_buffer = DataBuffer()
 
-        self.audio_stream_channel = AudioStreamChannel(
+        self.audio_stream_channel = StreamChannel(
             name="wakeup_audio_stream",
             maxsize=10,
             drop_oldest=True

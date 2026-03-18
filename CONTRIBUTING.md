@@ -8,7 +8,7 @@
 
 ### 1.1 前置要求
 
-- Python 3.9+
+- Python 3.11
 - Git
 - 推荐 VS Code + Python 扩展
 
@@ -20,7 +20,7 @@ git clone <repo-url>
 cd AC_FS32
 
 # 安装依赖
-pip install -r src/requirements.txt
+uv sync
 
 # 切换到开发分支
 git checkout develop

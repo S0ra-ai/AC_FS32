@@ -77,17 +77,20 @@ class MonitorAPI:
         self.port = port
         self.update_interval = update_interval
         
-        # WebSocket 连接
+        # WebSocket 连接（多线程访问，需加锁）
         self._ws_clients: Set[WebSocket] = set()
+        self._ws_clients_lock = threading.Lock()
         
-        # 事件历史
+        # 事件历史（EventBus 线程写入，API 线程读取，需加锁）
         self._event_history: list = []
+        self._event_history_lock = threading.Lock()
         self._max_history = 200
         
         # 控制标志
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self._server: Optional[Any] = None
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
         
         # 订阅所有事件
         from core.EventBus import Event
@@ -115,7 +118,9 @@ class MonitorAPI:
         @app.get("/api/events")
         async def get_events():
             '''事件历史'''
-            return {"events": self._event_history[-50:]}
+            with self._event_history_lock:
+                history = self._event_history[-50:]
+            return {"events": history}
         
         @app.get("/api/subscribers")
         async def get_subscribers():
@@ -154,7 +159,8 @@ class MonitorAPI:
         @app.websocket("/ws")
         async def websocket_endpoint(ws: WebSocket):
             await ws.accept()
-            self._ws_clients.add(ws)
+            with self._ws_clients_lock:
+                self._ws_clients.add(ws)
             client_info = f"{ws.client.host}:{ws.client.port}" if ws.client else "unknown"
             logger.info(f"WebSocket 客户端连接: {client_info}")
             
@@ -173,7 +179,7 @@ class MonitorAPI:
                     # 接收客户端消息
                     while True:
                         data = await ws.receive_text()
-                        self._handle_ws_message(data)
+                        await self._handle_ws_message(ws, data)
                 finally:
                     push_task.cancel()
                     
@@ -182,7 +188,8 @@ class MonitorAPI:
             except Exception as e:
                 logger.debug(f"WebSocket 错误: {e}")
             finally:
-                self._ws_clients.discard(ws)
+                with self._ws_clients_lock:
+                    self._ws_clients.discard(ws)
         
         # --- 静态文件 ---
         web_dir = Path(__file__).parent.parent / "web"
@@ -204,24 +211,39 @@ class MonitorAPI:
                 data = self._collect_system_data()
                 await ws.send_json(data)
                 await asyncio.sleep(self.update_interval)
-            except Exception:
+            except (WebSocketDisconnect, ConnectionError):
                 break
+            except Exception as e:
+                logger.error(f"[Monitor] Push loop error: {e}")
+                await asyncio.sleep(1.0)
     
-    def _handle_ws_message(self, raw: str):
+    async def _handle_ws_message(self, websocket: WebSocket, raw: str):
         '''处理客户端 WebSocket 消息'''
         try:
             msg = json.loads(raw)
             cmd = msg.get("command")
             
             if cmd == "publish_event":
-                self._handle_publish_event(msg)
+                try:
+                    result = self._handle_publish_event(msg)
+                    await websocket.send_json(result)
+                except Exception as e:
+                    logger.error(f"[Monitor] Error publishing event: {e}")
+                    await websocket.send_json({"error": str(e)})
             elif cmd == "module_action":
-                self._handle_module_action(
-                    msg.get("action", ""),
-                    msg.get("module_name", "")
-                )
+                try:
+                    result = self._handle_module_action(
+                        msg.get("action", ""),
+                        msg.get("module_name", "")
+                    )
+                    await websocket.send_json(result)
+                except Exception as e:
+                    logger.error(f"[Monitor] Error handling action: {e}")
+                    await websocket.send_json({"error": str(e)})
         except json.JSONDecodeError:
             logger.debug(f"无效的 WebSocket 消息: {raw[:100]}")
+        except Exception as e:
+            logger.error(f"[Monitor] Error handling WebSocket message: {e}")
     
     # ============ 事件记录 ============
     
@@ -244,13 +266,16 @@ class MonitorAPI:
             except (TypeError, ValueError):
                 event_info[k] = str(v)
         
-        self._event_history.append(event_info)
-        if len(self._event_history) > self._max_history:
-            self._event_history = self._event_history[-self._max_history:]
+        with self._event_history_lock:
+            self._event_history.append(event_info)
+            if len(self._event_history) > self._max_history:
+                self._event_history = self._event_history[-self._max_history:]
     
     # ============ 数据收集 ============
     
     def _collect_system_data(self) -> dict:
+        with self._event_history_lock:
+            recent_events = self._event_history[-30:]
         return {
             'type': 'system_data',
             'timestamp': time.time(),
@@ -258,7 +283,7 @@ class MonitorAPI:
             'states': self._get_states(),
             'databuffer': self._get_databuffer_status(),
             'streams': self._get_stream_stats(),
-            'event_history': self._event_history[-30:],
+            'event_history': recent_events,
         }
     
     def _get_event_subscribers(self) -> dict:
@@ -348,11 +373,22 @@ class MonitorAPI:
             return {"status": "ok", "action": "reload", "module": module_name}
         
         return {
-            "error": f"Action '{action}' for '{module_name}' requires MainController reference. "
-                     f"Use 'reload' action or control modules via lifecycle events."
+            "status": "error",
+            "message": f"Module start/stop not supported via API. Use EventBus lifecycle events or 'reload' action."
         }
     
     # ============ 生命周期 ============
+    
+    async def _close_all_websockets(self):
+        '''关闭所有 WebSocket 连接'''
+        with self._ws_clients_lock:
+            clients = self._ws_clients.copy()
+            self._ws_clients.clear()
+        for ws in clients:
+            try:
+                await ws.close(code=1001, reason="Server shutting down")
+            except Exception:
+                pass
     
     def start(self):
         '''启动监控服务'''
@@ -374,6 +410,12 @@ class MonitorAPI:
             return
         
         self._running = False
+        
+        # 优雅关闭所有 WebSocket 连接
+        if self._loop and self._loop.is_running():
+            asyncio.run_coroutine_threadsafe(self._close_all_websockets(), self._loop)
+            time.sleep(0.5)
+        
         if self._server:
             self._server.should_exit = True
         if self._thread:
@@ -383,6 +425,8 @@ class MonitorAPI:
     def _run_server(self):
         '''服务器线程'''
         try:
+            self._loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(self._loop)
             config = uvicorn.Config(
                 app=self.app,
                 host=self.host,
@@ -391,9 +435,13 @@ class MonitorAPI:
                 access_log=False
             )
             self._server = uvicorn.Server(config)
-            self._server.run()
+            self._loop.run_until_complete(self._server.serve())
         except Exception as e:
             logger.error(f"Monitor API error: {e}")
+        finally:
+            if self._loop and not self._loop.is_closed():
+                self._loop.close()
+            self._loop = None
 
 
 __all__ = ['MonitorAPI']

@@ -28,10 +28,9 @@ from core.EventBus import EventBus
 from core.StateStore import StateStore
 from core.DataBuffer import DataBuffer
 from core import discover_and_register_models, MODEL_REGISTRY, get_model_manager
+from core.StreamChannel import StreamChannel
 from sub.wakeup_word import (
     WakeupController,
-    AudioStreamChannel,
-    AudioStreamPublisher,
     WakeupDetectedEvent,
     WakeupStateChangeEvent,
     WakeupStartEvent,
@@ -58,6 +57,61 @@ from sub.voice_recognition.events import (
 logger = Logger.get_logger("TestWakeupVoiceIntegration")
 
 
+class AudioStreamPublisher:
+    '''
+    :brief 音频流发布器（测试用）
+    :desc 使用 PyAudio 采集麦克风音频并发布到 StreamChannel
+    '''
+
+    def __init__(self, channel: StreamChannel, sample_rate=16000, channels=1, chunk_size=1024):
+        self._channel = channel
+        self._sample_rate = sample_rate
+        self._channels = channels
+        self._chunk_size = chunk_size
+        self._running = False
+        self._thread = None
+        self._stream = None
+        self._pa = None
+
+    def start(self) -> bool:
+        try:
+            import pyaudio
+            self._pa = pyaudio.PyAudio()
+            self._stream = self._pa.open(
+                format=pyaudio.paInt16,
+                channels=self._channels,
+                rate=self._sample_rate,
+                input=True,
+                frames_per_buffer=self._chunk_size,
+            )
+            self._running = True
+            self._thread = threading.Thread(target=self._capture_loop, daemon=True)
+            self._thread.start()
+            return True
+        except Exception as e:
+            logger.error(f"音频流启动失败: {e}")
+            return False
+
+    def stop(self) -> bool:
+        self._running = False
+        if self._thread:
+            self._thread.join(timeout=2.0)
+        if self._stream:
+            self._stream.stop_stream()
+            self._stream.close()
+        if self._pa:
+            self._pa.terminate()
+        return True
+
+    def _capture_loop(self):
+        while self._running:
+            try:
+                data = self._stream.read(self._chunk_size, exception_on_overflow=False)
+                self._channel.put(data)
+            except Exception:
+                break
+
+
 class IntegrationTester:
     '''
     :brief 唤醒词和语音识别联调测试器
@@ -72,7 +126,7 @@ class IntegrationTester:
         self.state_store = StateStore()
         self.data_buffer = DataBuffer()
 
-        self.audio_stream_channel = AudioStreamChannel(
+        self.audio_stream_channel = StreamChannel(
             name="integration_audio_stream",
             maxsize=10,
             drop_oldest=True

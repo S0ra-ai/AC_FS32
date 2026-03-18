@@ -136,6 +136,33 @@ class YourModule(SubModule):
 }
 ```
 
+### 单文件子模块
+
+对于功能简单的子模块，可以使用单文件形式（不需要目录）：
+
+```
+src/sub/
+├── line_following.py      ← 单文件子模块
+├── yolo_detector.py       ← 单文件子模块  
+├── teleop.py              ← 单文件子模块
+├── controller/            ← 多文件子模块（目录形式）
+│   ├── __init__.py
+│   ├── events.py
+│   └── states.py
+```
+
+单文件子模块将事件、状态键、主类定义在同一个 `.py` 文件中。
+在 `config/submodules.json` 中注册时，`module` 字段使用 `sub.模块名`（无 `__init__`）：
+
+```json
+{
+    "name": "line_following",
+    "module": "sub.line_following",
+    "class": "LineFollower",
+    "enabled": true
+}
+```
+
 ---
 
 ## 核心架构
@@ -575,6 +602,54 @@ def play_audio(self, audio_bytes):
     if "audio_output" in self.streamChannel:
         self.streamChannel["audio_output"].publish(audio_bytes)
 ```
+
+### StreamChannel 使用指南
+
+StreamChannel 采用 Per-Subscriber Queue 架构，每个订阅者拥有独立的缓冲队列和工作线程，慢订阅者不会阻塞快订阅者。
+
+#### 订阅视频流
+
+```python
+def initialize(self, **kwargs):
+    self._video_channel = self._main_controller.get_channel("video_stream")
+
+def _start_processing(self):
+    # 订阅时可指定独立的队列深度
+    self._video_channel.subscribe(self._on_frame, maxsize=2)
+    # 订阅后摄像头自动开启（订阅者驱动）
+
+def _stop_processing(self):
+    self._video_channel.unsubscribe(self._on_frame)
+    # 无其他订阅者时摄像头自动关闭
+
+def _on_frame(self, frame):
+    """在独立线程中被调用，不阻塞其他订阅者"""
+    # 如需修改帧数据，先 copy
+    frame = frame.copy()
+    result = self.process(frame)
+    self.eventBus.publish(MyResultEvent(result=result))
+```
+
+#### 订阅音频输入
+
+```python
+def _start_listening(self):
+    audio_channel = self._main_controller.get_channel("audio_input")
+    audio_channel.subscribe(self._on_audio_chunk, maxsize=10)
+    # 麦克风自动开启
+
+def _on_audio_chunk(self, data):
+    """接收 PCM int16 音频数据"""
+    audio_np = np.frombuffer(data, dtype=np.int16)
+    # 处理音频...
+```
+
+#### 关键原则
+
+- **订阅者驱动**：第一个订阅者触发硬件自动开启，最后一个取消订阅时自动关闭
+- **独立队列**：每个订阅者有自己的缓冲队列，可通过 `maxsize` 参数自定义深度
+- **帧共享**：所有订阅者收到的是同一个对象引用，如需修改请先 `copy()`
+- **异常隔离**：单个订阅者的异常不影响其他订阅者
 
 ---
 

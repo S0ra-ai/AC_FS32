@@ -5,6 +5,26 @@
 
 :history
 
+    0.7.4 - 2026/03/20
+        架构升级 & 线程安全修复
+        
+        :changed
+            架构升级
+                - StreamChannel Per-Subscriber Queue 架构：每个订阅者拥有独立缓冲队列和工作线程，慢订阅者不再阻塞快订阅者
+                - 视频流订阅者驱动：摄像头由 StreamChannel 订阅者自动启停，无需手动发布 VideoStreamControlEvent
+                - 音频流统一改造：voice_recognition 和 wakeup_word 改为订阅 audio_input StreamChannel，共享麦克风数据
+                - 删除冗余 AudioStreamChannel（wakeup_word/stream.py）
+        
+        :fixed
+            线程安全修复
+                - MainController：threading.Event 替换裸 bool 标志，修复 fatal_monitor 线程泄漏，修复 _restart_system 子模块丢失
+                - MonitorAPI：_ws_clients 和 _event_history 加锁，WebSocket 优雅关闭，异常日志替代静默吞错
+        
+        :removed
+            清理
+                - 删除 legacy MonitorServer.py
+                - 更新文档（单文件子模块、StreamChannel 使用指南）
+
     0.7.3 - 2026/03/20
         主控优化 & 结构整理
         

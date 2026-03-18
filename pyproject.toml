@@ -1,6 +1,6 @@
 [project]
 name = "ac-fs32"
-version = "0.7.0"
+version = "0.7.4"
 description = "AC_FS32 智能机器人控制系统"
 requires-python = ">=3.11,<3.12"
 dependencies = [
