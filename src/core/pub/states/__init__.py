@@ -6,8 +6,10 @@
 
 :author k1d
 :date 2026/01/04
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 添加视觉、导航状态键
     1.0.0 - 2026/01/04
         :brief 初始版本
 '''
@@ -16,6 +18,8 @@ from .system import *
 from .hal import *
 from .model import *
 from .infrastructure import *
+from .vision import *
+from .navigation import *
 
 __all__ = [
     # Platform constants
@@ -41,6 +45,9 @@ __all__ = [
     'KEY_HAL_SPEAKER_DEVICE_ID',
     'KEY_HAL_MOTOR_DRIVER_AVAILABLE',
     'KEY_HAL_MOTOR_DRIVER_PORT',
+    'KEY_HAL_LIDAR_AVAILABLE',
+    'KEY_HAL_LIDAR_DEVICE_PORT',
+    'KEY_HAL_LIDAR_TYPE',
     
     # Model Manager states
     'KEY_MODEL_MANAGER_INITIALIZED',
@@ -52,6 +59,27 @@ __all__ = [
     'KEY_EVENTBUS_EVENTS_PUBLISHED',
     'KEY_DATABUFFER_ITEMS_COUNT',
     'KEY_DATABUFFER_MEMORY_USAGE',
+    
+    # Vision states
+    'KEY_VISION_TRACKING_ACTIVE',
+    'KEY_VISION_TRACKING_TARGET_TYPE',
+    'KEY_VISION_TRACKING_TARGET_VALUE',
+    'KEY_VISION_YOLO_ACTIVE',
+    'KEY_VISION_YOLO_MODEL_LOADED',
+    'KEY_VISION_GESTURE_ACTIVE',
+    'KEY_VISION_LINE_FOLLOWING_ACTIVE',
+    
+    # Navigation states
+    'KEY_NAV_LIDAR_SCANNING',
+    'KEY_NAV_LIDAR_MODE',
+    'KEY_NAV_OBSTACLE_DETECTED',
+    'KEY_NAV_OBSTACLE_DISTANCE',
+    'KEY_NAV_SLAM_ACTIVE',
+    'KEY_NAV_SLAM_MAP_READY',
+    'KEY_NAV_STATUS',
+    'KEY_NAV_GOAL_X',
+    'KEY_NAV_GOAL_Y',
+    'KEY_NAV_GOAL_YAW',
 ]
 
 

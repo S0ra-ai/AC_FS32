@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2026/01/04
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 添加视觉、导航、AI 事件
     1.0.0 - 2026/01/04
         :brief 初始版本
 '''
@@ -40,6 +42,27 @@ from .lifecycle import (
     SubmoduleStoppedEvent,
     SubmoduleErrorEvent,
 )
+from .vision import (
+    TrackingStartEvent,
+    TrackingResultEvent,
+    TrackingLostEvent,
+    TrackingStopEvent,
+    DetectionResultEvent,
+    GestureDetectedEvent,
+)
+from .navigation import (
+    LidarScanEvent,
+    ObstacleDetectedEvent,
+    ObstacleClearedEvent,
+    GoalPoseEvent,
+    NavigationStatusEvent,
+    MapUpdateEvent,
+)
+from .ai import (
+    AgentRequestEvent,
+    AgentResponseEvent,
+    AgentActionEvent,
+)
 
 __all__ = [
     'HardwareControlEvent',
@@ -67,4 +90,22 @@ __all__ = [
     'SubmoduleStartedEvent',
     'SubmoduleStoppedEvent',
     'SubmoduleErrorEvent',
+    # 视觉事件
+    'TrackingStartEvent',
+    'TrackingResultEvent',
+    'TrackingLostEvent',
+    'TrackingStopEvent',
+    'DetectionResultEvent',
+    'GestureDetectedEvent',
+    # 导航事件
+    'LidarScanEvent',
+    'ObstacleDetectedEvent',
+    'ObstacleClearedEvent',
+    'GoalPoseEvent',
+    'NavigationStatusEvent',
+    'MapUpdateEvent',
+    # AI 事件
+    'AgentRequestEvent',
+    'AgentResponseEvent',
+    'AgentActionEvent',
 ]

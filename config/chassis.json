@@ -1,9 +1,10 @@
 {
   "_meta": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "module": "chassis",
     "description": "底盘控制器配置"
   },
+  "kinematics_type": "ackermann",
   "chassis_type": "ackermann",
   "enabled": true,
   "auto_start": false,
@@ -43,5 +44,11 @@
   "safety": {
     "watchdog_timeout": 0.5,
     "emergency_deceleration": 2.0
+  },
+  "odometry": {
+    "enabled": true,
+    "update_rate": 20,
+    "linear_correction_factor": 1.0,
+    "angular_correction_factor": 1.0
   }
 }

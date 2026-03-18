@@ -1,13 +1,15 @@
 '''
 :brief 硬件抽象层基类定义
 :description
-    定义所有硬件设备的抽象接口，包括视频、音频、电机驱动等。
+    定义所有硬件设备的抽象接口，包括视频、音频、电机驱动、LiDAR等。
     所有平台特定实现必须继承这些基类。
 
 :author k1d
 :date 2026/02/05
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 添加 LidarDevice、ScanPoint、LidarDeviceManager
     1.0.0 - 2026/02/05
         :brief 初始版本，定义核心硬件抽象接口
 '''
@@ -532,6 +534,120 @@ class AudioDeviceManager(ABC):
         pass
 
 
+@dataclass
+class ScanPoint:
+    '''
+    :brief LiDAR 扫描点数据
+    '''
+    angle_deg: float = 0.0    # 角度 (度)
+    distance_m: float = 0.0   # 距离 (米)
+    quality: int = 0          # 信号质量/置信度
+
+
+# 回调类型定义
+ScanCallback = Callable[[List[ScanPoint]], None]  # LiDAR 扫描回调
+
+
+class LidarDevice(HALDevice):
+    '''
+    :brief LiDAR 设备抽象基类
+    :desc
+        激光雷达设备的抽象接口。
+        支持启动/停止扫描，提供扫描数据订阅机制。
+    '''
+    
+    def __init__(self, device_id: Any, scan_frequency: int = 10):
+        super().__init__(device_id, "lidar")
+        self._scan_frequency = scan_frequency
+        self._scan_thread: Optional[threading.Thread] = None
+        self._running = False
+        self._latest_scan: Optional[List[ScanPoint]] = None
+    
+    @property
+    def scan_frequency(self) -> int:
+        '''扫描频率 (Hz)'''
+        return self._scan_frequency
+    
+    @scan_frequency.setter
+    def scan_frequency(self, value: int):
+        self._scan_frequency = value
+    
+    @abstractmethod
+    def get_scan_data(self) -> Optional[List[ScanPoint]]:
+        '''
+        :brief 获取最新一圈完整扫描数据
+        :return: ScanPoint 列表，无数据返回 None
+        '''
+        pass
+    
+    def start_scan(self) -> bool:
+        '''
+        :brief 启动连续扫描模式
+        :desc 启动后台线程持续扫描并通知订阅者
+        :return: 成功返回 True
+        '''
+        if self._running:
+            return True
+        
+        if not self._is_open:
+            if not self.open():
+                return False
+        
+        self._running = True
+        self._scan_thread = threading.Thread(
+            target=self._scan_loop,
+            name=f"LidarScan-{self._device_id}",
+            daemon=True
+        )
+        self._scan_thread.start()
+        logger.info(f"LiDAR scan started: {self._device_id}")
+        return True
+    
+    def stop_scan(self) -> None:
+        '''
+        :brief 停止连续扫描模式
+        '''
+        self._running = False
+        if self._scan_thread and self._scan_thread.is_alive():
+            self._scan_thread.join(timeout=2.0)
+        self._scan_thread = None
+        logger.info(f"LiDAR scan stopped: {self._device_id}")
+    
+    def _scan_loop(self) -> None:
+        '''
+        :brief 扫描循环（内部使用）
+        '''
+        import time
+        scan_interval = 1.0 / self._scan_frequency
+        
+        while self._running:
+            try:
+                scan = self.get_scan_data()
+                if scan is not None:
+                    with self._lock:
+                        self._latest_scan = scan
+                    self._notify_subscribers(scan)
+                time.sleep(scan_interval)
+            except Exception as e:
+                logger.error(f"Error in LiDAR scan loop: {e}")
+                time.sleep(0.1)
+
+
+class LidarDeviceManager(ABC):
+    '''
+    :brief LiDAR 设备管理器抽象基类
+    '''
+    
+    @staticmethod
+    @abstractmethod
+    def list_devices() -> List[DeviceInfo]:
+        '''
+        :brief 列出所有可用 LiDAR 设备
+        :return: 设备信息列表
+        '''
+        pass
+
+
 __all__ = [
     'DeviceInfo',
     'HALDevice',
@@ -539,8 +655,12 @@ __all__ = [
     'AudioInputDevice',
     'AudioOutputDevice',
     'MotorDriverBase',
+    'LidarDevice',
+    'ScanPoint',
     'VideoDeviceManager',
     'AudioDeviceManager',
+    'LidarDeviceManager',
     'FrameCallback',
     'AudioCallback',
+    'ScanCallback',
 ]

@@ -1,0 +1,19 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "hand_gesture",
+        "description": "手势识别子模块配置"
+    },
+    "enabled": false,
+    "auto_start": false,
+    "max_hands": 1,
+    "detection_confidence": 0.7,
+    "tracking_confidence": 0.5,
+    "gestures": {
+        "fist": "stop",
+        "open_palm": "forward",
+        "thumbs_up": "speed_up",
+        "peace": "turn_left",
+        "ok": "turn_right"
+    }
+}

@@ -6,8 +6,10 @@
 
 :author k1d
 :date 2026/02/05
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/18
+        :brief 添加 LiDAR 设备支持
     1.1.0 - 2026/02/05
         :brief 添加 Linux/ARM 平台支持，添加 MotorDriver
     1.0.0 - 2025/12/27
@@ -29,12 +31,18 @@ from .base import (
     AudioInputDevice,
     AudioOutputDevice,
     MotorDriverBase,
+    LidarDevice,
+    ScanPoint,
     VideoDeviceManager as BaseVideoDeviceManager,
     AudioDeviceManager as BaseAudioDeviceManager,
+    LidarDeviceManager as BaseLidarDeviceManager,
 )
 
 # 导出电机驱动（跨平台，使用串口）
 from .motor_driver import MotorDriver, Board
+
+# 导出 LiDAR 驱动（跨平台，使用串口）
+from .lidar_driver import LidarDriver
 
 # 平台检测
 _PLATFORM = sys.platform
@@ -56,8 +64,13 @@ if _IS_WINDOWS:
         AudioInput,
         AudioOutput,
         AudioDeviceManager,
+        LidarSimulator,
+        LidarDeviceManager,
     )
     logger.info("HAL: Using Windows backend (PyAudio + OpenCV)")
+    
+    # Linux 平台无 LinuxLidarDevice
+    LinuxLidarDevice = None  # type: ignore
     
 elif _IS_LINUX:
     # Linux 平台（包括树莓派）
@@ -67,11 +80,16 @@ elif _IS_LINUX:
         AudioInput,
         AudioOutput,
         AudioDeviceManager,
+        LinuxLidarDevice,
+        LidarDeviceManager,
     )
     if _IS_ARM:
         logger.info("HAL: Using Linux ARM backend (picamera2 + pyalsaaudio)")
     else:
         logger.info("HAL: Using Linux backend (OpenCV + pyalsaaudio)")
+    
+    # Linux 平台无 LidarSimulator
+    LidarSimulator = None  # type: ignore
     
 else:
     # 不支持的平台，提供空实现
@@ -82,6 +100,9 @@ else:
     AudioInput = None  # type: ignore
     AudioOutput = None  # type: ignore
     AudioDeviceManager = None  # type: ignore
+    LidarSimulator = None  # type: ignore
+    LinuxLidarDevice = None  # type: ignore
+    LidarDeviceManager = None  # type: ignore
 
 
 def get_platform_info() -> dict:
@@ -114,17 +135,25 @@ __all__ = [
     'AudioInputDevice',
     'AudioOutputDevice',
     'MotorDriverBase',
+    'LidarDevice',
+    'ScanPoint',
     'BaseVideoDeviceManager',
     'BaseAudioDeviceManager',
+    'BaseLidarDeviceManager',
     # 电机驱动
     'MotorDriver',
     'Board',
+    # LiDAR 驱动
+    'LidarDriver',
     # 平台实现（可能为 None）
     'Camera',
     'VideoDeviceManager',
     'AudioInput',
     'AudioOutput',
     'AudioDeviceManager',
+    'LidarSimulator',
+    'LinuxLidarDevice',
+    'LidarDeviceManager',
     # 工具函数
     'get_platform_info',
     'is_hal_available',

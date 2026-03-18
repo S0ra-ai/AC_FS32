@@ -48,6 +48,7 @@ if TYPE_CHECKING:
         AudioOutput,
     )
     from .hal import MotorDriver
+    from .hal import LidarDriver, LidarDeviceManager
 else:
     try:
         from .hal import (
@@ -71,6 +72,13 @@ else:
         from .hal import MotorDriver
     except ImportError:
         MotorDriver = None  # type: ignore
+    
+    # LiDAR 驱动 - 可选导入
+    try:
+        from .hal import LidarDriver, LidarDeviceManager
+    except ImportError:
+        LidarDriver = None  # type: ignore
+        LidarDeviceManager = None  # type: ignore
 
 # 模型管理器 - 可选导入
 _MODEL_MANAGER_AVAILABLE = False
@@ -124,6 +132,9 @@ from .pub.states import (
     KEY_HAL_SPEAKER_AVAILABLE,
     KEY_HAL_MOTOR_DRIVER_AVAILABLE,
     KEY_HAL_MOTOR_DRIVER_PORT,
+    KEY_HAL_LIDAR_AVAILABLE,
+    KEY_HAL_LIDAR_DEVICE_PORT,
+    KEY_HAL_LIDAR_TYPE,
 )
 
 # 公共事件 - 子模块也可发布/订阅
@@ -222,7 +233,8 @@ class MainController:
         self.channels: Dict[str, StreamChannel] = {
             "video_stream": StreamChannel("video_stream", maxsize=2),
             "audio_input": StreamChannel("audio_input", maxsize=10),
-            "audio_output": StreamChannel("audio_output", maxsize=10)
+            "audio_output": StreamChannel("audio_output", maxsize=10),
+            "lidar_stream": StreamChannel("lidar_stream", maxsize=5),
         }
         
         # 6. 子模块管理
@@ -235,6 +247,8 @@ class MainController:
         self.mic: Optional[AudioInput] = None
         self.speaker: Optional[AudioOutput] = None
         self.motor_driver: Optional[Any] = None  # MotorDriver 实例
+        self.lidar: Optional[Any] = None  # LidarDriver 实例
+        self._lidar_thread: Optional[threading.Thread] = None
         
         # 线程控制
         self.running = False
@@ -630,6 +644,7 @@ class MainController:
             "audio_output": self.speaker,
             "motor": self.motor_driver,
             "motor_driver": self.motor_driver,
+            "lidar": self.lidar,
         }
         return device_map.get(device_type.lower())
     
@@ -864,6 +879,9 @@ class MainController:
             # --- 电机驱动器 (MotorDriver) ---
             self._setup_motor_driver()
             
+            # --- LiDAR 设备 ---
+            self._setup_lidar()
+            
         except Exception as exc:
             self._publish_controller_error("setup_hardware", exc)
         finally:
@@ -920,6 +938,69 @@ class MainController:
             self.logger.warning(f"Failed to initialize MotorDriver: {e}")
             self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
             self.motor_driver = None
+
+    def _setup_lidar(self):
+        '''
+        :brief 初始化 LiDAR 设备
+        :desc 根据 hal.json 配置初始化 LiDAR 串口驱动。
+              测试平台(0)跳过，小狗平台(2)跳过（无 LiDAR），小车平台(1)初始化
+        '''
+        if self._platform_type == PLATFORM_TEST:
+            self.logger.info("Test platform, skipping LiDAR initialization")
+            self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
+            return
+        
+        if self._platform_type == PLATFORM_DOG:
+            self.logger.info("Dog platform, skipping LiDAR initialization (no LiDAR)")
+            self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
+            return
+        
+        if LidarDriver is None:
+            self.logger.info("LidarDriver not available on this platform")
+            self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
+            return
+        
+        try:
+            lidar_config = {}
+            if self.config_manager:
+                try:
+                    hal_config = self.config_manager.load("hal")
+                    lidar_config = hal_config.get("lidar", {})
+                except FileNotFoundError:
+                    self.logger.debug("HAL config not found, using LiDAR defaults")
+            
+            if not lidar_config.get("enabled", False):
+                self.logger.info("LiDAR disabled in config")
+                self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
+                return
+            
+            port = lidar_config.get("device", "/dev/ttyUSB0")
+            baudrate = lidar_config.get("baudrate", 230400)
+            lidar_type = lidar_config.get("type", "MS200")
+            
+            self.logger.info(f"Initializing LiDAR: type={lidar_type}, device={port}, baudrate={baudrate}")
+            
+            self.lidar = LidarDriver(
+                port=port,
+                baudrate=baudrate,
+                lidar_type=lidar_type,
+            )
+            
+            if self.lidar.open():
+                self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, True)
+                self.state_store.set(KEY_HAL_LIDAR_DEVICE_PORT, port)
+                self.state_store.set(KEY_HAL_LIDAR_TYPE, lidar_type)
+                self.lidar.start_scan()
+                self.logger.info("LiDAR initialized and scanning")
+            else:
+                self.logger.warning("LiDAR failed to open")
+                self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
+                self.lidar = None
+                
+        except Exception as e:
+            self.logger.warning(f"Failed to initialize LiDAR: {e}")
+            self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
+            self.lidar = None
 
     def set_camera(self, device_id):
         '''
@@ -1044,10 +1125,17 @@ class MainController:
                 self.motor_driver.close()
             except Exception as e:
                 self.logger.debug(f"Failed to close motor driver: {e}")
+        if self.lidar:
+            try:
+                self.lidar.stop_scan()
+                self.lidar.close()
+            except Exception as e:
+                self.logger.debug(f"Failed to close LiDAR: {e}")
         self.camera = None
         self.mic = None
         self.speaker = None
         self.motor_driver = None
+        self.lidar = None
         self.threads = []
         
         # 更新系统状态
@@ -1056,6 +1144,7 @@ class MainController:
         self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, False)
         self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, False)
         self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
+        self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
         
         self.logger.info(f"System Stopped. Reason: {reason}")
         
@@ -1248,6 +1337,7 @@ class MainController:
             self.mic = None
             self.speaker = None
             self.motor_driver = None
+            self.lidar = None
             self.setup_hardware()
             self.start()
             self.logger.info("System restart completed.")

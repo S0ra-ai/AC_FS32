@@ -4,6 +4,9 @@ bak/
 *.onnx
 *.onnx.json
 
+# 云端 API 配置（含密钥，禁止提交）
+config/cloud_api.json
+
 ### Python ###
 # Byte-compiled / optimized / DLL files
 __pycache__/

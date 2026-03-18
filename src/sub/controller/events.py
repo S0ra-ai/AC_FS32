@@ -6,8 +6,10 @@
 
 :author yy
 :date 2026/01/09
-:version 0.4.0
+:version 0.5.0
 :history
+    0.5.0 - 2026/03/18
+        :brief 新增里程计相关事件（OdometryUpdateEvent, OdometryResetEvent）
     0.4.0 - 2026/02/05
         :brief 新增外设控制事件（Buzzer/LED/RGB/OLED）和传感器事件
     0.3.0 - 2026/01/09
@@ -249,5 +251,29 @@ class SensorDataEvent(Event):
     """
     imu: Optional[tuple] = None  # (ax, ay, az, gx, gy, gz) 或 None
     battery_mv: Optional[int] = None  # 电池电压 (mV) 或 None
+
+
+# ============ 里程计事件 ============
+
+@dataclass
+class OdometryUpdateEvent(Event):
+    """里程计更新事件
+
+    周期性发布底盘里程计数据，包含位姿和速度信息
+    """
+    x: float = 0.0                 # 位置 X (m)
+    y: float = 0.0                 # 位置 Y (m)
+    yaw: float = 0.0               # 航向角 (rad)
+    linear_speed: float = 0.0      # 当前线速度 (m/s)
+    angular_speed: float = 0.0     # 当前角速度 (rad/s)
+
+
+@dataclass
+class OdometryResetEvent(Event):
+    """里程计重置事件
+
+    重置里程计累积位姿为零
+    """
+    pass
 
 

@@ -1,0 +1,22 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "llm_agent",
+        "description": "大语言模型 Agent 子模块配置"
+    },
+    "enabled": false,
+    "auto_start": false,
+    "provider": "aliyun",
+    "models": {
+        "llm": "qwen-max-latest",
+        "vllm": "qwen-vl-max-latest"
+    },
+    "system_prompt": "你是一个智能小车机器人助手。你可以控制小车移动、追踪颜色物体、巡线、控制灯光等。",
+    "max_history": 20,
+    "enable_vision": true,
+    "action_mapping": {
+        "object_tracking": "追踪颜色物体",
+        "line_following": "巡线",
+        "rgb_control": "控制RGB灯"
+    }
+}

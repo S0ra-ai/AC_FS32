@@ -1,0 +1,21 @@
+{
+    "_meta": {
+        "config_version": "1.0.0",
+        "module": "perception_fusion",
+        "description": "感知融合配置"
+    },
+    "enabled": true,
+    "fusion_rate": 10,
+    "max_object_age": 2.0,
+    "match_distance_threshold": 0.5,
+    "camera": {
+        "fov_horizontal": 62.0,
+        "image_width": 640,
+        "image_height": 480,
+        "focal_length_px": 500.0
+    },
+    "kalman": {
+        "process_noise": 0.1,
+        "measurement_noise": 0.3
+    }
+}

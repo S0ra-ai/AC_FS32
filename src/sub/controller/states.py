@@ -3,8 +3,10 @@
 :desc 定义底盘控制模块使用的所有状态键和默认值，支持阿克曼转向底盘控制
 :author yy
 :date 2026/01/09
-:version 0.3.0
+:version 0.4.0
 :history
+    0.4.0 - 2026/03/18
+        :brief 新增里程计和运动学类型状态键
     0.3.0 - 2026/01/09
         :brief 更新版本与控制器保持一致，支持阿克曼转向控制
         :details 优化状态定义，增加运动状态和错误状态枚举
@@ -292,3 +294,62 @@ ALL_CHASSIS_MOTION_STATES = [
 ]
 
 ChassisMotionState = Literal["IDLE", "MOVING", "COMPLETED", "ERROR"]
+
+
+# ============ 里程计状态键 ============
+
+'''
+里程计位置 X
+:type float
+:values 浮点数，单位：m
+'''
+KEY_CHASSIS_ODOM_X = "chassis.odom.x"
+
+'''
+里程计位置 Y
+:type float
+:values 浮点数，单位：m
+'''
+KEY_CHASSIS_ODOM_Y = "chassis.odom.y"
+
+'''
+里程计航向角
+:type float
+:values 浮点数，单位：rad
+'''
+KEY_CHASSIS_ODOM_YAW = "chassis.odom.yaw"
+
+'''
+里程计当前线速度
+:type float
+:values 浮点数，单位：m/s
+'''
+KEY_CHASSIS_ODOM_LINEAR_SPEED = "chassis.odom.linear_speed"
+
+'''
+里程计当前角速度
+:type float
+:values 浮点数，单位：rad/s
+'''
+KEY_CHASSIS_ODOM_ANGULAR_SPEED = "chassis.odom.angular_speed"
+
+'''
+里程计线速度校正因子
+:type float
+:values 浮点数，默认 1.0
+'''
+KEY_CHASSIS_LINEAR_CORRECTION = "chassis.odom.linear_correction_factor"
+
+'''
+里程计角速度校正因子
+:type float
+:values 浮点数，默认 1.0
+'''
+KEY_CHASSIS_ANGULAR_CORRECTION = "chassis.odom.angular_correction_factor"
+
+'''
+运动学类型
+:type str
+:values "ackermann" | "quadruped"
+'''
+KEY_CHASSIS_KINEMATICS_TYPE = "chassis.kinematics_type"

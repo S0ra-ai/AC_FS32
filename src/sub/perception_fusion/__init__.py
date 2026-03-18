@@ -1,474 +1,427 @@
 '''
-:brief 感知融合模块
-:desc 负责维护实时动态避障层，跟踪障碍物状态，提供避障信息
+:brief 感知融合子模块
+:desc 订阅 LiDAR、视觉检测、目标追踪、里程计等事件，
+      将多传感器数据融合到统一的世界坐标系对象列表中。
+      周期性发布 FusedSceneEvent，在新对象出现时发布 FusedObjectEvent。
+      内部使用 FusionEngine 进行卡尔曼滤波和最近邻匹配，
+      使用 ObstacleTracker 为障碍物分配一致 ID。
 
-:author slt
-:date 2026/01/10
-:version 1.0.0
+:author Hiwonder
+:date 2025/01/15
+:version 2.0.0
 :history
+    2.0.0 - 2025/01/15
+        :brief 完整重构：SubModule 模式、多传感器融合、卡尔曼滤波
     1.0.0 - 2026/01/10
-        :brief 初始版本
+        :brief 初始版本（DynamicObstacleLayer 骨架）
 '''
+from __future__ import annotations
 
-import logging
+import math
+import threading
 import time
-import numpy as np
-from typing import Dict, Any, List
-import sys
-import os
-from collections import OrderedDict
+from typing import Any, Dict, Optional
 
-# 确保能导入核心模块
-from pathlib import Path
-SRC_PATH = Path(__file__).parent.parent.parent
-sys.path.append(str(SRC_PATH))
+from core.init.submod import SubModule
+from sub.logger import Logger
 
-from core.EventBus import EventBus
-from core.StateStore import StateStore
-from core.DataBuffer import DataBuffer
-from .events import ObstacleDetectedEvent, EnvironmentMapUpdatedEvent, ObstacleLayerUpdatedEvent
+# 公共事件
+from core.pub.event.navigation import LidarScanEvent, ObstacleDetectedEvent
+from core.pub.event.vision import (
+    DetectionResultEvent,
+    TrackingResultEvent,
+    GestureDetectedEvent,
+)
+from sub.controller.events import OdometryUpdateEvent
+
+# 模块内部事件
+from .events import FusedObjectEvent, FusedSceneEvent
+
+# 模块内部状态键
 from .states import (
-    KEY_OBSTACLE_LAYER_ENABLED, KEY_OBSTACLE_LAYER_LAST_UPDATE, KEY_OBSTACLE_LAYER_COUNT,
-    STATUS_RUNNING, STATUS_IDLE, STATUS_ERROR, OBSTACLE_TYPE_STATIC, OBSTACLE_TYPE_DYNAMIC
+    KEY_FUSION_ACTIVE,
+    KEY_FUSION_OBJECT_COUNT,
+    KEY_FUSION_NEAREST_DISTANCE,
+    KEY_FUSION_NEAREST_ANGLE,
+    KEY_FUSION_RATE_ACTUAL,
 )
 
+# 融合核心
+from .fusion_engine import FusionEngine, TrackedObject
+from .obstacle_tracker import ObstacleTracker
 
-logger = logging.getLogger(__name__)
 
-
-class DynamicObstacleLayer:
+class PerceptionFusion(SubModule):
     '''
-    :brief 动态避障层组件
-    :desc 负责维护实时动态避障层，跟踪障碍物状态，提供避障信息
+    :brief 感知融合子模块
+    :desc
+        整合 LiDAR、视觉检测、目标追踪数据。
+        在后台守护线程中以固定频率运行融合循环，
+        周期性发布融合场景事件。
     '''
-    
-    def __init__(self, event_bus: EventBus, state_store: StateStore, data_buffer: DataBuffer, config: Dict[str, Any] = None):
+
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+        self.module_name = "PerceptionFusion"
+        self.logger = Logger.get_logger(self.module_name)
+
+        # 运行控制
+        self._running = False
+        self._fusion_thread: Optional[threading.Thread] = None
+        self._lock = threading.Lock()
+
+        # 机器人位姿（由里程计更新）
+        self._robot_x = 0.0
+        self._robot_y = 0.0
+        self._robot_yaw = 0.0
+
+        # 融合引擎和障碍物跟踪器（在 initialize 中创建）
+        self._engine: Optional[FusionEngine] = None
+        self._obstacle_tracker: Optional[ObstacleTracker] = None
+
+        # 配置参数（默认值）
+        self._fusion_rate = 10.0        # Hz
+        self._max_object_age = 2.0      # s
+
+    # ============ 生命周期 ============
+
+    def initialize(self, **kwargs) -> None:
         '''
-        :brief 初始化动态避障层组件
-        
-        :args
-            event_bus: 事件总线实例
-            state_store: 状态存储实例
-            data_buffer: 数据缓冲区实例
-            config: 配置参数
+        :brief 初始化感知融合模块
+        :param kwargs: 可覆盖配置文件中的参数
         '''
-        self.event_bus = event_bus
-        self.state_store = state_store
-        self.data_buffer = data_buffer
-        
-        # 组件状态
-        self.enabled = False
-        self.running = False
-        
-        # 障碍物跟踪
-        self.tracked_obstacles = OrderedDict()  # 有序字典，便于管理
-        self.obstacles = self.tracked_obstacles  # 为了测试兼容性
-        self.obstacle_history = {}  # 障碍物历史轨迹
-        
-        # 配置参数
-        self.config = {
-            'obstacle_lifetime': 5.0,  # 障碍物最长生命周期（秒）
-            'track_update_threshold': 0.5,  # 跟踪更新阈值（米）
-            'dynamic_threshold': 0.2,  # 动态障碍物判定阈值（米/秒）
-            'max_tracked_obstacles': 50,  # 最大跟踪障碍物数量
-            'layer_update_rate': 1.0,  # 避障层更新频率（Hz）
-            'safety_margin': 0.3  # 安全距离余量（米）
-        }
-        
-        # 更新配置
-        if config:
-            self.config.update(config)
-        
-        # 避障层地图
-        self.obstacle_layer = {
-            'resolution': 0.1,  # 10cm分辨率
-            'width': 100,  # 地图宽度（像素）
-            'height': 100,  # 地图高度（像素）
-            'origin': [-5.0, -5.0],  # 地图原点（米）
-            'data': np.zeros((100, 100), dtype=np.int8),  # 0: 无障碍物, 1: 静态, 2: 动态
-            'timestamp': time.time()
-        }
-        
-        # 订阅相关事件
-        self.event_bus.subscribe(ObstacleDetectedEvent, self._on_obstacle_detected)
-        self.event_bus.subscribe(EnvironmentMapUpdatedEvent, self._on_map_updated)
-        
-        # 初始化状态
-        self.state_store.set(KEY_OBSTACLE_LAYER_ENABLED, False)
-        self.state_store.set(KEY_OBSTACLE_LAYER_COUNT, 0)
-        self.state_store.set(KEY_OBSTACLE_LAYER_LAST_UPDATE, 0.0)
-        
-        # 上次更新时间
-        self.last_layer_update_time = 0.0
-        
-        logger.info("DynamicObstacleLayer component initialized")
-    
-    def enable(self) -> None:
-        '''
-        :brief 启用动态避障层组件
-        '''
-        self.enabled = True
-        self.running = True
-        self.state_store.set(KEY_OBSTACLE_LAYER_ENABLED, True)
-        logger.info("DynamicObstacleLayer component enabled")
-    
-    def disable(self) -> None:
-        '''
-        :brief 禁用动态避障层组件
-        '''
-        self.enabled = False
-        self.running = False
-        self.state_store.set(KEY_OBSTACLE_LAYER_ENABLED, False)
-        
-        # 清空跟踪的障碍物
-        self.tracked_obstacles.clear()
-        self.obstacle_history.clear()
-        
-        # 清空避障层
-        self.obstacle_layer['data'] = np.zeros((self.obstacle_layer['height'], self.obstacle_layer['width']), dtype=np.int8)
-        
-        logger.info("DynamicObstacleLayer component disabled")
-    
-    def update_config(self, config: Dict[str, Any]) -> None:
-        '''
-        :brief 更新组件配置
-        
-        :args
-            config: 新的配置参数
-        '''
-        self.config.update(config)
-        logger.debug(f"DynamicObstacleLayer config updated: {config}")
-    
-    def _on_obstacle_detected(self, event: ObstacleDetectedEvent) -> None:
-        '''
-        :brief 处理障碍物检测事件
-        
-        :args
-            event: 障碍物检测事件
-        '''
-        if not self.enabled or not self.running:
-            return
-        
         try:
-            detected_obstacles = event.obstacles
-            current_time = time.time()
-            
-            # 1. 更新障碍物跟踪
-            self._update_obstacle_tracking(detected_obstacles, current_time)
-            
-            # 2. 清理过期障碍物
-            self._cleanup_obstacles(current_time)
-            
-            # 3. 更新避障层（根据更新频率）
-            if current_time - self.last_layer_update_time > 1.0 / self.config['layer_update_rate']:
-                self._update_obstacle_layer(current_time)
-                self.last_layer_update_time = current_time
-                
-                # 4. 发布避障层更新事件
-                self.event_bus.publish(ObstacleLayerUpdatedEvent(
-                    source="DynamicObstacleLayer",
-                    obstacle_layer=self.obstacle_layer,
-                    layer_id="dynamic_obstacle_layer"
-                ))
-                
-                # 5. 更新状态
-                self.state_store.set(KEY_OBSTACLE_LAYER_LAST_UPDATE, current_time)
-                self.state_store.set(KEY_OBSTACLE_LAYER_COUNT, len(self.tracked_obstacles))
-                
+            # 1. 加载配置
+            config = self._load_config(
+                "perception_fusion",
+                overrides=kwargs,
+                defaults={
+                    "enabled": True,
+                    "fusion_rate": 10,
+                    "max_object_age": 2.0,
+                    "match_distance_threshold": 0.5,
+                    "camera": {
+                        "fov_horizontal": 62.0,
+                        "image_width": 640,
+                        "image_height": 480,
+                        "focal_length_px": 500.0,
+                    },
+                    "kalman": {
+                        "process_noise": 0.1,
+                        "measurement_noise": 0.3,
+                    },
+                },
+            )
+
+            self._fusion_rate = float(config.get("fusion_rate", 10))
+            self._max_object_age = float(config.get("max_object_age", 2.0))
+            match_thresh = float(config.get("match_distance_threshold", 0.5))
+
+            cam_cfg = config.get("camera", {})
+            kalman_cfg = config.get("kalman", {})
+
+            # 2. 创建融合引擎
+            self._engine = FusionEngine(
+                match_distance_threshold=match_thresh,
+                process_noise=float(kalman_cfg.get("process_noise", 0.1)),
+                measurement_noise=float(kalman_cfg.get("measurement_noise", 0.3)),
+                camera_fov_h=float(cam_cfg.get("fov_horizontal", 62.0)),
+                image_width=int(cam_cfg.get("image_width", 640)),
+                image_height=int(cam_cfg.get("image_height", 480)),
+                focal_length_px=float(cam_cfg.get("focal_length_px", 500.0)),
+            )
+
+            # 3. 创建障碍物跟踪器
+            self._obstacle_tracker = ObstacleTracker(
+                match_threshold=match_thresh,
+                max_age=self._max_object_age,
+            )
+
+            # 4. 初始化状态
+            self.stateStore.set(KEY_FUSION_ACTIVE, False)
+            self.stateStore.set(KEY_FUSION_OBJECT_COUNT, 0)
+            self.stateStore.set(KEY_FUSION_NEAREST_DISTANCE, -1.0)
+            self.stateStore.set(KEY_FUSION_NEAREST_ANGLE, 0.0)
+            self.stateStore.set(KEY_FUSION_RATE_ACTUAL, 0.0)
+
+            # 5. 订阅事件
+            self.subscribe_events()
+
+            # 6. 启动融合循环
+            if config.get("enabled", True):
+                self._start_fusion_loop()
+
+            self._initialized = True
+            self.logger.info("[Init] 感知融合模块初始化完成")
+
         except Exception as e:
-            logger.error(f"Error processing obstacle detected event: {e}")
-    
-    def _on_map_updated(self, event: EnvironmentMapUpdatedEvent) -> None:
-        '''
-        :brief 处理环境地图更新事件
-        
-        :args
-            event: 环境地图更新事件
-        '''
-        if not self.enabled or not self.running:
-            return
-        
-        try:
-            map_data = event.map_data
-            
-            # 更新避障层配置以匹配环境地图
-            if map_data['type'] == '2d_occupancy':
-                self.obstacle_layer['resolution'] = map_data['resolution']
-                self.obstacle_layer['width'] = map_data['width']
-                self.obstacle_layer['height'] = map_data['height']
-                self.obstacle_layer['origin'] = map_data['origin']
-                
-                # 重置避障层数据
-                self.obstacle_layer['data'] = np.zeros((map_data['height'], map_data['width']), dtype=np.int8)
-                
-                logger.debug("Obstacle layer configuration updated from environment map")
-                
-        except Exception as e:
-            logger.error(f"Error processing map updated event: {e}")
-    
-    def _update_obstacle_tracking(self, detected_obstacles: List[Dict[str, Any]], current_time: float) -> None:
-        '''
-        :brief 更新障碍物跟踪
-        
-        :args
-            detected_obstacles: 检测到的障碍物列表
-            current_time: 当前时间
-        '''
-        tracked_obstacle_ids = list(self.tracked_obstacles.keys())
-        detected_obstacle_indices = list(range(len(detected_obstacles)))
-        
-        # 1. 匹配已检测障碍物与跟踪的障碍物
-        while tracked_obstacle_ids and detected_obstacle_indices:
-            best_match = None
-            min_distance = float('inf')
-            best_track_idx = -1
-            best_detect_idx = -1
-            
-            # 寻找最佳匹配
-            for track_idx, track_id in enumerate(tracked_obstacle_ids):
-                tracked_pos = np.array(self.tracked_obstacles[track_id]['position'])
-                
-                for detect_idx in detected_obstacle_indices:
-                    detected_pos = np.array(detected_obstacles[detect_idx]['position'])
-                    distance = np.linalg.norm(tracked_pos - detected_pos)
-                    
-                    if distance < min_distance and distance < self.config['track_update_threshold']:
-                        min_distance = distance
-                        best_track_idx = track_idx
-                        best_detect_idx = detect_idx
-                        best_match = (track_id, detect_idx)
-            
-            if best_match:
-                track_id, detect_idx = best_match
-                
-                # 更新跟踪的障碍物
-                self._update_tracked_obstacle(track_id, detected_obstacles[detect_idx], current_time)
-                
-                # 从列表中移除已匹配的项
-                tracked_obstacle_ids.pop(best_track_idx)
-                detected_obstacle_indices.remove(detect_idx)
-            else:
-                break
-        
-        # 2. 添加新检测到的障碍物
-        for detect_idx in detected_obstacle_indices:
-            if len(self.tracked_obstacles) < self.config['max_tracked_obstacles']:
-                self._add_new_obstacle(detected_obstacles[detect_idx], current_time)
-        
-    def _update_tracked_obstacle(self, track_id: str, obstacle: Dict[str, Any], current_time: float) -> None:
-        '''
-        :brief 更新跟踪的障碍物
-        
-        :args
-            track_id: 跟踪ID
-            obstacle: 障碍物信息
-            current_time: 当前时间
-        '''
-        tracked_obstacle = self.tracked_obstacles[track_id]
-        
-        # 更新障碍物信息
-        tracked_obstacle['last_seen'] = current_time
-        tracked_obstacle['confidence'] = obstacle['confidence']
-        
-        # 计算速度和加速度
-        if 'position_history' in tracked_obstacle and len(tracked_obstacle['position_history']) >= 2:
-            # 获取历史位置和时间
-            prev_pos = np.array(tracked_obstacle['position_history'][-1]['position'])
-            prev_time = tracked_obstacle['position_history'][-1]['timestamp']
-            current_pos = np.array(obstacle['position'])
-            
-            # 计算时间差
-            dt = current_time - prev_time
-            if dt > 0.01:  # 确保时间差有效
-                # 计算速度
-                velocity = (current_pos - prev_pos) / dt
-                
-                # 更新速度
-                tracked_obstacle['velocity'] = velocity.tolist()
-                
-                # 计算加速度（如果有足够的历史数据）
-                if 'velocity_history' in tracked_obstacle and len(tracked_obstacle['velocity_history']) >= 2:
-                    prev_vel = np.array(tracked_obstacle['velocity_history'][-1])
-                    acceleration = (velocity - prev_vel) / dt
-                    tracked_obstacle['acceleration'] = acceleration.tolist()
-                    tracked_obstacle['velocity_history'].append(velocity.tolist())
-                else:
-                    tracked_obstacle['velocity_history'] = [velocity.tolist()]
-                    tracked_obstacle['acceleration'] = [0.0, 0.0, 0.0]
-            
-            # 判定障碍物类型（静态/动态）
-            speed = np.linalg.norm(tracked_obstacle['velocity'])
-            if speed > self.config['dynamic_threshold']:
-                tracked_obstacle['type'] = OBSTACLE_TYPE_DYNAMIC
-            else:
-                tracked_obstacle['type'] = OBSTACLE_TYPE_STATIC
-        
-        # 更新位置历史
-        if 'position_history' not in tracked_obstacle:
-            tracked_obstacle['position_history'] = []
-        
-        tracked_obstacle['position_history'].append({
-            'position': obstacle['position'],
-            'timestamp': current_time
-        })
-        
-        # 限制历史记录长度
-        if len(tracked_obstacle['position_history']) > 10:
-            tracked_obstacle['position_history'] = tracked_obstacle['position_history'][-10:]
-        
-        # 更新当前位置
-        tracked_obstacle['position'] = obstacle['position']
-        
-        # 移动到有序字典末尾（最近活跃）
-        self.tracked_obstacles.move_to_end(track_id)
-    
-    def _add_new_obstacle(self, obstacle: Dict[str, Any], current_time: float) -> None:
-        '''
-        :brief 添加新的障碍物
-        
-        :args
-            obstacle: 障碍物信息
-            current_time: 当前时间
-        '''
-        # 生成唯一ID
-        track_id = f"track_{int(current_time * 1000)}_{np.random.randint(1000)}"
-        
-        # 初始化跟踪信息
-        tracked_obstacle = {
-            'id': track_id,
-            'original_id': obstacle['id'],
-            'type': obstacle.get('type', OBSTACLE_TYPE_STATIC),  # 添加默认类型
-            'position': obstacle['position'],
-            'size': obstacle.get('size', [0.5, 0.5, 0.5]),  # 添加默认大小
-            'distance': obstacle['distance'],
-            'angle': obstacle['angle'],
-            'confidence': obstacle.get('confidence', 0.9),  # 添加默认置信度
-            'velocity': [0.0, 0.0, 0.0],
-            'acceleration': [0.0, 0.0, 0.0],
-            'first_seen': current_time,
-            'last_seen': current_time,
-            'position_history': [{
-                'position': obstacle['position'],
-                'timestamp': current_time
-            }],
-            'velocity_history': []
-        }
-        
-        # 添加到跟踪列表
-        self.tracked_obstacles[track_id] = tracked_obstacle
-        
-        # 添加到历史记录
-        self.obstacle_history[track_id] = tracked_obstacle
-        
-        logger.debug(f"Added new tracked obstacle: {track_id}")
-    
-    def _cleanup_obstacles(self, current_time: float) -> None:
-        '''
-        :brief 清理过期障碍物
-        
-        :args
-            current_time: 当前时间
-        '''
-        expired_ids = []
-        
-        # 找出过期的障碍物
-        for track_id, obstacle in list(self.tracked_obstacles.items()):
-            if current_time - obstacle['last_seen'] > self.config['obstacle_lifetime']:
-                expired_ids.append(track_id)
-        
-        # 移除过期障碍物
-        for track_id in expired_ids:
-            if track_id in self.tracked_obstacles:
-                del self.tracked_obstacles[track_id]
-                logger.debug(f"Removed expired obstacle: {track_id}")
-    
-    def _update_obstacle_layer(self, current_time: float) -> None:
-        '''
-        :brief 更新避障层
-        
-        :args
-            current_time: 当前时间
-        '''
-        # 重置避障层
-        self.obstacle_layer['data'].fill(0)
-        
-        # 添加所有跟踪的障碍物到避障层
-        for obstacle in self.tracked_obstacles.values():
-            self._add_obstacle_to_layer(obstacle)
-        
-        # 更新时间戳
-        self.obstacle_layer['timestamp'] = current_time
-    
-    def _add_obstacle_to_layer(self, obstacle: Dict[str, Any]) -> None:
-        '''
-        :brief 将障碍物添加到避障层
-        
-        :args
-            obstacle: 障碍物信息
-        '''
-        resolution = self.obstacle_layer['resolution']
-        width = self.obstacle_layer['width']
-        height = self.obstacle_layer['height']
-        origin = self.obstacle_layer['origin']
-        grid = self.obstacle_layer['data']
-        
-        # 获取障碍物信息
-        pos = np.array(obstacle['position'])
-        size = np.array(obstacle['size'])
-        obstacle_type = obstacle['type']
-        
-        # 计算障碍物边界（带安全余量）
-        half_size = size / 2 + self.config['safety_margin']
-        min_x = pos[0] - half_size[0]
-        max_x = pos[0] + half_size[0]
-        min_y = pos[1] - half_size[1]
-        max_y = pos[1] + half_size[1]
-        
-        # 转换为栅格坐标
-        min_grid_x = max(0, int((min_x - origin[0]) / resolution))
-        max_grid_x = min(width, int((max_x - origin[0]) / resolution) + 1)
-        min_grid_y = max(0, int((min_y - origin[1]) / resolution))
-        max_grid_y = min(height, int((max_y - origin[1]) / resolution) + 1)
-        
-        # 标记障碍物区域
-        if min_grid_x < max_grid_x and min_grid_y < max_grid_y:
-            # 根据障碍物类型设置栅格值
-            grid_value = 2 if obstacle_type == OBSTACLE_TYPE_DYNAMIC else 1
-            grid[min_grid_y:max_grid_y, min_grid_x:max_grid_x] = grid_value
-    
-    def get_obstacle_layer(self) -> Dict[str, Any]:
-        '''
-        :brief 获取当前避障层
-        
-        :returns
-            当前避障层数据
-        '''
-        return self.obstacle_layer
-    
-    def get_tracked_obstacles(self) -> Dict[str, Any]:
-        '''
-        :brief 获取跟踪的障碍物
-        
-        :returns
-            跟踪的障碍物字典
-        '''
-        return self.tracked_obstacles
-    
-    def get_layer_info(self) -> Dict[str, Any]:
-        '''
-        :brief 获取避障层信息
-        
-        :returns
-            包含避障层信息的字典，包括障碍物列表和数量
-        '''
-        return {
-            'obstacles': list(self.tracked_obstacles.values()),
-            'count': len(self.tracked_obstacles)
-        }
-    
+            self.handle_error(e, fatal=True)
+            raise
+
     def shutdown(self) -> None:
         '''
-        :brief 关闭组件，释放资源
+        :brief 关闭感知融合模块
         '''
-        self.disable()
-        logger.info("DynamicObstacleLayer component shutdown")
+        if not self._initialized:
+            return
+
+        try:
+            self._stop_fusion_loop()
+            self.unsubscribe_events()
+
+            if self._engine:
+                self._engine.clear()
+            if self._obstacle_tracker:
+                self._obstacle_tracker.clear()
+
+            self.stateStore.set(KEY_FUSION_ACTIVE, False)
+            self._initialized = False
+            self.logger.info("[Shutdown] 感知融合模块已关闭")
+
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+
+    def restart(self, **kwargs) -> None:
+        '''
+        :brief 重启感知融合模块
+        '''
+        self.logger.info("[Restart] 正在重启感知融合模块...")
+        self._save_config_to_store()
+        self.shutdown()
+        saved = self._load_config_from_store()
+        saved.update(kwargs)
+        self.initialize(**saved)
+
+    # ============ 事件订阅 ============
+
+    def subscribe_events(self) -> None:
+        eb = self.eventBus
+        eb.subscribe(LidarScanEvent, self._on_lidar_scan)
+        eb.subscribe(ObstacleDetectedEvent, self._on_obstacle_detected)
+        eb.subscribe(DetectionResultEvent, self._on_detection_result)
+        eb.subscribe(TrackingResultEvent, self._on_tracking_result)
+        eb.subscribe(OdometryUpdateEvent, self._on_odometry_update)
+
+    def unsubscribe_events(self) -> None:
+        eb = self.eventBus
+        eb.unsubscribe(LidarScanEvent, self._on_lidar_scan)
+        eb.unsubscribe(ObstacleDetectedEvent, self._on_obstacle_detected)
+        eb.unsubscribe(DetectionResultEvent, self._on_detection_result)
+        eb.unsubscribe(TrackingResultEvent, self._on_tracking_result)
+        eb.unsubscribe(OdometryUpdateEvent, self._on_odometry_update)
+
+    # ============ 事件处理 ============
+
+    def _on_lidar_scan(self, event: LidarScanEvent) -> None:
+        '''处理 LiDAR 扫描事件'''
+        if not self._running or self._engine is None:
+            return
+
+        scan_points = event.scan_points
+        if not scan_points:
+            return
+
+        try:
+            with self._lock:
+                self._engine.update_from_lidar(
+                    scan_points,
+                    self._robot_x,
+                    self._robot_y,
+                    self._robot_yaw,
+                )
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+
+    def _on_obstacle_detected(self, event: ObstacleDetectedEvent) -> None:
+        '''处理障碍物检测事件'''
+        if not self._running or self._obstacle_tracker is None:
+            return
+
+        try:
+            distance = event.distance
+            angle_deg = event.angle
+
+            if distance <= 0:
+                return
+
+            angle_rad = math.radians(angle_deg) + self._robot_yaw
+            wx = self._robot_x + distance * math.cos(angle_rad)
+            wy = self._robot_y + distance * math.sin(angle_rad)
+
+            with self._lock:
+                self._obstacle_tracker.update([(wx, wy, 0.8)])
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+
+    def _on_detection_result(self, event: DetectionResultEvent) -> None:
+        '''处理视觉检测结果事件'''
+        if not self._running or self._engine is None:
+            return
+
+        detections = event.detections
+        if not detections:
+            return
+
+        try:
+            with self._lock:
+                self._engine.update_from_vision(
+                    detections,
+                    self._robot_x,
+                    self._robot_y,
+                    self._robot_yaw,
+                )
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+
+    def _on_tracking_result(self, event: TrackingResultEvent) -> None:
+        '''处理目标追踪结果事件'''
+        if not self._running or self._engine is None:
+            return
+
+        if not event.found:
+            return
+
+        try:
+            tracking_data = {
+                "x": event.x,
+                "y": event.y,
+                "width": event.width,
+                "height": event.height,
+                "confidence": event.confidence,
+                "target_type": event.target_type,
+            }
+            with self._lock:
+                self._engine.update_from_tracking(
+                    tracking_data,
+                    self._robot_x,
+                    self._robot_y,
+                    self._robot_yaw,
+                )
+        except Exception as e:
+            self.handle_error(e, fatal=False)
+
+    def _on_odometry_update(self, event: OdometryUpdateEvent) -> None:
+        '''处理里程计更新事件'''
+        self._robot_x = event.x
+        self._robot_y = event.y
+        self._robot_yaw = event.yaw
+
+    # ============ 融合循环 ============
+
+    def _start_fusion_loop(self) -> None:
+        '''启动后台融合循环线程'''
+        if self._running:
+            return
+
+        self._running = True
+        self.stateStore.set(KEY_FUSION_ACTIVE, True)
+
+        self._fusion_thread = threading.Thread(
+            target=self._fusion_loop,
+            name="PerceptionFusion-Loop",
+            daemon=True,
+        )
+        self._fusion_thread.start()
+        self.logger.info(f"[Fusion] 融合循环已启动 (频率: {self._fusion_rate} Hz)")
+
+    def _stop_fusion_loop(self) -> None:
+        '''停止后台融合循环线程'''
+        self._running = False
+        if self._fusion_thread and self._fusion_thread.is_alive():
+            self._fusion_thread.join(timeout=2.0)
+        self._fusion_thread = None
+        self.stateStore.set(KEY_FUSION_ACTIVE, False)
+
+    def _fusion_loop(self) -> None:
+        '''
+        :brief 融合主循环
+        :desc 以固定频率执行预测、清理和场景发布
+        '''
+        interval = 1.0 / max(self._fusion_rate, 1.0)
+        last_time = time.monotonic()
+
+        while self._running:
+            loop_start = time.monotonic()
+            dt = loop_start - last_time
+            last_time = loop_start
+
+            try:
+                with self._lock:
+                    # 预测所有对象位置
+                    if self._engine:
+                        self._engine.predict(dt)
+                        removed = self._engine.cleanup(self._max_object_age)
+
+                    # 获取当前对象列表
+                    objects = self._engine.get_objects() if self._engine else []
+
+                # 更新状态
+                self._update_states(objects)
+
+                # 发布融合场景事件
+                self._publish_scene(objects)
+
+            except Exception as e:
+                self.handle_error(e, fatal=False)
+
+            # 精确定时
+            elapsed = time.monotonic() - loop_start
+            sleep_time = interval - elapsed
+            if sleep_time > 0:
+                time.sleep(sleep_time)
+
+            # 实际频率统计
+            actual_dt = time.monotonic() - loop_start
+            if actual_dt > 0:
+                self.stateStore.set(KEY_FUSION_RATE_ACTUAL, round(1.0 / actual_dt, 1))
+
+    # ============ 发布与状态 ============
+
+    def _publish_scene(self, objects: list) -> None:
+        '''发布 FusedSceneEvent'''
+        obj_dicts = []
+        for obj in objects:
+            obj_dicts.append(obj.to_dict())
+
+            # 对高置信度新对象发布单独事件
+            if obj.hit_count <= 2 and obj.confidence >= 0.5:
+                self.eventBus.publish(FusedObjectEvent(
+                    source=self.module_name,
+                    object_id=obj.id,
+                    object_type=obj.object_type,
+                    x=obj.x,
+                    y=obj.y,
+                    vx=obj.vx,
+                    vy=obj.vy,
+                    confidence=obj.confidence,
+                ))
+
+        self.eventBus.publish(FusedSceneEvent(
+            source=self.module_name,
+            objects=obj_dicts,
+            timestamp=time.monotonic(),
+        ))
+
+    def _update_states(self, objects: list) -> None:
+        '''更新 StateStore 中的融合状态'''
+        count = len(objects)
+        self.stateStore.set(KEY_FUSION_OBJECT_COUNT, count)
+
+        if count == 0:
+            self.stateStore.set(KEY_FUSION_NEAREST_DISTANCE, -1.0)
+            self.stateStore.set(KEY_FUSION_NEAREST_ANGLE, 0.0)
+            return
+
+        # 计算最近障碍物
+        min_dist = float("inf")
+        min_angle = 0.0
+        for obj in objects:
+            dx = obj.x - self._robot_x
+            dy = obj.y - self._robot_y
+            dist = math.hypot(dx, dy)
+            if dist < min_dist:
+                min_dist = dist
+                min_angle = math.atan2(dy, dx) - self._robot_yaw
+
+        self.stateStore.set(KEY_FUSION_NEAREST_DISTANCE, round(min_dist, 3))
+        self.stateStore.set(KEY_FUSION_NEAREST_ANGLE, round(min_angle, 3))

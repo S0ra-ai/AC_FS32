@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "config_version": "1.0.0",
+    "module": "calibration",
+    "description": "校准工具配置"
+  },
+  "linear": {
+    "speed": 0.2,
+    "duration": 5.0,
+    "repeat_count": 3
+  },
+  "angular": {
+    "speed": 1.0,
+    "target_angle": 6.2832,
+    "repeat_count": 3
+  },
+  "servo": {
+    "step_size": 10,
+    "min_position": 500,
+    "max_position": 2500
+  }
+}

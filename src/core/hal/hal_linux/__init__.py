@@ -14,6 +14,7 @@
 '''
 from .video import Camera, VideoDeviceManager
 from .sound import AudioInput, AudioOutput, AudioDeviceManager
+from .lidar import LinuxLidarDevice, LidarDeviceManager
 
 __all__ = [
     'Camera',
@@ -21,4 +22,6 @@ __all__ = [
     'AudioInput',
     'AudioOutput',
     'AudioDeviceManager',
+    'LinuxLidarDevice',
+    'LidarDeviceManager',
 ]
