@@ -74,19 +74,60 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 **环境要求**：Python 3.11+ · [uv](https://docs.astral.sh/uv/) 包管理器
 
 ```bash
-# 克隆 & 安装
+# 1. 克隆 & 安装
 git clone https://github.com/ZhuchenZhong/AC_FS32.git && cd AC_FS32
 uv sync
 
-# 启动系统
+# 2. 配置（复制模板并填写 API Key 等）
+cp .env.example .env
+# 编辑 .env，至少填写 AC_FS32_ALIYUN_API_KEY
+
+# 3. 启动系统（首次启动自动导入 .env → config/*.json）
 uv run python src/main.py
 ```
 
+> **首次启动**：系统读取 `.env` 文件并将配置写入 `config/*.json`，完成后标记 `env_imported`，后续启动仅使用 JSON 配置。
+>
 > **平台切换**：编辑 `config/system.json` 中 `platform.type`（0=测试 / 1=小车 / 2=小狗）
 >
 > **监控面板**：设置 `config/system.json` 中 `monitor.enabled: true`，访问 `http://<IP>:9090`
 >
 > 📖 完整部署流程参见 [部署指南](doc/DEPLOYMENT.md)
+
+---
+
+## ⚙️ 配置说明
+
+### 环境变量（`.env`）
+
+首次部署时复制 `.env.example` → `.env`，填写后启动系统自动导入。**后续修改请直接编辑 `config/*.json`。**
+
+| 环境变量 | 说明 | 默认值 | 写入目标 |
+|----------|------|--------|----------|
+| `AC_FS32_PLATFORM` | 平台类型 (`test` / `car` / `dog`) | `test` | `system.json` |
+| `AC_FS32_LLM_PROVIDER` | 默认 LLM 提供商 (`aliyun` / `openai`) | `aliyun` | `llm_service.json` |
+| `AC_FS32_ALIYUN_API_KEY` | 阿里云 DashScope API Key | — | `llm_service.json` |
+| `AC_FS32_ALIYUN_MODEL` | 阿里云默认模型 | `qwen-max-latest` | `llm_service.json` |
+| `AC_FS32_OPENAI_API_KEY` | OpenAI API Key（可选） | — | `llm_service.json` |
+| `AC_FS32_OPENAI_BASE_URL` | OpenAI Base URL | `https://api.openai.com/v1` | `llm_service.json` |
+| `AC_FS32_MONITOR_ENABLED` | 监控面板开关 | `false` | `system.json` |
+| `AC_FS32_MONITOR_HOST` | 监控绑定地址 | `0.0.0.0` | `system.json` |
+| `AC_FS32_MONITOR_PORT` | 监控端口 | `9090` | `system.json` |
+| `AC_FS32_LOG_LEVEL` | 日志级别 (`DEBUG`/`INFO`/`WARNING`/`ERROR`) | `INFO` | `system.json` |
+
+### 核心配置文件
+
+| 配置文件 | 说明 |
+|----------|------|
+| `config/system.json` | 平台类型、监控面板、日志级别、硬件开关 |
+| `config/llm_service.json` | LLM 提供商（API Key、模型、Base URL） |
+| `config/submodules.json` | 子模块注册与启用控制 |
+| `config/controller.json` | 底盘运动学参数、PID、安全限速 |
+| `config/hal.json` | HAL 硬件设备配置（摄像头、音频、串口） |
+| `config/voice_recognition.json` | 语音识别（Whisper / Aliyun Paraformer） |
+| `config/text_to_speech.json` | 语音合成（Piper / Aliyun Sambert） |
+
+> 📖 全部配置字段说明参见 [配置参考文档](doc/CONFIGURATION.md)
 
 ---
 

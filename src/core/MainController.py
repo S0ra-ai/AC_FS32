@@ -225,9 +225,16 @@ class MainController:
         
         self.config_manager: Optional[ConfigManager] = None
         if _CONFIG_MANAGER_AVAILABLE and ConfigManager:
-            from config import CONFIG_PATH
+            from config import CONFIG_PATH, PROJECT_ROOT
             self.config_manager = ConfigManager.get_instance()
             self.config_manager.initialize(CONFIG_PATH)
+            
+            # .env 首次引导：读取 .env 写入 config JSON，仅首次执行
+            try:
+                from .EnvBootstrap import run_env_bootstrap
+                run_env_bootstrap(CONFIG_PATH, PROJECT_ROOT)
+            except Exception:
+                pass  # 引导失败不阻塞启动
         
         self._platform_type: int = PLATFORM_TEST
     
