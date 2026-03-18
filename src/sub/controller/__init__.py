@@ -3,11 +3,14 @@
 :desc 
     提供阿克曼转向底盘的控制功能，仅依赖 HAL MotorDriver。
     采用事件驱动架构，支持速度控制、转向控制和紧急停止。
+    集成运动学策略和里程计功能。
 
-:author yy, k1d
+:author yy, k1d, AI
 :date 2026/02/05
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 集成运动学策略模式和里程计功能
     1.0.0 - 2026/02/05
         :brief 重构简化，移除工厂模式，统一使用 ConfigManager 和 HAL
     0.3.0 - 2026/01/05
@@ -47,7 +50,12 @@ from .events import (
     OLEDEvent,
     SensorRequestEvent,
     SensorDataEvent,
+    OdometryUpdateEvent,
+    OdometryResetEvent,
 )
+
+# 运动学策略
+from .kinematics import AckermannKinematics, QuadrupedKinematics, KinematicsBase
 
 # 导入状态键
 from .states import (
@@ -66,6 +74,14 @@ from .states import (
     KEY_CHASSIS_IMU_DATA,
     KEY_CHASSIS_BATTERY_MV,
     KEY_CHASSIS_SENSOR_LOOP_RUNNING,
+    KEY_CHASSIS_ODOM_X,
+    KEY_CHASSIS_ODOM_Y,
+    KEY_CHASSIS_ODOM_YAW,
+    KEY_CHASSIS_ODOM_LINEAR_SPEED,
+    KEY_CHASSIS_ODOM_ANGULAR_SPEED,
+    KEY_CHASSIS_LINEAR_CORRECTION,
+    KEY_CHASSIS_ANGULAR_CORRECTION,
+    KEY_CHASSIS_KINEMATICS_TYPE,
     STATE_CHASSIS_IDLE,
     STATE_CHASSIS_MOVING,
     STATE_CHASSIS_TURNING,
@@ -138,10 +154,26 @@ class ChassisController(SubModule):
         # 配置
         self._config: Optional[AckermannConfig] = None
         
+        # 运动学策略
+        self._kinematics: Optional[KinematicsBase] = None
+        
         # 运动状态
         self._current_linear_speed: float = 0.0
+        self._current_angular_speed: float = 0.0
         self._current_steering_angle: float = 0.0
         self._emergency_stopped: bool = False
+        
+        # 里程计
+        self._odom_x: float = 0.0
+        self._odom_y: float = 0.0
+        self._odom_yaw: float = 0.0
+        self._odom_enabled: bool = False
+        self._odom_update_rate: float = 20.0
+        self._odom_linear_correction: float = 1.0
+        self._odom_angular_correction: float = 1.0
+        self._odom_thread: Optional[threading.Thread] = None
+        self._odom_stop: threading.Event = threading.Event()
+        self._odom_lock: threading.Lock = threading.Lock()
         
         # 定时运动线程
         self._motion_thread: Optional[threading.Thread] = None
@@ -183,8 +215,14 @@ class ChassisController(SubModule):
             # 3. 初始化状态
             self._init_states()
             
-            # 4. 订阅事件
+            # 4. 初始化运动学策略
+            self._init_kinematics(config_dict)
+            
+            # 5. 订阅事件
             self.subscribe_events()
+            
+            # 6. 启动里程计
+            self._init_odometry(config_dict)
             
             self._initialized = True
             self.stateStore.set(KEY_CHASSIS_IS_RUNNING, True)
@@ -214,6 +252,9 @@ class ChassisController(SubModule):
             self._motion_cancel.set()
             if self._motion_thread and self._motion_thread.is_alive():
                 self._motion_thread.join(timeout=2.0)
+            
+            # 停止里程计
+            self._stop_odometry()
             
             # 停止传感器轮询
             self.stop_sensor_loop()
@@ -360,6 +401,7 @@ class ChassisController(SubModule):
         self.eventBus.subscribe(RGBEvent, self._on_rgb)
         self.eventBus.subscribe(OLEDEvent, self._on_oled)
         self.eventBus.subscribe(SensorRequestEvent, self._on_sensor_request)
+        self.eventBus.subscribe(OdometryResetEvent, self._on_odometry_reset)
     
     def unsubscribe_events(self) -> None:
         self.eventBus.unsubscribe(ChassisMoveEvent, self._on_move)
@@ -375,6 +417,7 @@ class ChassisController(SubModule):
         self.eventBus.unsubscribe(RGBEvent, self._on_rgb)
         self.eventBus.unsubscribe(OLEDEvent, self._on_oled)
         self.eventBus.unsubscribe(SensorRequestEvent, self._on_sensor_request)
+        self.eventBus.unsubscribe(OdometryResetEvent, self._on_odometry_reset)
     
     # ============ 核心控制方法 ============
     
@@ -421,6 +464,7 @@ class ChassisController(SubModule):
             
             # 更新状态
             self._current_linear_speed = linear
+            self._current_angular_speed = angular_speed
             self._current_steering_angle = steering_angle
             
             self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, linear)
@@ -460,6 +504,7 @@ class ChassisController(SubModule):
             
             # 更新状态
             self._current_linear_speed = 0.0
+            self._current_angular_speed = 0.0
             self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
             self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
             self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
@@ -813,6 +858,232 @@ class ChassisController(SubModule):
             self._current_config = current
             logger.info(f"底盘配置已更新: {list(event.config.keys())}")
     
+    # ============ 运动学策略 ============
+    
+    def _init_kinematics(self, config_dict: Dict[str, Any]) -> None:
+        '''
+        :brief 根据配置创建运动学策略实例
+        :param config_dict: 底盘配置字典
+        '''
+        kinematics_type = config_dict.get('kinematics_type', 'ackermann')
+        
+        # 构建 chassis.json 风格的嵌套配置供运动学使用
+        kinematics_config = self._build_kinematics_config(config_dict)
+        
+        if kinematics_type == 'quadruped':
+            try:
+                self._kinematics = QuadrupedKinematics(kinematics_config)
+                logger.info("运动学策略: 四足 (quadruped)")
+            except NotImplementedError:
+                logger.warning("四足运动学未实现，回退到阿克曼")
+                self._kinematics = AckermannKinematics(kinematics_config)
+        else:
+            self._kinematics = AckermannKinematics(kinematics_config)
+            logger.info("运动学策略: 阿克曼 (ackermann)")
+        
+        self.stateStore.set(KEY_CHASSIS_KINEMATICS_TYPE, kinematics_type)
+    
+    def _build_kinematics_config(self, config_dict: Dict[str, Any]) -> Dict[str, Any]:
+        '''
+        :brief 将扁平化配置转换为运动学所需的嵌套结构
+        '''
+        return {
+            'geometry': {
+                'wheelbase': config_dict.get('wheelbase', DEFAULT_WHEELBASE),
+                'track_width': config_dict.get('track_width', DEFAULT_TRACK_WIDTH),
+                'wheel_diameter': config_dict.get('wheel_diameter', DEFAULT_WHEEL_DIAMETER),
+            },
+            'limits': {
+                'max_linear_speed': config_dict.get('max_linear_speed', DEFAULT_MAX_LINEAR_SPEED),
+                'max_angular_speed': config_dict.get('max_angular_speed', DEFAULT_MAX_ANGULAR_SPEED),
+                'max_steering_angle': config_dict.get('max_steering_angle', 29.0),
+            },
+            'motor': {
+                'left_rear_id': config_dict.get('left_rear_motor_id', 3),
+                'right_rear_id': config_dict.get('right_rear_motor_id', 4),
+                'speed_factor': config_dict.get('motor_speed_factor', 1.0),
+            },
+            'servo': {
+                'steering_id': config_dict.get('steering_servo_id', 1),
+                'steering_center': config_dict.get('servo_neutral', 1500),
+                'steering_range': config_dict.get('servo_range', 500),
+                'steering_direction': config_dict.get('steering_direction', 1),
+            },
+        }
+    
+    # ============ 里程计 ============
+    
+    def _init_odometry(self, config_dict: Dict[str, Any]) -> None:
+        '''
+        :brief 初始化里程计系统
+        :param config_dict: 底盘配置字典
+        '''
+        # 从 ConfigManager 加载 odometry 配置
+        odom_config: Dict[str, Any] = {}
+        config_mgr = self.get_config_manager()
+        if config_mgr:
+            try:
+                chassis_cfg = config_mgr.load("chassis")
+                odom_config = chassis_cfg.get('odometry', {})
+            except Exception:
+                pass
+        
+        self._odom_enabled = odom_config.get('enabled', True)
+        self._odom_update_rate = odom_config.get('update_rate', 20)
+        self._odom_linear_correction = odom_config.get('linear_correction_factor', 1.0)
+        self._odom_angular_correction = odom_config.get('angular_correction_factor', 1.0)
+        
+        # 初始化里程计状态
+        self._reset_odometry()
+        
+        # 存储校正因子
+        self.stateStore.set(KEY_CHASSIS_LINEAR_CORRECTION, self._odom_linear_correction)
+        self.stateStore.set(KEY_CHASSIS_ANGULAR_CORRECTION, self._odom_angular_correction)
+        
+        if not self._odom_enabled:
+            logger.info("里程计已禁用")
+            return
+        
+        if self._kinematics is None:
+            logger.warning("运动学策略未初始化，无法启动里程计")
+            return
+        
+        # 启动里程计线程
+        self._odom_stop.clear()
+        self._odom_thread = threading.Thread(
+            target=self._odometry_worker,
+            name="OdometryThread",
+            daemon=True,
+        )
+        self._odom_thread.start()
+        logger.info(
+            f"里程计已启动 (rate={self._odom_update_rate}Hz, "
+            f"linear_corr={self._odom_linear_correction}, "
+            f"angular_corr={self._odom_angular_correction})"
+        )
+    
+    def _stop_odometry(self) -> None:
+        '''
+        :brief 停止里程计线程
+        '''
+        self._odom_stop.set()
+        if self._odom_thread and self._odom_thread.is_alive():
+            self._odom_thread.join(timeout=2.0)
+        self._odom_thread = None
+    
+    def _reset_odometry(self) -> None:
+        '''
+        :brief 重置里程计累积位姿
+        '''
+        with self._odom_lock:
+            self._odom_x = 0.0
+            self._odom_y = 0.0
+            self._odom_yaw = 0.0
+        
+        self.stateStore.set(KEY_CHASSIS_ODOM_X, 0.0)
+        self.stateStore.set(KEY_CHASSIS_ODOM_Y, 0.0)
+        self.stateStore.set(KEY_CHASSIS_ODOM_YAW, 0.0)
+        self.stateStore.set(KEY_CHASSIS_ODOM_LINEAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_ODOM_ANGULAR_SPEED, 0.0)
+        
+        logger.debug("里程计已重置")
+    
+    def _odometry_worker(self) -> None:
+        '''
+        :brief 里程计更新线程
+        :desc
+            以 odom_update_rate 频率周期运行，调用运动学策略的
+            compute_odometry() 计算位姿增量，并累积到全局位姿中。
+        '''
+        interval = 1.0 / self._odom_update_rate if self._odom_update_rate > 0 else 0.05
+        last_time = time.time()
+        
+        while not self._odom_stop.is_set():
+            self._odom_stop.wait(timeout=interval)
+            if self._odom_stop.is_set():
+                break
+            
+            now = time.time()
+            dt = now - last_time
+            last_time = now
+            
+            if dt <= 0 or self._kinematics is None:
+                continue
+            
+            try:
+                self._update_odometry(dt)
+            except Exception as e:
+                logger.debug(f"里程计更新异常: {e}")
+    
+    def _update_odometry(self, dt: float) -> None:
+        '''
+        :brief 执行一次里程计更新
+        :param dt: 时间步长 (秒)
+        '''
+        # 读取当前电机速度（使用命令速度近似，因为没有编码器反馈）
+        linear = self._current_linear_speed
+        angular = self._current_angular_speed
+        
+        if abs(linear) < 1e-6 and abs(angular) < 1e-6:
+            return
+        
+        # 使用运动学策略计算里程计增量
+        # motor_speeds 为 [左后轮速, 右后轮速]，此处用命令速度近似
+        # 在有编码器反馈时应替换为实际反馈值
+        motor_speed_value = linear
+        if self._config:
+            motor_speed_value = linear / (math.pi * self._config.wheel_diameter) \
+                if self._config.wheel_diameter > 0 else linear
+        
+        motor_speeds = [motor_speed_value, motor_speed_value]
+        
+        dx, dy, dyaw = self._kinematics.compute_odometry(motor_speeds, dt)
+        
+        # 应用校正因子
+        dx *= self._odom_linear_correction
+        dy *= self._odom_linear_correction
+        dyaw *= self._odom_angular_correction
+        
+        # 累积全局位姿（从机器人坐标系转换到世界坐标系）
+        with self._odom_lock:
+            cos_yaw = math.cos(self._odom_yaw)
+            sin_yaw = math.sin(self._odom_yaw)
+            
+            self._odom_x += dx * cos_yaw - dy * sin_yaw
+            self._odom_y += dx * sin_yaw + dy * cos_yaw
+            self._odom_yaw += dyaw
+            
+            # 归一化航向角到 [-π, π]
+            self._odom_yaw = math.atan2(
+                math.sin(self._odom_yaw),
+                math.cos(self._odom_yaw),
+            )
+            
+            odom_x = self._odom_x
+            odom_y = self._odom_y
+            odom_yaw = self._odom_yaw
+        
+        # 更新状态存储
+        self.stateStore.set(KEY_CHASSIS_ODOM_X, odom_x)
+        self.stateStore.set(KEY_CHASSIS_ODOM_Y, odom_y)
+        self.stateStore.set(KEY_CHASSIS_ODOM_YAW, odom_yaw)
+        self.stateStore.set(KEY_CHASSIS_ODOM_LINEAR_SPEED, linear)
+        self.stateStore.set(KEY_CHASSIS_ODOM_ANGULAR_SPEED, angular)
+        
+        # 发布里程计事件
+        self.eventBus.publish(OdometryUpdateEvent(
+            source=self.module_name,
+            x=odom_x,
+            y=odom_y,
+            yaw=odom_yaw,
+            linear_speed=linear,
+            angular_speed=angular,
+        ))
+    
+    def _on_odometry_reset(self, event: OdometryResetEvent) -> None:
+        '''处理里程计重置事件'''
+        self._reset_odometry()
+    
     # ============ 状态查询 ============
     
     def get_status(self) -> Dict[str, Any]:
@@ -820,6 +1091,13 @@ class ChassisController(SubModule):
         :brief 获取底盘状态
         :return: 状态字典
         '''
+        with self._odom_lock:
+            odom = {
+                'x': self._odom_x,
+                'y': self._odom_y,
+                'yaw': self._odom_yaw,
+            }
+        
         return {
             'initialized': self._initialized,
             'state': self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE),
@@ -827,6 +1105,8 @@ class ChassisController(SubModule):
             'current_steering_angle': self._current_steering_angle,
             'emergency_stopped': self._emergency_stopped,
             'communication_ok': self.stateStore.get(KEY_CHASSIS_COMMUNICATION_OK, False),
+            'odometry': odom,
+            'kinematics_type': self.stateStore.get(KEY_CHASSIS_KINEMATICS_TYPE, 'ackermann'),
         }
     
     def get_config(self) -> Dict[str, Any]:
@@ -861,12 +1141,17 @@ __all__ = [
     'ChassisTeleopEvent',
     'ChassisStateChangeEvent',
     'ChassisErrorEvent',
+    'OdometryUpdateEvent',
+    'OdometryResetEvent',
     # 状态
     'KEY_CHASSIS_STATE',
     'KEY_CHASSIS_IS_RUNNING',
     'KEY_CHASSIS_CURRENT_LINEAR_SPEED',
     'KEY_CHASSIS_CURRENT_ANGULAR_SPEED',
     'KEY_CHASSIS_EMERGENCY_STOP_FLAG',
+    'KEY_CHASSIS_ODOM_X',
+    'KEY_CHASSIS_ODOM_Y',
+    'KEY_CHASSIS_ODOM_YAW',
     'STATE_CHASSIS_IDLE',
     'STATE_CHASSIS_MOVING',
     'STATE_CHASSIS_TURNING',
