@@ -481,3 +481,102 @@ InteractionManager 在原有语音交互流水线基础上新增了 `CONFIRMING`
 4. ASR 返回结果后进行关键词匹配
 5. 发布 `VoiceConfirmResponseEvent`，回到 IDLE
 6. 若 ASR 超时，发布 `timed_out=True` 的响应
+
+---
+
+## §10 四足平台（小狗）
+
+### 10.1 架构总览
+
+四足平台（PLATFORM_DOG）复用核心框架（EventBus + StateStore + HAL），通过运动学策略模式实现与小车平台的解耦。
+
+```
+ChassisController (kinematics_type=quadruped)
+    └─ QuadrupedKinematics
+         └─ PuppyMotionEngine (封装 puppy_kinematics.so)
+              ├─ 步态控制 (8 种预设步态)
+              ├─ 姿态控制 (7 种预设姿态)
+              ├─ IMU 自平衡 (MPU6050 互补滤波)
+              └─ ActionGroupPlayer (30+ 预录动作)
+```
+
+### 10.2 硬件映射
+
+| 组件 | 数量 | ID 范围 | 说明 |
+|------|------|---------|------|
+| 腿部舵机 | 8 | 1-8 | 4 腿 × 2 关节（髋关节 + 膝关节） |
+| 机械臂舵机 | 3 | 9-11 | 舵机 9 底座 + 10/11 夹爪 |
+| IMU | 1 | — | MPU6050 六轴（加速度 + 陀螺仪） |
+
+### 10.3 运动学策略
+
+`QuadrupedKinematics` 继承 `KinematicsBase`，但与阿克曼策略不同：
+
+- **compute()**: 委托 `PuppyMotionEngine.move(x, y, yaw_rate)`，引擎内部直接驱动舵机，返回空的 `KinematicsResult`
+- **compute_odometry()**: 返回零值（无编码器，后续可融合 IMU）
+- **init_engine()**: ChassisController 初始化时注入 `motor_driver`，创建引擎实例
+
+### 10.4 PuppyMotionEngine
+
+封装闭源 `puppy_kinematics.so` 库（仅 Linux/ARM 可用），提供：
+
+| 功能 | 方法 | 说明 |
+|------|------|------|
+| 生命周期 | `start()` / `stop()` | 启动/停止运动引擎 |
+| 速度控制 | `move(x, y, yaw_rate)` | 前后、左右、偏航 |
+| 姿态控制 | `set_stance(height, pitch, roll, x_shift)` | 机体姿态设置 |
+| 预设姿态 | `set_preset_stance(name)` | Stand/LieDown/StandLow 等 |
+| 步态切换 | `set_gait(name)` | Fast/Slow/Walk/Trot 等 |
+| 自平衡 | `set_self_balancing(enabled)` | IMU 互补滤波补偿 |
+| 回归站姿 | `go_home()` | 停止运动并回到默认姿态 |
+
+**Windows 降级**：库不可用时所有方法安全降级为空操作，支持 Windows 开发调试。
+
+### 10.5 动作组系统
+
+`ActionGroupPlayer` 从 SQLite 数据库文件（`.d6ac` / `.d6a`）中回放预录动作序列。
+
+**帧格式**：
+- **舵机脉冲模式**（`act[2]` 为 int）：直接设置各舵机脉冲宽度
+- **足端 IK 模式**（`act[2]` 为 float）：12 个浮点数 → 4 足 × 3 坐标，通过逆运动学解算
+
+**特性**：
+- 后台线程异步播放
+- 支持中途取消
+- 播放完成发布 `PuppyActionCompleteEvent`
+- 30+ 预录动作（sit, wave, bow, push_up, twist 等）
+
+### 10.6 四足专有事件
+
+| 事件 | 说明 |
+|------|------|
+| `PuppyStanceEvent` | 姿态控制（高度、俯仰、横滚） |
+| `PuppyGaitEvent` | 步态切换 |
+| `PuppyActionEvent` | 动作组执行 |
+| `PuppyActionCompleteEvent` | 动作完成通知 |
+| `PuppyGoHomeEvent` | 回归站姿 |
+| `PuppyArmEvent` | 机械臂控制 |
+| `PuppySelfBalanceEvent` | IMU 自平衡开关 |
+
+### 10.7 配置文件
+
+四足平台使用 `config/controller_quadruped.json`，包含：
+- `gaits`: 8 种步态参数（overlap_time, swing_time, clearance_time, z_clearance）
+- `stances`: 7 种预设姿态（stand, lie_down, look_down, stand_low 等）
+- `legs.servo_map`: 4 腿 × 2 舵机 ID 映射
+- `arm`: 机械臂配置（舵机 9-11）
+- `self_balancing`: IMU 自平衡参数（update_rate, filter_k2）
+- `action_groups_dir`: 动作组文件目录路径
+
+### 10.8 LLM 语音指令
+
+通过 `config/llm_agent.json` 注册四足专属动作：
+
+| 语音指令 | 动作 | 事件 |
+|----------|------|------|
+| "坐下" | 坐下 | `PuppyActionEvent("sit")` |
+| "站起来" | 站立 | `PuppyGoHomeEvent` |
+| "招手" | 招手 | `PuppyActionEvent("wave")` |
+| "鞠躬" | 鞠躬 | `PuppyActionEvent("bow")` |
+| "俯卧撑" | 俯卧撑 | `PuppyActionEvent("push_up")` |
+| "快走/慢走" | 步态 | `PuppyGaitEvent(gait_name)` |

@@ -219,6 +219,90 @@ Ackermann 底盘运动学和电机控制参数。
 
 ---
 
+## controller_quadruped.json
+
+四足机器人（小狗平台）底盘控制器配置。当 `system.json` 中 `platform.type=2` 时加载。
+
+### 基本结构
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `kinematics_type` | string | `"quadruped"` | 运动学类型 |
+| `chassis_type` | string | `"quadruped"` | 底盘类型 |
+| `enabled` | bool | `true` | 是否启用 |
+| `auto_start` | bool | `false` | 是否自动启动 |
+
+### geometry — 躯体几何参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `body_length` | float | `0.20` | 躯干长度 (m) |
+| `body_width` | float | `0.15` | 躯干宽度 (m) |
+| `upper_leg_length` | float | `0.06` | 大腿长度 (m) |
+| `lower_leg_length` | float | `0.06` | 小腿长度 (m) |
+
+### legs — 腿部配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `count` | int | `4` | 腿数量 |
+| `servos_per_leg` | int | `2` | 每腿舵机数 |
+| `servo_map` | object | — | 腿名 → 舵机 ID 列表映射 |
+
+`servo_map` 示例：
+```json
+{
+    "right_front": [1, 2],
+    "left_front": [3, 4],
+    "right_rear": [5, 6],
+    "left_rear": [7, 8]
+}
+```
+
+### gaits — 步态预设
+
+每种步态包含 4 个参数：
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `overlap_time` | float | 支撑相重叠时间 (s) |
+| `swing_time` | float | 摆动相时间 (s) |
+| `clearance_time` | float | 离地间隙时间 (s) |
+| `z_clearance` | float | 抬脚高度 (cm) |
+
+预设步态：`fast`, `slow`, `walk`, `trot`, `amble`, `crawl`, `dance`, `mark_time`
+
+### stances — 姿态预设
+
+每种姿态包含：
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `height` | float | 机体高度 (cm，负值) |
+| `pitch` | float | 俯仰角 (度) |
+| `roll` | float | 横滚角 (度) |
+| `x_shift` | float | 重心偏移 (cm) |
+
+预设姿态：`stand`, `lie_down`, `look_down`, `look_down_10deg`, `look_down_20deg`, `look_down_30deg`, `stand_low`
+
+### self_balancing — IMU 自平衡
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `false` | 是否启用自平衡 |
+| `update_rate` | int | `100` | 更新频率 (Hz) |
+| `filter_k2` | float | `0.02` | 互补滤波系数 |
+
+### arm — 机械臂
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用机械臂 |
+| `servo_ids` | int[] | `[9, 10, 11]` | 机械臂舵机 ID |
+| `default_position` | object | `{x:8.51, y:0, z:3.3}` | 默认位置 (cm) |
+
+---
+
 ## voice_recognition.json — 语音识别配置
 
 | 字段 | 类型 | 默认值 | 说明 |

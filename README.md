@@ -137,7 +137,9 @@ uv run python src/main.py
 | `config/llm_service.json` | LLM 提供商（API Key、模型、Base URL），OpenAI 兼容协议 |
 | `config/llm_agent.json` | LLM Agent 配置、Function Call 动作注册表 |
 | `config/submodules.json` | 子模块注册与启用控制 |
-| `config/controller.json` | 底盘运动学参数、PID、安全限速 |
+| `config/controller.json` | 底盘运动学参数（小车/阿克曼）、PID、安全限速 |
+| `config/controller_quadruped.json` | 四足平台配置（步态、姿态、舵机映射、IMU 自平衡） |
+| `config/servo_deviation.json` | 四足舵机校准偏差值 |
 | `config/hal.json` | HAL 硬件设备配置（摄像头、音频、串口） |
 | `config/voice_recognition.json` | 语音识别（Whisper 离线 / Aliyun 在线） |
 | `config/text_to_speech.json` | 语音合成（Piper 离线 / Aliyun 在线） |

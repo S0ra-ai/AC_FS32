@@ -11,18 +11,24 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/18
+        :brief 四足运动学完整实现，新增 PuppyMotionEngine 和 ActionGroupPlayer
     1.0.0 - 2026/03/18
         :brief 初始版本，实现阿克曼运动学，四足占位
 '''
 from .base import KinematicsBase, KinematicsResult
 from .ackermann import AckermannKinematics
 from .quadruped import QuadrupedKinematics
+from .puppy_engine import PuppyMotionEngine
+from .action_player import ActionGroupPlayer
 
 __all__ = [
     'KinematicsBase',
     'KinematicsResult',
     'AckermannKinematics',
     'QuadrupedKinematics',
+    'PuppyMotionEngine',
+    'ActionGroupPlayer',
 ]
