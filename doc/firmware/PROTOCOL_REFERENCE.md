@@ -28,11 +28,10 @@
 
 所有命令和响应使用统一帧格式：
 
-```
-字节索引 | 0     | 1     | 2          | 3          | 4..N      | N+1
-内容     | 0xAA  | 0x55  | FUNC_ID    | DATA_LEN   | DATA[]    | CRC8
-名称     | 帧头1 | 帧头2 | 功能 ID    | 数据长度   | 数据载荷  | 校验和
-```
+| 字节索引 | 0 | 1 | 2 | 3 | 4..N | N+1 |
+|----------|-------|-------|------------|------------|-----------|------|
+| 内容 | 0xAA | 0x55 | FUNC_ID | DATA_LEN | DATA[] | CRC8 |
+| 名称 | 帧头1 | 帧头2 | 功能 ID | 数据长度 | 数据载荷 | 校验和 |
 
 - **帧头**: `0xAA 0x55`（固定，2 字节）
 - **功能 ID**: 命令类别（0-11），决定命令处理函数
@@ -64,26 +63,26 @@ uint8_t crc8(uint8_t *buf, int len) {
 
 所有多字节数值使用 **little-endian** 格式：
 
-```
-Float 1.0:   0x00 0x00 0x80 0x3F  (IEEE 754 单精度, LE)
-Float 500.0: 0x00 0x00 0xFA 0x43  (IEEE 754 单精度, LE)
-Uint16 300:  0x2C 0x01            (LSB 在前)
-Uint16 2000: 0xD0 0x07            (LSB 在前)
-```
+| 数据类型 | 值 | 十六进制 | 编码格式 |
+|----------|------|----------|----------|
+| Float | 1.0 | `0x00 0x00 0x80 0x3F` | IEEE 754 单精度, LE |
+| Float | 500.0 | `0x00 0x00 0xFA 0x43` | IEEE 754 单精度, LE |
+| Uint16 | 300 | `0x2C 0x01` | LSB 在前 |
+| Uint16 | 2000 | `0xD0 0x07` | LSB 在前 |
 
 ### 2.4 帧解析状态机
 
 固件使用 6 状态状态机解析接收帧（详见 [状态机图](diagrams/protocol_state_machine.svg)）：
 
-```
-IDLE → 收到 0xAA → STARTBYTE1_FOUND
-     → 收到 0x55 → STARTBYTE2_FOUND
-     → 读取 FUNC_ID → FUNC_READ
-     → 读取 DATA_LEN → LENGTH_READ
-     → 逐字节读取数据 → CHECKSUM_READ
-     → CRC 校验通过 → 调用处理函数 → 回到 IDLE
-     → CRC 校验失败 → 丢弃帧 → 回到 IDLE
-```
+| 当前状态 | 条件 | 下一状态 |
+|----------|------|----------|
+| IDLE | 收到 `0xAA` | STARTBYTE1_FOUND |
+| STARTBYTE1_FOUND | 收到 `0x55` | STARTBYTE2_FOUND |
+| STARTBYTE2_FOUND | 读取 FUNC_ID | FUNC_READ |
+| FUNC_READ | 读取 DATA_LEN | LENGTH_READ |
+| LENGTH_READ | 逐字节读取数据 | CHECKSUM_READ |
+| CHECKSUM_READ | CRC 校验通过 | 调用处理函数 → IDLE |
+| CHECKSUM_READ | CRC 校验失败 | 丢弃帧 → IDLE |
 
 ---
 
@@ -136,16 +135,17 @@ IDLE → 收到 0xAA → STARTBYTE1_FOUND
 
 ### 4.3 协议示例
 
-```
-设置电机 0 速度为 50% (500.0):
-  AA 55 03 05 00 00 00 00 FA 43 [CRC8]
-  ├─ AA 55: 帧头
-  ├─ 03: FUNC_ID (电机)
-  ├─ 05: 数据长度 (5 字节)
-  ├─ 00: 子命令 (单电机速度)
-  ├─ 00: Motor ID (0)
-  └─ 00 00 FA 43: Float 500.0 (LE)
-```
+设置电机 0 速度为 50% (500.0)：
+
+| 字节 | 十六进制 | 说明 |
+|------|----------|------|
+| 0-1 | `AA 55` | 帧头 |
+| 2 | `03` | FUNC_ID (电机) |
+| 3 | `05` | 数据长度 (5 字节) |
+| 4 | `00` | 子命令 (单电机速度) |
+| 5 | `00` | Motor ID (0) |
+| 6-9 | `00 00 FA 43` | Float 500.0 (LE) |
+| 10 | CRC8 | 校验和 |
 
 ---
 
@@ -177,9 +177,7 @@ IDLE → 收到 0xAA → STARTBYTE1_FOUND
 
 总线舵机使用独立的 LX Bus 协议（区别于主帧格式），通过 UART3 半双工通信，由 STM32 转发：
 
-```
-[0x55][0x55][servo_id][length][command][args...][checksum]
-```
+`[0x55][0x55][servo_id][length][command][args...][checksum]`
 
 Checksum 计算: `~(servo_id + length + command + args...)` (按位取反，取低 8 位)
 
@@ -290,16 +288,16 @@ struct {
 
 示例 — LED 1 亮 500ms 灭 500ms 重复 3 次：
 
-```
-AA 55 01 07 01 F4 01 F4 01 03 00 [CRC8]
-├─ AA 55: 帧头
-├─ 01: FUNC_ID (LED)
-├─ 07: 数据长度 (7 字节)
-├─ 01: LED ID (1)
-├─ F4 01: on_time 500ms (LE)
-├─ F4 01: off_time 500ms (LE)
-└─ 03 00: repeat 3 次 (LE)
-```
+| 字节 | 十六进制 | 说明 |
+|------|----------|------|
+| 0-1 | `AA 55` | 帧头 |
+| 2 | `01` | FUNC_ID (LED) |
+| 3 | `07` | 数据长度 (7 字节) |
+| 4 | `01` | LED ID (1) |
+| 5-6 | `F4 01` | on_time 500ms (LE) |
+| 7-8 | `F4 01` | off_time 500ms (LE) |
+| 9-10 | `03 00` | repeat 3 次 (LE) |
+| 11 | CRC8 | 校验和 |
 
 ### 8.2 蜂鸣器 (FUNC_ID=2)
 
@@ -314,16 +312,16 @@ struct {
 
 示例 — 2000Hz 响 100ms 停 100ms 重复 2 次：
 
-```
-AA 55 02 08 D0 07 64 00 64 00 02 00 [CRC8]
-├─ AA 55: 帧头
-├─ 02: FUNC_ID (蜂鸣器)
-├─ 08: 数据长度 (8 字节)
-├─ D0 07: freq 2000Hz (0x07D0, LE)
-├─ 64 00: on_time 100ms (LE)
-├─ 64 00: off_time 100ms (LE)
-└─ 02 00: repeat 2 次 (LE)
-```
+| 字节 | 十六进制 | 说明 |
+|------|----------|------|
+| 0-1 | `AA 55` | 帧头 |
+| 2 | `02` | FUNC_ID (蜂鸣器) |
+| 3 | `08` | 数据长度 (8 字节) |
+| 4-5 | `D0 07` | freq 2000Hz (0x07D0, LE) |
+| 6-7 | `64 00` | on_time 100ms (LE) |
+| 8-9 | `64 00` | off_time 100ms (LE) |
+| 10-11 | `02 00` | repeat 2 次 (LE) |
+| 12 | CRC8 | 校验和 |
 
 ### 8.3 RGB 灯带 (FUNC_ID=11) — WS2812B
 
@@ -358,60 +356,60 @@ struct {
 
 ### 电机 (Func 3)
 
-```
-单电机速度:   [0x00][motor_id:1B][speed:4B float]
-多电机速度:   [0x01][count:1B][id+speed × N]
-单电机停止:   [0x02][motor_id:1B]
-多电机停止:   [0x03][mask:1B, bits 0-3]
-类型切换:     [0x05][type:1B: 0=JGB520, 1=JGB37, 2=JGA27, 3=JGB528]
-```
+| 子命令 | 操作 | 载荷格式 |
+|--------|------|----------|
+| `0x00` | 单电机速度 | `[motor_id:1B][speed:4B float]` |
+| `0x01` | 多电机速度 | `[count:1B][id+speed × N]` |
+| `0x02` | 单电机停止 | `[motor_id:1B]` |
+| `0x03` | 多电机停止 | `[mask:1B, bits 0-3]` |
+| `0x05` | 类型切换 | `[type:1B: 0=JGB520, 1=JGB37, 2=JGA27, 3=JGB528]` |
 
 ### PWM 舵机 (Func 4)
 
-```
-多舵机位置:   [0x01][duration:2B][count:1B][id+pulse × N]
-单舵机位置:   [0x03][duration:2B][servo_id:1B][pulse:2B]
-读取位置:     [0x05][servo_id:1B]
-设置偏移:     [0x07][servo_id:1B][offset:1B]
-读取偏移:     [0x09][servo_id:1B]
-```
+| 子命令 | 操作 | 载荷格式 |
+|--------|------|----------|
+| `0x01` | 多舵机位置 | `[duration:2B][count:1B][id+pulse × N]` |
+| `0x03` | 单舵机位置 | `[duration:2B][servo_id:1B][pulse:2B]` |
+| `0x05` | 读取位置 | `[servo_id:1B]` |
+| `0x07` | 设置偏移 | `[servo_id:1B][offset:1B]` |
+| `0x09` | 读取偏移 | `[servo_id:1B]` |
 
 ### 总线舵机 (Func 5)
 
-```
-设置位置:     [0x01][duration:2B][count:1B][id+pos × N]
-停止舵机:     [0x03][count:1B][id × N]
-读取位置:     [0x05][servo_id:1B]
-读取电压:     [0x07][servo_id:1B]
-读取温度:     [0x09][servo_id:1B]
-加载力矩:     [0x0C][servo_id:1B]
-卸载力矩:     [0x0B][servo_id:1B]
-写入 ID:      [0x10][servo_id:1B][new_id:1B]
-设置偏差:     [0x20][servo_id:1B][deviation:1B]
-保存偏差:     [0x24][servo_id:1B]
-设置角度限制: [0x30][servo_id:1B][min:2B][max:2B]
-设置电压限制: [0x34][servo_id:1B][min:2B][max:2B]
-设置温度限制: [0x38][servo_id:1B][limit:1B]
-```
+| 子命令 | 操作 | 载荷格式 |
+|--------|------|----------|
+| `0x01` | 设置位置 | `[duration:2B][count:1B][id+pos × N]` |
+| `0x03` | 停止舵机 | `[count:1B][id × N]` |
+| `0x05` | 读取位置 | `[servo_id:1B]` |
+| `0x07` | 读取电压 | `[servo_id:1B]` |
+| `0x09` | 读取温度 | `[servo_id:1B]` |
+| `0x0B` | 卸载力矩 | `[servo_id:1B]` |
+| `0x0C` | 加载力矩 | `[servo_id:1B]` |
+| `0x10` | 写入 ID | `[servo_id:1B][new_id:1B]` |
+| `0x20` | 设置偏差 | `[servo_id:1B][deviation:1B]` |
+| `0x24` | 保存偏差 | `[servo_id:1B]` |
+| `0x30` | 设置角度限制 | `[servo_id:1B][min:2B][max:2B]` |
+| `0x34` | 设置电压限制 | `[servo_id:1B][min:2B][max:2B]` |
+| `0x38` | 设置温度限制 | `[servo_id:1B][limit:1B]` |
 
 ### LED / 蜂鸣器 / RGB
 
-```
-LED 闪烁:     Func 1   [led_id:1B][on:2B][off:2B][repeat:2B]
-蜂鸣器:       Func 2   [freq:2B][on:2B][off:2B][repeat:2B]
-RGB 设色:     Func 11  [0x00][count:1B][idx:1B r g b × N]
-```
+| 功能 | Func ID | 载荷格式 |
+|------|---------|----------|
+| LED 闪烁 | 1 | `[led_id:1B][on:2B][off:2B][repeat:2B]` |
+| 蜂鸣器 | 2 | `[freq:2B][on:2B][off:2B][repeat:2B]` |
+| RGB 设色 | 11 | `[0x00][count:1B][idx:1B r g b × N]` |
 
 ### 电池 / OLED / 按键 / IMU
 
-```
-电池报警:     Func 0   [0x01][limit:2B mV]
-电池上报:     Func 0   [0x04][voltage:2B mV]         (自动, 1000ms)
-OLED SSID:    Func 10  [0x01][len:1B][string...]
-OLED IP:      Func 10  [0x02][len:1B][string...]
-按键事件:     Func 6   [key_id:1B][event:1B]          (自动上报)
-IMU 数据:     Func 7   [accel×3 + gyro×3: 24B float]  (自动, 10ms)
-```
+| 功能 | Func ID | 载荷格式 | 备注 |
+|------|---------|----------|------|
+| 电池报警 | 0 | `[0x01][limit:2B mV]` | — |
+| 电池上报 | 0 | `[0x04][voltage:2B mV]` | 自动, 1000ms |
+| OLED SSID | 10 | `[0x01][len:1B][string...]` | — |
+| OLED IP | 10 | `[0x02][len:1B][string...]` | — |
+| 按键事件 | 6 | `[key_id:1B][event:1B]` | 自动上报 |
+| IMU 数据 | 7 | `[accel×3 + gyro×3: 24B float]` | 自动, 10ms |
 
 ---
 
@@ -469,14 +467,13 @@ IMU 数据:     Func 7   [accel×3 + gyro×3: 24B float]  (自动, 10ms)
 | 电机 PID | 50 ms | 编码器读取 + 速度闭环 |
 | 电池检测 | 100 ms | ADC 采样 + 电压上报 |
 
-```
-时间 (ms):    0    10   20   30   40   50   60   70   80   90  100
-IMU:          X    X    X    X    X    X    X    X    X    X    X
-按键:         X         X         X         X         X         X
-LED/蜂鸣器:   X                   X                   X
-电机 PID:     X                   X                   X
-电池:         X                                                 X
-```
+| 时间 (ms) | 0 | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 |
+|-----------|:-:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:---:|
+| IMU | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 按键 | ✓ | | ✓ | | ✓ | | ✓ | | ✓ | | ✓ |
+| LED/蜂鸣器 | ✓ | | | | | ✓ | | | | | ✓ |
+| 电机 PID | ✓ | | | | | ✓ | | | | | ✓ |
+| 电池 | ✓ | | | | | | | | | | ✓ |
 
 ## 附录 B: 硬件能力矩阵
 
