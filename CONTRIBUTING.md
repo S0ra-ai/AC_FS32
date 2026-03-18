@@ -10,6 +10,7 @@
 
 - Python 3.11
 - Git
+- [uv](https://github.com/astral-sh/uv) 包管理器
 - 推荐 VS Code + Python 扩展
 
 ### 1.2 快速开始
@@ -26,7 +27,7 @@ uv sync
 git checkout develop
 
 # 运行系统
-python src/main.py
+uv run python src/main.py
 ```
 
 ### 1.3 项目结构速览
@@ -40,6 +41,8 @@ python src/main.py
 | `doc/` | 开发文档 |
 
 详见 [doc/SubmoduleDevelopment.md](doc/SubmoduleDevelopment.md) 了解完整架构。
+
+> **注意**：`src/script/monitor.py` 已弃用，请勿维护。新的监控通过 MonitorAPI Web 界面 (http://localhost:9090) 进行。
 
 ---
 

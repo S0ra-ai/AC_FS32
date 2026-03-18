@@ -1,0 +1,621 @@
+# AC_FS32 配置参考手册
+
+> 本文档详细说明 `config/` 目录下所有配置文件的字段含义和使用方法。
+
+---
+
+## 通用说明
+
+- 所有配置文件为 JSON 格式，存放在 `config/` 目录
+- 每个文件包含 `_meta` 字段记录版本信息
+- `_comment` 开头的字段为注释，不影响运行
+- ConfigManager 加载配置时支持缓存和版本迁移
+
+---
+
+## system.json — 系统级配置
+
+系统全局配置，包括平台类型、监控服务和日志设置。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `platform.type` | int | `0` | 平台类型：`0`=测试（Windows），`1`=小车（Ackermann），`2`=小狗（Quadruped） |
+| `monitor.enabled` | bool | `false` | 是否启用 MonitorAPI 监控服务 |
+| `monitor.host` | string | `"127.0.0.1"` | 监控服务监听地址，远程访问设为 `"0.0.0.0"` |
+| `monitor.port` | int | `9090` | 监控服务端口 |
+| `monitor.update_interval` | float | `0.5` | 数据推送间隔（秒），建议 0.5-2 |
+| `logging.default_level` | string | `"INFO"` | 默认日志级别：`DEBUG`/`INFO`/`WARNING`/`ERROR` |
+| `logging.log_dir` | string | `"logs"` | 日志文件目录 |
+| `hardware.auto_detect` | bool | `true` | 是否自动检测硬件设备 |
+| `hardware.camera_enabled` | bool | `true` | 是否启用摄像头 |
+| `hardware.microphone_enabled` | bool | `true` | 是否启用麦克风 |
+| `hardware.speaker_enabled` | bool | `true` | 是否启用扬声器 |
+
+> **注意**：环境变量 `AC_FS32_PLATFORM` 优先于 `platform.type` 配置。可选值：`test`、`car`、`dog`。
+
+---
+
+## submodules.json — 子模块注册与启用
+
+管理所有子模块的加载顺序和启用状态。
+
+### 顶层字段
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `enabled_modules` | string[] | 启用的模块列表（按加载顺序排列） |
+| `modules` | object | 各模块的详细配置 |
+
+### 模块配置字段
+
+每个模块条目的通用字段：
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | — | 是否启用此模块 |
+| `auto_start` | bool | `false` | 初始化后是否自动调用 `start()` |
+| `class_name` | string | — | 模块主类名（用于动态导入） |
+| `config_file` | string | — | 模块配置文件名 |
+| `comment` | string | — | 模块说明 |
+
+### 已注册模块列表
+
+| 模块名 | 类名 | 说明 |
+|--------|------|------|
+| `logger` | — | 日志模块（最先初始化） |
+| `voice_recognition` | `VoiceRecognition` | 语音识别 |
+| `wakeup_word` | `WakeupController` | 唤醒词检测 |
+| `text_to_speech` | `TextToSpeechController` | 语音合成 |
+| `controller` | `ChassisController` | 底盘控制器 |
+| `object_tracking` | `ObjectTracker` | 颜色追踪 |
+| `line_following` | `LineFollower` | 巡线 |
+| `yolo_detector` | `YoloDetector` | YOLOv5 目标检测 |
+| `hand_gesture` | `HandGestureRecognizer` | 手势识别 |
+| `lidar_controller` | `LidarController` | LiDAR 控制器 |
+| `slam` | `SlamModule` | SLAM 建图 |
+| `navigation` | `NavigationModule` | 自主导航 |
+| `llm_service` | `LLMService` | LLM 接口管理 |
+| `llm_agent` | `LLMAgent` | LLM 对话 Agent |
+| `interaction_manager` | `InteractionManager` | 交互管理器 |
+| `perception_fusion` | `PerceptionFusion` | 多传感器感知融合 |
+| `calibration` | `CalibrationModule` | 校准工具 |
+| `teleop` | `TeleopController` | 手柄/遥控控制 |
+| `person_follower` | `PersonFollower` | 人员跟随 |
+
+---
+
+## hal.json — 硬件抽象层配置
+
+HAL 设备的默认配置参数。
+
+### audio — 音频
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `sample_rate` | int | `44100` | 采样率 (Hz) |
+| `channels` | int | `1` | 声道数 |
+| `chunk_size` | int | `1024` | 每次读取的采样数 |
+| `format` | string | `"int16"` | 采样格式 |
+| `input_device` | string | `"default"` | ALSA 输入设备名 |
+| `output_device` | string | `"default"` | ALSA 输出设备名 |
+
+### video — 视频
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `device` | string | `"/dev/video0"` | 摄像头设备路径 |
+| `width` | int | `640` | 图像宽度 |
+| `height` | int | `480` | 图像高度 |
+| `fps` | int | `30` | 帧率 |
+| `pixel_format` | string | `"yuyv"` | 像素格式 |
+
+### motor — 电机控制器
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `device` | string | `"/dev/rrc"` | STM32 串口设备路径 |
+| `baudrate` | int | `1000000` | 波特率 |
+| `timeout` | float | `0.5` | 串口超时（秒） |
+
+### lidar — LiDAR
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用 LiDAR |
+| `type` | string | `"MS200"` | 型号：`MS200`/`LD19`/`A1`/`G4` |
+| `device` | string | `"/dev/ldlidar"` | 设备路径（udev 规则映射） |
+| `baudrate` | int | `230400` | 波特率 |
+| `scan_frequency` | int | `10` | 扫描频率 (Hz) |
+| `angle_min` | float | `0.0` | 最小扫描角度 (°) |
+| `angle_max` | float | `360.0` | 最大扫描角度 (°) |
+| `range_min` | float | `0.05` | 最小测量距离 (m) |
+| `range_max` | float | `12.0` | 最大测量距离 (m) |
+
+### mounts — 传感器安装位置
+
+传感器相对于 `base_link` 的物理安装位置（单位：米，来自 URDF）。
+
+| 传感器 | x | y | z | 说明 |
+|--------|---|---|---|------|
+| camera | 0.064015 | -0.00013463 | 0.051155 | 摄像头位置 |
+| lidar | -0.0096019 | -0.00008533 | 0.092501 | LiDAR 位置 |
+
+---
+
+## controller.json — 底盘控制器配置
+
+Ackermann 底盘运动学和电机控制参数。
+
+### 顶层
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `kinematics_type` | string | `"ackermann"` | 运动学类型 |
+| `chassis_type` | string | `"ackermann"` | 底盘类型 |
+
+### geometry — 底盘几何参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `wheelbase` | float | `0.145` | 轴距 (m) |
+| `track_width` | float | `0.133` | 轮距 (m) |
+| `wheel_diameter` | float | `0.067` | 车轮直径 (m) |
+
+### limits — 运动限制
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `max_linear_speed` | float | `0.6` | 最大线速度 (m/s) |
+| `max_angular_speed` | float | `1.0` | 最大角速度 (rad/s) |
+| `max_steering_angle` | float | `29.0` | 最大转向角 (°) |
+| `max_acceleration` | float | `0.5` | 最大加速度 (m/s²) |
+
+### motor — 电机参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `port` | string | `"/dev/ttyAMA0"` | 电机串口 |
+| `baudrate` | int | `1000000` | 波特率 |
+| `left_front_id` | int | `1` | 左前电机 ID |
+| `right_front_id` | int | `2` | 右前电机 ID |
+| `left_rear_id` | int | `3` | 左后电机 ID |
+| `right_rear_id` | int | `4` | 右后电机 ID |
+| `speed_factor` | float | `1.0` | 速度比例因子 |
+| `encoder_resolution` | int | `1320` | 编码器分辨率 |
+| `gear_ratio` | float | `1.0` | 齿轮比 |
+
+### servo — 转向舵机
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `steering_id` | int | `1` | 转向舵机 ID |
+| `steering_center` | int | `1500` | 中位脉宽 (μs) |
+| `steering_range` | int | `500` | 转向范围 (μs) |
+| `steering_direction` | int | `1` | 转向方向（1 或 -1） |
+
+### pid — PID 参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `kp` | float | `1.0` | 比例系数 |
+| `ki` | float | `0.0` | 积分系数 |
+| `kd` | float | `0.0` | 微分系数 |
+
+### safety — 安全参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `watchdog_timeout` | float | `0.5` | 看门狗超时（秒），超时无指令则停车 |
+| `emergency_deceleration` | float | `2.0` | 紧急制动减速度 (m/s²) |
+
+### odometry — 里程计
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用里程计 |
+| `update_rate` | int | `20` | 更新频率 (Hz) |
+| `linear_correction_factor` | float | `1.0` | 线速度校正系数 |
+| `angular_correction_factor` | float | `1.0` | 角速度校正系数 |
+
+---
+
+## voice_recognition.json — 语音识别配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `provider` | string | `"whisper"` | 识别引擎：`whisper`（离线）或 `aliyun`（在线） |
+| `model_name` | string | `"base"` | 模型名称 |
+| `model_size` | string | `"base"` | 模型大小：`tiny`/`base`/`small`/`medium`/`large` |
+| `device` | string | `"cuda"` | 推理设备：`cuda`（GPU）或 `cpu` |
+| `language` | string | `"zh"` | 识别语言：`zh`/`en`/`auto` |
+| `sample_rate` | int | `16000` | 采样率 (Hz) |
+| `channels` | int | `1` | 声道数 |
+| `transcription_interval` | float | `3.0` | 转录间隔（秒） |
+| `audio_enhancement_enabled` | bool | `true` | 音频增强 |
+| `vad_enabled` | bool | `true` | 语音活动检测 (VAD) |
+| `recognize_timeout` | float | `5.0` | 识别总超时（秒），超时无语音发出 NoSpeechEvent |
+| `silence_timeout` | float | `2.0` | 静音超时（秒），判定说完发出 CompletedEvent |
+| `min_audio_length` | float | `1.0` | 最短音频长度（秒） |
+| `max_audio_length` | float | `30.0` | 最长音频长度（秒） |
+
+---
+
+## wakeup_word.json — 唤醒词检测配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `wakeup_method` | string | `"software"` | 唤醒方式：`software`（软件 VAD）或 `wonderecho`（WonderEcho Pro 硬件） |
+| `wonderecho_port` | string | `"/dev/wonderecho"` | WonderEcho Pro 串口路径 |
+| `wonderecho_baudrate` | int | `115200` | WonderEcho Pro 波特率 |
+| `wakeup_word` | string[] | `["小车", "小狗"]` | 唤醒词列表 |
+| `enabled` | bool | `true` | 是否启用 |
+| `threshold` | int | `500` | 唤醒阈值 |
+| `sensitivity` | int | `20` | 灵敏度（1-100），越高越易触发，建议 15-25 |
+| `sample_rate` | int | `16000` | 采样率 (Hz) |
+| `channels` | int | `1` | 声道数 |
+| `chunk_size` | int | `1024` | 每次读取的采样数 |
+| `vad_energy_threshold` | int | `50` | VAD 能量阈值 |
+| `vad_silence_threshold` | int | `2` | VAD 静音帧数阈值 |
+| `vad_speech_threshold` | int | `1` | VAD 语音帧数阈值 |
+| `speech_timeout` | float | `2.0` | 语音超时（秒） |
+| `noise_frames_needed` | int | `30` | 噪声估计所需帧数 |
+| `min_syllables` | int | `1` | 最少音节数 |
+| `max_syllables` | int | `4` | 最多音节数 |
+| `min_duration` | float | `0.1` | 最短语音时长（秒） |
+| `max_duration` | float | `2.5` | 最长语音时长（秒） |
+| `min_energy` | int | `50` | 最小能量 |
+| `max_energy` | int | `20000` | 最大能量 |
+| `confirmation_needed` | int | `1` | 唤醒确认次数 |
+| `cooldown` | float | `1.0` | 冷却时间（秒），防止重复触发 |
+
+---
+
+## text_to_speech.json — 语音合成配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用 |
+| `engine` | string | `"piper"` | TTS 引擎：`piper`（离线）或 `aliyun`（在线） |
+| `rate` | float | `1.0` | 语速倍率 |
+| `volume` | float | `0.8` | 音量（0.0-1.0） |
+| `model` | string | `"zh_CN-huayan-medium"` | Piper 模型名称 |
+| `sample_rate` | int | `22050` | 采样率 (Hz) |
+| `channels` | int | `1` | 声道数 |
+| `chunk_size` | int | `1024` | 每次写入的采样数 |
+| `buffer_size` | int | `4096` | 缓冲区大小 |
+| `language` | string | `"zh-cn"` | 语言 |
+| `voice` | string | `"zh_CN-huayan-medium"` | 语音名称 |
+| `pitch` | float | `0.0` | 音调偏移 |
+| `speed` | float | `1.0` | 语速 |
+
+---
+
+## interaction_manager.json — 交互管理器配置
+
+编排唤醒→识别→LLM→TTS 语音交互流水线。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `false` | 是否启用 |
+| `auto_start` | bool | `false` | 是否自动启动 |
+| `multi_turn_enabled` | bool | `true` | 启用多轮对话 |
+| `multi_turn_timeout` | float | `15.0` | 多轮对话超时（秒） |
+| `wakeup_prompt` | string | `"我在听"` | 唤醒后回复语 |
+| `timeout_prompt` | string | `"没有听到你说话"` | 超时回复语 |
+| `error_prompt` | string | `"出了点问题，请再试一次"` | 错误回复语 |
+| `goodbye_prompt` | string | `"好的，有需要再叫我"` | 结束回复语 |
+| `include_vision` | bool | `false` | 对话时是否包含视觉信息（多模态） |
+
+---
+
+## person_follower.json — 人员跟随配置
+
+需要 YOLO 检测 + LiDAR + 底盘控制模块协同工作。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `follow_distance` | float | `1.0` | 目标跟随距离 (m) |
+| `distance_tolerance` | float | `0.3` | 距离容差 (m) |
+| `max_speed` | float | `0.3` | 最大跟随速度 (m/s) |
+| `min_speed` | float | `0.05` | 最小跟随速度 (m/s) |
+| `lost_timeout` | float | `5.0` | 目标丢失超时（秒） |
+| `search_timeout` | float | `30.0` | 搜索超时（秒） |
+| `search_rotation_speed` | float | `0.3` | 搜索时旋转速度 (rad/s) |
+| `obstacle_distance` | float | `0.4` | 障碍物安全距离 (m) |
+| `camera_fov` | float | `60.0` | 摄像头视场角 (°) |
+| `person_height_ref` | float | `1.7` | 参考人体高度 (m) |
+| `pid.linear` | object | `{kp:0.5, ki:0, kd:0.1}` | 线速度 PID 参数 |
+| `pid.angular` | object | `{kp:1.5, ki:0, kd:0.2}` | 角速度 PID 参数 |
+| `tts_feedback.*` | string | — | 各状态语音反馈文本 |
+
+---
+
+## perception_fusion.json — 感知融合配置
+
+多传感器数据融合（视觉 + LiDAR）。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `fusion_rate` | int | `10` | 融合频率 (Hz) |
+| `max_object_age` | float | `2.0` | 目标最大存活时间（秒） |
+| `match_distance_threshold` | float | `0.5` | 匹配距离阈值 (m) |
+| `camera.fov_horizontal` | float | `62.0` | 摄像头水平视场角 (°) |
+| `camera.image_width` | int | `640` | 图像宽度 |
+| `camera.image_height` | int | `480` | 图像高度 |
+| `camera.focal_length_px` | float | `500.0` | 焦距（像素） |
+| `camera.mount_position` | object | — | 摄像头安装位置（相对 base_link） |
+| `lidar.mount_position` | object | — | LiDAR 安装位置（相对 base_link） |
+| `lidar.range_min` | float | `0.05` | 最小测量距离 (m) |
+| `lidar.range_max` | float | `12.0` | 最大测量距离 (m) |
+| `kalman.process_noise` | float | `0.1` | 卡尔曼滤波过程噪声 |
+| `kalman.measurement_noise` | float | `0.3` | 卡尔曼滤波测量噪声 |
+
+---
+
+## object_tracking.json — 颜色追踪配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `color_thresholds` | object | — | LAB 颜色空间阈值 `[L_min, L_max, A_min, A_max, B_min, B_max]` |
+| `pid.yaw_kp` | float | `0.006` | 偏航 PID 比例系数 |
+| `pid.distance_kp` | float | `0.002` | 距离 PID 比例系数 |
+| `min_contour_area` | int | `100` | 最小轮廓面积（像素） |
+| `blur_kernel_size` | int | `5` | 高斯模糊核大小 |
+| `max_speed` | float | `0.3` | 最大追踪速度 (m/s) |
+
+预定义颜色：`red`、`green`、`blue`、`yellow`、`black`、`white`
+
+---
+
+## line_following.json — 巡线配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `target_color` | string | `"black"` | 巡线目标颜色 |
+| `color_thresholds` | object | — | LAB 颜色阈值（同 object_tracking） |
+| `roi_zones` | array | — | 感兴趣区域，`y_start`/`y_end`（图像高度比例）+ `weight`（权重） |
+| `pid.kp` | float | `0.008` | PID 比例系数 |
+| `pid.ki` | float | `0.0` | PID 积分系数 |
+| `pid.kd` | float | `0.002` | PID 微分系数 |
+| `speed` | float | `0.2` | 巡线速度 (m/s) |
+| `min_contour_area` | int | `50` | 最小轮廓面积 |
+
+### ROI 区域说明
+
+```
+  图像顶部 (y=0.0)
+  ────────────────
+  │              │
+  │   zone 3     │  y: 0.70-0.75  weight: 0.6（远处，权重低）
+  │   zone 2     │  y: 0.80-0.85  weight: 0.8
+  │   zone 1     │  y: 0.90-0.95  weight: 1.0（近处，权重高）
+  ────────────────
+  图像底部 (y=1.0)
+```
+
+---
+
+## yolo_detector.json — YOLO 目标检测配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `model.name` | string | `"yolov5s"` | 模型名称 |
+| `model.path` | string | `"model/yolov5s.pt"` | 模型文件路径 |
+| `model.device` | string | `"cpu"` | 推理设备：`cpu` 或 `cuda` |
+| `model.confidence_threshold` | float | `0.5` | 置信度阈值 |
+| `model.iou_threshold` | float | `0.45` | NMS IoU 阈值 |
+| `inference.input_size` | int | `640` | 输入图像尺寸 |
+| `inference.max_detections` | int | `20` | 最大检测目标数 |
+| `inference.classes` | int[] | `[]` | 目标类别过滤（空表示全部） |
+
+---
+
+## hand_gesture.json — 手势识别配置
+
+基于 MediaPipe 的手势识别。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `max_hands` | int | `1` | 最大检测手数 |
+| `detection_confidence` | float | `0.7` | 检测置信度阈值 |
+| `tracking_confidence` | float | `0.5` | 跟踪置信度阈值 |
+| `gestures` | object | — | 手势→动作映射 |
+
+### 手势映射
+
+| 手势 | 动作 |
+|------|------|
+| `fist` | `stop` — 停止 |
+| `open_palm` | `forward` — 前进 |
+| `thumbs_up` | `speed_up` — 加速 |
+| `peace` | `turn_left` — 左转 |
+| `ok` | `turn_right` — 右转 |
+
+---
+
+## lidar_controller.json — LiDAR 控制器配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `mode` | int | `0` | 工作模式：`0`=禁用，`1`=避障，`2`=跟随，`3`=巡逻 |
+| `modes.obstacle_avoidance.threshold` | float | `0.6` | 避障距离阈值 (m) |
+| `modes.obstacle_avoidance.speed` | float | `0.2` | 避障速度 (m/s) |
+| `modes.obstacle_avoidance.scan_angle` | int | `240` | 扫描角度 (°) |
+| `modes.following.target_distance` | float | `0.5` | 跟随目标距离 (m) |
+| `modes.following.speed` | float | `0.2` | 跟随速度 (m/s) |
+| `modes.patrol.speed` | float | `0.15` | 巡逻速度 (m/s) |
+| `modes.patrol.radius` | float | `1.0` | 巡逻半径 (m) |
+| `pid.yaw_kp` | float | `1.6` | 偏航 PID 比例 |
+| `pid.yaw_kd` | float | `0.16` | 偏航 PID 微分 |
+| `pid.distance_kp` | float | `1.7` | 距离 PID 比例 |
+| `pid.distance_kd` | float | `0.16` | 距离 PID 微分 |
+| `scan_interval` | float | `0.02` | 扫描间隔（秒） |
+
+---
+
+## slam.json — SLAM 建图配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `map.resolution` | float | `0.05` | 地图分辨率 (m/格) |
+| `map.width` | int | `200` | 地图宽度（格数） |
+| `map.height` | int | `200` | 地图高度（格数） |
+| `map.origin_x` | float | `-5.0` | 地图原点 X (m) |
+| `map.origin_y` | float | `-5.0` | 地图原点 Y (m) |
+| `save_path` | string | `"maps/"` | 地图保存路径 |
+| `auto_save_interval` | int | `30` | 自动保存间隔（秒） |
+
+---
+
+## navigation.json — 自主导航配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `planner.type` | string | `"astar"` | 全局路径规划算法 |
+| `planner.resolution` | float | `0.05` | 规划分辨率 (m) |
+| `planner.inflation_radius` | float | `0.2` | 障碍物膨胀半径 (m) |
+| `local_planner.type` | string | `"dwa"` | 局部规划算法 (DWA) |
+| `local_planner.max_speed` | float | `0.3` | 最大速度 (m/s) |
+| `local_planner.max_angular_speed` | float | `1.0` | 最大角速度 (rad/s) |
+| `local_planner.lookahead_distance` | float | `0.5` | 前瞻距离 (m) |
+| `goal_tolerance.xy` | float | `0.1` | 目标位置容差 (m) |
+| `goal_tolerance.yaw` | float | `0.1` | 目标航向容差 (rad) |
+
+---
+
+## llm_service.json — LLM 接口管理配置
+
+管理多个 LLM Provider 的连接和模型选择。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `default_provider` | string | `"aliyun"` | 默认使用的 Provider |
+| `custom_providers_path` | string | `""` | 自定义 Provider 路径（可选） |
+| `request_timeout` | float | `30.0` | 请求超时（秒） |
+| `max_retries` | int | `2` | 最大重试次数 |
+
+### providers — Provider 配置
+
+#### aliyun（阿里云通义千问）
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `class` | string | `"AliyunLLMProvider"` | Provider 类名 |
+| `enabled` | bool | `true` | 是否启用 |
+| `api_key` | string | `""` | API Key（从 `cloud_api.json` 或环境变量读取） |
+| `base_url` | string | `"https://dashscope.aliyuncs.com/..."` | API 基础 URL |
+| `models.default` | string | `"qwen-max-latest"` | 默认文本模型 |
+| `models.vision` | string | `"qwen-vl-max-latest"` | 视觉模型 |
+
+#### openai
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `false` | 是否启用 |
+| `api_key` | string | `""` | OpenAI API Key |
+| `base_url` | string | `"https://api.openai.com/v1"` | API URL |
+| `models.default` | string | `"gpt-4o"` | 默认模型 |
+
+#### ollama（本地部署）
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `false` | 是否启用 |
+| `host` | string | `"localhost"` | Ollama 主机 |
+| `port` | int | `11434` | Ollama 端口 |
+| `models.default` | string | `"qwen2.5:7b"` | 默认模型 |
+
+---
+
+## llm_agent.json — LLM Agent 配置
+
+对话管理与动作分发。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `max_history` | int | `20` | 最大对话历史轮数 |
+| `enable_vision` | bool | `true` | 启用视觉（多模态）对话 |
+| `system_prompt` | string | `""` | 系统提示词（空则使用内置默认） |
+| `action_registry` | object | — | 动作注册表（见下方） |
+
+### action_registry — 动作注册表
+
+配置 LLM 可以调度的动作。每个动作条目包含：
+
+| 字段 | 说明 |
+|------|------|
+| `description` | 动作描述 |
+| `event_class` | 对应的事件类路径 |
+| `params` | 参数定义（类型、默认值） |
+| `examples` | 示例用法 |
+| `function_schema` | OpenAI Function Calling 格式（可选） |
+
+已注册动作：`object_tracking`、`line_following`、`follow_person`、`stop_follow`、`stop`、`forward`、`backward`、`turn_left`、`turn_right`、`stop_tracking`、`rgb_control`
+
+---
+
+## calibration.json — 校准工具配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `linear.speed` | float | `0.2` | 线速度校准速度 (m/s) |
+| `linear.duration` | float | `5.0` | 校准运行时长（秒） |
+| `linear.repeat_count` | int | `3` | 重复次数 |
+| `angular.speed` | float | `1.0` | 角速度校准速度 (rad/s) |
+| `angular.target_angle` | float | `6.2832` | 目标转角（≈2π，即一圈） |
+| `angular.repeat_count` | int | `3` | 重复次数 |
+| `servo.step_size` | int | `10` | 舵机校准步长 (μs) |
+| `servo.min_position` | int | `500` | 舵机最小位置 (μs) |
+| `servo.max_position` | int | `2500` | 舵机最大位置 (μs) |
+
+---
+
+## teleop.json — 遥控控制配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `input_source` | string | `"auto"` | 输入源：`auto`/`gamepad`/`sbus` |
+| `max_linear_speed` | float | `0.35` | 最大线速度 (m/s) |
+| `max_angular_speed` | float | `1.5` | 最大角速度 (rad/s) |
+| `deadzone` | float | `0.1` | 摇杆死区 |
+| `poll_rate` | int | `20` | 轮询频率 (Hz) |
+| `speed_scale_step` | float | `0.1` | 速度档位步长 |
+| `initial_speed_scale` | float | `0.5` | 初始速度档位 |
+
+### button_mapping — 按键映射
+
+| 按键 | 功能 |
+|------|------|
+| `BTN_SOUTH` (A) | 紧急停止 |
+| `BTN_EAST` (B) | 蜂鸣器 |
+| `BTN_WEST` (X) | LED 开关 |
+| `BTN_NORTH` (Y) | RGB 开关 |
+| `BTN_TL` (LB) | 减速 |
+| `BTN_TR` (RB) | 加速 |
+
+---
+
+## cloud_api.json — 云端 API 配置
+
+> ⚠️ **此文件已被 `.gitignore` 忽略，不会提交到 Git 仓库。** 包含 API 密钥等敏感信息。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `aliyun.api_key` | string | `""` | 阿里云 API Key（ASR/TTS 使用） |
+| `aliyun.base_url` | string | `"https://dashscope.aliyuncs.com/..."` | API 基础 URL |
+| `aliyun.asr_model` | string | `"paraformer-realtime-v2"` | 在线语音识别模型 |
+| `aliyun.tts_model` | string | `"sambert-zhinan-v1"` | 在线语音合成模型 |
+
+> **注意**：LLM 相关的 API 配置已移至 `llm_service.json`。此文件仅用于 ASR/TTS 云端服务。
+
+---
+
+## models.json — AI 模型管理配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `first_start` | bool | `false` | 是否首次启动（触发模型下载/验证） |
+| `verify_by_loading` | bool | `true` | 是否通过实际加载验证模型（较慢但可靠） |
+| `models.model_whisper.default_size` | string | `"base"` | Whisper 模型默认大小：`tiny`/`base`/`small`/`medium`/`large` |
+
+> **注意**：推荐使用 `base` 大小，在性能和准确率之间取得平衡。
