@@ -21,7 +21,7 @@ KEY_LLM_SERVICE_READY = "llm_service.ready"
 '''
 当前活跃的 Provider 名称
 :type str
-:values Provider 配置名，如 "aliyun", "openai", "ollama"
+:values Provider 配置名，如 "aliyun", "openai"
 '''
 KEY_LLM_SERVICE_ACTIVE_PROVIDER = "llm_service.active_provider"
 

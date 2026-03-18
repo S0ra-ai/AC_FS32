@@ -368,7 +368,7 @@ class YourModule(SubModule):
 - `text_to_speech`：TTSEngine（piper / aliyun）
 - `wakeup_word`：WakeupMethod（software / wonderecho）
 - `controller/kinematics`：Kinematics（ackermann / quadruped）
-- `llm_service`：LLMProvider（aliyun / openai / ollama / 自定义）
+- `llm_service`：LLMProvider（aliyun / openai / 自定义）
 
 ### 自定义 LLM Provider 开发
 

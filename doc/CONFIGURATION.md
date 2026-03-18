@@ -516,15 +516,6 @@ Ackermann 底盘运动学和电机控制参数。
 | `base_url` | string | `"https://api.openai.com/v1"` | API URL |
 | `models.default` | string | `"gpt-4o"` | 默认模型 |
 
-#### ollama（本地部署）
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `enabled` | bool | `false` | 是否启用 |
-| `host` | string | `"localhost"` | Ollama 主机 |
-| `port` | int | `11434` | Ollama 端口 |
-| `models.default` | string | `"qwen2.5:7b"` | 默认模型 |
-
 ---
 
 ## llm_agent.json — LLM Agent 配置

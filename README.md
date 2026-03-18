@@ -16,7 +16,7 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 - 🧩 **模块化架构** — 20 个独立子模块，JSON 配置驱动启停与热重载
 - 📡 **事件驱动** — EventBus 发布-订阅模式，松耦合，支持事件继承与多态分发
 - 🤖 **多模态交互** — 唤醒词 → ASR → LLM 语义解析 → 动作分发 → TTS 反馈，支持多轮对话
-- 🧠 **LLM 智能** — 多 Provider 支持 (Aliyun / OpenAI / Ollama / 自定义)，提示词模板，RAG 知识库
+- 🧠 **LLM 智能** — 多 Provider 支持 (Aliyun / OpenAI / 自定义)，提示词模板，RAG 知识库
 - 🔧 **硬件抽象** — HAL 层自动检测平台 (Linux / Windows)，统一设备 API
 - 🗺️ **自主导航** — 2D SLAM 建图 + A* 全局规划 + DWA 局部避障
 - 👁️ **视觉感知** — YOLOv8 检测、颜色追踪、手势识别、人员跟随 (PID + LiDAR 避障)
@@ -61,7 +61,7 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 | **核心框架** | Python 3.11 · asyncio · threading · dataclass |
 | **Web 服务** | FastAPI · Uvicorn · WebSocket |
 | **AI / ML** | PyTorch · OpenAI Whisper · YOLOv8 (Ultralytics) · MediaPipe · Piper-TTS |
-| **LLM** | OpenAI API · Aliyun DashScope · Ollama · Custom Provider |
+| **LLM** | OpenAI API · Aliyun DashScope · Custom Provider |
 | **视觉** | OpenCV · Pillow |
 | **硬件通信** | PySerial (STM32 UART) · PyAudio · ALSA · V4L2 |
 | **部署** | Docker (multi-stage) · uv · systemd · udev |
@@ -156,7 +156,7 @@ docker compose build && docker compose up -d
 | 语音识别 | Whisper | Aliyun Paraformer | config `provider` |
 | 语音合成 | Piper | Aliyun Sambert | config `engine` |
 | 唤醒词 | Snowboy (VAD) | WonderEcho Pro (硬件) | config `method` |
-| LLM | Ollama (本地) | OpenAI / Aliyun | config `provider` |
+| LLM | — | OpenAI / Aliyun / 自定义 | config `provider` |
 | 运动学 | Ackermann | Quadruped (占位) | config `strategy` |
 
 ---

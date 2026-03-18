@@ -25,15 +25,6 @@
                 "default": "gpt-4o",
                 "vision": "gpt-4o"
             }
-        },
-        "ollama": {
-            "class": "OllamaProvider",
-            "enabled": false,
-            "host": "localhost",
-            "port": 11434,
-            "models": {
-                "default": "qwen2.5:7b"
-            }
         }
     },
     "custom_providers_path": "",

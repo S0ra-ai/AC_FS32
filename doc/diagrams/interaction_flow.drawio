@@ -2,22 +2,15 @@
   <root>
     <mxCell id="0"/>
     <mxCell id="1" parent="0"/>
-
-    <!-- Background -->
     <mxCell id="bg" value="" style="rounded=0;whiteSpace=wrap;fillColor=#FAFAFA;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="0" y="0" width="820" height="500" as="geometry"/>
     </mxCell>
-
-    <!-- Title -->
     <mxCell id="title" value="Multimodal Interaction Pipeline" style="text;html=1;fontSize=18;fontStyle=1;align=center;fillColor=none;strokeColor=none;fontColor=#1a237e;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="180" y="8" width="460" height="26" as="geometry"/>
     </mxCell>
     <mxCell id="sub_t" value="语音唤醒 → ASR 识别 → LLM 推理 → 动作执行 → 语音反馈" style="text;html=1;fontSize=9;align=center;fillColor=none;strokeColor=none;fontColor=#78909C;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="200" y="32" width="420" height="14" as="geometry"/>
     </mxCell>
-
-    <!-- === Pipeline Steps === -->
-    <!-- Step 1: Wakeup -->
     <mxCell id="s1_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#E8F5E9;strokeColor=#81C784;arcSize=8;shadow=1;" vertex="1" parent="1">
       <mxGeometry x="20" y="56" width="120" height="80" as="geometry"/>
     </mxCell>
@@ -36,16 +29,9 @@
     <mxCell id="s1_d3" value="低功耗常驻监听" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#388E3C;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
       <mxGeometry x="20" y="117" width="120" height="10" as="geometry"/>
     </mxCell>
-
-    <!-- Arrow 1->2 -->
     <mxCell id="a12" value="" style="endArrow=classic;strokeColor=#BDBDBD;strokeWidth=2;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry"><mxPoint x="140" y="96" as="sourcePoint"/><mxPoint x="160" y="96" as="targetPoint"/></mxGeometry>
     </mxCell>
-    <mxCell id="a12_t" value="WakeupEvent" style="text;html=1;fontSize=6;fillColor=none;strokeColor=none;fontColor=#9E9E9E;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
-      <mxGeometry x="132" y="78" width="70" height="10" as="geometry"/>
-    </mxCell>
-
-    <!-- Step 2: Prompt -->
     <mxCell id="s2_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#E0F2F1;strokeColor=#80CBC4;arcSize=8;shadow=1;" vertex="1" parent="1">
       <mxGeometry x="160" y="56" width="120" height="80" as="geometry"/>
     </mxCell>
@@ -64,13 +50,9 @@
     <mxCell id="s2_d3" value="切换到录音状态" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#00897B;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
       <mxGeometry x="160" y="117" width="120" height="10" as="geometry"/>
     </mxCell>
-
-    <!-- Arrow 2->3 -->
     <mxCell id="a23" value="" style="endArrow=classic;strokeColor=#BDBDBD;strokeWidth=2;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry"><mxPoint x="280" y="96" as="sourcePoint"/><mxPoint x="300" y="96" as="targetPoint"/></mxGeometry>
     </mxCell>
-
-    <!-- Step 3: ASR -->
     <mxCell id="s3_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#E3F2FD;strokeColor=#90CAF9;arcSize=8;shadow=1;" vertex="1" parent="1">
       <mxGeometry x="300" y="56" width="120" height="80" as="geometry"/>
     </mxCell>
@@ -89,13 +71,9 @@
     <mxCell id="s3_d3" value="音频 → 文本转换" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#1976D2;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
       <mxGeometry x="300" y="117" width="120" height="10" as="geometry"/>
     </mxCell>
-
-    <!-- Arrow 3->4 -->
     <mxCell id="a34" value="" style="endArrow=classic;strokeColor=#BDBDBD;strokeWidth=2;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry"><mxPoint x="420" y="96" as="sourcePoint"/><mxPoint x="440" y="96" as="targetPoint"/></mxGeometry>
     </mxCell>
-
-    <!-- Step 4: LLM -->
     <mxCell id="s4_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#F3E5F5;strokeColor=#CE93D8;arcSize=8;shadow=1;" vertex="1" parent="1">
       <mxGeometry x="440" y="56" width="120" height="80" as="geometry"/>
     </mxCell>
@@ -114,13 +92,9 @@
     <mxCell id="s4_d3" value="RAG 知识增强" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#8E24AA;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
       <mxGeometry x="440" y="117" width="120" height="10" as="geometry"/>
     </mxCell>
-
-    <!-- Arrow 4->5 -->
     <mxCell id="a45" value="" style="endArrow=classic;strokeColor=#BDBDBD;strokeWidth=2;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry"><mxPoint x="560" y="96" as="sourcePoint"/><mxPoint x="580" y="96" as="targetPoint"/></mxGeometry>
     </mxCell>
-
-    <!-- Step 5: Dispatch -->
     <mxCell id="s5_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#FFF3E0;strokeColor=#FFB74D;arcSize=8;shadow=1;" vertex="1" parent="1">
       <mxGeometry x="580" y="56" width="120" height="80" as="geometry"/>
     </mxCell>
@@ -139,13 +113,9 @@
     <mxCell id="s5_d3" value="正则回退匹配" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#F57C00;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
       <mxGeometry x="580" y="117" width="120" height="10" as="geometry"/>
     </mxCell>
-
-    <!-- Arrow 5->6 -->
     <mxCell id="a56" value="" style="endArrow=classic;strokeColor=#BDBDBD;strokeWidth=2;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry"><mxPoint x="700" y="96" as="sourcePoint"/><mxPoint x="720" y="96" as="targetPoint"/></mxGeometry>
     </mxCell>
-
-    <!-- Step 6: Feedback -->
     <mxCell id="s6_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#FFEBEE;strokeColor=#EF9A9A;arcSize=8;shadow=1;" vertex="1" parent="1">
       <mxGeometry x="720" y="56" width="84" height="80" as="geometry"/>
     </mxCell>
@@ -164,32 +134,22 @@
     <mxCell id="s6_d3" value="OLED 显示" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#E53935;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
       <mxGeometry x="720" y="117" width="84" height="10" as="geometry"/>
     </mxCell>
-
-    <!-- Feedback loop arrow -->
     <mxCell id="fb_loop" value="" style="endArrow=classic;strokeColor=#EF5350;strokeWidth=1.5;curved=1;dashed=1;dashPattern=5 3;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry">
         <mxPoint x="762" y="136" as="sourcePoint"/>
         <mxPoint x="80" y="136" as="targetPoint"/>
-        <Array as="points">
-          <mxPoint x="762" y="150"/>
-          <mxPoint x="400" y="155"/>
-          <mxPoint x="80" y="150"/>
-        </Array>
+        <Array as="points"><mxPoint x="762" y="150"/><mxPoint x="400" y="155"/><mxPoint x="80" y="150"/></Array>
       </mxGeometry>
     </mxCell>
     <mxCell id="fb_text" value="↩ 闭环反馈: 返回 IDLE 等待下次唤醒" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#EF5350;fontFamily=Helvetica;fontStyle=2;align=center;" vertex="1" parent="1">
       <mxGeometry x="300" y="156" width="220" height="10" as="geometry"/>
     </mxCell>
-
-    <!-- === State Machine === -->
     <mxCell id="sm_title" value="交互状态机" style="text;html=1;fontSize=13;fontStyle=1;align=center;fillColor=none;strokeColor=none;fontColor=#1a237e;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="300" y="174" width="220" height="18" as="geometry"/>
     </mxCell>
     <mxCell id="sm_sub" value="InteractionManager 状态流转" style="text;html=1;fontSize=8;align=center;fillColor=none;strokeColor=none;fontColor=#78909C;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="300" y="190" width="220" height="12" as="geometry"/>
     </mxCell>
-
-    <!-- State nodes -->
     <mxCell id="st_idle" value="IDLE&#xa;空闲待命" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8F5E9;fontColor=#2E7D32;strokeColor=#66BB6A;fontSize=9;fontStyle=1;fontFamily=Helvetica;shadow=1;" vertex="1" parent="1">
       <mxGeometry x="20" y="212" width="90" height="50" as="geometry"/>
     </mxCell>
@@ -208,8 +168,6 @@
     <mxCell id="st_resp" value="RESPONDING&#xa;语音反馈" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFEBEE;fontColor=#C62828;strokeColor=#EF5350;fontSize=9;fontStyle=1;fontFamily=Helvetica;shadow=1;" vertex="1" parent="1">
       <mxGeometry x="720" y="212" width="90" height="50" as="geometry"/>
     </mxCell>
-
-    <!-- State transitions -->
     <mxCell id="st12" value="" style="endArrow=classic;strokeColor=#78909C;strokeWidth=1.5;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry"><mxPoint x="110" y="237" as="sourcePoint"/><mxPoint x="150" y="237" as="targetPoint"/></mxGeometry>
     </mxCell>
@@ -225,38 +183,28 @@
     <mxCell id="st56" value="" style="endArrow=classic;strokeColor=#78909C;strokeWidth=1.5;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry"><mxPoint x="680" y="237" as="sourcePoint"/><mxPoint x="720" y="237" as="targetPoint"/></mxGeometry>
     </mxCell>
-    <!-- Return to idle -->
     <mxCell id="st_ret" value="" style="endArrow=classic;strokeColor=#EF5350;strokeWidth=1.5;curved=1;dashed=1;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry">
         <mxPoint x="765" y="262" as="sourcePoint"/>
         <mxPoint x="65" y="262" as="targetPoint"/>
-        <Array as="points">
-          <mxPoint x="765" y="278"/>
-          <mxPoint x="400" y="284"/>
-          <mxPoint x="65" y="278"/>
-        </Array>
+        <Array as="points"><mxPoint x="765" y="278"/><mxPoint x="400" y="284"/><mxPoint x="65" y="278"/></Array>
       </mxGeometry>
     </mxCell>
     <mxCell id="st_ret_t" value="超时 / 完成 → 重置" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#EF5350;fontFamily=Helvetica;fontStyle=2;align=center;" vertex="1" parent="1">
       <mxGeometry x="340" y="284" width="140" height="10" as="geometry"/>
     </mxCell>
-
-    <!-- === LLM Provider Architecture === -->
     <mxCell id="llm_title" value="LLM Provider 架构" style="text;html=1;fontSize=13;fontStyle=1;align=center;fillColor=none;strokeColor=none;fontColor=#1a237e;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="300" y="300" width="220" height="18" as="geometry"/>
     </mxCell>
     <mxCell id="llm_sub" value="可插拔 · 多 Provider · 自动故障转移" style="text;html=1;fontSize=8;align=center;fillColor=none;strokeColor=none;fontColor=#78909C;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="300" y="316" width="220" height="12" as="geometry"/>
     </mxCell>
-
-    <!-- LLM Service center -->
     <mxCell id="llm_core" value="" style="rounded=1;whiteSpace=wrap;fillColor=#F3E5F5;strokeColor=#CE93D8;arcSize=8;" vertex="1" parent="1">
       <mxGeometry x="280" y="336" width="260" height="86" as="geometry"/>
     </mxCell>
     <mxCell id="llm_core_t" value="LLM Service" style="text;html=1;fontSize=12;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#4A148C;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
       <mxGeometry x="310" y="340" width="200" height="16" as="geometry"/>
     </mxCell>
-
     <mxCell id="llm_f1" value="Provider 注册与发现" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1BEE7;fontColor=#4A148C;strokeColor=#CE93D8;fontSize=7;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="290" y="362" width="105" height="20" as="geometry"/>
     </mxCell>
@@ -269,37 +217,27 @@
     <mxCell id="llm_f4" value="RAG 知识检索" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1BEE7;fontColor=#4A148C;strokeColor=#CE93D8;fontSize=7;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="404" y="388" width="105" height="20" as="geometry"/>
     </mxCell>
-
-    <!-- Providers -->
     <mxCell id="prov_label" value="内置 Providers" style="text;html=1;fontSize=8;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#4527A0;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="20" y="336" width="100" height="12" as="geometry"/>
     </mxCell>
-
-    <mxCell id="prov1" value="☁️  DashScope&#xa;阿里云通义" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE7F6;fontColor=#4527A0;strokeColor=#B39DDB;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="20" y="354" width="110" height="32" as="geometry"/>
+    <mxCell id="prov1" value="☁️  DashScope&#xa;阿里云通义千问" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE7F6;fontColor=#4527A0;strokeColor=#B39DDB;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="20" y="354" width="120" height="36" as="geometry"/>
     </mxCell>
-    <mxCell id="prov2" value="🤖  OpenAI 兼容&#xa;GPT / DeepSeek" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE7F6;fontColor=#4527A0;strokeColor=#B39DDB;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="20" y="392" width="110" height="32" as="geometry"/>
+    <mxCell id="prov2" value="🤖  OpenAI 兼容&#xa;GPT / DeepSeek 等" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE7F6;fontColor=#4527A0;strokeColor=#B39DDB;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="20" y="398" width="120" height="36" as="geometry"/>
     </mxCell>
-    <mxCell id="prov3" value="🏠  Ollama&#xa;本地离线推理" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE7F6;fontColor=#4527A0;strokeColor=#B39DDB;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="140" y="354" width="110" height="32" as="geometry"/>
+    <mxCell id="prov3" value="🔌  自定义 Provider&#xa;实现基类即可注册" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;fontColor=#E65100;strokeColor=#FFB74D;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="150" y="354" width="120" height="36" as="geometry"/>
     </mxCell>
-    <mxCell id="prov4" value="🔌  自定义 Provider&#xa;实现基类即可注册" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;fontColor=#E65100;strokeColor=#FFB74D;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="140" y="392" width="110" height="32" as="geometry"/>
-    </mxCell>
-
-    <!-- Provider arrows -->
     <mxCell id="prv_a1" value="" style="endArrow=classic;strokeColor=#B39DDB;strokeWidth=1;" edge="1" parent="1">
-      <mxGeometry relative="1" as="geometry"><mxPoint x="130" y="370" as="sourcePoint"/><mxPoint x="280" y="370" as="targetPoint"/></mxGeometry>
+      <mxGeometry relative="1" as="geometry"><mxPoint x="140" y="372" as="sourcePoint"/><mxPoint x="280" y="372" as="targetPoint"/></mxGeometry>
     </mxCell>
     <mxCell id="prv_a2" value="" style="endArrow=classic;strokeColor=#B39DDB;strokeWidth=1;" edge="1" parent="1">
-      <mxGeometry relative="1" as="geometry"><mxPoint x="250" y="370" as="sourcePoint"/><mxPoint x="280" y="370" as="targetPoint"/></mxGeometry>
+      <mxGeometry relative="1" as="geometry"><mxPoint x="140" y="416" as="sourcePoint"/><mxPoint x="280" y="395" as="targetPoint"/></mxGeometry>
     </mxCell>
-    <mxCell id="prv_a3" value="" style="endArrow=classic;strokeColor=#B39DDB;strokeWidth=1;" edge="1" parent="1">
-      <mxGeometry relative="1" as="geometry"><mxPoint x="250" y="408" as="sourcePoint"/><mxPoint x="280" y="395" as="targetPoint"/></mxGeometry>
+    <mxCell id="prv_a3" value="" style="endArrow=classic;strokeColor=#FFB74D;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry"><mxPoint x="270" y="372" as="sourcePoint"/><mxPoint x="280" y="372" as="targetPoint"/></mxGeometry>
     </mxCell>
-
-    <!-- LLM Agent on right -->
     <mxCell id="agent_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#ECEFF1;strokeColor=#B0BEC5;arcSize=8;" vertex="1" parent="1">
       <mxGeometry x="580" y="336" width="210" height="86" as="geometry"/>
     </mxCell>
@@ -318,39 +256,32 @@
     <mxCell id="agent_f4" value="事件发布" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;fontColor=#37474F;strokeColor=#B0BEC5;fontSize=7;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="690" y="388" width="88" height="20" as="geometry"/>
     </mxCell>
-
-    <!-- Service to Agent arrow -->
     <mxCell id="svc_a" value="调用" style="endArrow=classic;strokeColor=#78909C;strokeWidth=2;fontColor=#78909C;fontSize=8;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry"><mxPoint x="540" y="379" as="sourcePoint"/><mxPoint x="580" y="379" as="targetPoint"/></mxGeometry>
     </mxCell>
-
-    <!-- Pluggable Strategies -->
     <mxCell id="strat_title" value="可插拔策略矩阵" style="text;html=1;fontSize=11;fontStyle=1;align=center;fillColor=none;strokeColor=none;fontColor=#1a237e;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="20" y="436" width="140" height="16" as="geometry"/>
+      <mxGeometry x="20" y="446" width="140" height="16" as="geometry"/>
     </mxCell>
-
-    <!-- Strategy chips -->
     <mxCell id="sc1" value="ASR&#xa;Whisper / 云端" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;fontColor=#1565C0;strokeColor=#90CAF9;fontSize=7;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="20" y="456" width="90" height="30" as="geometry"/>
+      <mxGeometry x="20" y="466" width="90" height="30" as="geometry"/>
     </mxCell>
     <mxCell id="sc2" value="TTS&#xa;Piper / Edge" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;fontColor=#C62828;strokeColor=#EF9A9A;fontSize=7;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="120" y="456" width="90" height="30" as="geometry"/>
+      <mxGeometry x="120" y="466" width="90" height="30" as="geometry"/>
     </mxCell>
-    <mxCell id="sc3" value="LLM&#xa;云端 / Ollama" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;fontColor=#7B1FA2;strokeColor=#CE93D8;fontSize=7;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="220" y="456" width="90" height="30" as="geometry"/>
+    <mxCell id="sc3" value="LLM&#xa;DashScope / OpenAI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;fontColor=#7B1FA2;strokeColor=#CE93D8;fontSize=7;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="220" y="466" width="100" height="30" as="geometry"/>
     </mxCell>
     <mxCell id="sc4" value="Wakeup&#xa;Snowboy / 串口" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E9;fontColor=#2E7D32;strokeColor=#81C784;fontSize=7;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="320" y="456" width="90" height="30" as="geometry"/>
+      <mxGeometry x="330" y="466" width="90" height="30" as="geometry"/>
     </mxCell>
     <mxCell id="sc5" value="Vision&#xa;YOLO / 颜色" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;fontColor=#E65100;strokeColor=#FFB74D;fontSize=7;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="420" y="456" width="90" height="30" as="geometry"/>
+      <mxGeometry x="430" y="466" width="90" height="30" as="geometry"/>
     </mxCell>
     <mxCell id="sc6" value="Motion&#xa;Ackermann / 四足" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECEFF1;fontColor=#37474F;strokeColor=#B0BEC5;fontSize=7;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="520" y="456" width="95" height="30" as="geometry"/>
+      <mxGeometry x="530" y="466" width="95" height="30" as="geometry"/>
     </mxCell>
-
-    <mxCell id="strat_note" value="每个模块支持 离线 ↔ 在线 策略切换，配置文件驱动" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#78909C;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
-      <mxGeometry x="625" y="466" width="190" height="10" as="geometry"/>
+    <mxCell id="strat_note" value="每个模块支持多策略切换，配置文件驱动" style="text;html=1;fontSize=7;fillColor=none;strokeColor=none;fontColor=#78909C;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="640" y="476" width="170" height="10" as="geometry"/>
     </mxCell>
   </root>
 </mxGraphModel>

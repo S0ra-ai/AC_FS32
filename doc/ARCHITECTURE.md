@@ -363,8 +363,7 @@ speaker = self.get_hal_device("speaker")   # AudioOutputDevice
                     │                      │
                     │  providers/           │
                     │  ├─ AliyunProvider   │
-                    │  ├─ OpenAIProvider   │
-                    │  └─ OllamaProvider  │
+                    │  └─ OpenAIProvider   │
                     └──────────────────────┘
 ```
 
