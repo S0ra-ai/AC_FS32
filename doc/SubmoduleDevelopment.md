@@ -22,10 +22,11 @@
 12. [性能优化](#性能优化)
 13. [开发规范](#开发规范)
 14. [完整示例](#完整示例)
-15. [常见问题](#常见问题)
-16. [Provider/Engine 可插拔架构](#providerengine-可插拔架构)
-17. [共享工具模块](#共享工具模块)
-18. [API参考](#api参考)
+15. [多模块协作示例](#多模块协作示例)
+16. [常见问题](#常见问题)
+17. [Provider/Engine 可插拔架构](#providerengine-可插拔架构)
+18. [共享工具模块](#共享工具模块)
+19. [API参考](#api参考)
 
 ---
 
@@ -1781,6 +1782,47 @@ class BackgroundWorker(SubModule):
         self.shutdown()
         self.initialize(**kwargs)
 ```
+
+---
+
+## 多模块协作示例
+
+### 示例1：语音交互流水线
+
+展示从唤醒到执行指令的完整事件流转：
+
+```
+WakeupDetectedEvent (wakeup_word)
+  → InteractionManager 收到唤醒，发布 TTSRequestEvent("我在听")
+  → VoiceRecognition 开始录音 start_recording()
+  → 识别完成，发布 VoiceRecognitionResultEvent(text="跟着我")
+  → InteractionManager 转发 AgentRequestEvent(text="跟着我")
+  → LLMAgent 解析意图，发布 AgentResponseEvent + TTSRequestEvent("好的")
+  → ActionDispatcher 将语义动作映射为控制事件 FollowStartEvent
+  → PersonFollower 启动跟随逻辑
+```
+
+每个模块**只关心自己订阅的事件**，通过 EventBus 自动串联，无需直接引用其他模块。
+
+### 示例2：人员跟随事件链
+
+展示 `person_follower` 如何通过事件与其他模块协作：
+
+```python
+# 外部模块（如 ActionDispatcher）启动跟随
+eventBus.publish(FollowStartEvent(target_type="person"))
+
+# PersonFollower 内部订阅多个事件源：
+# 1. DetectionResultEvent → 筛选 person 类别 → 计算目标角度/距离
+# 2. LidarScanEvent → 前方障碍物检测 → 决定是否减速
+# 3. 融合后发布底盘控制：
+#    eventBus.publish(ChassisMoveEvent(linear_speed=0.3, angular_speed=-0.1))
+
+# 停止跟随（用户语音指令或超时）
+eventBus.publish(FollowStopEvent(reason="user_command"))
+```
+
+> **要点**：模块间通过事件松耦合——`PersonFollower` 不知道检测结果来自哪个视觉模块，`ActionDispatcher` 也不知道跟随的具体实现。新增或替换模块时，只要事件接口不变，其他模块无需修改。
 
 ---
 

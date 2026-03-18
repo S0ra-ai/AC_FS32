@@ -103,14 +103,16 @@ class SubModule(ABC):
         :param eventBus: 事件总线，用于发布和订阅事件
         :param stateStore: 状态存储，用于持久化模块状态
         :param dataBuffer: 数据缓冲区，用于模块间数据交换
-        :param streamChannel: 流通道，用于模块间通信（已废弃用于硬件流）
+        :param streamChannel: 流通道实例，由 MainController 注入（默认为 audio_input 通道）
         
-        :attention streamChannel 参数已废弃用于硬件流，请通过 MainController.get_hal_device() 获取硬件设备
+        :attention 硬件流（摄像头、麦克风等）请通过 self.get_hal_device() 获取，
+                   不要直接用 streamChannel 操作硬件。
+                   如需访问其他流通道，可通过 MainController.get_channel() 按名称获取。
         '''
         self.eventBus = eventBus
         self.stateStore = stateStore
         self.dataBuffer = dataBuffer
-        self.streamChannel = streamChannel  # @deprecated for hardware streams
+        self.streamChannel = streamChannel  # 由 MainController 注入的 StreamChannel 实例，子模块可直接使用
         self._initialized = False
         self._current_config: Dict[str, Any] = {}
         

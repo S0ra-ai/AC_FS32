@@ -367,17 +367,36 @@ AC_FS32/
 | `voice_recognition` | 语音识别（Whisper / Aliyun Provider） |
 | `wakeup_word` | 唤醒词检测（Snowboy / WonderEchoPro） |
 | `text_to_speech` | 语音合成（Piper / Aliyun Engine） |
+| `interaction_manager` | 交互管理器 — 编排唤醒→TTS→ASR→LLM→动作完整语音交互流程，支持多轮对话 |
 | `perception_fusion` | 感知融合（卡尔曼滤波 + 多传感器） |
 | `object_tracking` | LAB 颜色追踪 + PID 控制 |
-| `line_following` | 多 ROI 巡线 + PID 控制 |
-| `yolo_detector` | YOLOv5 目标检测（CUDA/CPU） |
+| `line_following` | 巡线 — 颜色线条检测与跟踪（单文件模块） |
+| `yolo_detector` | YOLO 检测 — 基于 YOLOv5/v8 的目标检测（单文件模块） |
 | `hand_gesture` | MediaPipe 手势识别 |
+| `person_follower` | 人员跟随 — YOLO 人体检测 + LiDAR 避障 + 双 PID 跟随控制 |
 | `lidar_controller` | LiDAR 避障 / 跟随 / 巡逻 |
 | `slam` | 2D 栅格地图 + Bresenham 射线投射 |
 | `navigation` | A* 全局规划 + DWA 局部规划 |
 | `llm_agent` | 大语言模型 Agent（通义千问 / DashScope） |
 | `calibration` | 线速度 / 角速度 / 舵机校准 |
-| `teleop` | 手柄 / 游戏控制器遥控 |
+| `teleop` | 遥控 — 手柄/键盘远程控制（单文件模块） |
+
+### 多模态交互流程
+
+系统支持完整的语音交互流水线：
+
+```
+唤醒词 ("小车") → TTS 提示 ("我在听") → ASR 语音识别
+  → LLM 语义解析 → 动作分发 → TTS 反馈
+```
+
+支持的语音指令示例：
+- "跟着我" → 启动人员跟随（YOLO 检测 + LiDAR 避障）
+- "追踪红色" → 启动颜色追踪
+- "亮红灯" → 控制 RGB 灯
+- "停" → 停止当前动作
+
+交互管理器支持多轮对话，唤醒后可连续下达多条指令。
 
 ## 许可证
 
