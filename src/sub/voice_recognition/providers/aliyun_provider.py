@@ -12,14 +12,14 @@
 from __future__ import annotations
 
 import json
-import logging
 import threading
 from pathlib import Path
 from typing import Optional
 
 from .base import ASRProvider, ASRResult
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("AliyunASRProvider")
 
 # 可选依赖
 try:

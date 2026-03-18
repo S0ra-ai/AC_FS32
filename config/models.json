@@ -1,6 +1,9 @@
 {
-    "_comment": "模型管理配置 - Model Manager",
-    
+    "_meta": {
+        "config_version": "1.0.0",
+        "description": "AI 模型管理配置"
+    },
+
     "first_start": false,
     "verify_by_loading": true,
     "_comment_verify": "是否通过实际加载验证模型(较慢但可靠)",

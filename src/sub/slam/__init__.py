@@ -426,4 +426,4 @@ class SlamModule(SubModule):
             try:
                 self.save_map()
             except Exception as e:
-                self.logger.error(f"[AutoSave] 自动保存失败: {e}")
+                self.handle_error(e, fatal=False)

@@ -12,15 +12,15 @@
 '''
 from __future__ import annotations
 
-import logging
 import time
 from typing import Optional
 
 import numpy as np
 
 from .base import ASRProvider, ASRResult
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("WhisperProvider")
 
 # 可选依赖
 try:

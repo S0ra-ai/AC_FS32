@@ -1,4 +1,9 @@
 {
+  "_meta": {
+    "config_version": "1.0.0",
+    "description": "语音合成模块配置"
+  },
+
   "TTS_ENABLED": true,
   "TTS_ENGINE": "piper",
   "engine": "piper",

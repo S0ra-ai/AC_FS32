@@ -141,6 +141,40 @@ git push origin feature/your-feature
 
 ---
 
-## 7. 许可证
+## 7. Docker 开发工作流
+
+### 本地构建与运行
+```bash
+# 构建镜像
+docker compose build
+
+# 启动（前台，查看日志）
+docker compose up
+
+# 后台启动
+docker compose up -d
+
+# 查看日志
+docker compose logs -f ac_fs32
+
+# 停止
+docker compose down
+```
+
+### 环境变量
+通过 `AC_FS32_PLATFORM` 环境变量设置平台类型（优先于配置文件）：
+- `test` — 测试模式（无硬件）
+- `car` — 小车（Ackermann 底盘）
+- `dog` — 四足机器人
+
+### 注意事项
+- 硬件设备访问需要 `privileged: true`
+- 配置文件通过 volume 挂载（只读）
+- AI 模型不打入镜像，通过 volume 挂载
+- `config/cloud_api.json` 包含 API 密钥，不提交 Git
+
+---
+
+## 8. 许可证
 
 本项目采用 [MPL-2.0](LICENSE) 许可证。提交代码即表示你同意以相同许可证授权你的贡献。

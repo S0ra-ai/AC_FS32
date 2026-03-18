@@ -13,6 +13,7 @@
         :brief First Commit
 '''
 
+import os
 import sys
 import time
 import threading
@@ -388,20 +389,32 @@ class MainController:
     def _load_platform_config(self):
         '''
         :brief 加载平台类型配置
-        :desc 从 config/system.json 读取 platform.type 字段，设置运行平台
+        :desc 优先从环境变量 AC_FS32_PLATFORM 读取平台类型，回退到 config/system.json 的 platform.type 字段
         '''
         from config import CONFIG_PATH
         
-        config_file = CONFIG_PATH / "system.json"
-        if config_file.exists():
-            try:
-                with open(config_file, 'r', encoding='utf-8') as f:
-                    config = json.load(f)
-                platform_cfg = config.get("platform", {})
-                self._platform_type = platform_cfg.get("type", PLATFORM_TEST)
-            except Exception as e:
-                self.logger.warning(f"Failed to load platform config: {e}, defaulting to test platform")
-                self._platform_type = PLATFORM_TEST
+        # 优先: 环境变量 > 配置文件
+        env_platform = os.environ.get("AC_FS32_PLATFORM", "").lower().strip()
+        if env_platform:
+            platform_map = {"test": PLATFORM_TEST, "car": PLATFORM_CAR, "dog": PLATFORM_DOG}
+            if env_platform in platform_map:
+                self._platform_type = platform_map[env_platform]
+                self.logger.info(f"[Platform] 从环境变量加载平台类型: {env_platform} ({self._platform_type})")
+            else:
+                self.logger.warning(f"[Platform] 未知平台类型环境变量: {env_platform}, 回退配置文件")
+                env_platform = ""  # 标记回退
+        
+        if not env_platform:
+            config_file = CONFIG_PATH / "system.json"
+            if config_file.exists():
+                try:
+                    with open(config_file, 'r', encoding='utf-8') as f:
+                        config = json.load(f)
+                    platform_cfg = config.get("platform", {})
+                    self._platform_type = platform_cfg.get("type", PLATFORM_TEST)
+                except Exception as e:
+                    self.logger.warning(f"Failed to load platform config: {e}, defaulting to test platform")
+                    self._platform_type = PLATFORM_TEST
         
         # 存入 StateStore
         self.state_store.set(KEY_SYSTEM_PLATFORM, self._platform_type)

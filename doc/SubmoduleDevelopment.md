@@ -23,7 +23,9 @@
 13. [开发规范](#开发规范)
 14. [完整示例](#完整示例)
 15. [常见问题](#常见问题)
-16. [API参考](#api参考)
+16. [Provider/Engine 可插拔架构](#providerengine-可插拔架构)
+17. [共享工具模块](#共享工具模块)
+18. [API参考](#api参考)
 
 ---
 
@@ -293,6 +295,71 @@ class YourModule(SubModule):
             # 发布致命错误事件
             pass
 ```
+
+---
+
+## Provider/Engine 可插拔架构
+
+对于需要支持多种后端的子模块，使用 Provider（输入方向）或 Engine（输出方向）工厂模式。
+
+### 设计模式
+
+1. **定义基类**（`providers/base.py` 或 `engines/base.py`）：
+   ```python
+   from abc import ABC, abstractmethod
+   
+   class ASRProvider(ABC):
+       @abstractmethod
+       def initialize(self, config: dict) -> None: ...
+       
+       @abstractmethod
+       def recognize(self, audio_data) -> str: ...
+       
+       @abstractmethod
+       def shutdown(self) -> None: ...
+   ```
+
+2. **实现具体 Provider**（如 `providers/whisper_provider.py`）
+
+3. **工厂方法**（在子模块 `__init__.py` 中）：
+   ```python
+   def _create_provider(self) -> ASRProvider:
+       provider_type = self._config.get("provider", "whisper")
+       if provider_type == "whisper":
+           from .providers.whisper_provider import WhisperASRProvider
+           return WhisperASRProvider()
+       elif provider_type == "aliyun":
+           from .providers.aliyun_provider import AliyunASRProvider
+           return AliyunASRProvider()
+   ```
+
+4. **配置切换**：通过 JSON 配置文件中的字段选择后端
+
+### 现有实现
+- `voice_recognition`：ASRProvider（whisper / aliyun）
+- `text_to_speech`：TTSEngine（piper / aliyun）
+- `wakeup_word`：WakeupMethod（software / wonderecho）
+- `controller/kinematics`：Kinematics（ackermann / quadruped）
+
+---
+
+## 共享工具模块
+
+### PID 控制器
+
+多个子模块共享的 PID 控制器位于 `src/sub/common/pid_controller.py`：
+
+```python
+from sub.common.pid_controller import PIDController
+
+pid = PIDController(kp=0.5, ki=0.01, kd=0.1, output_min=-1.0, output_max=1.0)
+output = pid.compute(error)  # dt 自动计算
+pid.reset()                  # 重置状态
+```
+
+使用该模块的子模块：`object_tracking`、`line_following`、`lidar_controller`
+
+**注意**：新模块如需 PID 控制，请直接引用此共享实现，不要重复实现。
 
 ---
 

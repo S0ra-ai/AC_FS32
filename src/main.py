@@ -4,14 +4,17 @@
 
 :author k1d
 :date 2025/12/27
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/07/13
+        :brief 添加 SIGTERM/SIGINT 信号处理，支持 Docker 优雅关闭
     1.1.0 - 2026/03/15
         :brief 优化启动逻辑，确保工作目录为 src/
     1.0.0 - 2025/12/27
         :brief 初始版本
 '''
 import os
+import signal
 import sys
 from pathlib import Path
 
@@ -26,6 +29,15 @@ from core import MainController
 
 if __name__ == "__main__":
     main = MainController()
+
+    def _handle_signal(signum, frame):
+        sig_name = signal.Signals(signum).name
+        main.logger.info(f"[Signal] 收到 {sig_name}，开始优雅关闭...")
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, _handle_signal)
+    signal.signal(signal.SIGINT, _handle_signal)
+
     try:
         main.setup_hardware()
         main.initialize_submodules()

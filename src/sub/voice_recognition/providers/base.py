@@ -11,12 +11,12 @@
 '''
 from __future__ import annotations
 
-import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Optional
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("ASRProvider")
 
 
 @dataclass

@@ -14,11 +14,11 @@
 '''
 from __future__ import annotations
 
-import logging
 import math
 from typing import List, Optional
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("GestureClassifier")
 
 try:
     import numpy as np

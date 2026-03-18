@@ -1,6 +1,9 @@
 {
-  "_comment": "唤醒词检测模块配置 - Wakeup Word Detection",
-  
+  "_meta": {
+    "config_version": "1.0.0",
+    "description": "唤醒词检测模块配置"
+  },
+
   "wakeup_method": "software",
   "_comment_wakeup_method": "software(软件VAD检测) 或 wonderecho(WonderEchoPro硬件唤醒)",
   

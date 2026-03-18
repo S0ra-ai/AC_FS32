@@ -14,7 +14,6 @@
 '''
 from __future__ import annotations
 
-import logging
 import time
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
@@ -31,11 +30,12 @@ from .states import (
     KEY_YOLO_INFERENCE_TIME_MS,
     KEY_YOLO_FRAME_COUNT,
 )
+from sub.logger import Logger
 
 if TYPE_CHECKING:
     import numpy as np
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("YoloDetector")
 
 # 可选依赖
 try:

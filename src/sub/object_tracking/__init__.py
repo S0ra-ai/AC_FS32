@@ -14,7 +14,6 @@
 '''
 from __future__ import annotations
 
-import logging
 from typing import Any, Dict, Optional, TYPE_CHECKING
 
 from core.init.submod import SubModule
@@ -40,11 +39,12 @@ from .states import (
 )
 from sub.common.pid_controller import PIDController
 from .color_detector import ColorDetector
+from sub.logger import Logger
 
 if TYPE_CHECKING:
     import numpy as np
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("ObjectTracking")
 
 
 class ObjectTracker(SubModule):

@@ -5,6 +5,23 @@
 
 :history
 
+    0.7.2 - 2026/03/19
+        :fixed
+            深度审计修复
+                - 添加 SIGTERM 信号处理，支持 Docker 优雅关闭
+                - 实现 AC_FS32_PLATFORM 环境变量读取（优先于配置文件）
+                - 修复 model_piper 层级违规（模型层不再依赖子模块层）
+                - 修复 Logger 通配符导入（from typing import *）
+                - 统一 15 个文件的 Logger 使用模式
+                - 修复 SLAM 错误处理（使用 handle_error 替代 bare except）
+                - 添加 requests 依赖到 pyproject.toml
+        
+        :changed
+            改进
+                - 6 个配置文件补充 _meta 版本元数据
+                - SubmoduleDevelopment.md 补充 Provider/Engine 和共享 PID 文档
+                - CONTRIBUTING.md 补充 Docker 开发工作流
+
     0.7.1 - 2026/03/19
         :fixed
             LiDAR 与感知模块

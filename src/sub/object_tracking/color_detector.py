@@ -11,10 +11,10 @@
 '''
 from __future__ import annotations
 
-import logging
 from typing import Dict, List, Optional, Tuple
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("ColorDetector")
 
 try:
     import cv2

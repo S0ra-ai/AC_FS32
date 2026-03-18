@@ -21,7 +21,6 @@
 '''
 from __future__ import annotations
 
-import logging
 import math
 import threading
 import time
@@ -52,8 +51,9 @@ from .states import (
 )
 from sub.common.pid_controller import PIDController
 from .scan_processor import ScanProcessor
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("LidarController")
 
 
 class LidarController(SubModule):

@@ -1,6 +1,9 @@
 {
-    "_comment": "语音识别模块配置 - VoiceRecognition Module",
-    
+    "_meta": {
+        "config_version": "1.0.0",
+        "description": "语音识别模块配置"
+    },
+
     "provider": "whisper",
     "_comment_provider": "whisper(离线) 或 aliyun(在线)",
     

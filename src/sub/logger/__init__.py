@@ -11,7 +11,7 @@
     0.2.0 - 2026/01/04
         :brief 继承 SubModule 基类，规范化模块接口
 '''
-from typing import * # type: ignore
+from typing import Optional
 import logging
 import logging.handlers
 import sys

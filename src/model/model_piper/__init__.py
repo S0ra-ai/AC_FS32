@@ -16,10 +16,8 @@ import requests
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 from core.init.model import ModelLoader
-from sub.logger import Logger
 
-# 配置日志
-logger = Logger.get_logger("model.piper")
+logger = logging.getLogger("model.piper")
 
 # 支持的模型列表
 SUPPORTED_MODELS = [

@@ -13,7 +13,6 @@
 '''
 from __future__ import annotations
 
-import logging
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from core.init.submod import SubModule
@@ -40,11 +39,12 @@ from .states import (
     KEY_LINE_DETECTED,
     KEY_LINE_LOST_COUNT,
 )
+from sub.logger import Logger
 
 if TYPE_CHECKING:
     import numpy as np
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("LineFollowing")
 
 
 class LineFollower(SubModule):

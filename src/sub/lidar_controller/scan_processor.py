@@ -14,12 +14,12 @@
 from __future__ import annotations
 
 import math
-import logging
 from typing import Dict, List, Optional
 
 from core.hal.base import ScanPoint
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("ScanProcessor")
 
 
 class ScanProcessor:

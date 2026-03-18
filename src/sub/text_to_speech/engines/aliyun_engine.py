@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import threading
 from pathlib import Path
 from typing import Generator, Optional
@@ -20,8 +19,9 @@ from typing import Generator, Optional
 import numpy as np
 
 from .base import TTSEngine
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("AliyunTTSEngine")
 
 # 可选依赖
 try:
