@@ -55,62 +55,11 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 
 ## 3. 启动流程
 
-```
-main.py
-  ├─ 设置工作目录为 src/
-  ├─ 注册信号处理（SIGTERM/SIGINT → 优雅关闭）
-  └─ MainController()
-       │
-       ├─ 1. _init_core_infrastructure()
-       │     ├─ 创建 EventBus（单例）
-       │     ├─ 创建 StateStore（单例）
-       │     ├─ 创建 DataBuffer（单例）
-       │     └─ 初始化 ConfigManager
-       │
-       ├─ 2. _init_logging()
-       │     └─ 初始化 Logger 子模块（最先加载）
-       │
-       ├─ 3. _load_platform_config()
-       │     ├─ 读取环境变量 AC_FS32_PLATFORM（优先）
-       │     └─ 或读取 config/system.json → platform.type
-       │         0 = 测试平台, 1 = 小车, 2 = 小狗
-       │
-       ├─ 4. _init_private_states()
-       │     └─ 设置错误追踪、重启计数、运行时间等私有状态
-       │
-       ├─ 5. _subscribe_events()
-       │     └─ 订阅错误事件、重启请求事件
-       │
-       ├─ 6. _run_initializers()
-       │     └─ 运行 core/init/ 注册表（模型注册等）
-       │
-       ├─ 7. _init_channels()
-       │     ├─ video_stream  (maxsize=2)
-       │     ├─ audio_input   (maxsize=10)
-       │     ├─ audio_output  (maxsize=10)
-       │     └─ lidar_stream  (maxsize=5)
-       │
-       ├─ 8. _init_hal_vars() → setup_hardware()
-       │     ├─ Camera（V4L2 / DirectShow）
-       │     ├─ Microphone（ALSA / PyAudio）
-       │     ├─ Speaker（ALSA / PyAudio）
-       │     ├─ MotorDriver（STM32 串口 /dev/rrc）
-       │     └─ LiDAR（/dev/ldlidar）
-       │
-       ├─ 9. initialize_submodules()
-       │     ├─ 读取 config/submodules.json
-       │     ├─ 按 enabled_modules 顺序动态导入
-       │     └─ 对每个模块：实例化 → initialize() → (auto_start → start())
-       │
-       ├─ 10. _init_monitor_server()
-       │      └─ 如 system.json monitor.enabled=true → 启动 FastAPI 服务
-       │
-       ├─ 11. start()
-       │      └─ 发布 SystemStartedEvent
-       │
-       └─ 12. run()
-              └─ 进入主事件循环
-```
+<p align="center">
+  <img src="diagrams/startup_sequence.svg" alt="启动序列" width="820">
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/startup_sequence.drawio)
 
 ---
 
@@ -147,19 +96,11 @@ class SubModule:
 
 ### 4.2 生命周期流程
 
-```
-  MainController                        SubModule
-       │                                    │
-       ├─ 动态导入模块 ──────────────────────▶│
-       ├─ __init__(eventBus, stateStore, ..)─▶│ 构造
-       ├─ initialize() ─────────────────────▶│ 加载配置、订阅事件
-       ├─ start()（如 auto_start=true）─────▶│ 开始工作
-       │                                    │
-       │  ← 运行中：处理事件、发布事件 →      │
-       │                                    │
-       ├─ shutdown() ───────────────────────▶│ 取消订阅、释放资源
-       └─ 删除引用                           │
-```
+<p align="center">
+  <img src="diagrams/submodule_lifecycle.svg" alt="SubModule 生命周期" width="600">
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/submodule_lifecycle.drawio)
 
 ### 4.3 错误处理
 
@@ -226,30 +167,11 @@ event_bus.subscribe(HardwareEvent, handler)
 
 ### 5.5 典型事件流
 
-```
-用户说 "前进"
-    │
-    ▼
-wakeup_word ──WakeupEvent──▶ interaction_manager
-    │                              │
-    │                      启动 voice_recognition
-    │                              │
-    ▼                              ▼
-voice_recognition ──RecognitionCompletedEvent──▶ interaction_manager
-    │                                                    │
-    │                                            发送到 llm_agent
-    │                                                    │
-    ▼                                                    ▼
-llm_agent ──解析动作──▶ ActionDispatcher
-    │                        │
-    │               ChassisMoveEvent
-    │                        │
-    ▼                        ▼
-controller ──────────▶ MotorDriver (HAL)
-    │
-    ▼
-电机执行前进
-```
+<p align="center">
+  <img src="diagrams/event_pipeline.svg" alt="事件驱动流水线" width="820">
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/event_pipeline.drawio)
 
 ---
 
@@ -257,14 +179,11 @@ controller ──────────▶ MotorDriver (HAL)
 
 ### 6.1 抽象基类层次
 
-```
-HALDevice (基类)
-  ├─ VideoDevice          # 摄像头
-  ├─ AudioInputDevice     # 麦克风
-  ├─ AudioOutputDevice    # 扬声器
-  ├─ MotorDriverBase      # 电机/舵机控制器
-  └─ LidarDevice          # LiDAR 激光雷达
-```
+<p align="center">
+  <img src="diagrams/hal_hierarchy.svg" alt="HAL 类层次结构" width="820">
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/hal_hierarchy.drawio)
 
 ### 6.2 平台自动检测
 
@@ -295,46 +214,15 @@ speaker = self.get_hal_device("speaker")   # AudioOutputDevice
 
 ### 7.1 整体结构
 
-```
-                    ┌──────────────────────┐
-                    │  interaction_manager │  编排语音交互流水线
-                    │  (交互管理器)         │
-                    └──────────┬───────────┘
-                               │ AgentRequestEvent
-                               ▼
-                    ┌──────────────────────┐
-                    │      llm_agent       │  对话管理 + 动作分发
-                    │  (LLM Agent)         │
-                    │                      │
-                    │  ┌────────────────┐  │
-                    │  │ActionDispatcher│  │  解析 LLM 输出 → 事件
-                    │  │ActionRegistry  │  │  配置驱动的动作注册
-                    │  └────────────────┘  │
-                    └──────────┬───────────┘
-                               │ chat()
-                               ▼
-                    ┌──────────────────────┐
-                    │     llm_service      │  Provider 生命周期管理
-                    │  (LLM 服务)          │
-                    │                      │
-                    │  ┌────────────────┐  │
-                    │  │ PromptManager  │  │  提示词模板加载
-                    │  │ KnowledgeBase  │  │  RAG 知识检索
-                    │  └────────────────┘  │
-                    │                      │
-                    │  providers/           │
-                    │  ├─ AliyunProvider   │
-                    │  └─ OpenAIProvider   │
-                    └──────────────────────┘
-```
+<p align="center">
+  <img src="diagrams/llm_architecture.svg" alt="LLM 架构" width="820">
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/llm_architecture.drawio)
 
 ### 7.2 ActionRegistry
 
-动作注册表通过 `config/llm_agent.json` 的 `action_registry` 字段配置驱动：
-
-```
-LLM 输出 → ActionDispatcher 解析 → ActionRegistry 查找 → 动态导入事件类 → EventBus 发布
-```
+动作注册表通过 `config/llm_agent.json` 的 `action_registry` 字段配置驱动，完整流程见上方 [事件流水线图](#55-典型事件流) 下半部分（ActionRegistry 详细流程）。
 
 支持的动作格式：
 - 函数调用：`object_tracking('red')`
@@ -371,27 +259,17 @@ AC_FS32 以**语音作为唯一的用户交互方式**。整个语音交互流�
 
 > [📐 在 draw.io 中编辑](diagrams/interaction_flow.drawio)
 
-```
-唤醒词检测 → 语音识别(ASR) → LLM 理解 → 动作执行 → 语音合成(TTS) 反馈
-```
-
 在此基础上，系统提供了**通用语音确认机制**（VoiceConfirmation），使任意子模块能在关键决策点请求用户确认，无需每个模块自行实现 TTS+ASR 流程。
 
 ### 9.2 通用语音确认机制
 
 #### 架构
 
-```
-请求方模块 → VoiceConfirmRequestEvent(prompt, confirmation_id, timeout)
-                    ↓
-         InteractionManager（进入 CONFIRMING 状态）
-                    ↓
-         TTS 播报 prompt → ASR 监听用户回答 → 关键词匹配
-                    ↓
-         VoiceConfirmResponseEvent(confirmation_id, confirmed, timed_out)
-                    ↓
-请求方模块 ← 根据 confirmation_id 匹配并处理结果
-```
+<p align="center">
+  <img src="diagrams/voice_confirm_sequence.svg" alt="语音确认时序" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/voice_confirm_sequence.drawio)
 
 #### 事件定义
 
@@ -411,14 +289,6 @@ AC_FS32 以**语音作为唯一的用户交互方式**。整个语音交互流�
 
 匹配规则：**否定词优先检查**（避免"好的不要"误判为肯定），都不匹配时默认否定。
 
-#### 时序图
-
-<p align="center">
-  <img src="diagrams/voice_confirm_sequence.svg" alt="语音确认时序" width="100%"/>
-</p>
-
-> [📐 在 draw.io 中编辑](diagrams/voice_confirm_sequence.drawio)
-
 ### 9.3 人员跟随状态机
 
 PersonFollower 在检测到人和目标丢失超时两个关键节点接入语音确认：
@@ -436,21 +306,11 @@ PersonFollower 在检测到人和目标丢失超时两个关键节点接入语�
 
 #### 状态转换
 
-```
-             FollowStartEvent                  检测到人                确认跟随
-  IDLE ──────────────────────▶ SEARCHING ──────────────▶ CONFIRMING ────────────▶ FOLLOWING
-                                   ▲                       │                       │
-                                   │                       │ 拒绝/超时              │ 目标丢失
-                                   │                       ▼                       ▼
-                                   │                     IDLE                     LOST
-                                   │                                               │
-                                   │    确认继续搜索                    丢失超时      │ 重新捕获
-                                   ◄────────────────── CONFIRMING_LOST ◄───────────┤
-                                                           │                       │
-                                                           │ 拒绝/超时              ▼
-                                                           ▼                   FOLLOWING
-                                                         IDLE              (TTS: "重新找到目标")
-```
+<p align="center">
+  <img src="diagrams/follower_state_machine.svg" alt="PersonFollower 状态机" width="800">
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/follower_state_machine.drawio)
 
 #### 语音交互场景
 
@@ -503,42 +363,6 @@ AC_FS32 的语义处理系统在 v2.0 中进行了重大升级，引入了**意�
 </p>
 
 > [📐 在 draw.io 中编辑](diagrams/semantic_pipeline.drawio)
-
-```
-用户语音 → ASR → AgentRequestEvent → LLM Agent
-                                        │
-                                        ▼
-                                   系统提示词
-                                   (意图分类)
-                                        │
-                                        ▼
-                               ┌─── intent ───┐
-                               │              │
-                          question         command
-                               │              │
-                               ▼              ▼
-                          直接 TTS      前置条件检查
-                           回复        ┌───┤
-                                      │   ▼
-                                    失败  通过
-                                      │   │
-                                      ▼   ▼
-                                    TTS  ActionDispatcher
-                                   提示    │
-                                           ▼
-                                      发布事件
-                                           │
-                                           ▼
-                                    ActionResultEvent
-                                    ┌───┤
-                                    │   ▼
-                                  失败  成功
-                                    │   │
-                                    ▼   ▼
-                              TTS告警  TTS确认
-                              注入LLM  注入LLM
-                              历史     历史
-```
 
 ### 10.3 意图分类
 
@@ -636,24 +460,6 @@ event_bus.publish(PlaySoundEvent(sound_name="wakeup"))
 </p>
 
 > [📐 在 draw.io 中编辑](diagrams/calibration_flow.drawio)
-
-```
-语音 "校准IMU" → LLM → calibrate_imu()
-                         │
-                         ▼
-              HardwareCalibrationStartEvent
-                         │
-                         ▼
-                CalibrationManager
-                ├── TTS: "请将机器人放在水平面上"
-                ├── 采集 30s IMU 数据
-                ├── CalibrationProgressEvent (进度)
-                ├── 计算偏差矩阵
-                └── CalibrationCompleteEvent
-                         │
-                         ▼
-                 TTS: "IMU 校准完成"
-```
 
 ### 12.3 支持的校准类型
 

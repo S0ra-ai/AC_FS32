@@ -1876,16 +1876,11 @@ class BackgroundWorker(SubModule):
 
 展示从唤醒到执行指令的完整事件流转：
 
-```
-WakeupDetectedEvent (wakeup_word)
-  → InteractionManager 收到唤醒，发布 TTSRequestEvent("我在听")
-  → VoiceRecognition 开始录音 start_recording()
-  → 识别完成，发布 VoiceRecognitionResultEvent(text="跟着我")
-  → InteractionManager 转发 AgentRequestEvent(text="跟着我")
-  → LLMAgent 解析意图，发布 AgentResponseEvent + TTSRequestEvent("好的")
-  → ActionDispatcher 将语义动作映射为控制事件 FollowStartEvent
-  → PersonFollower 启动跟随逻辑
-```
+<p align="center">
+  <img src="diagrams/event_pipeline.svg" alt="事件驱动流水线" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/event_pipeline.drawio) · 详见 [ARCHITECTURE.md §5](ARCHITECTURE.md#5-事件流示例)
 
 每个模块**只关心自己订阅的事件**，通过 EventBus 自动串联，无需直接引用其他模块。
 
