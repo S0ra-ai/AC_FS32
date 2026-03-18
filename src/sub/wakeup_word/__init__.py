@@ -4,10 +4,16 @@
     提供唤醒词检测功能，支持唤醒词"小车"的识别。
     采用事件驱动架构，与系统其他模块解耦。
     所有配置从config/wakeup_word.json读取，无硬编码配置。
+    支持两种唤醒方式：
+    - software: 基于音频特征的软件 VAD 检测（默认）
+    - wonderecho: WonderEchoPro 硬件串口唤醒
 :author s0ra
 :date 2026/01/06
-:version 0.2.0
+:version 0.3.1
 :history
+    0.3.1 - 2026/03/18
+        :brief 新增 WonderEchoPro 硬件唤醒支持
+        :details 通过 wakeup_method 配置切换软件/硬件唤醒方式
     0.3.0 - 2026/01/07
         :brief 联调适配
         :details 去除噪声模块，并将唤醒词改为更宽松的判定
@@ -30,6 +36,13 @@ if TYPE_CHECKING:
     pass
 
 import numpy as np
+
+# 串口依赖（WonderEchoPro 硬件唤醒）
+try:
+    import serial
+    _SERIAL_AVAILABLE = True
+except ImportError:
+    _SERIAL_AVAILABLE = False
 
 # 导入SubModule基类
 from core.init.submod import SubModule
@@ -183,6 +196,15 @@ class WakeupController(SubModule):
         # HAL 音频设备 (优先使用)
         self._hal_mic = None
         self._use_hal: bool = False
+        
+        # 唤醒方式: "software" 或 "wonderecho"
+        self._wakeup_method: str = "software"
+        
+        # WonderEchoPro 硬件唤醒相关
+        self._wonderecho_port: str = "/dev/wonderecho"
+        self._wonderecho_baudrate: int = 115200
+        self._wonderecho_serial = None  # type: Any
+        self._wonderecho_thread: Optional[threading.Thread] = None
 
     def initialize(self, **kwargs) -> None:
         '''
@@ -260,7 +282,8 @@ class WakeupController(SubModule):
     def _load_config(self) -> None:
         '''
         :brief 加载配置参数
-        :desc 从 StateStore 加载唤醒词相关配置，使用默认值作为回退
+        :desc 从 StateStore 加载唤醒词相关配置，使用默认值作为回退；
+              同时加载唤醒方式和 WonderEchoPro 配置
         '''
         self._wakeup_word = self.stateStore.get(KEY_WAKEUP_WORD, WAKEUP_WORD)
         self._enabled = self.stateStore.get(KEY_WAKEUP_ENABLED, WAKEUP_ENABLED)
@@ -269,8 +292,22 @@ class WakeupController(SubModule):
         self._channels = self.stateStore.get(KEY_WAKEUP_CHANNELS, WAKEUP_CHANNELS)
         self._chunk_size = self.stateStore.get(KEY_WAKEUP_CHUNK_SIZE, WAKEUP_CHUNK_SIZE)
 
+        # 加载唤醒方式和 WonderEchoPro 配置
+        try:
+            from config import CONFIG_PATH
+            config_file = CONFIG_PATH / "wakeup_word.json"
+            if config_file.exists():
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    file_config = json.load(f)
+                self._wakeup_method = file_config.get("wakeup_method", "software")
+                self._wonderecho_port = file_config.get("wonderecho_port", "/dev/wonderecho")
+                self._wonderecho_baudrate = file_config.get("wonderecho_baudrate", 115200)
+        except Exception as e:
+            logger.debug(f"[Config] 加载唤醒方式配置失败: {e}，使用默认 software 模式")
+
         logger.debug(f"[Config] 唤醒词配置: word={self._wakeup_word}, enabled={self._enabled}, sensitivity={self._sensitivity}")
         logger.debug(f"[Config] 音频参数: rate={self._sample_rate}, channels={self._channels}, chunk={self._chunk_size}")
+        logger.debug(f"[Config] 唤醒方式: method={self._wakeup_method}")
 
     def _setup_wakeup_pattern(self) -> None:
         '''
@@ -296,9 +333,15 @@ class WakeupController(SubModule):
     def _setup_audio_system(self) -> None:
         '''
         :brief 设置音频系统
-        :desc 优先使用 HAL 音频设备，回退到 PyAudio
+        :desc 根据 wakeup_method 选择：
+              - software: 优先使用 HAL 音频设备，回退到 PyAudio
+              - wonderecho: 打开 WonderEchoPro 串口
         '''
-        # 尝试使用 HAL 设备
+        if self._wakeup_method == "wonderecho":
+            self._setup_wonderecho()
+            return
+
+        # software 模式：尝试使用 HAL 设备
         self._hal_mic = self.get_hal_device("microphone")
         if self._hal_mic:
             self._use_hal = True
@@ -309,6 +352,26 @@ class WakeupController(SubModule):
             import pyaudio
             self._pyaudio = pyaudio.PyAudio()
             logger.info("[Wakeup] 使用 PyAudio 音频设备")
+
+    def _setup_wonderecho(self) -> None:
+        '''
+        :brief 初始化 WonderEchoPro 串口连接
+        :desc 打开指定串口，用于接收硬件唤醒数据包
+        :raises RuntimeError: pyserial 不可用或串口打开失败
+        '''
+        if not _SERIAL_AVAILABLE:
+            raise RuntimeError("[Wakeup] pyserial 不可用，请安装: pip install pyserial")
+
+        try:
+            self._wonderecho_serial = serial.Serial(
+                port=self._wonderecho_port,
+                baudrate=self._wonderecho_baudrate,
+                timeout=1.0
+            )
+            logger.info(f"[Wakeup] WonderEchoPro 串口已打开: {self._wonderecho_port} @ {self._wonderecho_baudrate}")
+        except Exception as e:
+            logger.error(f"[Wakeup] WonderEchoPro 串口打开失败: {e}")
+            raise
 
     def _init_states(self) -> None:
         '''
@@ -323,8 +386,19 @@ class WakeupController(SubModule):
     def _cleanup_audio(self) -> None:
         '''
         :brief 清理音频资源
-        :desc 释放音频设备资源
+        :desc 释放音频设备资源和 WonderEchoPro 串口
         '''
+        # WonderEchoPro 串口清理
+        if self._wonderecho_serial is not None:
+            try:
+                if self._wonderecho_serial.is_open:
+                    self._wonderecho_serial.close()
+                logger.debug("[Wakeup] WonderEchoPro 串口已关闭")
+            except Exception as e:
+                logger.debug(f"[Wakeup] 关闭 WonderEchoPro 串口错误: {e}")
+            self._wonderecho_serial = None
+
+        # 音频设备清理
         if self._use_hal and self._hal_mic:
             if self._hal_mic.is_open:
                 self._hal_mic.close()
@@ -336,7 +410,7 @@ class WakeupController(SubModule):
     def start(self) -> bool:
         '''
         :brief 开始唤醒词检测
-        :desc 打开音频输入流，启动检测线程，开始监听唤醒词
+        :desc 根据 wakeup_method 选择对应的检测方式启动
         :return: 是否成功启动 (bool)
         '''
         if not self._enabled:
@@ -348,6 +422,10 @@ class WakeupController(SubModule):
             return True
 
         try:
+            if self._wakeup_method == "wonderecho":
+                return self._start_wonderecho()
+
+            # software 模式
             if self._use_hal and self._hal_mic:
                 # 使用 HAL 设备
                 if not self._hal_mic.is_open:
@@ -371,7 +449,7 @@ class WakeupController(SubModule):
 
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_LISTENING)
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, True)
-            logger.info("[Wakeup] 检测已启动")
+            logger.info("[Wakeup] 检测已启动 (software 模式)")
             logger.debug(f"[State] 运行状态: running=True, state={STATE_WAKEUP_LISTENING}")
 
             return True
@@ -380,10 +458,33 @@ class WakeupController(SubModule):
             self.handle_error(e, fatal=False)
             return False
 
+    def _start_wonderecho(self) -> bool:
+        '''
+        :brief 启动 WonderEchoPro 硬件唤醒监听
+        :desc 启动串口读取线程，持续监听唤醒数据包
+        :return 是否成功启动
+        '''
+        if self._wonderecho_serial is None or not self._wonderecho_serial.is_open:
+            try:
+                self._setup_wonderecho()
+            except Exception as e:
+                logger.error(f"[Wakeup] WonderEchoPro 启动失败: {e}")
+                return False
+
+        self._running = True
+        self._wonderecho_thread = threading.Thread(target=self._wonderecho_listen_loop)
+        self._wonderecho_thread.daemon = True
+        self._wonderecho_thread.start()
+
+        self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_LISTENING)
+        self.stateStore.set(KEY_WAKEUP_IS_RUNNING, True)
+        logger.info(f"[Wakeup] 检测已启动 (wonderecho 模式, port={self._wonderecho_port})")
+        return True
+
     def stop(self) -> bool:
         '''
         :brief 停止唤醒词检测
-        :desc 停止检测线程，关闭音频流，重置检测状态
+        :desc 停止检测线程（software 或 wonderecho），关闭音频流，重置检测状态
         :return: 是否成功停止 (bool)
         '''
         if not self._running:
@@ -391,16 +492,26 @@ class WakeupController(SubModule):
 
         try:
             self._running = False
+
+            # 停止 software 模式线程
             if self._detect_thread:
                 self._detect_thread.join(timeout=1.0)
+                self._detect_thread = None
 
-            if self._use_hal and self._hal_mic:
-                if self._hal_mic.is_open:
-                    self._hal_mic.close()
-            elif self._stream:
-                self._stream.stop_stream()
-                self._stream.close()
-                self._stream = None
+            # 停止 wonderecho 模式线程
+            if self._wonderecho_thread:
+                self._wonderecho_thread.join(timeout=2.0)
+                self._wonderecho_thread = None
+
+            # 清理 software 模式音频流
+            if self._wakeup_method != "wonderecho":
+                if self._use_hal and self._hal_mic:
+                    if self._hal_mic.is_open:
+                        self._hal_mic.close()
+                elif self._stream:
+                    self._stream.stop_stream()
+                    self._stream.close()
+                    self._stream = None
 
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
             self.stateStore.set(KEY_WAKEUP_IS_RUNNING, False)
@@ -659,6 +770,88 @@ class WakeupController(SubModule):
         :param event: 停止事件 (WakeupStopEvent)
         '''
         self.stop()
+
+    def _wonderecho_listen_loop(self) -> None:
+        '''
+        :brief WonderEchoPro 硬件唤醒监听循环
+        :desc 持续读取串口数据，解析唤醒事件行。
+              协议：每行一个事件，格式为 "wakeup:<唤醒词>" 或 "wakeup"
+              当语音识别正在录音时，忽略唤醒事件以避免冲突
+        '''
+        logger.info(f"[Wakeup] WonderEchoPro 开始监听: port={self._wonderecho_port}")
+
+        while self._running:
+            try:
+                if self._wonderecho_serial is None or not self._wonderecho_serial.is_open:
+                    logger.warning("[Wakeup] WonderEchoPro 串口未打开，尝试重连...")
+                    time.sleep(1.0)
+                    try:
+                        self._setup_wonderecho()
+                    except Exception:
+                        continue
+
+                # 语音识别正在录音时，忽略唤醒
+                if self.stateStore.get("vr.running", False):
+                    time.sleep(0.1)
+                    continue
+
+                # 读取一行数据
+                line = self._wonderecho_serial.readline()
+                if not line:
+                    continue
+
+                line_str = line.decode('utf-8', errors='ignore').strip()
+                if not line_str:
+                    continue
+
+                logger.debug(f"[Wakeup] WonderEchoPro 收到: '{line_str}'")
+
+                # 解析唤醒事件
+                wakeup_word = self._parse_wonderecho_event(line_str)
+                if wakeup_word:
+                    # 冷却检查
+                    current_time = time.time()
+                    if current_time - self._last_detection_time < self._cooldown:
+                        logger.debug(f"[Wakeup] WonderEchoPro 冷却中，忽略唤醒")
+                        continue
+
+                    self._last_detection_time = current_time
+                    logger.info(f"[Wakeup] WonderEchoPro 检测到唤醒词: '{wakeup_word}'")
+                    self._on_wakeup_detected(wakeup_word)
+
+            except Exception as e:
+                if self._running:
+                    self.handle_error(e, fatal=False)
+                    time.sleep(0.5)
+
+        logger.info("[Wakeup] WonderEchoPro 监听已停止")
+
+    def _parse_wonderecho_event(self, line: str) -> Optional[str]:
+        '''
+        :brief 解析 WonderEchoPro 串口事件行
+        :desc 支持多种格式：
+              - "wakeup:<唤醒词>" → 返回指定唤醒词
+              - "wakeup" → 返回默认唤醒词
+              - 包含 "wake" 关键词 → 返回默认唤醒词
+        :param line: 串口接收到的文本行
+        :return 唤醒词文本，非唤醒事件返回 None
+        '''
+        line_lower = line.lower().strip()
+
+        # 格式: "wakeup:小车"
+        if line_lower.startswith("wakeup:"):
+            word = line[7:].strip()
+            return word if word else self._wakeup_words[0]
+
+        # 格式: "wakeup"
+        if line_lower == "wakeup":
+            return self._wakeup_words[0]
+
+        # 兼容: 包含 "wake" 关键词
+        if "wake" in line_lower:
+            return self._wakeup_words[0]
+
+        return None
 
 
 __all__ = [

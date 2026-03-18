@@ -1,6 +1,8 @@
 {
   "TTS_ENABLED": true,
   "TTS_ENGINE": "piper",
+  "engine": "piper",
+  "_comment_engine": "piper(离线) 或 aliyun(在线)",
   "TTS_RATE": 1.0,
   "TTS_VOLUME": 0.8,
   "TTS_MODEL": "zh_CN-huayan-medium",

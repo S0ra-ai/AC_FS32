@@ -1,6 +1,9 @@
 {
     "_comment": "语音识别模块配置 - VoiceRecognition Module",
     
+    "provider": "whisper",
+    "_comment_provider": "whisper(离线) 或 aliyun(在线)",
+    
     "model_name": "base",
     "model_size": "base",
     "_comment_model_size": "tiny/base/small/medium/large，越大越准确但越慢",

@@ -1,6 +1,13 @@
 {
   "_comment": "唤醒词检测模块配置 - Wakeup Word Detection",
   
+  "wakeup_method": "software",
+  "_comment_wakeup_method": "software(软件VAD检测) 或 wonderecho(WonderEchoPro硬件唤醒)",
+  
+  "wonderecho_port": "/dev/wonderecho",
+  "_comment_wonderecho_port": "WonderEchoPro 串口设备路径",
+  "wonderecho_baudrate": 115200,
+  
   "WAKEUP_WORD": ["小车", "小狗"],
   "WAKEUP_ENABLED": true,
   "WAKEUP_THRESHOLD": 500,
