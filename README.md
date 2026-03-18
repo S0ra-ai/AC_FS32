@@ -19,7 +19,7 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 - 🧠 **LLM 智能** — 多 Provider 支持 (Aliyun / OpenAI / 自定义)，提示词模板，RAG 知识库
 - 🔧 **硬件抽象** — HAL 层自动检测平台 (Linux / Windows)，统一设备 API
 - 🗺️ **自主导航** — 2D SLAM 建图 + A* 全局规划 + DWA 局部避障
-- 👁️ **视觉感知** — YOLOv8 检测、颜色追踪、手势识别、人员跟随 (PID + LiDAR 避障)
+- 👁️ **视觉感知** — YOLOv5 检测、颜色追踪、手势识别、人员跟随 (PID + LiDAR 避障)
 - 📊 **实时监控** — FastAPI + WebSocket Web 面板，REST API，性能指标，快捷指令
 
 ---
@@ -60,7 +60,7 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 |------|------|
 | **核心框架** | Python 3.11 · asyncio · threading · dataclass |
 | **Web 服务** | FastAPI · Uvicorn · WebSocket |
-| **AI / ML** | PyTorch · OpenAI Whisper · YOLOv8 (Ultralytics) · MediaPipe · Piper-TTS |
+| **AI / ML** | PyTorch · OpenAI Whisper · YOLOv5 (Ultralytics) · MediaPipe · Piper-TTS |
 | **LLM** | OpenAI API · Aliyun DashScope · Custom Provider |
 | **视觉** | OpenCV · Pillow |
 | **硬件通信** | PySerial (STM32 UART) · PyAudio · ALSA · V4L2 |
@@ -121,7 +121,7 @@ docker compose build && docker compose up -d
 | **视觉感知** | | |
 | `object_tracking` | LAB 颜色追踪 + PID 控制 | 目录模块 |
 | `line_following` | 巡线 — 多 ROI 颜色检测与跟踪 | 单文件模块 |
-| `yolo_detector` | YOLOv8 目标检测 | 单文件模块 |
+| `yolo_detector` | YOLOv5 目标检测 | 单文件模块 |
 | `hand_gesture` | MediaPipe 手势识别 | 目录模块 |
 | `person_follower` | 人员跟随 — YOLO + LiDAR 避障 + 双 PID | 目录模块 |
 | **导航与建图** | | |

@@ -1,6 +1,9 @@
 # 固件文档
 
-STM32F407 ROS Robot Controller Lite 固件相关文档。
+STM32F407 硬件控制器固件相关文档。
+
+> **说明**: 固件原名 "ROS Robot Controller Lite"，为第三方 STM32 控制板固件项目名称。
+> AC_FS32 **不使用 ROS2**，仅通过串口协议与该控制板通信。
 
 | 文档 | 说明 |
 |------|------|

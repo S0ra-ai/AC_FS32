@@ -1,7 +1,8 @@
 # FIRMWARE SYSTEM ARCHITECTURE & DATA FLOW
-## STM32F407 ROS Robot Controller Lite
+## STM32F407 硬件串口协议控制器
 
-> **注意**: 本文档描述 STM32F407 固件架构，非 AC_FS32 Python 应用架构。
+> **注意**: 本文档描述 STM32F407 固件架构（原名 ROS Robot Controller Lite），非 AC_FS32 Python 应用架构。
+> AC_FS32 不使用 ROS2，仅通过串口协议与该控制板通信。
 > Python 应用架构请参考 [子模块开发手册](../SubmoduleDevelopment.md)。
 > 串口协议详情请参考 [PROTOCOL_REFERENCE.md](PROTOCOL_REFERENCE.md)。
 
