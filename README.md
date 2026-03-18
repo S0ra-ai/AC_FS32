@@ -27,30 +27,20 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 ## 🏗️ 系统架构
 
 <p align="center">
-  <img src="doc/diagrams/architecture.svg" alt="AC_FS32 系统架构" width="800"/>
+  <img src="doc/diagrams/architecture.svg" alt="AC_FS32 系统架构" width="100%"/>
 </p>
 
-<details>
-<summary>📐 查看交互式架构图 (.drawio)</summary>
-
-> [使用 draw.io 打开](doc/diagrams/architecture.drawio)
-
-</details>
+> 📐 [使用 draw.io 编辑架构图](doc/diagrams/architecture.drawio)
 
 ---
 
 ## 🔄 多模态交互流程
 
 <p align="center">
-  <img src="doc/diagrams/interaction_flow.svg" alt="多模态交互流程" width="800"/>
+  <img src="doc/diagrams/interaction_flow.svg" alt="多模态交互流程" width="100%"/>
 </p>
 
-<details>
-<summary>📐 查看交互式流程图 (.drawio)</summary>
-
-> [使用 draw.io 打开](doc/diagrams/interaction_flow.drawio)
-
-</details>
+> 📐 [使用 draw.io 编辑流程图](doc/diagrams/interaction_flow.drawio)
 
 **语音指令示例：**
 
