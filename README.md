@@ -311,6 +311,12 @@ AC_FS32/
 │   ├── perception_fusion.json   # 感知融合配置
 │   └── cloud_api.json           # 云端 API 密钥（gitignored）
 ├── doc/                         # 文档
+│   ├── GitWorkflow.md           # Git Flow 与提交规范
+│   ├── SubmoduleDevelopment.md  # 子模块开发完整手册
+│   └── firmware/                # STM32 固件文档
+│       ├── README.md            # 固件文档索引
+│       ├── PROTOCOL_REFERENCE.md # 串口协议完整参考
+│       └── ARCHITECTURE_STM32.md # 固件系统架构
 ├── Dockerfile                   # Docker 镜像构建（多阶段）
 ├── docker-compose.yml           # Docker Compose 编排
 ├── CONTRIBUTING.md              # 贡献指南
@@ -323,6 +329,8 @@ AC_FS32/
 
 - **子模块开发手册**: [doc/SubmoduleDevelopment.md](doc/SubmoduleDevelopment.md)
 - **Git 工作流规范**: [doc/GitWorkflow.md](doc/GitWorkflow.md)
+- **STM32 固件文档**: [doc/firmware/README.md](doc/firmware/README.md)
+  - [串口协议参考](doc/firmware/PROTOCOL_REFERENCE.md) · [固件架构](doc/firmware/ARCHITECTURE_STM32.md)
 - **贡献指南**: [CONTRIBUTING.md](CONTRIBUTING.md)
 - **AI 编程规范**: [.github/copilot-instructions.md](.github/copilot-instructions.md)
 - **变更日志**: [CHANGELOG](CHANGELOG)

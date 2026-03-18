@@ -5,6 +5,17 @@
 
 :history
 
+    0.7.6 - 2026/03/20
+        文档整理与规范化
+        
+        :changed
+            文档结构整理
+                - 合并 5 个固件协议文档为 doc/firmware/PROTOCOL_REFERENCE.md（消除 80-95% 重复）
+                - STM32 架构图移至 doc/firmware/ARCHITECTURE_STM32.md
+                - 竞赛申报材料移至 doc/archive/competitions/
+                - 删除废弃的 run_monitor.py
+                - 更新 README.md 文档引用路径
+
     0.7.5 - 2026/03/20
         ROS2 硬件挂载配置平移
         
