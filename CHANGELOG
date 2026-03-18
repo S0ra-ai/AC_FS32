@@ -5,7 +5,30 @@
 
 :history
 
-    0.9.1 - 2026/03/18
+    0.9.2 - 2025/07/18
+        最终完善 — 依赖清理、文档补全、监控改进
+
+        :added
+            文档
+                - 新增 doc/ARCHITECTURE.md — 系统架构文档（核心组件、启动流程、事件系统、LLM 架构）
+                - 新增 doc/DEPLOYMENT.md — 部署指南（Docker/原生、硬件配置、生产环境、故障排查）
+                - 新增 doc/CONFIGURATION.md — 配置参考（全部 config/*.json 字段文档）
+            监控系统
+                - 添加 WebSocket 断连重连按钮
+                - 添加 6 个快捷指令模板（紧急停止、人员跟随、追踪控制）
+                - 添加 /api/performance 端点（CPU/内存/运行时间）
+                - 速度滑块值 localStorage 持久化
+        :changed
+            依赖管理
+                - 删除 5 个冗余 requirements.txt，pyproject.toml 为唯一依赖源
+                - 更新 GitWorkflow.md 中 deps 范围说明
+            文档
+                - CONTRIBUTING.md 标注 monitor.py 已弃用
+        :removed
+            - 移除 src/script/monitor.py（已弃用，迁移至 bak/deprecated/）
+            - 删除 5 个冗余 requirements.txt 文件
+
+    0.9.1 - 2025/03/18
         代码质量修复（48 项审计问题）
 
         :fixed
