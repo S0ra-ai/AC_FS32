@@ -133,11 +133,10 @@ function loadMap(map) {
 
 onMounted(async () => {
   await deviceStore.fetchDevices()
-  // 加载已保存的地图列表（如果 API 存在）
   try {
-    const res = await api.getSystemStatus()
-    if (res.data.maps) savedMaps.value = res.data.maps
-  } catch { /* 暂无地图 API */ }
+    const res = await api.getMaps()
+    savedMaps.value = res.data ?? []
+  } catch { /* 地图 API 不可用 */ }
 })
 </script>
 

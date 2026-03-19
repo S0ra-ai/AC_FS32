@@ -129,7 +129,7 @@ function platformLabel(type) {
 
 function connectWebSocket() {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  ws = new WebSocket(`${protocol}//${location.host}/ws/devices/${props.id}/telemetry`)
+  ws = new WebSocket(`${protocol}//${location.host}/ws/monitor/${props.id}`)
 
   ws.onopen = () => {
     wsConnected.value = true

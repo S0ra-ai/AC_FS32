@@ -83,6 +83,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useDeviceStore } from '@/stores/device'
 import { api } from '@/api'
 import { ElMessage } from 'element-plus'
@@ -95,6 +96,7 @@ import {
   MapLocation,
 } from '@element-plus/icons-vue'
 
+const router = useRouter()
 const deviceStore = useDeviceStore()
 const systemOk = ref(true)
 const telemetry = ref([])
@@ -137,7 +139,7 @@ function emergencyStop() {
 }
 
 function startMapping() {
-  ElMessage.info('请先选择一台在线设备进行建图')
+  router.push('/map')
 }
 </script>
 
