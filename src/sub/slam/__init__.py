@@ -295,7 +295,7 @@ class SlamModule(SubModule):
         try:
             self.save_map(filename)
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_load_map(self, event: SlamLoadMapEvent) -> None:
         '''
@@ -304,7 +304,7 @@ class SlamModule(SubModule):
         try:
             self.load_map(event.filename)
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_reset_map(self, event: SlamResetMapEvent) -> None:
         '''
@@ -435,4 +435,4 @@ class SlamModule(SubModule):
             try:
                 self.save_map()
             except Exception as e:
-                self.handle_error(e, fatal=False)
+                self.handle_error(e, fatal=False, error_code="E6002")

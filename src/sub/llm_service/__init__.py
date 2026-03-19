@@ -165,7 +165,7 @@ class LLMService(SubModule):
             )
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
 
     def shutdown(self) -> None:
         '''

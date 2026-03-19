@@ -122,7 +122,7 @@ class ObjectTracker(SubModule):
             logger.info("[ObjectTracker] 初始化完成")
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
 
     def shutdown(self) -> None:
         '''
@@ -301,4 +301,4 @@ class ObjectTracker(SubModule):
                     self._lost_count = 0
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")

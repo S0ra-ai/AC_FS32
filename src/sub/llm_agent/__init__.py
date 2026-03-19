@@ -75,8 +75,7 @@ class LLMAgent(SubModule):
         self._system_prompt: str = ""
         self._enable_vision: bool = False
         self._video_channel = None
-        self._latest_frame: Optional["np.ndarray"] = None
-        self._frame_lock = threading.Lock()
+        self._frame_data_id = "llm_agent.latest_frame"
         self._processing_lock = threading.Lock()
 
     # ============ 生命周期 ============
@@ -133,7 +132,7 @@ class LLMAgent(SubModule):
             logger.info(f"[LLMAgent] 初始化完成 provider_ready={provider_ready}")
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
 
     def shutdown(self) -> None:
         '''
@@ -147,7 +146,9 @@ class LLMAgent(SubModule):
 
         with self._history_lock:
             self._history.clear()
-        self._latest_frame = None
+
+        if self.dataBuffer.exists(self._frame_data_id):
+            self.dataBuffer.release(self._frame_data_id)
 
         self.stateStore.set(KEY_LLM_AGENT_READY, False)
         self.stateStore.set(KEY_LLM_AGENT_BUSY, False)
@@ -261,7 +262,7 @@ class LLMAgent(SubModule):
                 self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, False)
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, False)
         finally:
             self.stateStore.set(KEY_LLM_AGENT_BUSY, False)
@@ -280,17 +281,17 @@ class LLMAgent(SubModule):
 
     def _on_video_frame(self, frame: "np.ndarray") -> None:
         '''
-        :brief 接收视频帧，保留最新一帧
+        :brief 接收视频帧，保留最新一帧到 DataBuffer
         '''
-        with self._frame_lock:
-            self._latest_frame = frame
+        if self.dataBuffer.exists(self._frame_data_id):
+            self.dataBuffer.release(self._frame_data_id)
+        self.dataBuffer.put(self._frame_data_id, frame, metadata={"source": self.module_name, "format": "numpy"})
 
     def _capture_frame_b64(self) -> Optional[str]:
         '''
         :brief 捕获最新帧并编码为 base64
         '''
-        with self._frame_lock:
-            frame = self._latest_frame
+        frame = self.dataBuffer.get(self._frame_data_id) if self.dataBuffer.exists(self._frame_data_id) else None
 
         if frame is None:
             logger.debug("[LLMAgent] 无可用视频帧")

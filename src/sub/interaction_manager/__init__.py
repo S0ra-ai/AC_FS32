@@ -180,7 +180,7 @@ class InteractionManager(SubModule):
                 source=self.module_name,
             ))
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
         with self._lock:
             self._set_state(STATE_LISTENING)
@@ -236,7 +236,7 @@ class InteractionManager(SubModule):
                 source=self.module_name,
             ))
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             self._try_speak_error()
             with self._lock:
                 self._set_state(STATE_IDLE)
@@ -291,7 +291,7 @@ class InteractionManager(SubModule):
                 source=self.module_name,
             ))
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_tts_end(self, event) -> None:
         '''
@@ -352,7 +352,7 @@ class InteractionManager(SubModule):
                     source=self.module_name,
                 ))
             except Exception as e:
-                self.handle_error(e, fatal=False)
+                self.handle_error(e, fatal=False, error_code="E6002")
 
     def _try_speak_error(self) -> None:
         '''
@@ -365,7 +365,7 @@ class InteractionManager(SubModule):
                 source=self.module_name,
             ))
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _set_state(self, new_state: str) -> None:
         '''
@@ -431,7 +431,7 @@ class InteractionManager(SubModule):
                 source=self.module_name,
             ))
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     # ============ 语音确认 ============
 
@@ -473,7 +473,7 @@ class InteractionManager(SubModule):
                 priority=8,
             ))
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             self._publish_confirm_response(event.confirmation_id, False, "", True)
 
     def _on_confirm_timeout(self) -> None:
@@ -557,7 +557,7 @@ class InteractionManager(SubModule):
                 timed_out=timed_out,
             ))
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _cancel_confirm_timer(self) -> None:
         '''

@@ -197,7 +197,7 @@ class PersonFollower(SubModule):
             logger.info("[Follow] 人员跟随模块初始化完成")
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
             raise
 
     def shutdown(self) -> None:
@@ -216,7 +216,7 @@ class PersonFollower(SubModule):
             logger.info("[Follow] 人员跟随模块已关闭")
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs) -> None:
         '''

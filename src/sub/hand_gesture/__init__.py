@@ -119,7 +119,7 @@ class HandGestureRecognizer(SubModule):
             logger.info("[HandGesture] 初始化完成")
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
 
     def _init_mediapipe(self) -> None:
         '''
@@ -147,8 +147,6 @@ class HandGestureRecognizer(SubModule):
         if self._hands is not None:
             self._hands.close()
             self._hands = None
-
-        self._latest_frame = None
 
         self.unsubscribe_events()
         self._initialized = False
@@ -277,7 +275,7 @@ class HandGestureRecognizer(SubModule):
                 self._last_gesture = ""
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _execute_action(self, gesture_name: str, action: str) -> None:
         '''

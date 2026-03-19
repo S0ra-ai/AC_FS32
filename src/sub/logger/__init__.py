@@ -112,7 +112,7 @@ class Logger(SubModule):
             
         except Exception as e:
             # 初始化失败视为致命错误
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
             raise
 
     def shutdown(self) -> None:
@@ -141,7 +141,7 @@ class Logger(SubModule):
             
         except Exception as e:
             # 关闭时的错误记录但不抛出
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, log_dir: Optional[str] = None, default_level: Optional[str] = None, **kwargs):
         '''
@@ -273,4 +273,4 @@ class Logger(SubModule):
             
         except Exception as e:
             # 普通错误，记录日志但不影响系统运行
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
