@@ -5,6 +5,37 @@
 
 :history
 
+    1.2.0 - 2026/03/19
+        v1.2.0 功能补全 — 预制指令 + 错误推送 + 语音对话 + 校准系统
+
+        :added
+            预制指令补全
+                - 新增 13 条预制指令（总计 42 条）
+                - 导航类: start_mapping, stop_mapping, save_map, navigate_to, go_home, start_patrol, stop_patrol
+                - 外设类: buzzer, led_on, led_off, display_text
+                - 系统类: restart_module, shutdown
+                - PatrolStartEvent / PatrolStopEvent 巡逻事件
+                - keyword_matcher 新增对应触发词 + 正则模式
+            语音对话
+                - 后端 POST /api/conversation/voice（Base64 音频）
+                - 后端 POST /api/conversation/voice/upload（文件上传）
+                - 前端 Web Audio API 录音（MediaRecorder）
+                - 前端 SpeechSynthesis TTS 播报 AI 回复
+                - 录音状态脉冲动画指示
+            相机校准
+                - OpenCV 棋盘格自动标定（9×6 棋盘，25mm 方格）
+                - 自动采集 10 帧角点 + cornerSubPix 亚像素精化
+                - calibrateCamera 计算内参 + 畸变系数
+                - 结果保存至 config/calibration.json
+                - 全程 TTS 语音引导
+
+        :changed
+            错误推送
+                - MainController 启用 MQTT 错误推送（events/error 主题，QoS 1）
+                - 移除 TODO 占位注释，接入 TelemetryPublishEvent
+            代码清理
+                - 移除 wakeup_word HAL 迁移 TODO（WonderEcho 为专用串口设备）
+
     1.1.1 - 2026/03/19
         运行时错误修复
 
