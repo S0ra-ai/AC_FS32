@@ -4,6 +4,18 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.5.3 - 2026/03/20
+        v1.5.3 --init 模式验证修复 + YOLOv5 依赖补充
+
+        :added
+            依赖
+                - pyproject.toml 补充 seaborn>=0.13.0（YOLOv5 torch.hub 依赖）
+                - --init 依赖检查列表增加 seaborn
+
+        :fixed
+            模型
+                - Whisper verify() 误检全部 size，改为仅检查 default_size
+
     1.5.2 - 2026/03/20
         v1.5.2 --init 首次初始化模式 + 启动 Bug 修复
 

@@ -24,6 +24,7 @@ dependencies = [
     "pillow>=12.0.0",
     "mediapipe>=0.10.0; platform_machine != 'aarch64'",
     "ultralytics>=8.0.0",
+    "seaborn>=0.13.0",
     "pandas>=2.0.0",
     "dashscope>=1.0.0",
     "openai>=1.0.0",

@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2025/12/27
-:version 1.3.0
+:version 1.3.1
 :history
+    1.3.1 - 2026/03/20
+        :brief --init 依赖检查列表增加 seaborn
     1.3.0 - 2026/03/20
         :brief 添加 --init CLI 参数，支持首次初始化（依赖检查、模型下载）
     1.2.0 - 2026/07/13
@@ -43,6 +45,7 @@ _REQUIRED_PACKAGES = [
     ("serial",     "pyserial"),
     ("fastapi",    "FastAPI"),
     ("mediapipe",  "MediaPipe"),
+    ("seaborn",    "seaborn"),
 ]
 
 
