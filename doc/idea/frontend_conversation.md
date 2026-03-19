@@ -1,8 +1,26 @@
 # 前端智能对话系统
 
-> **状态**: 草案  
+> **状态**: 已实现 (v1.2.0)  
 > **创建**: 2025/01  
+> **更新**: 2026/03/19  
 > **关联**: system_upgrade_plan.md (T9, T10)
+
+---
+
+## 实现状态
+
+| 功能 | 状态 | 说明 |
+|------|------|------|
+| 文字对话 | ✅ 已实现 | POST /api/conversation/chat |
+| 语音对话 (Base64) | ✅ 已实现 | POST /api/conversation/voice |
+| 语音对话 (文件上传) | ✅ 已实现 | POST /api/conversation/voice/upload |
+| 对话历史 | ✅ 已实现 | GET/DELETE /api/conversation/history |
+| WebSocket 实时通道 | ✅ 已实现 | WS /ws/conversation/{device_id} |
+| 前端录音 | ✅ 已实现 | Web Audio API + MediaRecorder |
+| 前端 TTS 播报 | ✅ 已实现 | 浏览器 SpeechSynthesis API |
+| 工作流编排 | ✅ 已实现 | LLM 多步骤指令解析 |
+| 快捷命令 | ⬚ 待实现 | 常用指令一键发送面板 |
+| VAD 自动检测 | ⬚ 待实现 | 语音活动检测，自动开始/停止录音 |
 
 ---
 
