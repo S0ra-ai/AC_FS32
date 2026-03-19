@@ -1,3 +1,17 @@
+## [v1.5.2] - 2026-03-20
+
+### ✨ 新增 (Added)
+- `main.py` 添加 `--init` CLI 参数：首次初始化模式（依赖检查 + 模型下载 + 状态汇总）
+  用法: `uv run python src/main.py --init`
+
+### 🐛 修复 (Fixed)
+- Windows AudioOutput/AudioInput 参数名与 HAL 基类不一致（rate/chunk → sample_rate/chunk_size），导致初始化 TypeError
+- WakeupController 缺少 `restart()` 抽象方法实现，导致无法实例化
+- NanoTrack 模型下载 URL 失效 (404)，更换为 HonglinChu/SiamTrackers 官方仓库
+
+### 🗑️ 移除 (Removed)
+- 删除 `sync_models.ps1` 模型同步脚本（不再需要）
+
 ## [v1.5.1] - 2025-07-15
 
 ### 🔧 改进 (Improved)
