@@ -44,6 +44,9 @@ from .states import (
     KEY_FUSION_NEAREST_DISTANCE,
     KEY_FUSION_NEAREST_ANGLE,
     KEY_FUSION_RATE_ACTUAL,
+    KEY_FUSION_ROBOT_X,
+    KEY_FUSION_ROBOT_Y,
+    KEY_FUSION_ROBOT_YAW,
 )
 
 # 融合核心
@@ -305,6 +308,10 @@ class PerceptionFusion(SubModule):
         self._robot_x = event.x
         self._robot_y = event.y
         self._robot_yaw = event.yaw
+
+        self.stateStore.set(KEY_FUSION_ROBOT_X, event.x)
+        self.stateStore.set(KEY_FUSION_ROBOT_Y, event.y)
+        self.stateStore.set(KEY_FUSION_ROBOT_YAW, event.yaw)
 
     # ============ 融合循环 ============
 

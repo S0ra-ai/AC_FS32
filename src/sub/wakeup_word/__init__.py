@@ -44,6 +44,7 @@ try:
     _SERIAL_AVAILABLE = True
 except ImportError:
     _SERIAL_AVAILABLE = False
+    logging.getLogger(__name__).debug("[Deps] serial 不可用，WonderEchoPro 硬件唤醒将禁用")
 
 # 导入SubModule基类
 from core.init.submod import SubModule
@@ -357,24 +358,23 @@ class WakeupController(SubModule):
         :raises RuntimeError: pyserial 不可用或串口打开失败
         '''
         if not _SERIAL_AVAILABLE:
-            raise RuntimeError("[Wakeup] pyserial 不可用，请安装: pip install pyserial")
+            self.handle_error(
+                RuntimeError("[Wakeup] pyserial 不可用，请安装: pip install pyserial"),
+                fatal=True, error_code="E2009",
+            )
+            return
 
-        port = None
+        # TODO: 迁移到 HAL 设备抽象 (WonderEcho 串口设备)
         try:
-            port = serial.Serial(
+            self._wonderecho_serial = serial.Serial(
                 port=self._wonderecho_port,
                 baudrate=self._wonderecho_baudrate,
                 timeout=1.0
             )
-            self._wonderecho_serial = port
-            port = None  # 移交所有权
             logger.info(f"[Wakeup] WonderEchoPro 串口已打开: {self._wonderecho_port} @ {self._wonderecho_baudrate}")
         except Exception as e:
-            logger.error(f"[Wakeup] WonderEchoPro 串口打开失败: {e}")
-            raise
-        finally:
-            if port is not None:
-                port.close()
+            self.handle_error(e, fatal=True, error_code="E2009")
+            return
 
     def _init_states(self) -> None:
         '''

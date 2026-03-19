@@ -31,8 +31,8 @@ from core.pub.states.vision import (
     KEY_VISION_TRACKING_TARGET_VALUE,
 )
 from sub.controller.events import ChassisMoveEvent, ChassisStopEvent
-from sub.common.pid_controller import PIDController
-from sub.object_tracking.color_detector import ColorDetector
+from core.utils.pid_controller import PIDController
+from core.utils.color_detector import ColorDetector
 from sub.logger import Logger
 
 if TYPE_CHECKING:

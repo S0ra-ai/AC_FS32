@@ -37,7 +37,7 @@ from .states import (
     KEY_TRACKING_TARGET_Y,
     KEY_TRACKING_TARGET_AREA,
 )
-from sub.common.pid_controller import PIDController
+from core.utils.pid_controller import PIDController
 from .color_detector import ColorDetector
 from sub.logger import Logger
 

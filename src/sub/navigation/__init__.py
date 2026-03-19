@@ -55,6 +55,9 @@ from .states import (
     KEY_NAV_DISTANCE_REMAINING,
     KEY_NAV_RECOVERY_ATTEMPTS,
     KEY_NAV_CONTROL_RUNNING,
+    KEY_NAV_POSE_X,
+    KEY_NAV_POSE_Y,
+    KEY_NAV_POSE_YAW,
 )
 
 # 内部组件
@@ -98,7 +101,7 @@ class NavigationModule(SubModule):
         self._pose_lock = threading.Lock()
 
         # 地图数据
-        self._map_grid: Optional[np.ndarray] = None
+        self._map_data_id = "navigation.map_grid"
         self._map_resolution: float = 0.05
         self._map_origin: Tuple[float, float] = (-5.0, -5.0)
         self._map_lock = threading.Lock()
@@ -277,6 +280,10 @@ class NavigationModule(SubModule):
             self._current_v = event.linear_speed
             self._current_w = event.angular_speed
 
+        self.stateStore.set(KEY_NAV_POSE_X, event.x)
+        self.stateStore.set(KEY_NAV_POSE_Y, event.y)
+        self.stateStore.set(KEY_NAV_POSE_YAW, event.yaw)
+
     def _on_map_update(self, event: MapUpdateEvent) -> None:
         '''
         :brief 更新地图数据
@@ -303,7 +310,9 @@ class NavigationModule(SubModule):
         origin = metadata.get("origin", [-5.0, -5.0])
 
         with self._map_lock:
-            self._map_grid = prob_grid
+            if self.dataBuffer.exists(self._map_data_id):
+                self.dataBuffer.release(self._map_data_id)
+            self.dataBuffer.put(self._map_data_id, prob_grid, metadata={"source": self.module_name, "format": "numpy"})
             self._map_resolution = resolution
             self._map_origin = (origin[0], origin[1])
 
@@ -423,12 +432,9 @@ class NavigationModule(SubModule):
             return False
 
         with self._map_lock:
-            grid = self._map_grid
+            grid = self.dataBuffer.get(self._map_data_id) if self.dataBuffer.exists(self._map_data_id) else None
             resolution = self._map_resolution
             origin = self._map_origin
-
-        if grid is None:
-            self.logger.warning("[Plan] 无可用地图数据")
             return False
 
         with self._pose_lock:
@@ -516,12 +522,9 @@ class NavigationModule(SubModule):
         :return: 障碍物世界坐标列表
         '''
         with self._map_lock:
-            grid = self._map_grid
+            grid = self.dataBuffer.get(self._map_data_id) if self.dataBuffer.exists(self._map_data_id) else None
             resolution = self._map_resolution
             origin = self._map_origin
-
-        if grid is None:
-            return []
 
         height, width = grid.shape
         obstacles: List[Tuple[float, float]] = []

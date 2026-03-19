@@ -13,6 +13,6 @@
     1.0.0 - 2026/03/18
         :brief 初始版本，从 bak 参考重写
 '''
-from sub.common.pid_controller import PIDController
+from core.utils.pid_controller import PIDController
 
 __all__ = ['PIDController']

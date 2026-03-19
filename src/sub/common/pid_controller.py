@@ -1,6 +1,7 @@
 '''
-:brief 共享 PID 控制器
-:desc 供 object_tracking, line_following, lidar_controller 等模块使用
+:brief [已弃用] 共享 PID 控制器 — 请使用 core.utils.pid_controller
+:desc 此文件已迁移至 core/utils/pid_controller.py，保留仅为兼容过渡。
+      新代码请使用: from core.utils.pid_controller import PIDController
 
 :author AI Assistant
 :date 2025/01/20

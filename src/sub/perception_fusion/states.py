@@ -81,3 +81,26 @@ STATUS_ERROR = "error"
 OBSTACLE_TYPE_STATIC = "static"
 OBSTACLE_TYPE_DYNAMIC = "dynamic"
 OBSTACLE_TYPE_UNKNOWN = "unknown"
+
+# ============ 机器人位姿状态 ============
+
+'''
+融合模块机器人 X 坐标
+:type float
+:values 浮点数，单位：米 (m)
+'''
+KEY_FUSION_ROBOT_X = "fusion.robot_x"
+
+'''
+融合模块机器人 Y 坐标
+:type float
+:values 浮点数，单位：米 (m)
+'''
+KEY_FUSION_ROBOT_Y = "fusion.robot_y"
+
+'''
+融合模块机器人航向角
+:type float
+:values 浮点数，单位：弧度 (rad)
+'''
+KEY_FUSION_ROBOT_YAW = "fusion.robot_yaw"

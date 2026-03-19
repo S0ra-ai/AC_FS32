@@ -49,7 +49,7 @@ from .states import (
     KEY_LIDAR_NEAREST_ANGLE,
     KEY_LIDAR_OBSTACLE_PRESENT,
 )
-from sub.common.pid_controller import PIDController
+from core.utils.pid_controller import PIDController
 from .scan_processor import ScanProcessor
 from sub.logger import Logger
 

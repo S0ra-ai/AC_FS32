@@ -44,3 +44,24 @@ KEY_NAV_RECOVERY_ATTEMPTS = "navigation.recovery.attempts"
 :values True - 控制循环正在运行 | False - 已停止
 '''
 KEY_NAV_CONTROL_RUNNING = "navigation.control.running"
+
+'''
+导航位姿 X 坐标
+:type float
+:values 浮点数，单位：米 (m)
+'''
+KEY_NAV_POSE_X = "nav.pose_x"
+
+'''
+导航位姿 Y 坐标
+:type float
+:values 浮点数，单位：米 (m)
+'''
+KEY_NAV_POSE_Y = "nav.pose_y"
+
+'''
+导航航向角
+:type float
+:values 浮点数，单位：弧度 (rad)
+'''
+KEY_NAV_POSE_YAW = "nav.pose_yaw"

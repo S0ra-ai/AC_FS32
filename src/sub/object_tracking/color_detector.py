@@ -1,6 +1,7 @@
 '''
-:brief 颜色检测器
-:desc 基于 LAB 颜色空间的目标颜色检测，支持多颜色阈值配置
+:brief [已弃用] 颜色检测器 — 请使用 core.utils.color_detector
+:desc 此文件已迁移至 core/utils/color_detector.py，保留仅为兼容过渡。
+      新代码请使用: from core.utils.color_detector import ColorDetector
 
 :author AI
 :date 2026/03/18
