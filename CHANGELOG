@@ -5,6 +5,40 @@
 
 :history
 
+    1.1.0 - 2026/03/19
+        系统升级 Phase 1+2: 通信模块 + 后端服务
+
+        :added
+            MQTT 客户端子模块
+                - 新增 MqttClientModule（src/sub/mqtt_client/）
+                - paho-mqtt v2，auto-reconnect，TLS，遗嘱消息
+                - 遥测上报、远程控制指令接收、错误事件转发
+            WebSocket 流客户端
+                - 新增 WsStreamerModule（src/sub/ws_streamer/）
+                - LiDAR 数据流压缩传输（msgpack），背压控制
+                - 后端地图回传接收
+            SLAM 多模式
+                - 新增 local/remote/hybrid 三种 SLAM 模式
+                - remote: 仅采集转发后端处理
+                - hybrid: 降分辨率本地 + 后端精细处理
+            后端服务 v1.0.0
+                - 新增 FastAPI 后端（backend/）完整骨架
+                - JWT 认证（注册/登录/刷新）
+                - 设备管理（注册/心跳/在线检测）
+                - MQTT 桥接（遥测存储/控制下发/事件处理）
+                - 地图管理（SLAM 处理/存储/PNG 导出）
+                - WebSocket 流服务（LiDAR 接收/地图广播/监控推送）
+                - 遥测分析（时序查询/设备摘要/数据清理）
+                - 对话引擎（LLM 对话/工作流编排/指令下发）
+                - SQLAlchemy ORM（User/Device/Telemetry/Map/Conversation）
+
+        :changed
+            旧代码清理
+                - backend/ → bak/backend_puppyfit/（PuppyFit 旧后端存档）
+                - frontend/ → bak/frontend_puppyfit/（PuppyFit 旧前端存档）
+            依赖更新
+                - 新增 sqlalchemy, pydantic-settings, passlib, pyjwt, python-multipart
+
     1.0.2 - 2026/03/19
         混合语义理解 + Ollama 本地 LLM
 
