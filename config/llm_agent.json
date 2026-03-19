@@ -448,6 +448,215 @@
                 "description": "关闭LiDAR行为控制",
                 "parameters": {"type": "object", "properties": {}}
             }
+        },
+        "start_mapping": {
+            "description": "启动SLAM建图",
+            "event_class": "sub.slam.events.SlamStartEvent",
+            "params": {},
+            "examples": ["start_mapping()", "开始建图", "建地图"],
+            "function_schema": {
+                "name": "start_mapping",
+                "description": "启动SLAM建图，机器人边移动边构建环境地图",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "stop_mapping": {
+            "description": "停止SLAM建图",
+            "event_class": "sub.slam.events.SlamStopEvent",
+            "params": {},
+            "examples": ["stop_mapping()", "停止建图"],
+            "function_schema": {
+                "name": "stop_mapping",
+                "description": "停止SLAM建图并保存地图",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "save_map": {
+            "description": "保存当前地图",
+            "event_class": "sub.slam.events.SlamSaveMapEvent",
+            "params": {
+                "filename": {"type": "string", "default": ""}
+            },
+            "examples": ["save_map()", "保存地图"],
+            "function_schema": {
+                "name": "save_map",
+                "description": "保存当前SLAM构建的地图",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "filename": {"type": "string", "description": "文件名（可选）"}
+                    }
+                }
+            }
+        },
+        "navigate_to": {
+            "description": "导航到指定坐标",
+            "event_class": "core.pub.event.navigation.GoalPoseEvent",
+            "params": {
+                "x": {"type": "float", "default": 0.0},
+                "y": {"type": "float", "default": 0.0},
+                "yaw": {"type": "float", "default": 0.0}
+            },
+            "examples": ["navigate_to(1.0, 2.0)", "去坐标1,2"],
+            "function_schema": {
+                "name": "navigate_to",
+                "description": "导航到地图上的指定坐标",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "x": {"type": "number", "description": "目标 X 坐标（米）"},
+                        "y": {"type": "number", "description": "目标 Y 坐标（米）"},
+                        "yaw": {"type": "number", "description": "目标朝向角（弧度），默认0"}
+                    },
+                    "required": ["x", "y"]
+                }
+            }
+        },
+        "go_home": {
+            "description": "导航回到原点",
+            "event_class": "core.pub.event.navigation.GoalPoseEvent",
+            "params": {
+                "x": {"type": "float", "default": 0.0},
+                "y": {"type": "float", "default": 0.0},
+                "yaw": {"type": "float", "default": 0.0}
+            },
+            "examples": ["go_home()", "回原点", "回家"],
+            "function_schema": {
+                "name": "go_home",
+                "description": "导航回到起始原点(0,0)",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "start_patrol": {
+            "description": "启动巡逻模式",
+            "event_class": "sub.navigation.events.PatrolStartEvent",
+            "params": {
+                "loop": {"type": "bool", "default": true},
+                "speed": {"type": "float", "default": 0.2}
+            },
+            "examples": ["start_patrol()", "开始巡逻", "巡逻"],
+            "function_schema": {
+                "name": "start_patrol",
+                "description": "启动自主巡逻模式，沿预设路径循环巡逻",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "speed": {"type": "number", "description": "巡逻速度（m/s），默认0.2"}
+                    }
+                }
+            }
+        },
+        "stop_patrol": {
+            "description": "停止巡逻",
+            "event_class": "sub.navigation.events.PatrolStopEvent",
+            "params": {
+                "reason": {"type": "string", "default": "user_command"}
+            },
+            "examples": ["stop_patrol()", "停止巡逻"],
+            "function_schema": {
+                "name": "stop_patrol",
+                "description": "停止巡逻模式",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "buzzer": {
+            "description": "控制蜂鸣器",
+            "event_class": "sub.controller.events.BuzzerEvent",
+            "params": {
+                "frequency": {"type": "int", "default": 1000},
+                "duration": {"type": "float", "default": 0.5}
+            },
+            "examples": ["buzzer()", "响一下", "蜂鸣器"],
+            "function_schema": {
+                "name": "buzzer",
+                "description": "控制蜂鸣器发声",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "frequency": {"type": "integer", "description": "频率(Hz)，默认1000"},
+                        "duration": {"type": "number", "description": "持续时间(秒)，默认0.5"}
+                    }
+                }
+            }
+        },
+        "led_on": {
+            "description": "打开LED灯",
+            "event_class": "sub.controller.events.LEDEvent",
+            "params": {
+                "on": {"type": "bool", "default": true}
+            },
+            "examples": ["led_on()", "打开LED"],
+            "function_schema": {
+                "name": "led_on",
+                "description": "打开LED灯",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "led_off": {
+            "description": "关闭LED灯",
+            "event_class": "sub.controller.events.LEDEvent",
+            "params": {
+                "on": {"type": "bool", "default": false}
+            },
+            "examples": ["led_off()", "关闭LED"],
+            "function_schema": {
+                "name": "led_off",
+                "description": "关闭LED灯",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "display_text": {
+            "description": "在OLED屏幕显示文字",
+            "event_class": "sub.controller.events.OLEDEvent",
+            "params": {
+                "line": {"type": "int", "default": 0},
+                "text": {"type": "string", "default": ""}
+            },
+            "examples": ["display_text('Hello')", "显示文字"],
+            "function_schema": {
+                "name": "display_text",
+                "description": "在OLED屏幕上显示指定文字",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string", "description": "要显示的文字"},
+                        "line": {"type": "integer", "description": "显示行号（0-7），默认0"}
+                    },
+                    "required": ["text"]
+                }
+            }
+        },
+        "restart_module": {
+            "description": "重启指定子模块",
+            "event_class": "core.pub.event.lifecycle.SubmoduleReloadRequestEvent",
+            "params": {
+                "module_name": {"type": "string", "default": ""}
+            },
+            "examples": ["restart_module('voice_recognition')", "重启语音模块"],
+            "function_schema": {
+                "name": "restart_module",
+                "description": "重启指定的子模块",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "module_name": {"type": "string", "description": "子模块名称"}
+                    },
+                    "required": ["module_name"]
+                }
+            }
+        },
+        "shutdown": {
+            "description": "关闭系统",
+            "event_class": "core.pub.event.lifecycle.SystemShutdownRequestEvent",
+            "params": {
+                "graceful": {"type": "bool", "default": true}
+            },
+            "examples": ["shutdown()", "关机", "关闭系统"],
+            "function_schema": {
+                "name": "shutdown",
+                "description": "安全关闭整个系统",
+                "parameters": {"type": "object", "properties": {}}
+            }
         }
     }
 }
