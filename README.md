@@ -15,7 +15,7 @@ AC_FS32 是一个**端云协同、事件驱动、模块化**的智能机器人�
 
 ## ✨ 核心特性
 
-- 🧩 **模块化架构** — 20+ 可插拔子模块，JSON 配置驱动启停与热重载
+- 🧩 **模块化架构** — 24 个可插拔子模块，JSON 配置驱动启停与热重载
 - 📡 **事件驱动** — EventBus 发布-订阅模式，松耦合，支持事件继承与多态分发
 - 🤖 **双平台支持** — 小车 (Ackermann) / 四足机器人 (Quadruped)，配置切换
 - 🧠 **混合 AI** — 三级语义理解：关键词匹配 (零延迟) → Ollama 本地 LLM → 在线 LLM
@@ -66,7 +66,7 @@ AC_FS32 是一个**端云协同、事件驱动、模块化**的智能机器人�
 
 | 层级 | 技术 |
 |------|------|
-| **机器人端** | Python 3.11 · asyncio · EventBus · 20+ SubModules |
+| **机器人端** | Python 3.11 · asyncio · EventBus · 24 SubModules |
 | **后端服务** | FastAPI · Uvicorn · SQLAlchemy · SQLite · Pydantic |
 | **前端** | Vue 3 · Vite · Element Plus · Pinia · Axios |
 | **通信** | paho-mqtt · WebSocket · msgpack · zlib |
@@ -263,7 +263,7 @@ AC_FS32/
 │   │   ├── pub/                     # 公共事件 / 状态定义
 │   │   ├── hal/                     # 硬件抽象层 (Linux / Windows)
 │   │   └── init/                    # 初始化系统 + SubModule 基类
-│   ├── sub/                         # 子模块 (20+ 业务模块)
+│   ├── sub/                         # 子模块 (24 个业务模块)
 │   │   ├── mqtt_client/             # MQTT 通信客户端
 │   │   ├── ws_streamer/             # WebSocket 流数据客户端
 │   │   ├── slam/                    # SLAM 建图 (本地/远程/混合)
