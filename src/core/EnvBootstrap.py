@@ -32,6 +32,13 @@ _ENV_MAPPINGS = [
     ("AC_FS32_MONITOR_HOST", "system", "monitor.host", None),
     ("AC_FS32_MONITOR_PORT", "system", "monitor.port", "_parse_int"),
     ("AC_FS32_LOG_LEVEL", "system", "logging.default_level", "_parse_upper"),
+    ("AC_FS32_SERVER_HOST", "system", "server.host", None),
+    ("AC_FS32_SERVER_API_BASE", "system", "server.api_base", None),
+    # --- mqtt_client.json ---
+    ("AC_FS32_MQTT_BROKER", "mqtt_client", "broker.host", None),
+    ("AC_FS32_MQTT_PORT", "mqtt_client", "broker.port", "_parse_int"),
+    ("AC_FS32_MQTT_USERNAME", "mqtt_client", "broker.username", None),
+    ("AC_FS32_MQTT_PASSWORD", "mqtt_client", "broker.password", None),
     # --- llm_service.json ---
     ("AC_FS32_LLM_PROVIDER", "llm_service", "default_provider", None),
     ("AC_FS32_LLM_BASE_URL", "llm_service", "providers.local.base_url", None),

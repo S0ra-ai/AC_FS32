@@ -6,7 +6,7 @@
     },
     "enabled": false,
     "auto_start": false,
-    "server_url": "ws://localhost:8080/ws/stream",
+    "server_url": "wss://fs.k1d.tech/ws/stream",
     "device_id": "",
     "max_fps": 10,
     "stream_types": ["lidar"],

@@ -53,6 +53,7 @@ _DEFAULTS = {
         "别", "不用", "不了", "停止",
     ],
     "confirm_timeout": 10.0,
+    "processing_timeout": 30.0,
 }
 
 
@@ -70,6 +71,9 @@ class InteractionManager(SubModule):
         self._lock = threading.Lock()
         self._multi_turn_timer: Optional[threading.Timer] = None
         self._current_config: Dict[str, Any] = dict(_DEFAULTS)
+
+        # PROCESSING 超时（LLM 无响应保护）
+        self._processing_timer: Optional[threading.Timer] = None
 
         # 语音确认相关
         self._confirm_id: Optional[str] = None
@@ -103,6 +107,7 @@ class InteractionManager(SubModule):
         with self._lock:
             self._cancel_multi_turn_timer()
             self._cancel_confirm_timer()
+            self._cancel_processing_timer()
         self.unsubscribe_events()
         self._initialized = False
         logger.info("[Interaction] 交互管理器已关闭")
@@ -228,6 +233,10 @@ class InteractionManager(SubModule):
         # 正常 LISTENING → PROCESSING 流程
         logger.info(f"[Interaction] 用户说: {event.text}")
 
+        # 启动 PROCESSING 超时保护（防止 LLM 无响应导致状态卡死）
+        with self._lock:
+            self._start_processing_timer()
+
         try:
             from core.pub.event.ai import AgentRequestEvent
             self.eventBus.publish(AgentRequestEvent(
@@ -239,6 +248,7 @@ class InteractionManager(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
             self._try_speak_error()
             with self._lock:
+                self._cancel_processing_timer()
                 self._set_state(STATE_IDLE)
 
     def _on_asr_timeout(self, event) -> None:
@@ -265,6 +275,7 @@ class InteractionManager(SubModule):
         :desc LLM agent 已经发布了 TTSRequestEvent，此处仅切换到 RESPONDING
         '''
         with self._lock:
+            self._cancel_processing_timer()
             if self._state != STATE_PROCESSING:
                 logger.debug("[StateMachine] 非 PROCESSING 状态收到 Agent 响应，忽略")
                 return
@@ -432,6 +443,44 @@ class InteractionManager(SubModule):
             ))
         except Exception as e:
             self.handle_error(e, fatal=False, error_code="E6002")
+
+    # ============ PROCESSING 超时保护 ============
+
+    def _start_processing_timer(self) -> None:
+        '''
+        :brief 启动 PROCESSING 状态超时计时器
+        :desc 防止 LLM 无响应（如离线、服务不可用）导致状态机卡死
+        :attention 调用者必须持有 self._lock
+        '''
+        self._cancel_processing_timer()
+        timeout = self._current_config.get("processing_timeout", 30.0)
+        self._processing_timer = threading.Timer(timeout, self._on_processing_timeout)
+        self._processing_timer.daemon = True
+        self._processing_timer.start()
+
+    def _cancel_processing_timer(self) -> None:
+        '''
+        :brief 取消 PROCESSING 超时计时器
+        :attention 调用者必须持有 self._lock
+        '''
+        if self._processing_timer is not None:
+            self._processing_timer.cancel()
+            self._processing_timer = None
+
+    def _on_processing_timeout(self) -> None:
+        '''
+        :brief PROCESSING 超时回调
+        :desc LLM Agent 未在超时时间内响应，回到 IDLE 并播报错误提示。
+              由 Timer 线程调用，需获取锁并检查状态防止竞态。
+        '''
+        with self._lock:
+            if self._state != STATE_PROCESSING:
+                return
+            self._processing_timer = None
+            self._set_state(STATE_IDLE)
+
+        logger.warning("[Interaction] PROCESSING 超时，LLM 未响应（可能离线）")
+        self._try_speak_error()
 
     # ============ 语音确认 ============
 

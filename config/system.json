@@ -9,6 +9,13 @@
     "type": 0
   },
 
+  "server": {
+    "_comment": "后端服务器地址，机器人启动后连接此服务器（连接失败不影响本地运行）",
+    "host": "fs.k1d.tech",
+    "api_base": "https://fs.k1d.tech/api",
+    "use_tls": true
+  },
+
   "monitor": {
     "_comment": "监控服务配置",
     "enabled": false,

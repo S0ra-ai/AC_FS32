@@ -1,3 +1,15 @@
+## [v1.5.1] - 2025-07-15
+
+### 🔧 改进 (Improved)
+- 默认服务器地址改为 fs.k1d.tech（MQTT/WS/API 统一域名）
+- MQTT 客户端默认使用 TLS (8883 端口)
+- 后端 CORS 允许 fs.k1d.tech 来源
+- EnvBootstrap 新增服务器/MQTT 环境变量映射
+
+### 🐛 修复 (Fixed)
+- MainController.setup_hardware() 每个设备独立异常捕获，单设备故障不影响其他设备初始化
+- InteractionManager 新增 PROCESSING 超时保护（30s），防止 LLM 离线时状态机卡死
+
 ## [v1.5.0] - 2025-07-15
 
 ### ♻️ 重构 (Refactored)

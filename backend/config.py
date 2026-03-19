@@ -38,8 +38,9 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 1440  # 24 小时
 
     # ── MQTT 通信 ──
-    MQTT_BROKER: str = "localhost"
-    MQTT_PORT: int = 1883
+    MQTT_BROKER: str = "fs.k1d.tech"
+    MQTT_PORT: int = 8883
+    MQTT_USE_TLS: bool = True
     MQTT_USERNAME: str = ""
     MQTT_PASSWORD: str = ""
 
@@ -54,6 +55,7 @@ class Settings(BaseSettings):
         "http://localhost:5173",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:5173",
+        "https://fs.k1d.tech",
     ]
 
 
