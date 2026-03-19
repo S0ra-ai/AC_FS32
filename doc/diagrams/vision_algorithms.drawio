@@ -1,223 +1,223 @@
-<mxGraphModel dx="820" dy="500" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="500" background="#FAFAFA">
+<mxGraphModel dx="820" dy="500" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="680" background="#FAFAFA">
   <root>
-    <mxCell id="0"/>
-    <mxCell id="1" parent="0"/>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
 
-    <!-- Background -->
+    
     <mxCell id="bg" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=none;" vertex="1" parent="1">
-      <mxGeometry width="820" height="500" as="geometry"/>
+      <mxGeometry width="820" height="680" as="geometry" />
     </mxCell>
 
-    <!-- Title -->
+    
     <mxCell id="title" value="&lt;font style=&quot;font-size:18px;&quot;&gt;&lt;b&gt;Vision &amp;amp; Navigation Algorithms&lt;/b&gt;&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;fontFamily=Helvetica;fontColor=#1a237e;" vertex="1" parent="1">
-      <mxGeometry x="220" y="6" width="380" height="28" as="geometry"/>
+      <mxGeometry x="220" y="6" width="380" height="28" as="geometry" />
     </mxCell>
 
-    <!-- Subtitle -->
-    <mxCell id="subtitle" value="&lt;font style=&quot;font-size:9px;&quot;&gt;色块追踪 · 巡线 · LiDAR 控制 · 手势识别&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;fontFamily=Helvetica;fontColor=#78909C;" vertex="1" parent="1">
-      <mxGeometry x="270" y="30" width="280" height="18" as="geometry"/>
+    
+    <mxCell id="subtitle" value="&lt;font style=&quot;font-size:9px;&quot;&gt;色块追踪 · 巡线 · LiDAR 控制 · 手势识别 · 跌倒检测 · 目标追踪 · QR码&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;fontFamily=Helvetica;fontColor=#78909C;" vertex="1" parent="1">
+      <mxGeometry x="270" y="30" width="280" height="18" as="geometry" />
     </mxCell>
 
-    <!-- ========== TOP ROW: SENSOR INPUTS ========== -->
+    
 
-    <!-- Camera Input -->
+    
     <mxCell id="in_cam" value="&lt;b style=&quot;font-size:10px;&quot;&gt;📷 摄像头&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:7px;&quot;&gt;StreamChannel 视频流&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="40" y="55" width="160" height="38" as="geometry"/>
+      <mxGeometry x="40" y="55" width="160" height="38" as="geometry" />
     </mxCell>
 
-    <!-- LiDAR Input -->
+    
     <mxCell id="in_lidar" value="&lt;b style=&quot;font-size:10px;&quot;&gt;📡 LiDAR&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:7px;&quot;&gt;LidarScanEvent&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="430" y="55" width="160" height="38" as="geometry"/>
+      <mxGeometry x="430" y="55" width="160" height="38" as="geometry" />
     </mxCell>
 
-    <!-- Hand Detection Input -->
+    
     <mxCell id="in_hand" value="&lt;b style=&quot;font-size:10px;&quot;&gt;✋ 手部检测&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:7px;&quot;&gt;手部关键点坐标&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="640" y="55" width="150" height="38" as="geometry"/>
+      <mxGeometry x="640" y="55" width="150" height="38" as="geometry" />
     </mxCell>
 
-    <!-- ========== MIDDLE SECTION: 4 ALGORITHM COLUMNS ========== -->
+    
 
-    <!-- ===== Column 1: ColorTracker ===== -->
+    
     <mxCell id="ct_title" value="&lt;b style=&quot;font-size:10px;&quot;&gt;🎨 色块追踪&lt;/b&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="15" y="115" width="175" height="26" as="geometry"/>
+      <mxGeometry x="15" y="115" width="175" height="26" as="geometry" />
     </mxCell>
     <mxCell id="ct_s1" value="&lt;font style=&quot;font-size:7px;&quot;&gt;BGR → LAB&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="25" y="149" width="155" height="20" as="geometry"/>
+      <mxGeometry x="25" y="149" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="ct_s2" value="&lt;font style=&quot;font-size:7px;&quot;&gt;高斯模糊 + 二值化&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="25" y="175" width="155" height="20" as="geometry"/>
+      <mxGeometry x="25" y="175" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="ct_s3" value="&lt;font style=&quot;font-size:7px;&quot;&gt;轮廓检测&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="25" y="201" width="155" height="20" as="geometry"/>
+      <mxGeometry x="25" y="201" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="ct_s4" value="&lt;font style=&quot;font-size:7px;&quot;&gt;最小外接圆&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="25" y="227" width="155" height="20" as="geometry"/>
+      <mxGeometry x="25" y="227" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="ct_s5" value="&lt;font style=&quot;font-size:7px;&quot;&gt;距离PID + 偏航PID&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="25" y="253" width="155" height="20" as="geometry"/>
+      <mxGeometry x="25" y="253" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="ct_param" value="&lt;font style=&quot;font-size:7px;color:#90CAF9;&quot;&gt;Kp = 0.002 / 0.006&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="25" y="275" width="155" height="14" as="geometry"/>
+      <mxGeometry x="25" y="275" width="155" height="14" as="geometry" />
     </mxCell>
 
-    <!-- CT arrows -->
-    <mxCell id="ct_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="ct_s1" target="ct_s2" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="ct_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="ct_s2" target="ct_s3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="ct_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="ct_s3" target="ct_s4" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="ct_a4" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="ct_s4" target="ct_s5" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    
+    <mxCell id="ct_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="ct_s1" target="ct_s2" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="ct_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="ct_s2" target="ct_s3" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="ct_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="ct_s3" target="ct_s4" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="ct_a4" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="ct_s4" target="ct_s5" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
 
-    <!-- Camera → ColorTracker -->
+    
     <mxCell id="in_ct" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="in_cam" target="ct_title" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- ===== Column 2: LineFollower ===== -->
+    
     <mxCell id="lf_title" value="&lt;b style=&quot;font-size:10px;&quot;&gt;〰️ 三级ROI巡线&lt;/b&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="210" y="115" width="175" height="26" as="geometry"/>
+      <mxGeometry x="210" y="115" width="175" height="26" as="geometry" />
     </mxCell>
     <mxCell id="lf_s1" value="&lt;font style=&quot;font-size:7px;&quot;&gt;三级 ROI 提取&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="220" y="149" width="155" height="20" as="geometry"/>
+      <mxGeometry x="220" y="149" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="lf_s2" value="&lt;font style=&quot;font-size:7px;&quot;&gt;加权质心计算&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="220" y="175" width="155" height="20" as="geometry"/>
+      <mxGeometry x="220" y="175" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="lf_s3" value="&lt;font style=&quot;font-size:7px;&quot;&gt;偏转角计算&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="220" y="201" width="155" height="20" as="geometry"/>
+      <mxGeometry x="220" y="201" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="lf_s4" value="&lt;font style=&quot;font-size:7px;&quot;&gt;角速度 PID&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="220" y="227" width="155" height="20" as="geometry"/>
+      <mxGeometry x="220" y="227" width="155" height="20" as="geometry" />
     </mxCell>
     <mxCell id="lf_param" value="&lt;font style=&quot;font-size:7px;color:#90CAF9;&quot;&gt;ROI 权重: 0.7 / 0.2 / 0.1&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="220" y="251" width="155" height="14" as="geometry"/>
+      <mxGeometry x="220" y="251" width="155" height="14" as="geometry" />
     </mxCell>
 
-    <!-- LF arrows -->
-    <mxCell id="lf_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="lf_s1" target="lf_s2" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="lf_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="lf_s2" target="lf_s3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="lf_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="lf_s3" target="lf_s4" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    
+    <mxCell id="lf_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="lf_s1" target="lf_s2" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="lf_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="lf_s2" target="lf_s3" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="lf_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;" edge="1" source="lf_s3" target="lf_s4" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
 
-    <!-- Camera → LineFollower -->
+    
     <mxCell id="in_lf" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="in_cam" target="lf_title" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- ===== Column 3: LidarController ===== -->
+    
     <mxCell id="lc_title" value="&lt;b style=&quot;font-size:10px;&quot;&gt;📡 LiDAR 控制器&lt;/b&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="415" y="115" width="175" height="26" as="geometry"/>
+      <mxGeometry x="415" y="115" width="175" height="26" as="geometry" />
     </mxCell>
     <mxCell id="lc_s1" value="&lt;font style=&quot;font-size:7px;&quot;&gt;扫描数据过滤&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="425" y="149" width="155" height="20" as="geometry"/>
+      <mxGeometry x="425" y="149" width="155" height="20" as="geometry" />
     </mxCell>
 
-    <!-- Mode Diamond -->
+    
     <mxCell id="lc_mode" value="&lt;font style=&quot;font-size:7px;&quot;&gt;模式&lt;/font&gt;" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontFamily=Helvetica;arcSize=8;" vertex="1" parent="1">
-      <mxGeometry x="472" y="177" width="60" height="36" as="geometry"/>
+      <mxGeometry x="472" y="177" width="60" height="36" as="geometry" />
     </mxCell>
 
-    <!-- 3 mode branches -->
+    
     <mxCell id="lc_avoid" value="&lt;font style=&quot;font-size:7px;&quot;&gt;避障&lt;br&gt;左右分区→转向&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="415" y="224" width="50" height="42" as="geometry"/>
+      <mxGeometry x="415" y="224" width="50" height="42" as="geometry" />
     </mxCell>
     <mxCell id="lc_follow" value="&lt;font style=&quot;font-size:7px;&quot;&gt;跟随&lt;br&gt;距离PID&lt;br&gt;偏航PID&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="477" y="224" width="50" height="42" as="geometry"/>
+      <mxGeometry x="477" y="224" width="50" height="42" as="geometry" />
     </mxCell>
     <mxCell id="lc_guard" value="&lt;font style=&quot;font-size:7px;&quot;&gt;守卫&lt;br&gt;纯偏航追踪&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="539" y="224" width="50" height="42" as="geometry"/>
+      <mxGeometry x="539" y="224" width="50" height="42" as="geometry" />
     </mxCell>
 
-    <!-- LC arrows -->
-    <mxCell id="lc_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;" edge="1" source="lc_s1" target="lc_mode" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="lc_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=0;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="lc_mode" target="lc_avoid" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="lc_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="lc_mode" target="lc_follow" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="lc_a4" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=1;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="lc_mode" target="lc_guard" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    
+    <mxCell id="lc_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;" edge="1" source="lc_s1" target="lc_mode" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="lc_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=0;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="lc_mode" target="lc_avoid" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="lc_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="lc_mode" target="lc_follow" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="lc_a4" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=1;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="lc_mode" target="lc_guard" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
 
-    <!-- LiDAR → LidarController -->
+    
     <mxCell id="in_lc" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="in_lidar" target="lc_title" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- ===== Column 4: GestureClassifier ===== -->
+    
     <mxCell id="gc_title" value="&lt;b style=&quot;font-size:10px;&quot;&gt;🤚 手势分类&lt;/b&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="630" y="115" width="160" height="26" as="geometry"/>
+      <mxGeometry x="630" y="115" width="160" height="26" as="geometry" />
     </mxCell>
     <mxCell id="gc_s1" value="&lt;font style=&quot;font-size:7px;&quot;&gt;轨迹缓冲&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="640" y="149" width="140" height="20" as="geometry"/>
+      <mxGeometry x="640" y="149" width="140" height="20" as="geometry" />
     </mxCell>
     <mxCell id="gc_s2" value="&lt;font style=&quot;font-size:7px;&quot;&gt;cv2.fitLine&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="640" y="177" width="140" height="20" as="geometry"/>
+      <mxGeometry x="640" y="177" width="140" height="20" as="geometry" />
     </mxCell>
     <mxCell id="gc_s3" value="&lt;font style=&quot;font-size:7px;&quot;&gt;角度分类&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="640" y="205" width="140" height="20" as="geometry"/>
+      <mxGeometry x="640" y="205" width="140" height="20" as="geometry" />
     </mxCell>
     <mxCell id="gc_zones" value="&lt;font style=&quot;font-size:7px;color:#CE93D8;&quot;&gt;0-30° → 左右&lt;br&gt;60-90° → 前后&lt;br&gt;30-60° → 死区&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="640" y="229" width="140" height="38" as="geometry"/>
+      <mxGeometry x="640" y="229" width="140" height="38" as="geometry" />
     </mxCell>
 
-    <!-- GC arrows -->
-    <mxCell id="gc_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#CE93D8;" edge="1" source="gc_s1" target="gc_s2" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
-    <mxCell id="gc_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#CE93D8;" edge="1" source="gc_s2" target="gc_s3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    
+    <mxCell id="gc_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#CE93D8;" edge="1" source="gc_s1" target="gc_s2" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="gc_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#CE93D8;" edge="1" source="gc_s2" target="gc_s3" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
 
-    <!-- Hand Detection → GestureClassifier -->
+    
     <mxCell id="in_gc" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#CE93D8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="in_hand" target="gc_title" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- ========== BOTTOM ROW: OUTPUTS ========== -->
+    
 
-    <!-- Separator Line -->
+    
     <mxCell id="sep" value="" style="line;strokeWidth=1;strokeColor=#B0BEC5;html=1;fillColor=none;" vertex="1" parent="1">
-      <mxGeometry x="30" y="300" width="760" height="10" as="geometry"/>
+      <mxGeometry x="30" y="480" width="760" height="10" as="geometry" />
     </mxCell>
 
-    <!-- Output Label -->
+    
     <mxCell id="out_label" value="&lt;font style=&quot;font-size:8px;color:#78909C;&quot;&gt;OUTPUT EVENTS&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="30" y="312" width="120" height="14" as="geometry"/>
+      <mxGeometry x="30" y="492" width="120" height="14" as="geometry" />
     </mxCell>
 
-    <!-- ChassisMoveEvent Output -->
+    
     <mxCell id="out_chassis" value="&lt;b style=&quot;font-size:10px;&quot;&gt;🚗 ChassisMoveEvent&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:7px;&quot;&gt;linear_speed + angular_speed → 底盘控制&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="40" y="335" width="350" height="40" as="geometry"/>
+      <mxGeometry x="40" y="515" width="350" height="40" as="geometry" />
     </mxCell>
 
-    <!-- GestureDetectedEvent Output -->
+    
     <mxCell id="out_gesture" value="&lt;b style=&quot;font-size:10px;&quot;&gt;✋ GestureDetectedEvent&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:7px;&quot;&gt;gesture_name + confidence → 手势事件&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#81C784;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1">
-      <mxGeometry x="450" y="335" width="340" height="40" as="geometry"/>
+      <mxGeometry x="450" y="515" width="340" height="40" as="geometry" />
     </mxCell>
 
-    <!-- Arrows from algorithms to outputs -->
+    
 
-    <!-- ColorTracker → ChassisMoveEvent -->
+    
     <mxCell id="o_ct" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.15;entryY=0;entryDx=0;entryDy=0;dashed=0;" edge="1" source="ct_s5" target="out_chassis" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- LineFollower → ChassisMoveEvent -->
+    
     <mxCell id="o_lf" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#90CAF9;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.45;entryY=0;entryDx=0;entryDy=0;dashed=0;" edge="1" source="lf_s4" target="out_chassis" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- LidarController → ChassisMoveEvent -->
+    
     <mxCell id="o_lc" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.85;entryY=0;entryDx=0;entryDy=0;dashed=0;" edge="1" source="lc_follow" target="out_chassis" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- GestureClassifier → GestureDetectedEvent -->
+    
     <mxCell id="o_gc" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#CE93D8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;dashed=0;" edge="1" source="gc_s3" target="out_gesture" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- ========== Architecture Notes ========== -->
+    
     <mxCell id="note_box" value="&lt;font style=&quot;font-size:7px;color:#78909C;&quot;&gt;所有算法通过 EventBus 发布控制事件，与底盘驱动解耦&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1">
-      <mxGeometry x="200" y="385" width="420" height="16" as="geometry"/>
+      <mxGeometry x="200" y="565" width="420" height="16" as="geometry" />
     </mxCell>
 
-    <!-- Avoid/Guard also connect to chassis -->
+    
     <mxCell id="o_lc2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;dashed=1;" edge="1" source="lc_avoid" target="out_chassis" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="o_lc3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B0BEC5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.95;entryY=0;entryDx=0;entryDy=0;dashed=1;" edge="1" source="lc_guard" target="out_chassis" parent="1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-  </root>
+  <mxCell id="row2_label" value="&lt;font style=&quot;font-size:8px;color:#78909C;&quot;&gt;v1.3.0 新增算法&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="30" y="300" width="120" height="14" as="geometry" /></mxCell><mxCell id="fd_title" value="&lt;b style=&quot;font-size:10px;&quot;&gt;⚠️ 跌倒检测&lt;/b&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontFamily=Helvetica;verticalAlign=middle;shadow=1;" vertex="1" parent="1"><mxGeometry x="15" y="320" width="175" height="26" as="geometry" /></mxCell><mxCell id="fd_s1" value="&lt;font style=&quot;font-size:7px;&quot;&gt;MoveNet TFLite 推理&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="25" y="354" width="155" height="20" as="geometry" /></mxCell><mxCell id="fd_s2" value="&lt;font style=&quot;font-size:7px;&quot;&gt;17 关键点置信度过滤&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="25" y="380" width="155" height="20" as="geometry" /></mxCell><mxCell id="fd_s3" value="&lt;font style=&quot;font-size:7px;&quot;&gt;3帧时序缓冲判定&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="25" y="406" width="155" height="20" as="geometry" /></mxCell><mxCell id="fd_s4" value="&lt;font style=&quot;font-size:7px;&quot;&gt;FallDetectedEvent 发布&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="25" y="432" width="155" height="20" as="geometry" /></mxCell><mxCell id="fd_param" value="&lt;font style=&quot;font-size:7px;color:#FFB74D;&quot;&gt;threshold = 0.75 | buffer = 3&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="25" y="454" width="155" height="14" as="geometry" /></mxCell><mxCell id="fd_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#FFB74D;" edge="1" parent="1" source="fd_s1" target="fd_s2"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="fd_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#FFB74D;" edge="1" parent="1" source="fd_s2" target="fd_s3"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="fd_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#FFB74D;" edge="1" parent="1" source="fd_s3" target="fd_s4"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="nt_title" value="&lt;b style=&quot;font-size:10px;&quot;&gt;🎯 NanoTrack 追踪&lt;/b&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontFamily=Helvetica;verticalAlign=middle;shadow=1;" vertex="1" parent="1"><mxGeometry x="210" y="320" width="175" height="26" as="geometry" /></mxCell><mxCell id="nt_s1" value="&lt;font style=&quot;font-size:7px;&quot;&gt;cv2.TrackerNano 初始化&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="220" y="354" width="155" height="20" as="geometry" /></mxCell><mxCell id="nt_s2" value="&lt;font style=&quot;font-size:7px;&quot;&gt;ONNX backbone + neckhead&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="220" y="380" width="155" height="20" as="geometry" /></mxCell><mxCell id="nt_s3" value="&lt;font style=&quot;font-size:7px;&quot;&gt;状态机: IDLE→TRACKING→LOST&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="220" y="406" width="155" height="20" as="geometry" /></mxCell><mxCell id="nt_s4" value="&lt;font style=&quot;font-size:7px;&quot;&gt;角速度PID + 线速度PID&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="220" y="432" width="155" height="20" as="geometry" /></mxCell><mxCell id="nt_param" value="&lt;font style=&quot;font-size:7px;color:#81C784;&quot;&gt;angular Kp=0.8 | linear Kp=0.5&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="220" y="454" width="155" height="14" as="geometry" /></mxCell><mxCell id="nt_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#81C784;" edge="1" parent="1" source="nt_s1" target="nt_s2"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="nt_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#81C784;" edge="1" parent="1" source="nt_s2" target="nt_s3"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="nt_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#81C784;" edge="1" parent="1" source="nt_s3" target="nt_s4"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="qr_title" value="&lt;b style=&quot;font-size:10px;&quot;&gt;📷 QR 码检测&lt;/b&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#EDE7F6;strokeColor=#B39DDB;fontFamily=Helvetica;verticalAlign=middle;shadow=1;" vertex="1" parent="1"><mxGeometry x="415" y="320" width="175" height="26" as="geometry" /></mxCell><mxCell id="qr_s1" value="&lt;font style=&quot;font-size:7px;&quot;&gt;cv2.QRCodeDetector&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#EDE7F6;strokeColor=#B39DDB;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="425" y="354" width="155" height="20" as="geometry" /></mxCell><mxCell id="qr_s2" value="&lt;font style=&quot;font-size:7px;&quot;&gt;解码 + 位置归一化&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#EDE7F6;strokeColor=#B39DDB;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="425" y="380" width="155" height="20" as="geometry" /></mxCell><mxCell id="qr_s3" value="&lt;font style=&quot;font-size:7px;&quot;&gt;去重冷却期过滤&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#EDE7F6;strokeColor=#B39DDB;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="425" y="406" width="155" height="20" as="geometry" /></mxCell><mxCell id="qr_s4" value="&lt;font style=&quot;font-size:7px;&quot;&gt;QRCodeDetectedEvent&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#EDE7F6;strokeColor=#B39DDB;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="425" y="432" width="155" height="20" as="geometry" /></mxCell><mxCell id="qr_param" value="&lt;font style=&quot;font-size:7px;color:#B39DDB;&quot;&gt;cooldown = 3s | max_fps = 5&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="425" y="454" width="155" height="14" as="geometry" /></mxCell><mxCell id="qr_a1" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B39DDB;" edge="1" parent="1" source="qr_s1" target="qr_s2"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="qr_a2" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B39DDB;" edge="1" parent="1" source="qr_s2" target="qr_s3"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="qr_a3" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B39DDB;" edge="1" parent="1" source="qr_s3" target="qr_s4"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="out_fall" value="&lt;b style=&quot;font-size:10px;&quot;&gt;⚠️ FallDetectedEvent&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:7px;&quot;&gt;is_fallen + avg_height → 跌倒报警&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40" y="555" width="240" height="40" as="geometry" /></mxCell><mxCell id="out_track" value="&lt;b style=&quot;font-size:10px;&quot;&gt;🎯 TrackingResultEvent&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:7px;&quot;&gt;bbox + center → ChassisMoveEvent&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#81C784;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="290" y="555" width="240" height="40" as="geometry" /></mxCell><mxCell id="out_qr" value="&lt;b style=&quot;font-size:10px;&quot;&gt;📷 QRCodeDetectedEvent&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:7px;&quot;&gt;data + position → QR码事件&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#EDE7F6;strokeColor=#B39DDB;shadow=1;fontFamily=Helvetica;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="540" y="555" width="250" height="40" as="geometry" /></mxCell><mxCell id="o_fd" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#FFB74D;" edge="1" parent="1" source="fd_s4" target="out_fall"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="o_nt" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#81C784;" edge="1" parent="1" source="nt_s4" target="out_track"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="o_qr" style="endArrow=classic;html=1;strokeWidth=1.5;strokeColor=#B39DDB;" edge="1" parent="1" source="qr_s4" target="out_qr"><mxGeometry relative="1" as="geometry" /></mxCell></root>
 </mxGraphModel>
