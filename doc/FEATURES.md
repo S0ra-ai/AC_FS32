@@ -6,7 +6,7 @@
 
 ---
 
-## 一、机器人端 — 子模块 (24 个)
+## 一、机器人端 — 子模块 (25 个)
 
 ### 1. 底盘控制 (controller)
 
@@ -227,6 +227,18 @@
 | 帧率限制 | 可配置 max_fps 控制 CPU 使用 |
 | 归一化坐标 | 检测位置归一化到 0-1 范围 |
 
+### 25. 仰卧起坐计数 (situp_counter)
+
+| 功能 | 说明 |
+|------|------|
+| MoveNet TFLite 推理 | 17 关键点人体姿态估计，支持 aarch64 |
+| cos角度阈值状态机 | 肩-髋-膝角度计算，DOWN→UP 状态转换计数 |
+| 3帧去抖 | ≥3 帧连续判定状态转换，降低误报 |
+| 人体朝向检测 | 初始化阶段自动检测左/右朝向 |
+| 60秒倒计时 | 可配置运动时长，TTS 播报鼓励 |
+| MQTT 上报 | SitupSessionEndEvent → MQTT 健身数据上报 |
+| 运动引擎基类 | ExerciseEngine ABC 预留俯卧撑/深蹲等扩展 |
+
 ---
 
 ## 二、核心框架
@@ -374,7 +386,7 @@
 |------|------|----------|
 | system.json | 系统 | 平台类型 (0/1/2)、监控服务、日志级别 |
 | hal.json | HAL | 设备路径、检测模式 |
-| submodules.json | 主控 | 24 个子模块启停配置 |
+| submodules.json | 主控 | 25 个子模块启停配置 |
 | controller.json | 底盘 | 轮距、轴距、最大速度 |
 | controller_quadruped.json | 四足 | 四足运动学参数 |
 | calibration.json | 校准 | 校准参数 |
@@ -399,6 +411,7 @@
 | fall_detection.json | 跌倒 | 置信度阈值、跌倒高度阈值、报警时长 |
 | nano_tracker.json | 追踪 | PID 参数、丢失帧数、速度限制 |
 | qr_detector.json | QR码 | 检测帧率、去重冷却时间 |
+| situp_counter.json | 仰卧起坐 | 角度阈值、去抖帧数、倒计时时长 |
 | models.json | 模型 | 模型注册表 |
 | prompts/ | LLM | Jinja2 提示词模板目录 |
 | knowledge/ | LLM | RAG 知识库文档目录 |

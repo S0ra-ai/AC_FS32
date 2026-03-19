@@ -38,6 +38,11 @@ const routes = [
     component: () => import('@/views/ConversationView.vue'),
   },
   {
+    path: '/fitness',
+    name: 'Fitness',
+    component: () => import('@/views/FitnessView.vue'),
+  },
+  {
     path: '/settings',
     name: 'Settings',
     component: () => import('@/views/SettingsView.vue'),

@@ -1,0 +1,24 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "situp_counter",
+        "description": "仰卧起坐计数模块配置"
+    },
+    "enabled": true,
+    "auto_start": false,
+
+    "model_path": "",
+    "max_fps": 10,
+
+    "up_angle": 0.42,
+    "down_angle": 0.87,
+    "motion_frames": 3,
+    "init_length": 4,
+    "init_angle_tolerance": 0.005,
+    "min_confidence": 0.2,
+
+    "default_duration_sec": 60,
+    "enable_tts": true,
+    "encourage_interval": 10,
+    "enable_mqtt_report": true
+}

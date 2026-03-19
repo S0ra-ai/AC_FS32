@@ -30,6 +30,10 @@
         <el-icon><ChatDotRound /></el-icon>
         <template #title>对话</template>
       </el-menu-item>
+      <el-menu-item index="/fitness">
+        <el-icon><TrendCharts /></el-icon>
+        <template #title>健身</template>
+      </el-menu-item>
       <el-menu-item index="/settings">
         <el-icon><Setting /></el-icon>
         <template #title>设置</template>
@@ -58,6 +62,7 @@ import {
   Monitor,
   MapLocation,
   ChatDotRound,
+  TrendCharts,
   Setting,
   SwitchButton,
 } from '@element-plus/icons-vue'

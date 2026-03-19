@@ -657,6 +657,51 @@
                 "description": "安全关闭整个系统",
                 "parameters": {"type": "object", "properties": {}}
             }
+        },
+        "start_situp": {
+            "description": "开始仰卧起坐计数",
+            "event_class": "sub.situp_counter.events.SitupStartEvent",
+            "params": {
+                "duration_sec": {"type": "int", "default": 60, "description": "计时时长（秒）"}
+            },
+            "examples": ["start_situp", "start_situp(120)"],
+            "preconditions": {
+                "checks": [
+                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
+                ]
+            },
+            "function_schema": {
+                "name": "start_situp",
+                "description": "开始仰卧起坐计数训练",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "duration_sec": {"type": "integer", "description": "计时时长（秒），默认60"}
+                    }
+                }
+            }
+        },
+        "stop_exercise": {
+            "description": "停止当前运动",
+            "event_class": "sub.situp_counter.events.SitupStopEvent",
+            "params": {},
+            "examples": ["stop_exercise"],
+            "function_schema": {
+                "name": "stop_exercise",
+                "description": "停止当前进行中的运动训练",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "query_exercise": {
+            "description": "查询运动记录和成绩",
+            "event_class": "core.pub.event.ai.AgentResponseEvent",
+            "params": {},
+            "examples": ["query_exercise"],
+            "function_schema": {
+                "name": "query_exercise",
+                "description": "查询运动训练记录和历史成绩",
+                "parameters": {"type": "object", "properties": {}}
+            }
         }
     }
 }

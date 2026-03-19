@@ -668,3 +668,54 @@ ChassisController (kinematics_type=quadruped)
 | "鞠躬" | 鞠躬 | `PuppyActionEvent("bow")` |
 | "俯卧撑" | 俯卧撑 | `PuppyActionEvent("push_up")` |
 | "快走/慢走" | 步态 | `PuppyGaitEvent(gait_name)` |
+
+---
+
+## 16. 仰卧起坐计数 (situp_counter)
+
+### 16.1 概述
+
+`situp_counter` 子模块为小狗平台提供面向青少年的仰卧起坐自动计数功能，基于 MoveNet Lightning TFLite 姿态检测，通过角度阈值状态机实现计数。
+
+### 16.2 核心架构
+
+```
+SitupStartEvent → SitupCounter
+                    ├─ MoveNet Lightning TFLite (17 关键点)
+                    ├─ 人体朝向检测（左/右自适应）
+                    ├─ cos角度阈值 + 3帧去抖状态机
+                    ├─ 60s 倒计时 + TTS 鼓励播报
+                    └─ SitupSessionEndEvent → MQTT 上报
+```
+
+### 16.3 计数算法
+
+| 组件 | 说明 |
+|------|------|
+| 姿态检测 | MoveNet Lightning TFLite，17 关键点，aarch64 兼容 |
+| 角度计算 | 肩-髋-膝关键点 cos 角度 |
+| 状态机 | DOWN → UP → DOWN 状态转换，阈值触发 |
+| 去抖 | 3帧连续判定，降低误报 |
+| 朝向检测 | 初始化阶段自动检测人体朝向（左/右） |
+
+### 16.4 事件流
+
+| 事件 | 说明 |
+|------|------|
+| `SitupStartEvent` | 开始仰卧起坐（含 duration 参数） |
+| `ExerciseStopEvent` | 手动停止运动 |
+| `SitupSessionEndEvent` | 计数结束（含 count、duration 数据） |
+
+### 16.5 运动引擎基类
+
+`ExerciseEngine` 抽象基类为未来运动类型预留扩展接口：
+
+```python
+class ExerciseEngine(ABC):
+    def start(self, **kwargs): ...
+    def stop(self): ...
+    def process_frame(self, frame): ...
+    def get_count(self) -> int: ...
+```
+
+未来可扩展：俯卧撑、深蹲、平板支撑等运动类型。

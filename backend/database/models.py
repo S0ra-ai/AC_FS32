@@ -117,3 +117,20 @@ class ConversationMessage(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
     user = relationship("User", back_populates="messages")
+
+
+class ExerciseSession(Base):
+    '''运动训练会话记录'''
+
+    __tablename__ = "exercise_sessions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    device_id = Column(String(32), ForeignKey("devices.id"), nullable=False, index=True)
+    exercise_type = Column(String(32), nullable=False, index=True)
+    duration_sec = Column(Integer, default=0)
+    rep_count = Column(Integer, default=0)
+    avg_interval = Column(Float, default=0.0)
+    direction = Column(String(16), default="unknown")
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+    device = relationship("Device")
