@@ -1,8 +1,8 @@
 # v1.4.0 健身互动系统
 
-> **版本**: v1.4.0  
+> **版本**: v1.4.1  
 > **日期**: 2026/03/19  
-> **状态**: 开发中
+> **状态**: 已完成 ✅
 
 ## 概述
 
@@ -77,3 +77,26 @@
 | backend/fitness/ | 后端健身模块 |
 | frontend/src/views/FitnessView.vue | 健身页面 |
 | frontend/src/components/FitnessDashboard.vue | 健身仪表板 |
+
+## v1.4.1 补完 (Issue #1)
+
+### 6. 舵机自动定位 (小狗平台)
+- 启动仰卧起坐时自动移动摄像头舵机到观测位置
+- 结束后自动复位
+- 支持 bus 舵机和 PWM 舵机双模式
+- 仅 platform_type=2 (小狗) 时生效
+
+### 7. WebSocket 实时计数推送
+- MonitorAPI 新增 `/ws/fitness` 专用 WebSocket 端点
+- 实时广播 SitupCountUpdateEvent / SitupSessionEndEvent
+- 客户端可通过 WS 发送 start/stop 命令
+
+### 8. 数据模型增强
+- ExerciseSession 新增 user_id, class_name, task_name 字段
+- REST API 支持按用户/班级/任务多维查询
+- 排行榜支持用户名显示
+
+### 9. 前端实时计数面板
+- FitnessView.vue 新增实时计数面板（WebSocket 驱动）
+- 自动连接 + 指数退避重连（3s→30s）
+- 活跃运动状态指示 + 停止按钮

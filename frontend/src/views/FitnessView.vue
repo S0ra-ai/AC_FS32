@@ -63,6 +63,25 @@
       </el-col>
     </el-row>
 
+    <!-- 实时计数面板 -->
+    <el-card v-if="isExerciseActive" class="live-panel" shadow="always">
+      <div class="live-header">
+        <div class="live-status">
+          <span class="live-dot" :class="{ connected: wsConnected }"></span>
+          <span>{{ wsConnected ? '已连接' : '未连接' }}</span>
+        </div>
+        <el-button type="danger" size="small" @click="stopExercise">停止</el-button>
+      </div>
+      <div class="live-counter">
+        <div class="live-count">{{ liveCount }}</div>
+        <div class="live-label">当前计数</div>
+      </div>
+      <div class="live-details">
+        <el-tag>状态: {{ liveState }}</el-tag>
+        <el-tag type="info">方向: {{ liveDirection }}</el-tag>
+      </div>
+    </el-card>
+
     <el-row :gutter="20" style="margin-top: 20px;">
       <!-- 运动记录表 -->
       <el-col :span="16">
@@ -164,7 +183,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { api } from '@/api'
 import { ElMessage } from 'element-plus'
 import {
@@ -183,6 +202,15 @@ const totalSessions = ref(0)
 const filterType = ref('')
 const leaderboardType = ref('situp')
 const leaderboard = ref([])
+
+const isExerciseActive = ref(false)
+const liveCount = ref(0)
+const liveState = ref('init')
+const liveDirection = ref('--')
+const wsConnected = ref(false)
+const ws = ref(null)
+let reconnectTimer = null
+let reconnectDelay = 3000
 
 const stats = reactive({
   total_sessions: 0,
@@ -264,20 +292,91 @@ async function loadLeaderboard() {
 }
 
 async function startExercise(type) {
-  try {
-    await api.createExerciseSession({ exercise_type: type })
-    ElMessage.success(`已开始${exerciseLabel(type)}计数`)
-    loadSessions()
-    loadStats()
-  } catch {
-    ElMessage.error('启动运动失败')
+  if (ws.value && ws.value.readyState === WebSocket.OPEN) {
+    ws.value.send(JSON.stringify({ command: 'start_exercise', exercise_type: type, duration: 60 }))
+    ElMessage.success(`正在启动${exerciseLabel(type)}计数...`)
+  } else {
+    ElMessage.warning('未连接到设备，请检查网络')
   }
+}
+
+function stopExercise() {
+  if (ws.value && ws.value.readyState === WebSocket.OPEN) {
+    ws.value.send(JSON.stringify({ command: 'stop_exercise' }))
+  }
+  isExerciseActive.value = false
+}
+
+function connectWebSocket() {
+  const url = `ws://${location.hostname}:9090/ws/fitness`
+  const socket = new WebSocket(url)
+
+  socket.onopen = () => {
+    wsConnected.value = true
+    reconnectDelay = 3000
+  }
+
+  socket.onmessage = (event) => {
+    try {
+      const msg = JSON.parse(event.data)
+      if (msg.type !== 'fitness_update' || !msg.data) return
+
+      const data = msg.data
+      if (data.type === 'SitupCountUpdateEvent') {
+        liveCount.value = data.count ?? 0
+        liveState.value = data.state ?? 'init'
+        liveDirection.value = data.direction ?? '--'
+        isExerciseActive.value = true
+      } else if (data.type === 'SitupSessionEndEvent') {
+        isExerciseActive.value = false
+        liveCount.value = 0
+        liveState.value = 'init'
+        loadSessions()
+        loadStats()
+      }
+    } catch {
+      /* 忽略非 JSON 消息 */
+    }
+  }
+
+  socket.onclose = () => {
+    wsConnected.value = false
+    scheduleReconnect()
+  }
+
+  socket.onerror = () => {
+    socket.close()
+  }
+
+  ws.value = socket
+}
+
+function scheduleReconnect() {
+  if (reconnectTimer) return
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null
+    connectWebSocket()
+    reconnectDelay = Math.min(reconnectDelay * 2, 30000)
+  }, reconnectDelay)
 }
 
 onMounted(() => {
   loadSessions()
   loadStats()
   loadLeaderboard()
+  connectWebSocket()
+})
+
+onUnmounted(() => {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+  if (ws.value) {
+    ws.value.onclose = null
+    ws.value.close()
+    ws.value = null
+  }
 })
 </script>
 
@@ -388,5 +487,66 @@ onMounted(() => {
   font-size: 14px;
   color: #409eff;
   font-weight: 600;
+}
+
+.live-panel {
+  margin: 20px 0;
+  border: 2px solid #409eff;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { border-color: #409eff; }
+  50% { border-color: #79bbff; }
+}
+
+.live-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.live-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #909399;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #f56c6c;
+}
+
+.live-dot.connected {
+  background-color: #67c23a;
+}
+
+.live-counter {
+  text-align: center;
+  padding: 20px 0;
+}
+
+.live-count {
+  font-size: 72px;
+  font-weight: 800;
+  color: #409eff;
+  line-height: 1;
+}
+
+.live-label {
+  font-size: 16px;
+  color: #909399;
+  margin-top: 8px;
+}
+
+.live-details {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
 }
 </style>

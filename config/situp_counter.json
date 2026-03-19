@@ -20,5 +20,16 @@
     "default_duration_sec": 60,
     "enable_tts": true,
     "encourage_interval": 10,
-    "enable_mqtt_report": true
+    "enable_mqtt_report": true,
+
+    "servo": {
+        "enabled": true,
+        "type": "bus",
+        "camera_servo_id": 1,
+        "observe_position": 500,
+        "rest_position": 150,
+        "duration_ms": 800,
+        "body_servo_ids": [9, 10, 11, 12, 13, 14, 15, 16],
+        "body_crouch_positions": [[9, 500], [10, 500], [11, 500], [12, 500], [13, 500], [14, 500], [15, 500], [16, 500]]
+    }
 }

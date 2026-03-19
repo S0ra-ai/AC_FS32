@@ -37,6 +37,9 @@ router = APIRouter()
 @router.get("/sessions", response_model=ApiResponse)
 def api_query_sessions(
     device_id: str = Query(..., description="设备 ID"),
+    user_id: Optional[str] = Query(None, description="用户 ID"),
+    class_name: Optional[str] = Query(None, description="班级名称"),
+    task_name: Optional[str] = Query(None, description="任务名称"),
     exercise_type: Optional[str] = Query(None, description="运动类型"),
     start_time: Optional[datetime] = Query(None, description="起始时间 (ISO 8601)"),
     end_time: Optional[datetime] = Query(None, description="结束时间 (ISO 8601)"),
@@ -55,6 +58,12 @@ def api_query_sessions(
     '''
     query = db.query(ExerciseSession).filter(ExerciseSession.device_id == device_id)
 
+    if user_id is not None:
+        query = query.filter(ExerciseSession.user_id == user_id)
+    if class_name is not None:
+        query = query.filter(ExerciseSession.class_name == class_name)
+    if task_name is not None:
+        query = query.filter(ExerciseSession.task_name == task_name)
     if exercise_type is not None:
         query = query.filter(ExerciseSession.exercise_type == exercise_type)
     if start_time is not None:
@@ -68,6 +77,9 @@ def api_query_sessions(
         ExerciseSessionResponse(
             id=r.id,
             device_id=r.device_id,
+            user_id=r.user_id,
+            class_name=r.class_name,
+            task_name=r.task_name,
             exercise_type=r.exercise_type,
             duration_sec=r.duration_sec,
             rep_count=r.rep_count,
@@ -141,11 +153,16 @@ def api_leaderboard(
     rows = (
         db.query(
             ExerciseSession.device_id,
+            ExerciseSession.user_id,
+            User.username,
+            ExerciseSession.class_name,
             func.max(ExerciseSession.rep_count).label("best_count"),
             func.count(ExerciseSession.id).label("total_sessions"),
         )
+        .outerjoin(User, ExerciseSession.user_id == User.id)
         .filter(ExerciseSession.exercise_type == exercise_type)
-        .group_by(ExerciseSession.device_id)
+        .group_by(ExerciseSession.device_id, ExerciseSession.user_id,
+                  User.username, ExerciseSession.class_name)
         .order_by(func.max(ExerciseSession.rep_count).desc())
         .limit(limit)
         .all()
@@ -155,6 +172,8 @@ def api_leaderboard(
         LeaderboardEntry(
             rank=idx + 1,
             device_id=row.device_id,
+            username=row.username,
+            class_name=row.class_name,
             best_count=row.best_count,
             total_sessions=row.total_sessions,
         ).model_dump()
@@ -176,6 +195,9 @@ def api_create_session(
     '''
     session = ExerciseSession(
         device_id=body.device_id,
+        user_id=body.user_id,
+        class_name=body.class_name,
+        task_name=body.task_name,
         exercise_type=body.exercise_type,
         duration_sec=body.duration_sec,
         rep_count=body.rep_count,
@@ -189,6 +211,9 @@ def api_create_session(
     result = ExerciseSessionResponse(
         id=session.id,
         device_id=session.device_id,
+        user_id=session.user_id,
+        class_name=session.class_name,
+        task_name=session.task_name,
         exercise_type=session.exercise_type,
         duration_sec=session.duration_sec,
         rep_count=session.rep_count,
