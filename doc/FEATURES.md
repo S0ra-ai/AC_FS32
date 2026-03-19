@@ -197,6 +197,36 @@
 | 地图数据流 | zlib 压缩增量传输 |
 | 自动重连 | 断线重连机制 |
 
+### 22. 跌倒检测 (fall_detection)
+
+| 功能 | 说明 |
+|------|------|
+| MoveNet TFLite 推理 | 17 关键点人体姿态估计，支持 aarch64 |
+| 3帧时序缓冲 | ≥2/3 帧判定跌倒，降低误报 |
+| 跌倒/恢复事件 | FallDetectedEvent / FallRecoveredEvent |
+| 蜂鸣器警报 | 跌倒时自动触发蜂鸣器 |
+| 平台兼容 | tflite-runtime (aarch64) / tensorflow.lite (x86) |
+
+### 23. NanoTrack 目标追踪 (nano_tracker)
+
+| 功能 | 说明 |
+|------|------|
+| NanoTrack ONNX | cv2.TrackerNano 轻量级追踪 |
+| PID 跟踪控制 | 角速度居中 + 线速度距离 PID |
+| 状态机 | IDLE → TRACKING → LOST 三态 |
+| 事件驱动 ROI | 通过 NanoTrackStartEvent(bbox) 指定目标 |
+| 自动跟随 | auto_follow 模式发布 ChassisMoveEvent |
+
+### 24. QR 码检测 (qr_detector)
+
+| 功能 | 说明 |
+|------|------|
+| OpenCV QRCodeDetector | 零额外依赖，内置解码 |
+| pyzbar 回退 | 自动回退到 pyzbar 库 |
+| 去重机制 | 冷却期内相同数据不重复发布 |
+| 帧率限制 | 可配置 max_fps 控制 CPU 使用 |
+| 归一化坐标 | 检测位置归一化到 0-1 范围 |
+
 ---
 
 ## 二、核心框架
@@ -366,6 +396,9 @@
 | mqtt_client.json | MQTT | Broker、Topic 前缀、QoS |
 | ws_streamer.json | WS | 服务器地址、重连间隔 |
 | interaction_manager.json | 交互 | 超时、多轮参数 |
+| fall_detection.json | 跌倒 | 置信度阈值、跌倒高度阈值、报警时长 |
+| nano_tracker.json | 追踪 | PID 参数、丢失帧数、速度限制 |
+| qr_detector.json | QR码 | 检测帧率、去重冷却时间 |
 | models.json | 模型 | 模型注册表 |
 | prompts/ | LLM | Jinja2 提示词模板目录 |
 | knowledge/ | LLM | RAG 知识库文档目录 |
