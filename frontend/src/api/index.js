@@ -41,12 +41,29 @@ export const api = {
 
   // 控制指令
   sendCommand: (deviceId, command) =>
-    instance.post(`/devices/${deviceId}/command`, command),
+    instance.post(`/control/${deviceId}/command`, command),
 
   // 系统
   getSystemStatus: () => instance.get('/system/status'),
   getSystemConfig: () => instance.get('/system/config'),
   updateSystemConfig: (data) => instance.put('/system/config', data),
+
+  // 对话
+  chat: (payload) => instance.post('/conversation/chat', payload),
+  voiceUpload: (formData) =>
+    instance.post('/conversation/voice/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 30000,
+    }),
+  getConversationHistory: (params) =>
+    instance.get('/conversation/history', { params }),
+  deleteConversationHistory: (sessionId) =>
+    instance.delete(`/conversation/history/${sessionId}`),
+
+  // 地图
+  getMaps: () => instance.get('/maps'),
+  getMapImage: (id) => `/api/maps/${id}/image`,
+  deleteMap: (id) => instance.delete(`/maps/${id}`),
 }
 
 export default instance

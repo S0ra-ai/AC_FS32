@@ -73,9 +73,9 @@
 <script setup>
 import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { useDeviceStore } from '@/stores/device'
+import { api } from '@/api'
 import { ElMessage } from 'element-plus'
 import { Microphone, Promotion, Operation } from '@element-plus/icons-vue'
-import axios from 'axios'
 
 const deviceStore = useDeviceStore()
 
@@ -102,9 +102,7 @@ async function sendMessage() {
     const payload = { message: text }
     if (selectedDevice.value) payload.device_id = selectedDevice.value
 
-    const res = await axios.post('/api/conversation', payload, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    })
+    const res = await api.chat(payload)
 
     const data = res.data
     messages.value.push({ role: 'assistant', content: data.reply })
@@ -178,12 +176,7 @@ async function sendVoiceMessage(blob) {
     formData.append('file', blob, 'recording.webm')
     if (selectedDevice.value) formData.append('device_id', selectedDevice.value)
 
-    const res = await axios.post('/api/conversation/voice/upload', formData, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-        'Content-Type': 'multipart/form-data',
-      },
-    })
+    const res = await api.voiceUpload(formData)
 
     const data = res.data
     messages.value.push({ role: 'assistant', content: data.reply })
