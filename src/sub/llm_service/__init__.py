@@ -5,7 +5,7 @@
       引用或通过事件请求 LLM 服务。
 
       支持功能：
-      - 多 Provider 管理（Aliyun / OpenAI 兼容 / 自定义）
+      - 多 Provider 管理（通用 OpenAI 兼容 / 自定义）
       - 配置驱动的默认 Provider 和模型选择
       - 运行时 Provider 热切换
       - 提示词模板管理（config/prompts/）

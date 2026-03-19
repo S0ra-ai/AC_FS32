@@ -1,41 +1,30 @@
 {
     "_meta": {
-        "version": "1.0.0",
+        "version": "2.0.0",
         "module": "llm_service",
-        "description": "LLM 接口管理服务配置"
+        "description": "LLM 接口管理服务配置 — 通用 OpenAI 兼容格式"
     },
-    "default_provider": "aliyun",
+    "default_provider": "local",
     "providers": {
-        "aliyun": {
-            "class": "AliyunLLMProvider",
+        "local": {
+            "class": "OpenAICompatibleProvider",
             "enabled": true,
-            "api_key": "",
-            "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-            "models": {
-                "default": "qwen-max-latest",
-                "vision": "qwen-vl-max-latest"
-            }
-        },
-        "openai": {
-            "class": "OpenAIProvider",
-            "enabled": false,
-            "api_key": "",
-            "base_url": "https://api.openai.com/v1",
-            "models": {
-                "default": "gpt-4o",
-                "vision": "gpt-4o"
-            }
-        },
-        "ollama": {
-            "class": "OllamaProvider",
-            "enabled": false,
-            "host": "http://localhost:11434",
-            "models": {
-                "default": "qwen2.5:0.5b",
-                "vision": ""
-            },
+            "base_url": "http://localhost:11434/v1",
+            "api_key": "ollama",
+            "model": "qwen2.5:0.5b",
+            "vision_model": "",
             "timeout": 30.0,
             "max_retries": 1
+        },
+        "cloud": {
+            "class": "OpenAICompatibleProvider",
+            "enabled": false,
+            "base_url": "",
+            "api_key": "",
+            "model": "",
+            "vision_model": "",
+            "timeout": 30.0,
+            "max_retries": 2
         }
     },
     "custom_providers_path": "",
