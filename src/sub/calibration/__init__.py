@@ -8,8 +8,10 @@
 
 :author Hiwonder, AI
 :date 2025/01/15
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/19
+        :brief 实现摄像头棋盘格标定（OpenCV findChessboardCorners）
     1.1.0 - 2026/03/18
         :brief 新增 IMU/摄像头/LiDAR 硬件校准，支持 TTS 语音引导
     1.0.0 - 2025/01/15
@@ -718,35 +720,110 @@ class CalibrationModule(SubModule):
         if self._hw_cancel.wait(timeout=3.0):
             return
 
-        # TODO: 实际棋盘格检测与标定逻辑
-        # 需要 OpenCV 的 findChessboardCorners / calibrateCamera
-        # 1. 从摄像头采集多帧包含棋盘格的图像
-        # 2. 检测棋盘格角点
-        # 3. 计算 camera_matrix 和 distortion_coefficients
-        # 4. 保存到 calibration.json
+        # 棋盘格检测与标定
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            self._publish_hw_progress("camera", 100, "OpenCV 不可用", "需要安装 opencv-python")
+            self._speak("摄像头校准需要 OpenCV 库，请先安装")
+            self.eventBus.publish(CalibrationCompleteEvent(
+                source="CalibrationModule",
+                device_type="camera",
+                success=False,
+                message="OpenCV 不可用",
+            ))
+            return
 
-        self._publish_hw_progress("camera", 50, "棋盘格检测功能待实现", "摄像头校准功能开发中")
+        board_size = (9, 6)
+        square_size = 0.025  # 25mm
+        criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
 
-        # 读取当前配置，报告状态
+        objp = np.zeros((board_size[0] * board_size[1], 3), np.float32)
+        objp[:, :2] = np.mgrid[0:board_size[0], 0:board_size[1]].T.reshape(-1, 2)
+        objp *= square_size
+
+        obj_points = []
+        img_points = []
+        required_frames = 10
+        img_size = None
+
+        self._publish_hw_progress("camera", 20, "采集棋盘格图像", f"需要采集 {required_frames} 帧，请缓慢移动标定板")
+        self._speak(f"开始采集棋盘格图像，请缓慢移动标定板，需要采集{required_frames}帧")
+
+        for i in range(required_frames * 5):
+            if self._hw_cancel.is_set():
+                return
+
+            frame = camera.read()
+            if frame is None:
+                time.sleep(0.1)
+                continue
+
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if len(frame.shape) == 3 else frame
+            if img_size is None:
+                img_size = gray.shape[::-1]
+
+            found, corners = cv2.findChessboardCorners(gray, board_size, None)
+            if found:
+                corners_refined = cv2.cornerSubPix(gray, corners, (11, 11), (-1, -1), criteria)
+                obj_points.append(objp)
+                img_points.append(corners_refined)
+                progress = 20 + int(60 * len(obj_points) / required_frames)
+                self._publish_hw_progress("camera", min(progress, 80),
+                                          f"已采集 {len(obj_points)}/{required_frames}", "检测到棋盘格")
+                if len(obj_points) >= required_frames:
+                    break
+                time.sleep(0.5)
+            else:
+                time.sleep(0.1)
+
+        if len(obj_points) < 3:
+            self._publish_hw_progress("camera", 100, "采集帧数不足", "请确保标定板清晰可见")
+            self._speak("棋盘格图像采集不足，校准失败")
+            self.eventBus.publish(CalibrationCompleteEvent(
+                source="CalibrationModule",
+                device_type="camera",
+                success=False,
+                message=f"仅采集到 {len(obj_points)} 帧，至少需要 3 帧",
+            ))
+            return
+
+        self._publish_hw_progress("camera", 85, "计算标定参数", "正在计算相机内参和畸变系数")
+        ret, camera_matrix, dist_coeffs, rvecs, tvecs = cv2.calibrateCamera(
+            obj_points, img_points, img_size, None, None
+        )
+
+        # 保存标定结果
         config_mgr = self.get_config_manager()
-        calibrated = False
-        if config_mgr:
+        calibrated = ret < 1.0
+        if config_mgr and calibrated:
             try:
                 cal_cfg = config_mgr.load("calibration")
-                calibrated = cal_cfg.get("camera", {}).get("calibrated", False)
-            except Exception:
-                pass
+                cal_cfg["camera"] = {
+                    "calibrated": True,
+                    "reprojection_error": float(ret),
+                    "camera_matrix": camera_matrix.tolist(),
+                    "distortion_coefficients": dist_coeffs.tolist(),
+                    "image_size": list(img_size),
+                    "frames_used": len(obj_points),
+                    "calibrated_at": datetime.now().isoformat(),
+                }
+                config_mgr.save("calibration", cal_cfg)
+            except Exception as e:
+                self.logger.error(f"[Calibration] 保存摄像头标定结果失败: {e}")
 
-        self._publish_hw_progress("camera", 100, "摄像头校准流程完成", "摄像头校准流程已完成")
-        self._speak("摄像头校准流程已完成")
+        self._publish_hw_progress("camera", 100, "摄像头校准完成",
+                                  f"重投影误差: {ret:.4f}")
+        self._speak(f"摄像头校准完成，重投影误差 {ret:.4f}")
 
         self.eventBus.publish(CalibrationCompleteEvent(
             source="CalibrationModule",
             device_type="camera",
             success=calibrated,
-            message="摄像头校准框架就绪，棋盘格标定功能待实现" if not calibrated else "摄像头已校准",
+            message=f"标定完成，重投影误差: {ret:.4f}，使用 {len(obj_points)} 帧",
         ))
-        self.logger.info("[Calibration] 摄像头校准流程完成")
+        self.logger.info(f"[Calibration] 摄像头校准完成, reprojection_error={ret:.4f}")
 
     # ============ LiDAR 校准 ============
 

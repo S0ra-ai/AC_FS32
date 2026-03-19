@@ -362,7 +362,6 @@ class WakeupController(SubModule):
             )
             return
 
-        # TODO: 迁移到 HAL 设备抽象 (WonderEcho 串口设备)
         try:
             self._wonderecho_serial = serial.Serial(
                 port=self._wonderecho_port,
