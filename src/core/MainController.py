@@ -21,7 +21,7 @@ import traceback
 import json
 from queue import Queue, Empty
 from pathlib import Path
-from typing import Dict, Optional, TYPE_CHECKING, Any, List
+from typing import Dict, Optional, Any, List
 
 # 核心基础设施
 from .EventBus import EventBus
@@ -29,83 +29,35 @@ from .StateStore import StateStore
 from .DataBuffer import DataBuffer
 from .StreamChannel import StreamChannel
 
-# ConfigManager - 统一配置管理
-_CONFIG_MANAGER_AVAILABLE = False
-try:
-    from .ConfigManager import ConfigManager
-    _CONFIG_MANAGER_AVAILABLE = True
-except ImportError:
-    ConfigManager = None  # type: ignore
-    _CONFIG_MANAGER_AVAILABLE = False
+# 内部模块 — 直接导入
+from .ConfigManager import ConfigManager
+from .ModelManager import get_model_manager
+from .init import initialize_all
+from .MonitorAPI import MonitorAPI
 
-# HAL (硬件抽象层)
-_HAL_AVAILABLE = False
-if TYPE_CHECKING:
-    from .hal import (
-        VideoDeviceManager,
-        Camera,
-        AudioDeviceManager,
-        AudioInput,
-        AudioOutput,
-    )
+# HAL (硬件抽象层) — 直接导入基础设施
+from .hal import (
+    VideoDeviceManager,
+    Camera,
+    AudioDeviceManager,
+    AudioInput,
+    AudioOutput,
+)
+
+# HAL 硬件驱动 — 平台相关，允许缺失
+import platform as _platform
+_IS_LINUX = _platform.system() == "Linux"
+
+try:
     from .hal import MotorDriver
+except ImportError:
+    MotorDriver = None  # type: ignore
+
+try:
     from .hal import LidarDriver, LidarDeviceManager
-else:
-    try:
-        from .hal import (
-            VideoDeviceManager,
-            Camera,
-            AudioDeviceManager,
-            AudioInput,
-            AudioOutput,
-        )
-        _HAL_AVAILABLE = True
-    except ImportError:
-        VideoDeviceManager = None  # type: ignore
-        Camera = None  # type: ignore
-        AudioDeviceManager = None  # type: ignore
-        AudioInput = None  # type: ignore
-        AudioOutput = None  # type: ignore
-        _HAL_AVAILABLE = False
-    
-    # MotorDriver - 可选导入（仅在有串口的平台）
-    try:
-        from .hal import MotorDriver
-    except ImportError:
-        MotorDriver = None  # type: ignore
-    
-    # LiDAR 驱动 - 可选导入
-    try:
-        from .hal import LidarDriver, LidarDeviceManager
-    except ImportError:
-        LidarDriver = None  # type: ignore
-        LidarDeviceManager = None  # type: ignore
-
-# 模型管理器 - 可选导入
-_MODEL_MANAGER_AVAILABLE = False
-try:
-    from .ModelManager import get_model_manager
-    _MODEL_MANAGER_AVAILABLE = True
 except ImportError:
-    get_model_manager = None  # type: ignore
-    _MODEL_MANAGER_AVAILABLE = False
-
-# 初始化系统 - 可选导入
-_INIT_SYSTEM_AVAILABLE = False
-try:
-    from .init import initialize_all
-    _INIT_SYSTEM_AVAILABLE = True
-except ImportError:
-    initialize_all = None  # type: ignore
-    _INIT_SYSTEM_AVAILABLE = False
-
-# 监控服务 - MonitorAPI (FastAPI)
-_MONITOR_API_AVAILABLE = False
-try:
-    from .MonitorAPI import MonitorAPI
-    _MONITOR_API_AVAILABLE = True
-except ImportError:
-    MonitorAPI = None  # type: ignore
+    LidarDriver = None  # type: ignore
+    LidarDeviceManager = None  # type: ignore
 
 # 公共状态键 - 子模块也可访问
 from .pub.states import (
@@ -224,17 +176,16 @@ class MainController:
         self.data_buffer = DataBuffer()
         
         self.config_manager: Optional[ConfigManager] = None
-        if _CONFIG_MANAGER_AVAILABLE and ConfigManager:
-            from config import CONFIG_PATH, PROJECT_ROOT
-            self.config_manager = ConfigManager.get_instance()
-            self.config_manager.initialize(CONFIG_PATH)
-            
-            # .env 首次引导：读取 .env 写入 config JSON，仅首次执行
-            try:
-                from .EnvBootstrap import run_env_bootstrap
-                run_env_bootstrap(CONFIG_PATH, PROJECT_ROOT)
-            except Exception:
-                pass  # 引导失败不阻塞启动
+        from config import CONFIG_PATH, PROJECT_ROOT
+        self.config_manager = ConfigManager.get_instance()
+        self.config_manager.initialize(CONFIG_PATH)
+        
+        # .env 首次引导
+        try:
+            from .EnvBootstrap import run_env_bootstrap
+            run_env_bootstrap(CONFIG_PATH, PROJECT_ROOT)
+        except Exception:
+            pass  # 引导失败不阻塞启动
         
         self._platform_type: int = PLATFORM_TEST
     
@@ -376,19 +327,16 @@ class MainController:
             port = monitor_config.get("port", 9090)
             update_interval = monitor_config.get("update_interval", 0.5)
             
-            if _MONITOR_API_AVAILABLE:
-                self.monitor_server = MonitorAPI(  # type: ignore
-                    event_bus=self.event_bus,
-                    state_store=self.state_store,
-                    data_buffer=self.data_buffer,
-                    channels=self.channels,
-                    host=host,
-                    port=port,
-                    update_interval=update_interval
-                )
-                self.logger.info(f"Monitor API initialized: http://{host}:{port}")
-            else:
-                self.logger.warning("MonitorAPI not available (install fastapi+uvicorn)")
+            self.monitor_server = MonitorAPI(
+                event_bus=self.event_bus,
+                state_store=self.state_store,
+                data_buffer=self.data_buffer,
+                channels=self.channels,
+                host=host,
+                port=port,
+                update_interval=update_interval
+            )
+            self.logger.info(f"Monitor API initialized: http://{host}:{port}")
             
         except Exception as e:
             self.logger.warning(f"Failed to initialize monitor server: {e}")
@@ -875,40 +823,31 @@ class MainController:
         :brief 运行核心初始化流程
         '''
         self.logger.info("Running core initializers...")
-        if _INIT_SYSTEM_AVAILABLE and initialize_all:
-            initialize_all(
-                event_bus=self.event_bus,
-                state_store=self.state_store,
-                data_buffer=self.data_buffer,
-            )
-            self.logger.info("Core initializers completed.")
-        else:
-            self.logger.warning("Init system not available, skipping initialization.")
+        initialize_all(
+            event_bus=self.event_bus,
+            state_store=self.state_store,
+            data_buffer=self.data_buffer,
+        )
+        self.logger.info("Core initializers completed.")
         
         # 设置系统初始化状态
         self.state_store.set(KEY_SYSTEM_INITIALIZED, True)
         self.logger.debug("System initialization flag set to True")
         
-        # 检查并记录模型管理器状态
-        if _MODEL_MANAGER_AVAILABLE and get_model_manager:
-            model_manager = get_model_manager()
-            registered_models = model_manager.get_model_list()
-            models_count = len(registered_models)
-            
-            self.state_store.set(KEY_MODEL_MANAGER_AVAILABLE, True)
-            self.state_store.set(KEY_MODEL_MANAGER_INITIALIZED, True)
-            self.state_store.set(KEY_MODEL_MANAGER_MODELS_COUNT, models_count)
-            self.logger.debug(f"Model manager available, {models_count} models registered")
-            
-            if registered_models:
-                self.logger.info(f"Registered models: {', '.join(registered_models)}")
-            else:
-                self.logger.info("No models registered yet.")
+        # 记录模型管理器状态
+        model_manager = get_model_manager()
+        registered_models = model_manager.get_model_list()
+        models_count = len(registered_models)
+        
+        self.state_store.set(KEY_MODEL_MANAGER_AVAILABLE, True)
+        self.state_store.set(KEY_MODEL_MANAGER_INITIALIZED, True)
+        self.state_store.set(KEY_MODEL_MANAGER_MODELS_COUNT, models_count)
+        self.logger.debug(f"Model manager available, {models_count} models registered")
+        
+        if registered_models:
+            self.logger.info(f"Registered models: {', '.join(registered_models)}")
         else:
-            self.logger.warning("Model Manager not available")
-            self.state_store.set(KEY_MODEL_MANAGER_AVAILABLE, False)
-            self.state_store.set(KEY_MODEL_MANAGER_INITIALIZED, False)
-            self.state_store.set(KEY_MODEL_MANAGER_MODELS_COUNT, 0)
+            self.logger.info("No models registered yet.")
     
     def setup_hardware(self):
         '''
@@ -916,15 +855,6 @@ class MainController:
         :desc 检测并初始化摄像头、麦克风、扬声器等硬件设备
         '''
         self.logger.info("Setting up hardware devices...")
-        self.logger.debug(f"HAL available: {_HAL_AVAILABLE}")
-        
-        # 检查硬件抽象层是否可用
-        if not _HAL_AVAILABLE:
-            self.logger.error("Hardware Abstraction Layer (HAL) not available")
-            self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
-            self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
-            self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
-            return
         
         audio_mgr = None
         try:
@@ -1515,7 +1445,7 @@ class MainController:
 
     def _fatal_monitor_loop(self):
         '''
-        :brief 专用线程处理致命错误：记录并重启系统
+        :brief 专用线程处理致命错误：播报错误码、推送后端、尝试重启
         '''
         while self._fatal_monitor_running:
             try:
@@ -1525,10 +1455,35 @@ class MainController:
             except Empty:
                 continue
 
+            error_code = getattr(event, 'error_code', '') or 'E0000'
             self.logger.critical(
-                f"Fatal subsystem error [{event.module}] {event.message} | {event.detail}"
+                f"[{error_code}] Fatal subsystem error [{event.module}] "
+                f"{event.message} | {event.detail}"
             )
+
+            # TTS 语音播报错误码
+            self._announce_error(error_code, event.module)
+
+            # TODO: MQTT 推送错误到后端（T1 完成后启用）
+            # self._push_error_to_backend(error_code, event)
+
             self._restart_system()
+
+    def _announce_error(self, error_code: str, module: str):
+        '''
+        :brief 通过 TTS 播报致命错误
+        :param error_code: 错误码
+        :param module: 出错模块名
+        '''
+        try:
+            from sub.text_to_speech.events import TTSRequestEvent
+            self.event_bus.publish(TTSRequestEvent(
+                source="MainController",
+                text=f"系统错误，错误码 {error_code}，模块 {module}",
+                priority=100
+            ))
+        except Exception:
+            self.logger.warning(f"TTS unavailable for error announcement: {error_code}")
 
     def _restart_system(self):
         '''

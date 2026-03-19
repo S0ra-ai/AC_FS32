@@ -1,0 +1,32 @@
+{
+  "report_type": "class_performance",
+  "class_name": "一年级一班",
+  "generated_at": "2026-02-21T07:07:53.834229",
+  "days": 30,
+  "overall_stats": {
+    "total_workouts": 3,
+    "total_completed": 2,
+    "completion_rate": 66.7,
+    "total_counts": 95,
+    "avg_score": 31.7
+  },
+  "daily_trend": [
+    {
+      "date": "2026-02-21",
+      "avg_score": 31.7,
+      "total_workouts": 3,
+      "completed_count": 2,
+      "completion_rate": 66.7
+    }
+  ],
+  "user_ranking": [
+    {
+      "user_id": "123456",
+      "workout_count": 3,
+      "avg_score": 31.7,
+      "best_score": 45
+    }
+  ],
+  "anomalies": [],
+  "recommendations": []
+}
