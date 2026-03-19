@@ -4,8 +4,10 @@
 
 :author AI Assistant
 :date 2025/01/20
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/20
+        :brief install() 改用直接下载 .pt 文件，避免 torch.hub.load 依赖问题
     1.0.0 - 2025/01/20
         :brief 创建 YOLOv5 模型加载器
 '''
@@ -30,6 +32,9 @@ SUPPORTED_SIZES = [
     "yolov5l",
     "yolov5x",
 ]
+
+# YOLOv5 官方 release 直接下载地址
+YOLOV5_RELEASE_URL = "https://github.com/ultralytics/yolov5/releases/download/v7.0"
 
 
 class ModelLoader(BaseModelLoader):
@@ -126,7 +131,7 @@ class ModelLoader(BaseModelLoader):
     def install(self, size: Optional[str] = None) -> Tuple[str, bool]:
         '''
         :brief 下载 YOLOv5 模型
-        :desc 通过 torch.hub 下载预训练模型并保存到模型目录
+        :desc 直接从 GitHub Release 下载 .pt 权重文件到模型目录
         :param size: 模型尺寸，None 则下载默认尺寸
         :return: (模型尺寸, 是否成功)
         '''
@@ -139,28 +144,15 @@ class ModelLoader(BaseModelLoader):
 
         try:
             import torch
-            import socket
-            logger.info(f"Downloading YOLOv5 model: {target_size}")
-            old_timeout = socket.getdefaulttimeout()
-            socket.setdefaulttimeout(30)
-            try:
-                model = torch.hub.load(
-                    'ultralytics/yolov5', target_size,
-                    force_reload=False,
-                )
-            finally:
-                socket.setdefaulttimeout(old_timeout)
-            # torch.hub.load 下载到缓存目录，需要保存到模型目录
-            if hasattr(model, 'save'):
-                model.save(str(model_path))
-            del model
-            logger.info(f"Model downloaded: {target_size}")
+            url = f"{YOLOV5_RELEASE_URL}/{target_size}.pt"
+            logger.info(f"Downloading YOLOv5 model: {url}")
+            torch.hub.download_url_to_file(url, str(model_path))
+            logger.info(f"Model saved to: {model_path}")
             return target_size, True
-        except ImportError as ie:
-            logger.error(f"Failed to download model {target_size}: missing dependency '{ie.name}', run: pip install {ie.name}")
-            return target_size, False
         except Exception as e:
             logger.error(f"Failed to download model {target_size}: {e}")
+            if model_path.exists():
+                model_path.unlink()
             return target_size, False
 
 
