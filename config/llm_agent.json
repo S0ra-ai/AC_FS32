@@ -12,8 +12,8 @@
     "understanding_strategy": {
         "keyword_match_enabled": true,
         "keyword_min_confidence": 0.7,
-        "ollama_fallback_enabled": true,
-        "online_llm_fallback_enabled": true
+        "local_llm_fallback_enabled": true,
+        "cloud_llm_fallback_enabled": true
     },
     "action_registry": {
         "object_tracking": {

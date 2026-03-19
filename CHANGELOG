@@ -1,3 +1,17 @@
+## [v1.5.0] - 2025-07-15
+
+### ♻️ 重构 (Refactored)
+- **LLM 服务通用化**: 合并 AliyunLLMProvider / OpenAIProvider / OllamaProvider 为统一的 `OpenAICompatibleProvider`
+- **配置简化**: `llm_service.json` 从 3 个命名 provider 简化为 `local`/`cloud` 通用实例，仅需 base_url + api_key + model
+- **离线管道默认化**: 默认 LLM provider 改为本地 Ollama，完整离线语音管道 (Whisper + Ollama + Piper) 开箱即用
+
+### 🔧 改进 (Improved)
+- LLM Agent 理解策略字段重命名: `ollama_fallback_enabled` → `local_llm_fallback_enabled`
+- EnvBootstrap 环境变量映射更新为通用格式 (`AC_FS32_LLM_*` / `AC_FS32_CLOUD_*`)
+- `.env.example` 模板简化
+
+### 🗑️ 移除 (Removed)
+- 删除 `aliyun_provider.py`、`openai_provider.py`、`ollama_provider.py`（功能已合并）
 '''
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
