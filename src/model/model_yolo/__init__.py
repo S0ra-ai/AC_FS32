@@ -139,11 +139,17 @@ class ModelLoader(BaseModelLoader):
 
         try:
             import torch
+            import socket
             logger.info(f"Downloading YOLOv5 model: {target_size}")
-            model = torch.hub.load(
-                'ultralytics/yolov5', target_size,
-                force_reload=False,
-            )
+            old_timeout = socket.getdefaulttimeout()
+            socket.setdefaulttimeout(30)
+            try:
+                model = torch.hub.load(
+                    'ultralytics/yolov5', target_size,
+                    force_reload=False,
+                )
+            finally:
+                socket.setdefaulttimeout(old_timeout)
             # torch.hub.load 下载到缓存目录，需要保存到模型目录
             if hasattr(model, 'save'):
                 model.save(str(model_path))
