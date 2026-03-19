@@ -126,6 +126,9 @@ class ExerciseSession(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     device_id = Column(String(32), ForeignKey("devices.id"), nullable=False, index=True)
+    user_id = Column(String(32), ForeignKey("users.id"), nullable=True, index=True)
+    class_name = Column(String(128), nullable=True, index=True)
+    task_name = Column(String(128), nullable=True)
     exercise_type = Column(String(32), nullable=False, index=True)
     duration_sec = Column(Integer, default=0)
     rep_count = Column(Integer, default=0)
@@ -134,3 +137,4 @@ class ExerciseSession(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
 
     device = relationship("Device")
+    user = relationship("User")

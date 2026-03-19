@@ -91,6 +91,10 @@ class MonitorAPI:
         self._ws_clients: Set[WebSocket] = set()
         self._ws_clients_lock = threading.Lock()
         
+        # Fitness WebSocket 连接
+        self._fitness_ws_clients: Set[WebSocket] = set()
+        self._fitness_ws_clients_lock = threading.Lock()
+        
         # 事件历史（EventBus 线程写入，API 线程读取，需加锁）
         self._event_history: list = []
         self._event_history_lock = threading.Lock()
@@ -207,6 +211,33 @@ class MonitorAPI:
                 with self._ws_clients_lock:
                     self._ws_clients.discard(ws)
         
+        @app.websocket("/ws/fitness")
+        async def websocket_fitness(ws: WebSocket):
+            await ws.accept()
+            with self._fitness_ws_clients_lock:
+                self._fitness_ws_clients.add(ws)
+            client_info = f"{ws.client.host}:{ws.client.port}" if ws.client else "unknown"
+            logger.info(f"Fitness WebSocket 客户端连接: {client_info}")
+            
+            try:
+                await ws.send_json({
+                    "type": "welcome",
+                    "channel": "fitness",
+                    "timestamp": time.time()
+                })
+                
+                while True:
+                    data = await ws.receive_text()
+                    # Client can send commands (e.g., start/stop exercise)
+                    await self._handle_fitness_ws_message(ws, data)
+            except WebSocketDisconnect:
+                logger.info(f"Fitness WebSocket 客户端断开: {client_info}")
+            except Exception as e:
+                logger.debug(f"Fitness WebSocket 错误: {e}")
+            finally:
+                with self._fitness_ws_clients_lock:
+                    self._fitness_ws_clients.discard(ws)
+        
         # --- 静态文件 ---
         web_dir = Path(__file__).parent.parent / "web"
         if web_dir.exists():
@@ -261,6 +292,28 @@ class MonitorAPI:
         except Exception as e:
             logger.error(f"[Monitor] Error handling WebSocket message: {e}")
     
+    async def _handle_fitness_ws_message(self, websocket: WebSocket, raw: str):
+        '''处理 Fitness WebSocket 客户端消息'''
+        try:
+            msg = json.loads(raw)
+            cmd = msg.get("command")
+            if cmd == "start_exercise":
+                result = self._handle_publish_event({
+                    "event_type": "SitupStartEvent",
+                    "params": {"duration_sec": msg.get("duration", 60)}
+                })
+                await websocket.send_json(result)
+            elif cmd == "stop_exercise":
+                result = self._handle_publish_event({
+                    "event_type": "SitupStopEvent",
+                    "params": {}
+                })
+                await websocket.send_json(result)
+        except json.JSONDecodeError:
+            logger.debug(f"无效的 Fitness WS 消息: {raw[:100]}")
+        except Exception as e:
+            logger.error(f"[Monitor] Fitness WS 消息处理错误: {e}")
+    
     # ============ 事件记录 ============
     
     def _on_any_event(self, event):
@@ -287,8 +340,46 @@ class MonitorAPI:
             if len(self._event_history) > self._max_history:
                 excess = len(self._event_history) - self._max_history
                 del self._event_history[:excess]
+        
+        # Broadcast fitness events to dedicated clients
+        if type(event).__name__ in ('SitupCountUpdateEvent', 'SitupSessionEndEvent', 'SitupStartEvent', 'SitupStopEvent'):
+            self._broadcast_fitness_event(event_info)
     
     # ============ 数据收集 ============
+    
+    def _broadcast_fitness_event(self, event_info: dict) -> None:
+        '''
+        :brief 广播健身事件到 Fitness WebSocket 客户端
+        :param event_info: 序列化的事件数据
+        '''
+        with self._fitness_ws_clients_lock:
+            clients = self._fitness_ws_clients.copy()
+        
+        if not clients:
+            return
+        
+        msg = {"type": "fitness_update", "data": event_info}
+        
+        if self._loop and self._loop.is_running():
+            asyncio.run_coroutine_threadsafe(
+                self._send_to_fitness_clients(clients, msg),
+                self._loop
+            )
+    
+    async def _send_to_fitness_clients(self, clients: set, msg: dict) -> None:
+        '''发送消息到所有 Fitness WebSocket 客户端'''
+        dead = []
+        for ws in clients:
+            try:
+                await ws.send_json(msg)
+            except Exception:
+                dead.append(ws)
+        if dead:
+            with self._fitness_ws_clients_lock:
+                for ws in dead:
+                    self._fitness_ws_clients.discard(ws)
+    
+    # ============ 原有数据收集 ============
     
     def _collect_system_data(self) -> dict:
         with self._event_history_lock:
@@ -420,11 +511,19 @@ class MonitorAPI:
         with self._ws_clients_lock:
             clients = self._ws_clients.copy()
             self._ws_clients.clear()
+        with self._fitness_ws_clients_lock:
+            fitness_clients = self._fitness_ws_clients.copy()
+            self._fitness_ws_clients.clear()
         for ws in clients:
             try:
                 await ws.close(code=1001, reason="Server shutting down")
             except Exception as e:
                 logger.debug(f"[Cleanup] 关闭 WebSocket 异常: {e}")
+        for ws in fitness_clients:
+            try:
+                await ws.close(code=1001, reason="Server shutting down")
+            except Exception as e:
+                logger.debug(f"[Cleanup] 关闭 Fitness WebSocket 异常: {e}")
     
     def start(self):
         '''启动监控服务'''
