@@ -1,6 +1,6 @@
 # 系统升级计划：通用平台 + 本地AI + 云端通信
 
-> **状态**: ✅ 全部完成  
+> **状态**: Phase 5 开发中  
 > **创建**: 2025/01  
 > **范围**: 机器人端通信层、服务器后端、统一前端、本地AI语义理解
 
@@ -71,7 +71,7 @@ ac_fs32/{device_id}/config       ← 配置更新推送              [QoS 1]
 
 ## 4. 实施方案
 
-分 4 个阶段、14 个任务模块：
+分 5 个阶段、16 个任务模块：
 
 ### Phase 1: 机器人端 — 通信层 + 本地 AI
 
@@ -527,3 +527,48 @@ T9 (前端重构) → T10 (前端页面) ─────────────
    - Level 3 在线 LLM: 复杂对话(需网络)
 
 4. **后端部署**: 独立服务器，不在 RPi5 上运行
+
+---
+
+### Phase 5: 健身互动系统 (v1.4.0)
+
+> 详见 [v1_4_0_fitness_system.md](v1_4_0_fitness_system.md)
+
+#### T17: 仰卧起坐计数子模块 🔧
+
+**状态**: 开发中
+
+**目标**: 基于 MoveNet 姿态检测的仰卧起坐自动计数
+
+**新建文件**:
+- `src/sub/situp_counter/__init__.py` — SitupCounter(SubModule)
+  - 订阅 SitupStartEvent / ExerciseStopEvent
+  - MoveNet Lightning TFLite 推理（aarch64 兼容）
+  - 肩-髋坐标差 + cos角度阈值 + 3帧去抖状态机
+  - 自动检测人体朝向（左/右）
+  - 60s 倒计时 + TTS 鼓励播报
+  - 完成后发布 SitupSessionEndEvent → MQTT 上报
+- `src/sub/situp_counter/events.py` — SitupStartEvent, ExerciseStopEvent, SitupSessionEndEvent
+- `src/sub/situp_counter/states.py` — situp_counter.is_running, situp_counter.count 等
+- `src/sub/situp_counter/counter_engine.py` — 计数引擎（状态机 + 角度检测）
+- `src/sub/situp_counter/exercise_base.py` — ExerciseEngine 抽象基类（预留扩展）
+- `config/situp_counter.json` — 角度阈值、去抖帧数、倒计时时长
+
+#### T18: 后端健身数据模块 📋
+
+**状态**: 计划中
+
+**目标**: 健身数据存储与查询 API
+
+**新建文件**:
+- `backend/fitness/models.py` — ExerciseSession ORM 模型
+- `backend/fitness/schemas.py` — Pydantic 模型
+- `backend/fitness/router.py` — REST API 端点
+  - GET /api/fitness/sessions — 运动记录列表
+  - GET /api/fitness/stats — 统计数据
+  - GET /api/fitness/leaderboard — 排行榜
+- `backend/fitness/mqtt_handler.py` — MQTT 数据接收 (ac_fs32/+/fitness)
+
+**修改文件**:
+- `backend/main.py` — 注册 fitness router
+- `backend/conversation/engine.py` — 对话系统集成运动记录查询

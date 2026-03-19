@@ -64,6 +64,16 @@ export const api = {
   getMaps: () => instance.get('/maps'),
   getMapImage: (id) => `/api/maps/${id}/image`,
   deleteMap: (id) => instance.delete(`/maps/${id}`),
+
+  // 健身
+  getExerciseSessions: (params) =>
+    instance.get('/fitness/sessions', { params }),
+  getExerciseStats: (deviceId) =>
+    instance.get(`/fitness/stats/${deviceId}`),
+  getLeaderboard: (params) =>
+    instance.get('/fitness/leaderboard', { params }),
+  createExerciseSession: (data) =>
+    instance.post('/fitness/sessions', data),
 }
 
 export default instance

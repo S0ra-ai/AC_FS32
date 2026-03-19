@@ -9,7 +9,7 @@
 
 ## 1. 概述
 
-车/狗平台预制标准化指令集，当前共计 **43 条**指令：
+车/狗平台预制标准化指令集，当前共计 **46 条**指令：
 - 可由语音/文字触发（本地关键词匹配 + LLM 理解）
 - 可由前端对话系统下发（在线 LLM → 工作流编排 → MQTT）
 - 映射到 EventBus 事件，由对应子模块执行
@@ -119,6 +119,16 @@
 | `dog_set_gait` | 切换步态为X | DogGaitEvent | gait: str | 切换步态 |
 | `dog_set_height` | 身体高度设为X | DogHeightEvent | height: float | 调整身高 |
 | `dog_calibrate_servo` | 校准腿部舵机 | DogCalibrateEvent | leg?: int | 舵机校准 |
+
+---
+
+## 4.5 健身运动
+
+| 指令 ID | 语音触发词 | 事件 | 参数 | 说明 |
+|---------|-----------|------|------|------|
+| `start_situp` | 仰卧起坐、做仰卧起坐、开始仰卧起坐 | SitupStartEvent | duration?: float (默认60s) | 开始仰卧起坐计数 |
+| `stop_exercise` | 停止运动、运动结束、不做了 | ExerciseStopEvent | — | 停止当前运动 |
+| `query_exercise` | 运动记录、查询运动、今天做了多少 | — (查询) | date?: str, type?: str | 查询运动记录 |
 
 ---
 

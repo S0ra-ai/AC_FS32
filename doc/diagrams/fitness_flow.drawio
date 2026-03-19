@@ -1,0 +1,211 @@
+<mxGraphModel>
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+
+    <!-- Background -->
+    <mxCell id="bg" value="" style="rounded=0;whiteSpace=wrap;fillColor=#FAFAFA;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="0" y="0" width="820" height="580" as="geometry"/>
+    </mxCell>
+
+    <!-- Title -->
+    <mxCell id="title" value="Fitness Exercise Flow — 仰卧起坐计数" style="text;html=1;fontSize=18;fontStyle=1;align=center;fillColor=none;strokeColor=none;fontColor=#1a237e;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="160" y="10" width="500" height="26" as="geometry"/>
+    </mxCell>
+    <mxCell id="sub_t" value="语音唤醒 → 命令识别 → MoveNet姿态 → 状态机计数 → 数据上报 → 前端展示" style="text;html=1;fontSize=9;align=center;fillColor=none;strokeColor=none;fontColor=#78909C;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="160" y="34" width="500" height="14" as="geometry"/>
+    </mxCell>
+
+    <!-- Phase 1: Voice Activation -->
+    <mxCell id="p1_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#E8F5E9;strokeColor=#A5D6A7;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="20" y="60" width="180" height="200" as="geometry"/>
+    </mxCell>
+    <mxCell id="p1_t" value="① 语音激活" style="text;html=1;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#2E7D32;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="65" width="100" height="16" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="n1" value="用户: &quot;做仰卧起坐&quot;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;fontColor=#1B5E20;strokeColor=#A5D6A7;fontSize=9;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="90" width="160" height="26" as="geometry"/>
+    </mxCell>
+    <mxCell id="n2" value="WakeupDetectedEvent" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;fontColor=#1B5E20;strokeColor=#A5D6A7;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="124" width="160" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="n3" value="VoiceRecognition → ASR" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;fontColor=#1B5E20;strokeColor=#A5D6A7;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="154" width="160" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="n4" value="KeywordMatcher&#10;→ start_situp" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;fontColor=#1B5E20;strokeColor=#A5D6A7;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="184" width="160" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="n5" value="ActionDispatcher&#10;→ SitupStartEvent" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#A5D6A7;fontColor=#1B5E20;strokeColor=#66BB6A;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="220" width="160" height="28" as="geometry"/>
+    </mxCell>
+
+    <!-- Arrows Phase 1 -->
+    <mxCell id="a1" style="endArrow=classic;strokeColor=#66BB6A;strokeWidth=1;" edge="1" parent="1" source="n1" target="n2"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="a2" style="endArrow=classic;strokeColor=#66BB6A;strokeWidth=1;" edge="1" parent="1" source="n2" target="n3"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="a3" style="endArrow=classic;strokeColor=#66BB6A;strokeWidth=1;" edge="1" parent="1" source="n3" target="n4"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="a4" style="endArrow=classic;strokeColor=#66BB6A;strokeWidth=1;" edge="1" parent="1" source="n4" target="n5"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+    <!-- Phase 2: Detection & Counting -->
+    <mxCell id="p2_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#E3F2FD;strokeColor=#90CAF9;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="220" y="60" width="200" height="340" as="geometry"/>
+    </mxCell>
+    <mxCell id="p2_t" value="② MoveNet 姿态检测 + 计数" style="text;html=1;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#1565C0;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="228" y="65" width="190" height="16" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="d1" value="SitupCounter 收到事件" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=9;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="230" y="90" width="180" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="d2" value="TTS: &quot;准备开始...&quot;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="230" y="122" width="180" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="d3" value="Camera 视频流订阅" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="230" y="152" width="180" height="22" as="geometry"/>
+    </mxCell>
+
+    <!-- State Machine Box -->
+    <mxCell id="sm_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#E1F5FE;strokeColor=#4FC3F7;arcSize=6;dashed=1;" vertex="1" parent="1">
+      <mxGeometry x="234" y="184" width="176" height="145" as="geometry"/>
+    </mxCell>
+    <mxCell id="sm_t" value="CounterEngine 状态机" style="text;html=1;fontSize=9;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#0277BD;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="240" y="187" width="160" height="14" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="sm1" value="INIT: 4帧检测方向&#10;(LEFT / RIGHT)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B3E5FC;fontColor=#01579B;strokeColor=#4FC3F7;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="240" y="206" width="120" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="sm2" value="计算阈值&#10;cos(65°) / cos(30°)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B3E5FC;fontColor=#01579B;strokeColor=#4FC3F7;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="240" y="243" width="120" height="28" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="sm_down" value="DOWN" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFE0B2;fontColor=#E65100;strokeColor=#FFB74D;fontSize=9;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="240" y="280" width="60" height="40" as="geometry"/>
+    </mxCell>
+    <mxCell id="sm_up" value="UP" style="ellipse;whiteSpace=wrap;html=1;fillColor=#C8E6C9;fontColor=#2E7D32;strokeColor=#81C784;fontSize=9;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="330" y="280" width="60" height="40" as="geometry"/>
+    </mxCell>
+    <mxCell id="sm_arr1" value="3帧确认" style="endArrow=classic;strokeColor=#E65100;strokeWidth=1;fontSize=7;fontColor=#E65100;" edge="1" parent="1" source="sm_down" target="sm_up">
+      <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="315" y="278"/></Array></mxGeometry>
+    </mxCell>
+    <mxCell id="sm_arr2" value="count++" style="endArrow=classic;strokeColor=#2E7D32;strokeWidth=1;fontSize=7;fontColor=#2E7D32;" edge="1" parent="1" source="sm_up" target="sm_down">
+      <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="315" y="328"/></Array></mxGeometry>
+    </mxCell>
+
+    <mxCell id="d4" value="SitupCountUpdateEvent&#10;(count, state, direction)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#90CAF9;fontColor=#0D47A1;strokeColor=#42A5F5;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="230" y="340" width="180" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="d5" value="倒计时结束 / 用户喊停&#10;→ SitupSessionEndEvent" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#64B5F6;fontColor=#0D47A1;strokeColor=#42A5F5;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="230" y="378" width="180" height="30" as="geometry"/>
+    </mxCell>
+
+    <!-- Arrows Phase 2 -->
+    <mxCell id="b1" style="endArrow=classic;strokeColor=#42A5F5;strokeWidth=1;" edge="1" parent="1" source="d1" target="d2"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="b2" style="endArrow=classic;strokeColor=#42A5F5;strokeWidth=1;" edge="1" parent="1" source="d2" target="d3"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="b3" style="endArrow=classic;strokeColor=#42A5F5;strokeWidth=1;" edge="1" parent="1" source="d3" target="sm1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="b4" style="endArrow=classic;strokeColor=#42A5F5;strokeWidth=1;" edge="1" parent="1" source="sm1" target="sm2"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+    <!-- Cross-phase arrow: activation to detection -->
+    <mxCell id="x1" value="" style="endArrow=classic;strokeColor=#7CB342;strokeWidth=2;dashed=1;" edge="1" parent="1" source="n5" target="d1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Phase 3: Voice Interaction -->
+    <mxCell id="p3_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#F3E5F5;strokeColor=#CE93D8;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="440" y="60" width="170" height="230" as="geometry"/>
+    </mxCell>
+    <mxCell id="p3_t" value="③ 语音互动" style="text;html=1;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#7B1FA2;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="450" y="65" width="100" height="16" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="t1" value="TTS: &quot;检测到方向&quot;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1BEE7;fontColor=#4A148C;strokeColor=#CE93D8;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="448" y="90" width="154" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="t2" value="TTS: &quot;已完成 10 个!&quot;&#10;(每10个鼓励)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1BEE7;fontColor=#4A148C;strokeColor=#CE93D8;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="448" y="120" width="154" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="t3" value="TTS: &quot;还剩30秒!&quot;&#10;(倒计时提醒)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1BEE7;fontColor=#4A148C;strokeColor=#CE93D8;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="448" y="158" width="154" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="t4" value="TTS: &quot;运动结束!&#10;共完成 42 个仰卧起坐&quot;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CE93D8;fontColor=#4A148C;strokeColor=#AB47BC;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="448" y="196" width="154" height="38" as="geometry"/>
+    </mxCell>
+    <mxCell id="t5" value="AgentResponseEvent&#10;→ 语音播报" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1BEE7;fontColor=#4A148C;strokeColor=#CE93D8;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="448" y="248" width="154" height="28" as="geometry"/>
+    </mxCell>
+
+    <!-- Phase 4: Data Pipeline -->
+    <mxCell id="p4_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#FFF3E0;strokeColor=#FFB74D;arcSize=8;" vertex="1" parent="1">
+      <mxGeometry x="630" y="60" width="170" height="230" as="geometry"/>
+    </mxCell>
+    <mxCell id="p4_t" value="④ 数据管道" style="text;html=1;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#E65100;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="640" y="65" width="100" height="16" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="m1" value="MQTT 上报&#10;ac_fs32/{id}/fitness" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE0B2;fontColor=#BF360C;strokeColor=#FFB74D;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="638" y="90" width="154" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="m2" value="Backend fitness_handler&#10;→ ExerciseSession DB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE0B2;fontColor=#BF360C;strokeColor=#FFB74D;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="638" y="128" width="154" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="m3" value="REST API&#10;/api/fitness/sessions" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE0B2;fontColor=#BF360C;strokeColor=#FFB74D;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="638" y="166" width="154" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="m4" value="Frontend&#10;FitnessView.vue" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE0B2;fontColor=#BF360C;strokeColor=#FFB74D;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="638" y="202" width="154" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="m5" value="📊 统计 · 排行 · 历史" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFCC80;fontColor=#BF360C;strokeColor=#FFA726;fontSize=9;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="638" y="248" width="154" height="28" as="geometry"/>
+    </mxCell>
+
+    <!-- Arrows Phase 4 -->
+    <mxCell id="c1a" style="endArrow=classic;strokeColor=#FFA726;strokeWidth=1;" edge="1" parent="1" source="m1" target="m2"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="c2a" style="endArrow=classic;strokeColor=#FFA726;strokeWidth=1;" edge="1" parent="1" source="m2" target="m3"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="c3a" style="endArrow=classic;strokeColor=#FFA726;strokeWidth=1;" edge="1" parent="1" source="m3" target="m4"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="c4a" style="endArrow=classic;strokeColor=#FFA726;strokeWidth=1;" edge="1" parent="1" source="m4" target="m5"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+    <!-- Cross-phase arrows -->
+    <mxCell id="x2" value="" style="endArrow=classic;strokeColor=#7B1FA2;strokeWidth=1;dashed=1;" edge="1" parent="1" source="d4" target="t2">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="x3" value="" style="endArrow=classic;strokeColor=#E65100;strokeWidth=1;dashed=1;" edge="1" parent="1" source="d5" target="m1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Bottom: MoveNet Architecture -->
+    <mxCell id="mv_bg" value="" style="rounded=1;whiteSpace=wrap;fillColor=#ECEFF1;strokeColor=#B0BEC5;arcSize=6;" vertex="1" parent="1">
+      <mxGeometry x="20" y="430" width="780" height="130" as="geometry"/>
+    </mxCell>
+    <mxCell id="mv_t" value="⚙️ 技术栈" style="text;html=1;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#455A64;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="435" width="100" height="16" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="tk1" value="MoveNet Lightning&#10;TFLite 192×192&#10;17 keypoints" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;fontColor=#37474F;strokeColor=#B0BEC5;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="460" width="120" height="45" as="geometry"/>
+    </mxCell>
+    <mxCell id="tk2" value="关键点&#10;L/R Shoulder (5,6)&#10;L/R Hip (11,12)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;fontColor=#37474F;strokeColor=#B0BEC5;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="160" y="460" width="120" height="45" as="geometry"/>
+    </mxCell>
+    <mxCell id="tk3" value="CounterEngine&#10;2-state × 3-debounce&#10;cos角度阈值" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;fontColor=#37474F;strokeColor=#B0BEC5;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="290" y="460" width="120" height="45" as="geometry"/>
+    </mxCell>
+    <mxCell id="tk4" value="ExerciseEngine&#10;抽象基类&#10;可扩展 pushup/squat" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;fontColor=#37474F;strokeColor=#B0BEC5;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="420" y="460" width="120" height="45" as="geometry"/>
+    </mxCell>
+    <mxCell id="tk5" value="MQTT → Backend&#10;SQLAlchemy ORM&#10;ExerciseSession" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;fontColor=#37474F;strokeColor=#B0BEC5;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="550" y="460" width="120" height="45" as="geometry"/>
+    </mxCell>
+    <mxCell id="tk6" value="Vue 3 Frontend&#10;Element Plus&#10;FitnessDashboard" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;fontColor=#37474F;strokeColor=#B0BEC5;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="680" y="460" width="110" height="45" as="geometry"/>
+    </mxCell>
+
+    <!-- Platform badge -->
+    <mxCell id="plat" value="🐕 小狗平台 · aarch64 · Raspberry Pi 5" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8EAF6;fontColor=#283593;strokeColor=#7986CB;fontSize=9;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="30" y="520" width="240" height="26" as="geometry"/>
+    </mxCell>
+    <mxCell id="ext" value="🔌 可扩展: 俯卧撑 · 深蹲 · 平板支撑 · 更多运动类型" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;fontColor=#00695C;strokeColor=#80CBC4;fontSize=9;fontFamily=Helvetica;" vertex="1" parent="1">
+      <mxGeometry x="290" y="520" width="300" height="26" as="geometry"/>
+    </mxCell>
+
+  </root>
+</mxGraphModel>
