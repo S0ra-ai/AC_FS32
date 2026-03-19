@@ -16,10 +16,13 @@ dependencies = [
     "uvicorn>=0.34.0",
     "websockets>=12.0",
     "opencv-python-headless>=4.8.0",
+    "openai-whisper>=20250625",
     "torch>=2.0.0",
     "librosa>=0.10.0",
     "opencc-python-reimplemented>=0.1.7",
+    "piper-tts>=1.2.0",
     "pillow>=12.0.0",
+    "mediapipe>=0.10.0; platform_machine != 'aarch64'",
     "ultralytics>=8.0.0",
     "pandas>=2.0.0",
     "dashscope>=1.0.0",
@@ -40,25 +43,6 @@ dependencies = [
 linux = [
     "picamera2>=0.3.0",
     "pyalsaaudio>=0.10.0",
-]
-# 仅 x86_64 / macOS 可用，aarch64 无官方 wheel
-vision = [
-    "mediapipe>=0.10.0",
-]
-# 本地 Whisper 语音识别（aarch64 编译耗时长，可选）
-whisper = [
-    "openai-whisper>=20250625",
-]
-# 本地 TTS（piper-tts 在 aarch64 需手动编译 piper-phonemize）
-tts = [
-    "piper-tts>=1.2.0",
-]
-# Windows 开发环境（GUI 版 OpenCV）
-desktop = [
-    "opencv-python>=4.8.0",
-    "mediapipe>=0.10.0",
-    "openai-whisper>=20250625",
-    "piper-tts>=1.2.0",
 ]
 dev = [
     "pytest>=7.0.0",
