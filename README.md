@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.2.1-green)
+![Version](https://img.shields.io/badge/Version-1.3.0-green)
 ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi%20%7C%20Windows-orange)
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
@@ -312,6 +312,7 @@ AC_FS32/
 | v1.1.0 | ✅ 完成 | 通信层 (MQTT/WS)、后端 API、前端控制台 |
 | v1.2.0 | ✅ 完成 | 预制指令集、语音对话、代码质量清理 |
 | v1.2.1 | ✅ 完成 | aarch64 适配、前后端对接修复、系统 API |
+| v1.3.0 | ✅ 完成 | 安全加固、代码质量、跌倒检测/目标追踪/QR码 |
 | v1.3.0 | 📋 计划 | 四足适配、实时视频流、前端移动端适配 |
 
 ---

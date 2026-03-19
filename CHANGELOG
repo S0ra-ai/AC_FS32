@@ -4,7 +4,34 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
-
+
+
+    1.3.0 - 2026/03/19
+        v1.3.0 安全加固 + 代码质量 + 新模块 (跌倒检测/目标追踪/QR码)
+
+        :added
+            新子模块
+                - fall_detection: MoveNet TFLite 跌倒检测 (替代 MediaPipe Pose, aarch64 原生支持)
+                - nano_tracker: NanoTrack ONNX 通用目标追踪 + PID 跟踪控制
+                - qr_detector: OpenCV QRCodeDetector QR 码检测 (零额外依赖)
+            依赖
+                - tflite-runtime (aarch64 only) 用于 MoveNet 推理
+            工具链配置
+                - pyproject.toml: pytest ini_options, ruff 配置
+
+        :changed
+            安全加固
+                - init_db.py: 默认密码改为首次启动随机生成 + 控制台一次性输出
+                - config.py: JWT 默认密钥启动时打印安全警告
+            代码质量
+                - TTS bare raise 修复: handle_error() + error_code E6001
+                - 25处吞没异常分类处理: 清理路径 → logger.debug(), 操作路径 → logger.warning()
+            配置
+                - submodules.json: 注册 fall_detection, nano_tracker, qr_detector (默认 disabled)
+            文档
+                - FEATURES.md: 新增 3 个子模块描述和配置索引
+                - v1_3_0_improvement.md: 标记已完成
+
     1.2.1 - 2026/03/19
         v1.2.1 系统收尾 — 前后端对接修复 + 依赖适配 + 系统 API
 
