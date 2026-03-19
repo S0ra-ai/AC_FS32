@@ -4,6 +4,16 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.5.9 - 2026/03/20
+        v1.5.9 修复 TTS 合成成功但无声音输出
+
+        :fixed
+            音频
+                - Piper 引擎输出 float32 格式，ALSA 设备期望 S16_LE (int16)，数据格式不兼容
+                - TTS 播放前未发布 AudioOutputStreamControlEvent 导致 Speaker 从未启用
+                - _play_audio_callback 仅在 Speaker 已打开时写入，增加自动打开逻辑
+                - Speaker 采样率 44100Hz 与 TTS 输出 22050Hz 不匹配，新增 output_sample_rate 配置
+
     1.5.8 - 2026/03/20
         v1.5.8 添加 --enable-reset-env 参数
 

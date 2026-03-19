@@ -1001,7 +1001,11 @@ class MainController:
                         break
             
             self.logger.info(f"Selected Speaker: {spk_info.name}")
-            rate = int(spk_info.extra.get('rate', sample_rate))
+            output_rate = audio_config.get("output_sample_rate", None)
+            if output_rate:
+                rate = int(output_rate)
+            else:
+                rate = int(spk_info.extra.get('rate', sample_rate))
             self.speaker = AudioOutput(device_id=spk_info.id, sample_rate=rate, channels=channels, chunk_size=chunk_size)
             self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
         else:
@@ -1791,7 +1795,9 @@ class MainController:
         :brief 音频播放回调
         '''
         try:
-            if self.audio_out_enabled and self.speaker and self.speaker.is_open:
+            if self.audio_out_enabled and self.speaker:
+                if not self.speaker.is_open:
+                    self.speaker.open()
                 self.speaker.write(data)
         except Exception as exc:
             self._publish_controller_error("play_audio_callback", exc)

@@ -16,8 +16,6 @@ import threading
 from pathlib import Path
 from typing import Generator, Optional
 
-import numpy as np
-
 from .base import TTSEngine
 from sub.logger import Logger
 
@@ -89,9 +87,9 @@ class PiperTTSEngine(TTSEngine):
     def synthesize(self, text: str) -> Optional[bytes]:
         '''
         :brief 合成语音
-        :desc 将文本合成为 PCM float32 音频字节
+        :desc 将文本合成为 PCM int16 音频字节
         :param text: 待合成文本
-        :return float32 PCM 音频字节，失败返回 None
+        :return int16 PCM 音频字节 (S16_LE)，失败返回 None
         '''
         if not self._initialized:
             logger.error("[Piper] 引擎未初始化")
@@ -124,12 +122,7 @@ class PiperTTSEngine(TTSEngine):
                 if not audio_bytes_list:
                     return None
 
-                # int16 → float32
-                audio_bytes = b''.join(audio_bytes_list)
-                audio_int16 = np.frombuffer(audio_bytes, dtype=np.int16)
-                audio_float32 = audio_int16.astype(np.float32) / 32768.0
-
-                return audio_float32.tobytes()
+                return b''.join(audio_bytes_list)
 
             except Exception as e:
                 logger.error(f"[Piper] 合成失败: {e}")
@@ -138,7 +131,7 @@ class PiperTTSEngine(TTSEngine):
     def synthesize_stream(self, text: str) -> Generator[bytes, None, None]:
         '''
         :brief 流式合成语音
-        :desc 逐块生成 PCM float32 音频数据
+        :desc 逐块生成 PCM int16 音频数据
         :param text: 待合成文本
         :return 音频数据块生成器
         '''
@@ -158,10 +151,7 @@ class PiperTTSEngine(TTSEngine):
                     self._sample_rate_val = voice.config.sample_rate
 
                 for audio_chunk in voice.synthesize(text):
-                    raw = audio_chunk.audio_int16_bytes
-                    audio_int16 = np.frombuffer(raw, dtype=np.int16)
-                    audio_float32 = audio_int16.astype(np.float32) / 32768.0
-                    yield audio_float32.tobytes()
+                    yield audio_chunk.audio_int16_bytes
 
             except Exception as e:
                 logger.error(f"[Piper] 流式合成失败: {e}")
