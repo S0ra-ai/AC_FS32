@@ -20,7 +20,8 @@
     "llm_service",
     "llm_agent",
     "interaction_manager",
-    "person_follower"
+    "person_follower",
+    "mqtt_client"
   ],
   "modules": {
     "logger": {
@@ -153,6 +154,13 @@
       "class_name": "PersonFollower",
       "config_file": "person_follower.json",
       "comment": "人员跟随，需要 YOLO 检测 + LiDAR + 底盘控制"
+    },
+    "mqtt_client": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "MqttClientModule",
+      "config_file": "mqtt_client.json",
+      "comment": "MQTT 客户端，机器人与服务器双向通信"
     }
   }
 }
