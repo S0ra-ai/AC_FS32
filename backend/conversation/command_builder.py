@@ -37,6 +37,9 @@ _ACTION_CMD_MAP: dict[str, str] = {
     "get_battery": "get_battery",
     "patrol": "patrol",
     "follow_line": "follow_line",
+    "start_situp": "start_situp",
+    "stop_exercise": "stop_exercise",
+    "query_exercise": "query_exercise",
 }
 
 

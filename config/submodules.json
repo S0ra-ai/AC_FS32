@@ -25,7 +25,8 @@
     "ws_streamer",
     "nano_tracker",
     "fall_detection",
-    "qr_detector"
+    "qr_detector",
+    "situp_counter"
   ],
   "modules": {
     "logger": {
@@ -193,6 +194,13 @@
       "class_name": "QRDetector",
       "config_file": "qr_detector.json",
       "comment": "QR 码检测，基于 OpenCV QRCodeDetector"
+    },
+    "situp_counter": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "SitupCounter",
+      "config_file": "situp_counter.json",
+      "comment": "仰卧起坐计数，基于 MoveNet TFLite 姿态检测"
     }
   }
 }

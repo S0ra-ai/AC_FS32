@@ -48,6 +48,7 @@ class MqttBridge:
         ("ac_fs32/+/telemetry", 0),
         ("ac_fs32/+/status", 1),
         ("ac_fs32/+/events", 1),
+        ("ac_fs32/+/fitness", 1),
     ]
 
     def __init__(self) -> None:
@@ -224,12 +225,14 @@ def _create_bridge() -> MqttBridge:
     '''
     from backend.mqtt_bridge.handlers.telemetry import handle_telemetry
     from backend.mqtt_bridge.handlers.events import handle_event
+    from backend.mqtt_bridge.handlers.fitness import handle_fitness
 
     bridge = MqttBridge()
     bridge.register_handler("telemetry", handle_telemetry)
     bridge.register_handler("events", handle_event)
     # status 消息也走 telemetry handler 更新心跳
     bridge.register_handler("status", handle_telemetry)
+    bridge.register_handler("fitness", handle_fitness)
     return bridge
 
 

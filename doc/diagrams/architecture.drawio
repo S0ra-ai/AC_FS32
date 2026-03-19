@@ -81,7 +81,7 @@
     <mxCell id="mca5" value="" style="endArrow=classic;strokeColor=#9FA8DA;strokeWidth=1;" edge="1" parent="1" source="mc" target="c5"><mxGeometry relative="1" as="geometry" /></mxCell>
 
     
-    <mxCell id="sub_label" value="SUBMODULES  ·  24 Pluggable Modules  ·  JSON Config Driven" style="text;html=1;fontSize=8;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#90A4AE;fontFamily=Helvetica;" vertex="1" parent="1">
+    <mxCell id="sub_label" value="SUBMODULES  ·  25 Pluggable Modules  ·  JSON Config Driven" style="text;html=1;fontSize=8;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#90A4AE;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="88" y="172" width="350" height="12" as="geometry" />
     </mxCell>
 
@@ -136,8 +136,8 @@
         <mxCell id="gvis6" value="色块追踪·巡线·手势" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="255" y="398" width="135" height="18" as="geometry" />
     </mxCell>
-    <mxCell id="gvis_cnt" value="×9" style="text;html=1;fontSize=8;fillColor=none;strokeColor=none;fontColor=#42A5F5;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
-      <mxGeometry x="370" y="194" width="24" height="14" as="geometry" />
+    <mxCell id="gvis_cnt" value="×10" style="text;html=1;fontSize=8;fillColor=none;strokeColor=none;fontColor=#42A5F5;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="370" y="194" width="28" height="14" as="geometry" />
     </mxCell>
 
     
@@ -263,5 +263,5 @@
     <mxCell id="sv5" value="部署工具&#10;udev / systemd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;fontColor=#00695C;strokeColor=#80CBC4;fontSize=8;fontStyle=1;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="716" y="500" width="72" height="38" as="geometry" />
     </mxCell>
-  <mxCell id="gvis7" value="跌倒检测 (MoveNet)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="255" y="329" width="95" height="18" as="geometry" /></mxCell><mxCell id="gvis8" value="NanoTrack 追踪" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="255" y="352" width="95" height="18" as="geometry" /></mxCell><mxCell id="gvis9" value="QR 码检测" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="255" y="375" width="95" height="18" as="geometry" /></mxCell></root>
+  <mxCell id="gvis7" value="跌倒检测 (MoveNet)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="255" y="329" width="95" height="18" as="geometry" /></mxCell><mxCell id="gvis8" value="NanoTrack 追踪" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="255" y="352" width="95" height="18" as="geometry" /></mxCell><mxCell id="gvis9" value="QR 码检测" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=8;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="255" y="375" width="95" height="18" as="geometry" /></mxCell><mxCell id="gvis10" value="仰卧起坐" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;fontColor=#0D47A1;strokeColor=#90CAF9;fontSize=7;fontFamily=Helvetica;" vertex="1" parent="1"><mxGeometry x="355" y="306" width="35" height="87" as="geometry" /></mxCell></root>
 </mxGraphModel>

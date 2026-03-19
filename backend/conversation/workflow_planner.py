@@ -43,6 +43,9 @@ SYSTEM_PROMPT = """你是 AC_FS32 机器人控制助手。你的职责是理解�
 - get_battery: 查询电池电量
 - patrol: 自动巡逻（route_id）
 - follow_line: 循线行驶（speed）
+- start_situp: 开始仰卧起坐训练（duration_sec）
+- stop_exercise: 停止当前运动训练
+- query_exercise: 查询运动训练记录和历史成绩
 """
 
 # 机器人可执行动作的完整定义
@@ -120,6 +123,23 @@ AVAILABLE_ACTIONS: list[dict] = [
         "parameters": {
             "speed": {"type": "number", "description": "行驶速度 m/s"},
         },
+    },
+    {
+        "name": "start_situp",
+        "description": "开始仰卧起坐训练",
+        "parameters": {
+            "duration_sec": {"type": "integer", "description": "计时时长（秒），默认60"},
+        },
+    },
+    {
+        "name": "stop_exercise",
+        "description": "停止当前运动训练",
+        "parameters": {},
+    },
+    {
+        "name": "query_exercise",
+        "description": "查询运动训练记录和历史成绩",
+        "parameters": {},
     },
 ]
 
