@@ -336,56 +336,30 @@ class SubModule(ABC):
     
     # ============ 错误处理 ============
     
-    def handle_error(self, error: Exception, fatal: bool = False) -> None:
+    def handle_error(self, error: Exception, fatal: bool = False, error_code: str = "") -> None:
         '''
         :brief 处理错误
-        
-        根据错误严重程度进行不同的处理：
-        - 普通错误 (fatal=False): 记录日志，模块尝试自行恢复
-        - 致命错误 (fatal=True): 记录日志并发布 FatalSubsystemErrorEvent，由主控决定是否重启
-        
         :param error: 异常对象
-        :param fatal: 是否为致命错误，默认为 False
-        
-        :example 使用示例
-            ```python
-            try:
-                # 可恢复的操作
-                some_operation()
-            except Exception as e:
-                self.handle_error(e, fatal=False)
-                fallback_operation()
-            
-            try:
-                # 关键操作
-                critical_operation()
-            except Exception as e:
-                self.handle_error(e, fatal=True)
-                raise
-            ```
+        :param fatal: 是否为致命错误
+        :param error_code: 错误码（如 "E1001"），详见 doc/idea/error_codes.md
         '''
         if fatal:
-            # 致命错误：记录日志并发布事件让主控处理
             logger.critical(
-                f"Fatal error in module {self.module_name}: {error}",
+                f"[{error_code}] Fatal error in {self.module_name}: {error}",
                 exc_info=True
             )
-            self._publish_fatal_error(error)
+            self._publish_fatal_error(error, error_code)
         else:
-            # 普通错误：记录日志，模块尝试自行恢复
             logger.error(
-                f"Error in module {self.module_name}: {error}",
+                f"[{error_code}] Error in {self.module_name}: {error}",
                 exc_info=True
             )
     
-    def _publish_fatal_error(self, error: Exception) -> None:
+    def _publish_fatal_error(self, error: Exception, error_code: str = "") -> None:
         '''
         :brief 发布致命错误事件
-        
-        向事件总线发布 FatalSubsystemErrorEvent，通知主控模块发生了致命错误。
-        主控收到此事件后可能会尝试重启模块。
-        
         :param error: 异常对象
+        :param error_code: 错误码
         '''
         try:
             from core.pub.event.errors import FatalSubsystemErrorEvent
@@ -393,6 +367,7 @@ class SubModule(ABC):
             self.eventBus.publish(
                 FatalSubsystemErrorEvent(
                     source=self.module_name,
+                    error_code=error_code,
                     message=str(error),
                     detail=f"Error type: {type(error).__name__}",
                     module=self.module_name,

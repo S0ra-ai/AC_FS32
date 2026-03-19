@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/04
-:version 1.0.0
+:version 2.0.0
 :history
+    2.0.0 - 2026/03/19
+        :brief 新增 error_code 字段，支持统一错误码
     1.0.0 - 2026/01/04
         :brief 初始版本
 '''
@@ -16,6 +18,7 @@ from core.EventBus import Event
 class BaseErrorEvent(Event):
     '''错误事件基类'''
     level: str = "ERROR"
+    error_code: str = ""
     message: str = ""
     detail: str = ""
 
