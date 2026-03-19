@@ -221,6 +221,10 @@ class NavigationModule(SubModule):
         self.stateStore.set(KEY_NAV_STATUS, STATUS_IDLE)
         self.stateStore.set(KEY_NAV_CONTROL_RUNNING, False)
 
+        # 释放 DataBuffer
+        if self.dataBuffer.exists(self._map_data_id):
+            self.dataBuffer.release(self._map_data_id)
+
         self._initialized = False
         self.logger.info("[Shutdown] 导航模块已关闭")
 
@@ -435,6 +439,9 @@ class NavigationModule(SubModule):
             grid = self.dataBuffer.get(self._map_data_id) if self.dataBuffer.exists(self._map_data_id) else None
             resolution = self._map_resolution
             origin = self._map_origin
+
+        if grid is None:
+            self.logger.warning("[Plan] 无可用地图数据")
             return False
 
         with self._pose_lock:
@@ -525,6 +532,9 @@ class NavigationModule(SubModule):
             grid = self.dataBuffer.get(self._map_data_id) if self.dataBuffer.exists(self._map_data_id) else None
             resolution = self._map_resolution
             origin = self._map_origin
+
+        if grid is None:
+            return []
 
         height, width = grid.shape
         obstacles: List[Tuple[float, float]] = []

@@ -25,6 +25,7 @@ try:
 except ImportError as _e:
     _VR_DEPS_AVAILABLE = False
     _VR_DEPS_ERROR = str(_e)
+    logging.getLogger(__name__).debug(f"[Deps] numpy 不可用，语音识别功能将禁用: {_e}")
 
 from core.init.submod import SubModule
 from config import CONFIG_PATH
@@ -51,6 +52,7 @@ try:
     from sub.wakeup_word.events import WakeupDetectedEvent
 except ImportError:
     WakeupDetectedEvent = None
+    logging.getLogger(__name__).debug("[Deps] wakeup_word 模块不可用，唤醒词联动功能将禁用")
 from .states import (
     KEY_VR_MODEL_NAME,
     KEY_VR_MODEL_SIZE,

@@ -30,6 +30,7 @@ try:
     _DASHSCOPE_TTS_AVAILABLE = True
 except ImportError:
     _DASHSCOPE_TTS_AVAILABLE = False
+    logger.debug("[Deps] dashscope 不可用，阿里云 TTS 功能将禁用")
 
 
 def _load_cloud_config() -> dict:

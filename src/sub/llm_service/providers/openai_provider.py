@@ -25,6 +25,7 @@ try:
     _HAS_OPENAI = True
 except ImportError:
     _HAS_OPENAI = False
+    logger.debug("[Deps] openai 库不可用，OpenAI 兼容 LLM 功能将禁用")
 
 
 class OpenAIProvider(LLMProvider):

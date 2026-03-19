@@ -28,6 +28,7 @@ try:
     _DASHSCOPE_AVAILABLE = True
 except ImportError:
     _DASHSCOPE_AVAILABLE = False
+    logger.debug("[Deps] dashscope 不可用，阿里云 ASR 功能将禁用")
 
 
 def _load_cloud_config() -> dict:
