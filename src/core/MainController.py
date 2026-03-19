@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.3.1
+:version 0.3.2
 :history
+    0.3.2 - 2026/03/20
+        :brief 修复 MotorDriver 未 open()、音频 DeviceInfo 属性访问、日志级别从 system.json 读取
     0.3.1 - 2026/03/20
         :brief 系统启动后蜂鸣器短响 + TTS 播报"系统启动成功"
     0.3.0 - 2026/02/05
@@ -195,11 +197,22 @@ class MainController:
     def _init_logging(self):
         '''
         :brief 初始化日志系统
-        :desc Logger 子模块初始化，输出系统环境信息
+        :desc Logger 子模块初始化，输出系统环境信息。
+              日志级别从 config/system.json 的 logging.default_level 读取，
+              若未配置则默认 INFO。
         '''
+        # 从 system.json 读取日志级别（EnvBootstrap 已在此之前运行）
+        log_level = "INFO"
+        if self.config_manager:
+            try:
+                system_cfg = self.config_manager.load("system")
+                log_level = system_cfg.get("logging", {}).get("default_level", "INFO")
+            except Exception:
+                pass
+        
         # type: ignore - Logger 接受 None 作为 StreamChannel 参数
         self.logger_mod = Logger(self.event_bus, self.state_store, self.data_buffer, None)  # type: ignore
-        self.logger_mod.initialize(default_level="INFO")
+        self.logger_mod.initialize(default_level=log_level)
         self.logger = Logger.get_logger("MainController")
         
         self.logger.info("System initializing...")
@@ -966,13 +979,13 @@ class MainController:
             mic_info = input_devices[0]
             if preferred_input:
                 for dev in input_devices:
-                    if dev.get('id') == preferred_input or dev.get('name') == preferred_input:
+                    if dev.id == preferred_input or dev.name == preferred_input:
                         mic_info = dev
                         break
             
-            self.logger.info(f"Selected Mic: {mic_info['name']}")
-            rate = int(mic_info.get('rate', sample_rate))
-            self.mic = AudioInput(device_id=mic_info['id'], sample_rate=rate, channels=channels, chunk_size=chunk_size)
+            self.logger.info(f"Selected Mic: {mic_info.name}")
+            rate = int(mic_info.extra.get('rate', sample_rate))
+            self.mic = AudioInput(device_id=mic_info.id, sample_rate=rate, channels=channels, chunk_size=chunk_size)
             self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, True)
         else:
             self.logger.warning("No microphone found.")
@@ -983,13 +996,13 @@ class MainController:
             spk_info = output_devices[0]
             if preferred_output:
                 for dev in output_devices:
-                    if dev.get('id') == preferred_output or dev.get('name') == preferred_output:
+                    if dev.id == preferred_output or dev.name == preferred_output:
                         spk_info = dev
                         break
             
-            self.logger.info(f"Selected Speaker: {spk_info['name']}")
-            rate = int(spk_info.get('rate', sample_rate))
-            self.speaker = AudioOutput(device_id=spk_info['id'], sample_rate=rate, channels=channels, chunk_size=chunk_size)
+            self.logger.info(f"Selected Speaker: {spk_info.name}")
+            rate = int(spk_info.extra.get('rate', sample_rate))
+            self.speaker = AudioOutput(device_id=spk_info.id, sample_rate=rate, channels=channels, chunk_size=chunk_size)
             self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
         else:
             self.logger.warning("No speaker found.")
@@ -1032,6 +1045,7 @@ class MainController:
             self.logger.info(f"Initializing MotorDriver ({platform_name}): device={port}, baudrate={baudrate}")
             
             self.motor_driver = MotorDriver(device=port, baudrate=baudrate)
+            self.motor_driver.open()
             
             # 验证连接
             if self.motor_driver.is_connected():

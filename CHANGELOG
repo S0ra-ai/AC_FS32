@@ -4,6 +4,18 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.5.7 - 2026/03/20
+        v1.5.7 修复 MotorDriver、音频设备、日志级别三项部署问题
+
+        :fixed
+            硬件
+                - MotorDriver 创建后未调用 open() 导致连接永远失败
+                - 音频设备列表使用 dict 语法访问 DeviceInfo dataclass 导致 Linux 报错
+                - Windows AudioDeviceManager 返回 dict 而非 DeviceInfo，与基类接口不一致
+            日志
+                - Logger 初始化硬编码 INFO 级别，未读取 system.json 中 logging.default_level 配置
+                - .env 中设置的 AC_FS32_LOG_LEVEL 经 EnvBootstrap 写入 JSON 后被忽略
+
     1.5.6 - 2026/03/20
         v1.5.6 修复启动提示 TTS 未触发
 
