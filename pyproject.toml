@@ -31,6 +31,11 @@ dependencies = [
     "paho-mqtt>=2.0.0",
     "websocket-client>=1.7.0",
     "msgpack>=1.0.0",
+    "sqlalchemy>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "passlib[bcrypt]>=1.7.4",
+    "pyjwt>=2.8.0",
+    "python-multipart>=0.0.6",
 ]
 
 [project.optional-dependencies]
