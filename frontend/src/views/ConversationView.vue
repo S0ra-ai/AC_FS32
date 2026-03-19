@@ -49,7 +49,13 @@
 
       <!-- 输入区 -->
       <div class="chat-input">
-        <el-button :icon="Microphone" circle @click="voiceInput" title="语音输入" />
+        <el-button
+          :icon="Microphone"
+          :type="isRecording ? 'danger' : 'default'"
+          circle
+          @click="toggleVoice"
+          :title="isRecording ? '停止录音' : '语音输入'"
+        />
         <el-input
           v-model="inputText"
           placeholder="输入消息..."
@@ -65,7 +71,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { useDeviceStore } from '@/stores/device'
 import { ElMessage } from 'element-plus'
 import { Microphone, Promotion, Operation } from '@element-plus/icons-vue'
@@ -76,9 +82,12 @@ const deviceStore = useDeviceStore()
 const selectedDevice = ref('')
 const inputText = ref('')
 const sending = ref(false)
+const isRecording = ref(false)
 const messageListRef = ref(null)
-
 const messages = ref([])
+
+let mediaRecorder = null
+let audioChunks = []
 
 async function sendMessage() {
   const text = inputText.value.trim()
@@ -100,7 +109,6 @@ async function sendMessage() {
     const data = res.data
     messages.value.push({ role: 'assistant', content: data.reply })
 
-    // 如果返回了执行的动作
     if (data.actions && data.actions.length) {
       data.actions.forEach((action) => {
         messages.value.push({ role: 'system', action })
@@ -114,8 +122,92 @@ async function sendMessage() {
   }
 }
 
-function voiceInput() {
-  ElMessage.info('语音输入功能开发中')
+async function toggleVoice() {
+  if (isRecording.value) {
+    stopRecording()
+  } else {
+    await startRecording()
+  }
+}
+
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    audioChunks = []
+
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : 'audio/webm'
+
+    mediaRecorder = new MediaRecorder(stream, { mimeType })
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) audioChunks.push(e.data)
+    }
+
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop())
+      if (!audioChunks.length) return
+      const blob = new Blob(audioChunks, { type: mimeType })
+      await sendVoiceMessage(blob)
+    }
+
+    mediaRecorder.start()
+    isRecording.value = true
+    ElMessage.info('录音中...再次点击停止')
+  } catch (err) {
+    ElMessage.error('无法访问麦克风，请检查浏览器权限')
+    console.error('[Voice] 麦克风访问失败:', err)
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop()
+  }
+  isRecording.value = false
+}
+
+async function sendVoiceMessage(blob) {
+  messages.value.push({ role: 'user', content: '🎤 [语音消息]' })
+  scrollToBottom()
+
+  sending.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', blob, 'recording.webm')
+    if (selectedDevice.value) formData.append('device_id', selectedDevice.value)
+
+    const res = await axios.post('/api/conversation/voice/upload', formData, {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('token')}`,
+        'Content-Type': 'multipart/form-data',
+      },
+    })
+
+    const data = res.data
+    messages.value.push({ role: 'assistant', content: data.reply })
+    playTTS(data.reply)
+
+    if (data.actions && data.actions.length) {
+      data.actions.forEach((action) => {
+        messages.value.push({ role: 'system', action })
+      })
+    }
+  } catch {
+    messages.value.push({ role: 'assistant', content: '语音识别失败，请重试。' })
+  } finally {
+    sending.value = false
+    scrollToBottom()
+  }
+}
+
+function playTTS(text) {
+  if (!text || !window.speechSynthesis) return
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'zh-CN'
+  utterance.rate = 1.0
+  window.speechSynthesis.speak(utterance)
 }
 
 function scrollToBottom() {
@@ -128,6 +220,12 @@ function scrollToBottom() {
 
 onMounted(() => {
   deviceStore.fetchDevices()
+})
+
+onUnmounted(() => {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop()
+  }
 })
 </script>
 
@@ -218,5 +316,14 @@ onMounted(() => {
   padding: 16px 20px;
   border-top: 1px solid #e4e7ed;
   align-items: center;
+}
+
+.chat-input .el-button.is-circle[type="danger"] {
+  animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 108, 108, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(245, 108, 108, 0); }
 }
 </style>

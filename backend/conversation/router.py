@@ -4,8 +4,10 @@
 
 :author AC_FS32
 :date 2026/03/19
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/19
+        :brief 新增语音对话端点（Base64 + 文件上传）
     1.0.0 - 2026/03/19
         :brief 初始版本
 '''
@@ -14,10 +16,10 @@ import json
 import logging
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, File, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 
-from .schemas import ChatRequest, ChatResponse, ConversationHistory
+from .schemas import ChatRequest, ChatResponse, ConversationHistory, VoiceRequest
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +104,60 @@ async def clear_history(conversation_id: str = Query(..., description="会话 ID
 
     _engine.ctx.clear(conversation_id)
     return {"message": "对话历史已清空", "conversation_id": conversation_id}
+
+
+@router.post("/voice", response_model=ChatResponse)
+async def voice_chat(request: VoiceRequest):
+    '''
+    :brief 语音对话接口（Base64 编码音频）
+    :param request: 语音请求（含 Base64 音频数据）
+    :return: 对话响应
+    '''
+    if _engine is None:
+        return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
+
+    try:
+        response = await _engine.voice_chat(
+            audio_data=request.audio_data,
+            audio_format=request.format,
+            device_id=request.device_id,
+            mqtt_bridge=_mqtt_bridge,
+        )
+        return response
+    except Exception as e:
+        logger.error("[Router] 语音对话处理失败: %s", e)
+        return JSONResponse(status_code=500, content={"detail": "语音对话处理失败"})
+
+
+@router.post("/voice/upload", response_model=ChatResponse)
+async def voice_upload(
+    file: UploadFile = File(..., description="音频文件（wav/mp3/webm）"),
+    device_id: Optional[str] = Query(None, description="目标设备 ID"),
+):
+    '''
+    :brief 语音对话接口（文件上传）
+    :param file: 音频文件
+    :param device_id: 目标设备 ID
+    :return: 对话响应
+    '''
+    if _engine is None:
+        return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
+
+    import base64
+    try:
+        audio_bytes = await file.read()
+        audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
+        fmt = file.filename.rsplit(".", 1)[-1] if file.filename else "wav"
+        response = await _engine.voice_chat(
+            audio_data=audio_b64,
+            audio_format=fmt,
+            device_id=device_id,
+            mqtt_bridge=_mqtt_bridge,
+        )
+        return response
+    except Exception as e:
+        logger.error("[Router] 语音文件处理失败: %s", e)
+        return JSONResponse(status_code=500, content={"detail": "语音文件处理失败"})
 
 
 # ────────────────────────── WebSocket 接口 ──────────────────────────
