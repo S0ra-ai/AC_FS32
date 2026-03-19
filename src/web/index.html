@@ -4,172 +4,244 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AC_FS32 Monitor</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <nav class="container-fluid">
-        <ul>
-            <li><strong>AC_FS32 Monitor</strong></li>
-        </ul>
-        <ul>
-            <li id="ws-status" class="ws-disconnected">● 未连接</li>
-            <li><button id="reconnectBtn" onclick="connectWebSocket()" style="display:none; margin-left: 8px;" class="outline secondary">重连</button></li>
-        </ul>
-    </nav>
-
-    <main class="container-fluid">
-        <!-- Tab Navigation -->
-        <div class="tab-bar" role="tablist">
-            <button class="tab-btn active" data-tab="overview">概览</button>
-            <button class="tab-btn" data-tab="events">事件监控</button>
-            <button class="tab-btn" data-tab="states">系统状态</button>
-            <button class="tab-btn" data-tab="streams">流通道</button>
-            <button class="tab-btn" data-tab="control">控制面板</button>
-        </div>
-
-        <!-- Overview Tab -->
-        <section id="tab-overview" class="tab-content active">
-            <div class="grid">
-                <article>
-                    <header>事件类型</header>
-                    <p class="metric" id="metric-event-types">-</p>
-                </article>
-                <article>
-                    <header>处理器数</header>
-                    <p class="metric" id="metric-handlers">-</p>
-                </article>
-                <article>
-                    <header>状态键</header>
-                    <p class="metric" id="metric-states">-</p>
-                </article>
-                <article>
-                    <header>数据缓冲</header>
-                    <p class="metric" id="metric-databuffer">-</p>
-                </article>
-            </div>
-
-            <div class="grid">
-                <article>
-                    <header>CPU</header>
-                    <p class="metric" id="metric-cpu">-</p>
-                </article>
-                <article>
-                    <header>内存</header>
-                    <p class="metric" id="metric-memory">-</p>
-                </article>
-                <article>
-                    <header>运行时间</header>
-                    <p class="metric" id="metric-uptime">-</p>
-                </article>
-            </div>
-
-            <h4>流通道状态</h4>
-            <div id="streams-overview"></div>
-
-            <h4>最近事件</h4>
-            <div class="table-wrap">
-                <table id="recent-events-table">
-                    <thead><tr><th>时间</th><th>类型</th><th>来源</th></tr></thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- Events Tab -->
-        <section id="tab-events" class="tab-content">
-            <h4>事件订阅关系</h4>
-            <div class="table-wrap">
-                <table id="subscribers-table">
-                    <thead><tr><th>事件类型</th><th>处理器</th></tr></thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-
-            <h4>事件历史</h4>
-            <div class="table-wrap">
-                <table id="event-history-table">
-                    <thead><tr><th>时间</th><th>类型</th><th>来源</th><th>详情</th></tr></thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- States Tab -->
-        <section id="tab-states" class="tab-content">
-            <h4>系统状态</h4>
-            <div>
-                <input type="search" id="state-filter" placeholder="搜索状态键...">
-            </div>
-            <div class="table-wrap">
-                <table id="states-table">
-                    <thead><tr><th>键</th><th>值</th></tr></thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- Streams Tab -->
-        <section id="tab-streams" class="tab-content">
-            <h4>流通道详情</h4>
-            <div id="streams-detail"></div>
-        </section>
-
-        <!-- Control Tab -->
-        <section id="tab-control" class="tab-content">
-            <div class="grid">
-                <div>
-                    <h4>底盘控制</h4>
-                    <div class="grid">
-                        <button id="btn-forward" class="outline">▲ 前进</button>
-                    </div>
-                    <div class="grid">
-                        <button id="btn-left" class="outline">◄ 左转</button>
-                        <button id="btn-stop" class="contrast">■ 停止</button>
-                        <button id="btn-right" class="outline">► 右转</button>
-                    </div>
-                    <div class="grid">
-                        <button id="btn-backward" class="outline">▼ 后退</button>
-                    </div>
-                    <div style="margin-top:1rem">
-                        <label>线速度: <span id="speed-val">0.3</span> m/s</label>
-                        <input type="range" id="speed-slider" min="0.1" max="0.6" step="0.05" value="0.3">
-                    </div>
+    <div class="app">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <span class="logo-icon">⬡</span>
+                    <span class="logo-text">AC_FS32</span>
                 </div>
-                <div>
-                    <h5>快捷指令</h5>
-                    <div class="grid preset-grid">
-                        <button class="outline" onclick="publishPreset('emergency_stop')">紧急停止</button>
-                        <button class="outline" onclick="publishPreset('follow_person')">人员跟随</button>
-                        <button class="outline" onclick="publishPreset('stop_follow')">停止跟随</button>
-                        <button class="outline" onclick="publishPreset('track_red')">追踪红色</button>
-                        <button class="outline" onclick="publishPreset('track_green')">追踪绿色</button>
-                        <button class="outline" onclick="publishPreset('stop_track')">停止追踪</button>
-                    </div>
-                    <h4>自定义事件</h4>
-                    <label>事件类型
-                        <select id="event-type-select"></select>
-                    </label>
-                    <label>参数 (JSON)
-                        <textarea id="event-params" rows="3">{}</textarea>
-                    </label>
-                    <button id="btn-publish">发布事件</button>
-                    <p id="publish-result"></p>
+                <div class="ws-indicator" id="ws-status" title="WebSocket 状态">
+                    <span class="ws-dot"></span>
+                    <span class="ws-label">未连接</span>
                 </div>
             </div>
-            <div>
-                <h4>外设控制</h4>
-                <div class="grid">
-                    <button id="btn-buzzer" class="outline secondary">蜂鸣器</button>
-                    <button id="btn-led-on" class="outline secondary">LED 开</button>
-                    <button id="btn-led-off" class="outline secondary">LED 关</button>
-                    <button id="btn-rgb-red" class="outline" style="color:#e53e3e">RGB 红</button>
-                    <button id="btn-rgb-green" class="outline" style="color:#38a169">RGB 绿</button>
-                    <button id="btn-rgb-off" class="outline secondary">RGB 关</button>
-                </div>
+            <div class="nav-links">
+                <a class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">◈</span>
+                    <span>仪表盘</span>
+                </a>
+                <a class="nav-item" data-page="events">
+                    <span class="nav-icon">⚡</span>
+                    <span>事件流</span>
+                </a>
+                <a class="nav-item" data-page="states">
+                    <span class="nav-icon">◉</span>
+                    <span>状态</span>
+                </a>
+                <a class="nav-item" data-page="modules">
+                    <span class="nav-icon">⧉</span>
+                    <span>模块</span>
+                </a>
+                <a class="nav-item" data-page="control">
+                    <span class="nav-icon">⊞</span>
+                    <span>控制</span>
+                </a>
+                <a class="nav-item" data-page="hardware">
+                    <span class="nav-icon">⎔</span>
+                    <span>硬件</span>
+                </a>
             </div>
-        </section>
-    </main>
+            <div class="sidebar-footer">
+                <div class="platform-info" id="platform-info">—</div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="content">
+            <!-- Dashboard Page -->
+            <section class="page active" id="page-dashboard">
+                <div class="page-header">
+                    <h1>仪表盘</h1>
+                    <span class="page-subtitle" id="uptime-display">运行时间: --:--:--</span>
+                </div>
+                <div class="metrics-row">
+                    <div class="metric-card">
+                        <div class="metric-label">事件类型</div>
+                        <div class="metric-value" id="m-event-types">-</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">处理器</div>
+                        <div class="metric-value" id="m-handlers">-</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">状态键</div>
+                        <div class="metric-value" id="m-states">-</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">数据缓冲</div>
+                        <div class="metric-value" id="m-databuffer">-</div>
+                    </div>
+                </div>
+                <div class="metrics-row">
+                    <div class="metric-card accent-cpu">
+                        <div class="metric-label">CPU</div>
+                        <div class="metric-value" id="m-cpu">-%</div>
+                        <div class="metric-bar"><div class="metric-bar-fill" id="m-cpu-bar"></div></div>
+                    </div>
+                    <div class="metric-card accent-mem">
+                        <div class="metric-label">内存</div>
+                        <div class="metric-value" id="m-memory">-%</div>
+                        <div class="metric-bar"><div class="metric-bar-fill" id="m-mem-bar"></div></div>
+                    </div>
+                </div>
+                <div class="panel-grid">
+                    <div class="panel">
+                        <div class="panel-header">流通道</div>
+                        <div class="panel-body" id="dash-streams">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">最近事件</div>
+                        <div class="panel-body scroll-y" id="dash-events">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Events Page -->
+            <section class="page" id="page-events">
+                <div class="page-header">
+                    <h1>事件流</h1>
+                    <div class="header-actions">
+                        <input type="text" class="filter-input" id="event-filter" placeholder="过滤事件类型...">
+                        <button class="btn btn-sm" id="btn-clear-events">清空</button>
+                        <label class="toggle-label">
+                            <input type="checkbox" id="event-autoscroll" checked>
+                            自动滚动
+                        </label>
+                    </div>
+                </div>
+                <div class="events-layout">
+                    <div class="panel flex-2">
+                        <div class="panel-header">实时事件流</div>
+                        <div class="panel-body scroll-y event-stream" id="event-stream">
+                            <div class="empty-state">等待事件...</div>
+                        </div>
+                    </div>
+                    <div class="panel flex-1">
+                        <div class="panel-header">事件订阅关系</div>
+                        <div class="panel-body scroll-y" id="event-subscribers">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- States Page -->
+            <section class="page" id="page-states">
+                <div class="page-header">
+                    <h1>系统状态</h1>
+                    <div class="header-actions">
+                        <input type="text" class="filter-input" id="state-filter" placeholder="搜索状态键...">
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-body scroll-y" id="states-list">
+                        <div class="empty-state">等待数据...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Modules Page -->
+            <section class="page" id="page-modules">
+                <div class="page-header">
+                    <h1>子模块管理</h1>
+                </div>
+                <div class="modules-grid" id="modules-grid">
+                    <div class="empty-state">等待数据...</div>
+                </div>
+            </section>
+
+            <!-- Control Page -->
+            <section class="page" id="page-control">
+                <div class="page-header">
+                    <h1>控制面板</h1>
+                </div>
+                <div class="control-layout">
+                    <div class="panel">
+                        <div class="panel-header">底盘控制</div>
+                        <div class="panel-body">
+                            <div class="dpad">
+                                <button class="dpad-btn dpad-up" id="btn-forward">▲</button>
+                                <button class="dpad-btn dpad-left" id="btn-left">◄</button>
+                                <button class="dpad-btn dpad-center" id="btn-stop">■</button>
+                                <button class="dpad-btn dpad-right" id="btn-right">►</button>
+                                <button class="dpad-btn dpad-down" id="btn-backward">▼</button>
+                            </div>
+                            <div class="speed-control">
+                                <label>线速度: <span class="mono" id="speed-val">0.30</span> m/s</label>
+                                <input type="range" id="speed-slider" min="0.1" max="0.6" step="0.05" value="0.3">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">外设控制</div>
+                        <div class="panel-body">
+                            <div class="peripheral-grid">
+                                <button class="btn btn-peripheral" id="btn-buzzer">🔔 蜂鸣器</button>
+                                <button class="btn btn-peripheral" id="btn-led-on">💡 LED 开</button>
+                                <button class="btn btn-peripheral" id="btn-led-off">⬛ LED 关</button>
+                                <button class="btn btn-peripheral btn-red" id="btn-rgb-red">🔴 RGB 红</button>
+                                <button class="btn btn-peripheral btn-green" id="btn-rgb-green">🟢 RGB 绿</button>
+                                <button class="btn btn-peripheral" id="btn-rgb-off">⚫ RGB 关</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">快捷指令</div>
+                        <div class="panel-body">
+                            <div class="preset-grid">
+                                <button class="btn btn-preset btn-danger" onclick="AC.publishPreset('emergency_stop')">🛑 紧急停止</button>
+                                <button class="btn btn-preset" onclick="AC.publishPreset('follow_person')">🚶 人员跟随</button>
+                                <button class="btn btn-preset" onclick="AC.publishPreset('stop_follow')">✋ 停止跟随</button>
+                                <button class="btn btn-preset" onclick="AC.publishPreset('track_red')">🔴 追踪红色</button>
+                                <button class="btn btn-preset" onclick="AC.publishPreset('track_green')">🟢 追踪绿色</button>
+                                <button class="btn btn-preset" onclick="AC.publishPreset('stop_track')">⏹ 停止追踪</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">发布事件</div>
+                        <div class="panel-body">
+                            <div class="form-group">
+                                <label>事件类型</label>
+                                <select id="event-type-select" class="form-select">
+                                    <option value="">加载中...</option>
+                                </select>
+                            </div>
+                            <div id="event-fields-container"></div>
+                            <div class="form-group">
+                                <label>参数 (JSON)</label>
+                                <textarea id="event-params" class="form-textarea" rows="3">{}</textarea>
+                            </div>
+                            <button class="btn btn-primary" id="btn-publish">发布事件</button>
+                            <div class="publish-result" id="publish-result"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Hardware Page -->
+            <section class="page" id="page-hardware">
+                <div class="page-header">
+                    <h1>硬件状态</h1>
+                </div>
+                <div class="hardware-grid" id="hardware-grid">
+                    <div class="empty-state">等待数据...</div>
+                </div>
+            </section>
+        </main>
+    </div>
 
     <script src="/static/js/app.js"></script>
 </body>
