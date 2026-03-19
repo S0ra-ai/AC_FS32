@@ -35,12 +35,40 @@ async def lifespan(app: FastAPI):
     init_database()
 
     logger.info("[Startup] 正在启动 MQTT 桥接...")
+    mqtt_bridge_instance = None
     try:
         from backend.mqtt_bridge.client import mqtt_bridge
         mqtt_bridge.start()
+        mqtt_bridge_instance = mqtt_bridge
         logger.info("[Startup] MQTT 桥接已启动")
     except Exception as e:
         logger.warning("[Startup] MQTT 桥接启动失败，将以离线模式运行: %s", e)
+
+    # 初始化对话引擎
+    try:
+        from backend.conversation.engine import ConversationEngine
+        from backend.conversation.llm_client import LlmClient
+        from backend.conversation.workflow_planner import WorkflowPlanner
+        from backend.conversation.command_builder import ConversationCommandBuilder
+        from backend.conversation.context_manager import ContextManager
+        from backend.conversation.router import init_router as init_conv_router
+        from backend.auth.jwt_handler import get_current_user
+
+        llm_client = LlmClient(
+            base_url=settings.LLM_BASE_URL,
+            model=settings.LLM_MODEL,
+            api_key=settings.LLM_API_KEY,
+        )
+        engine = ConversationEngine(
+            llm_client=llm_client,
+            workflow_planner=WorkflowPlanner(),
+            command_builder=ConversationCommandBuilder(),
+            context_manager=ContextManager(),
+        )
+        init_conv_router(engine, mqtt_bridge_instance, get_current_user)
+        logger.info("[Startup] 对话引擎已初始化")
+    except Exception as e:
+        logger.warning("[Startup] 对话引擎初始化失败: %s", e)
 
     logger.info("[Startup] AC_FS32 Control Server 就绪")
     yield
@@ -59,7 +87,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="AC_FS32 Control Server",
-    version="1.0.0",
+    version="1.2.1",
     description="智能机器人远程控制与监控平台",
     lifespan=lifespan,
 )
@@ -88,6 +116,7 @@ def _mount_routers() -> None:
         ("backend.mapping.router", "/api/maps", "地图"),
         ("backend.analytics.router", "/api/analytics", "分析"),
         ("backend.conversation.router", "/api/conversation", "对话"),
+        ("backend.system.router", "/api/system", "系统"),
     ]
     for module_path, prefix, tag in router_modules:
         try:
@@ -148,5 +177,5 @@ async def health_check():
     return {
         "status": "ok",
         "service": "AC_FS32 Control Server",
-        "version": "1.0.0",
+        "version": "1.2.1",
     }
