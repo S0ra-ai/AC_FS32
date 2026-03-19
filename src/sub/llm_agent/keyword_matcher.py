@@ -7,8 +7,10 @@
 
 :author
 :date 2026/03/19
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/19
+        :brief 新增建图/导航/巡逻/外设/系统指令触发词
     1.0.0 - 2026/03/19
         :brief 初始版本，精确/正则/同义词/模糊匹配
 '''
@@ -64,6 +66,19 @@ _DEFAULT_TRIGGERS: Dict[str, List[str]] = {
     "add_wakeup_word": ["添加唤醒词"],
     "remove_wakeup_word": ["移除唤醒词", "删除唤醒词"],
     "rgb_control": ["开灯", "关灯", "红灯", "绿灯", "蓝灯"],
+    "start_mapping": ["开始建图", "建地图", "开始建模", "建图"],
+    "stop_mapping": ["停止建图", "结束建图"],
+    "save_map": ["保存地图"],
+    "navigate_to": ["导航到", "去坐标", "前往"],
+    "go_home": ["回原点", "回家", "回起点", "回到起点"],
+    "start_patrol": ["开始巡逻", "巡逻", "自动巡逻"],
+    "stop_patrol": ["停止巡逻", "结束巡逻"],
+    "buzzer": ["响一下", "蜂鸣器", "嘟一下", "报警"],
+    "led_on": ["打开LED", "开LED灯", "亮灯"],
+    "led_off": ["关闭LED", "关LED灯", "灭灯"],
+    "display_text": ["显示文字", "屏幕显示", "OLED显示"],
+    "restart_module": ["重启模块", "重启子模块"],
+    "shutdown": ["关机", "关闭系统", "系统关机", "关闭"],
 }
 
 # 正则模式匹配（带参数提取）
@@ -95,6 +110,14 @@ _REGEX_PATTERNS: List[Tuple[re.Pattern, str, Dict[str, str]]] = [
     (re.compile(r"灯.*?(?:变|设|改).*?绿"), "rgb_control", {"_rgb": "(0,255,0)"}),
     (re.compile(r"灯.*?(?:变|设|改).*?蓝"), "rgb_control", {"_rgb": "(0,0,255)"}),
     (re.compile(r"灯.*?(?:变|设|改).*?白"), "rgb_control", {"_rgb": "(255,255,255)"}),
+    # "导航到1.5, 2.0" / "去坐标1,2"
+    (re.compile(r"(?:导航到|去坐标|前往).*?(\d+\.?\d*)\s*[,，]\s*(\d+\.?\d*)"), "navigate_to", {"x": "float", "y": "float"}),
+    # "显示文字Hello" / "屏幕显示你好"
+    (re.compile(r"(?:显示文字|屏幕显示|OLED显示)\s*(.+)"), "display_text", {"text": "str"}),
+    # "重启语音模块" / "重启模块voice_recognition"
+    (re.compile(r"重启.*?模块\s*(.+)"), "restart_module", {"module_name": "str"}),
+    # "蜂鸣器响2秒"
+    (re.compile(r"(?:蜂鸣器|响).*?(\d+\.?\d*)\s*秒"), "buzzer", {"duration": "float"}),
 ]
 
 # 颜色名映射

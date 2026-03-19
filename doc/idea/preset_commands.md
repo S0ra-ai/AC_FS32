@@ -1,18 +1,24 @@
 # 预制指令集
 
-> **状态**: 草案  
+> **状态**: ✅ 已实现（v1.2.0）  
 > **创建**: 2025/01  
+> **更新**: 2026/03/19  
 > **关联**: system_upgrade_plan.md, frontend_conversation.md
 
 ---
 
 ## 1. 概述
 
-车/狗平台需要预制一组标准化指令，这些指令：
+车/狗平台预制标准化指令集，当前共计 **43 条**指令：
 - 可由语音/文字触发（本地关键词匹配 + LLM 理解）
 - 可由前端对话系统下发（在线 LLM → 工作流编排 → MQTT）
 - 映射到 EventBus 事件，由对应子模块执行
-- 有统一的参数格式和反馈机制
+- 有统一的参数格式和反馈机制（ActionResultEvent）
+
+**实现文件**:
+- 指令注册: `config/llm_agent.json` → `action_registry`
+- 关键词匹配: `src/sub/llm_agent/keyword_matcher.py`
+- 动作分发: `src/sub/llm_agent/action_dispatcher.py`
 
 ---
 
