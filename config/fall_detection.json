@@ -1,0 +1,20 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "fall_detection",
+        "description": "跌倒检测模块配置"
+    },
+    "enabled": true,
+    "auto_start": false,
+
+    "model_path": "",
+    "max_fps": 10,
+
+    "buffer_size": 3,
+    "confirm_count": 2,
+    "fall_threshold_ratio": 0.75,
+
+    "enable_buzzer": true,
+    "enable_distress_motion": false,
+    "alert_cooldown": 10.0
+}
