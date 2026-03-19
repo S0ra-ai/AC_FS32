@@ -4,11 +4,20 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/19
+        :brief 新增 SLAM 模式状态键
     1.0.0 - 2025/01/15
         :brief 初始创建
 '''
+
+'''
+SLAM 运行模式
+:type str
+:values "local" | "remote" | "hybrid"
+'''
+KEY_SLAM_MODE = "slam.mode"
 
 '''
 SLAM 位置 X 坐标
