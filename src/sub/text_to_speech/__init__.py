@@ -133,9 +133,9 @@ class TextToSpeechController(SubModule):
             self.logger.info(f"TTS模块初始化完成 (引擎: {self._engine}, 模型: {self._model})")
             return True
         except Exception as e:
-            self.handle_error(e, fatal=True, error_code="E6001")
+            self.handle_error(e, fatal=False, error_code="E6001")
             self._initialized = False
-            self.logger.exception("TTS模块初始化失败")
+            self.logger.error("[Init] TTS 模块初始化失败，将以降级模式运行")
             return False
 
     def shutdown(self):
@@ -326,14 +326,14 @@ class TextToSpeechController(SubModule):
             if engine is None:
                 self.handle_error(
                     RuntimeError(f"无法创建 TTS 引擎: {self._engine}"),
-                    fatal=True, error_code="E6001"
+                    fatal=False, error_code="E6001"
                 )
                 return
 
             if not engine.initialize():
                 self.handle_error(
                     RuntimeError(f"TTS 引擎初始化失败: {self._engine}"),
-                    fatal=True, error_code="E6001"
+                    fatal=False, error_code="E6001"
                 )
                 return
 
