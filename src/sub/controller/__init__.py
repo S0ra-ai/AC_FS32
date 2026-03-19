@@ -1036,8 +1036,8 @@ class ChassisController(SubModule):
             try:
                 chassis_cfg = config_mgr.load("controller")
                 odom_config = chassis_cfg.get('odometry', {})
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"[Config] 加载里程计配置异常: {e}")
         
         self._odom_enabled = odom_config.get('enabled', True)
         self._odom_update_rate = odom_config.get('update_rate', 20)

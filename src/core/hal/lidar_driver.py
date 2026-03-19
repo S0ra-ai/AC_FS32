@@ -288,8 +288,8 @@ class LidarDriver(LidarDevice):
             if self._port:
                 try:
                     self._port.close()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"[Cleanup] 关闭串口异常: {e}")
 
             self._port = serial.Serial(
                 port=self._device_id,

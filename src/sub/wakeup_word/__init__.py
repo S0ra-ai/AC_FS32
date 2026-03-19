@@ -402,8 +402,8 @@ class WakeupController(SubModule):
         if self._audio_channel:
             try:
                 self._audio_channel.unsubscribe(self._on_audio_chunk)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"[Cleanup] 取消音频订阅异常: {e}")
             self._audio_channel = None
 
     def start(self) -> bool:
@@ -503,8 +503,8 @@ class WakeupController(SubModule):
             if self._wakeup_method != "wonderecho" and self._audio_channel:
                 try:
                     self._audio_channel.unsubscribe(self._on_audio_chunk)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"[Cleanup] 取消音频订阅异常: {e}")
                 self._subscribed = False
 
             self.stateStore.set(KEY_WAKEUP_STATE, STATE_WAKEUP_IDLE)
@@ -532,8 +532,8 @@ class WakeupController(SubModule):
             try:
                 self._audio_input_queue.get_nowait()
                 self._audio_input_queue.put_nowait(data)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"[WakeupWord] 音频入队异常: {e}")
 
     def _detect_loop(self) -> None:
         '''

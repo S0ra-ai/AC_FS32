@@ -164,8 +164,8 @@ class VideoDeviceManager(BaseVideoDeviceManager):
                     device_type="camera",
                     extra={"backend": "picamera2"}
                 ))
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"[Cleanup] 释放摄像头异常: {e}")
         
         # 检查 OpenCV 设备
         if _CV2_AVAILABLE:

@@ -235,8 +235,8 @@ class ActionGroupPlayer:
             if conn is not None:
                 try:
                     conn.close()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"[Cleanup] 关闭数据库连接异常: {e}")
 
             with self._lock:
                 self._playing = False

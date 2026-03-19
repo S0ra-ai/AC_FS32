@@ -178,8 +178,8 @@ def run_env_bootstrap(config_path: Path, project_root: Path) -> bool:
             if system_config.get("env_imported", False):
                 logger.debug("[EnvBootstrap] 已标记 env_imported，跳过 .env 导入")
                 return False
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug(f"[EnvCheck] 环境检查异常: {e}")
 
     # 收集环境变量：.env 文件为基础，os.environ 覆盖
     env_vars: Dict[str, str] = {}
