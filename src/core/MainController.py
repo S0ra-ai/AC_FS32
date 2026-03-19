@@ -1199,11 +1199,13 @@ class MainController:
         except Exception as e:
             self.logger.debug(f"Startup buzzer skipped: {e}")
 
-        try:
-            from sub.text_to_speech.events import TTSRequestEvent
-            self.event_bus.publish(TTSRequestEvent(text="系统启动成功"))
-        except Exception as e:
-            self.logger.debug(f"Startup TTS skipped: {e}")
+        tts = self.submodules.get("text_to_speech")
+        if tts and hasattr(tts, 'start') and hasattr(tts, 'speak'):
+            try:
+                tts.start()
+                tts.speak("系统启动成功")
+            except Exception as e:
+                self.logger.debug(f"Startup TTS skipped: {e}")
 
     def run(self):
         '''
