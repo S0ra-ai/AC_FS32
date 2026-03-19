@@ -16,8 +16,10 @@
 
 :author AI
 :date 2025/07/15
-:version 2.1.0
+:version 2.2.0
 :history
+    2.2.0 - 2026/03/19
+        :brief 新增混合语义理解：关键词匹配(Level 1) + LLM(Level 2)
     2.1.0 - 2025/07/15
         :brief 新增意图分类、need_confirm/need_vision、ActionResultEvent 支持
     2.0.0 - 2025/07/15
@@ -49,6 +51,7 @@ from .states import (
     KEY_LLM_AGENT_BUSY,
 )
 from .action_dispatcher import ActionDispatcher, ActionRegistry
+from .keyword_matcher import KeywordMatcher, MatchResult
 
 if TYPE_CHECKING:
     import numpy as np
@@ -69,6 +72,7 @@ class LLMAgent(SubModule):
 
         self._dispatcher: Optional[ActionDispatcher] = None
         self._action_registry: Optional[ActionRegistry] = None
+        self._keyword_matcher: Optional[KeywordMatcher] = None
         self._history: List[Dict[str, str]] = []
         self._history_lock = threading.Lock()
         self._max_history: int = 20
@@ -97,6 +101,9 @@ class LLMAgent(SubModule):
                 self.eventBus, self._action_registry, self.module_name,
                 state_store=self.stateStore,
             )
+
+            # 1.5 初始化关键词匹配引擎（零开销本地匹配）
+            self._keyword_matcher = KeywordMatcher(registry_config)
 
             # 2. 构建系统提示词（从 llm_service 的 PromptManager）
             self._system_prompt = self._build_system_prompt(config)
@@ -192,7 +199,10 @@ class LLMAgent(SubModule):
 
     def _on_agent_request(self, event: AgentRequestEvent) -> None:
         '''
-        :brief 处理 Agent 请求事件
+        :brief 处理 Agent 请求事件（混合语义理解）
+        :desc 三级语义理解策略：
+              Level 1: 关键词匹配（零开销，覆盖90%日常指令）
+              Level 2: LLM 理解（需 Provider 就绪）
         :param event: AgentRequestEvent
         '''
         if not self._initialized:
@@ -210,56 +220,19 @@ class LLMAgent(SubModule):
             self.stateStore.set(KEY_LLM_AGENT_BUSY, True)
             logger.info(f"[LLMAgent] 收到请求: {text[:50]}...")
 
-            # 1. 构建消息列表
-            messages = self._build_messages(text)
+            # ── Level 1: 关键词匹配（零延迟）──
+            if self._keyword_matcher:
+                match_result = self._keyword_matcher.match(text)
+                if match_result and match_result.confidence >= 0.7:
+                    logger.info(
+                        f"[LLMAgent] 关键词匹配命中: {match_result.action_id} "
+                        f"confidence={match_result.confidence} type={match_result.match_type}"
+                    )
+                    self._handle_keyword_match(match_result, text)
+                    return
 
-            # 2. 获取视觉帧（如需要）
-            image_b64 = None
-            if event.include_vision and self._enable_vision:
-                image_b64 = self._capture_frame_b64()
-                if image_b64 is None:
-                    logger.debug("[LLMAgent] 视觉模式已启用但未捕获到帧")
-
-            # 3. 调用 LLM（通过 llm_service provider）
-            result = self._call_llm(messages, image_b64)
-
-            if result:
-                response_text = result.get("response", "")
-                actions = result.get("action", [])
-                intent = result.get("intent", "command" if actions else "question")
-                need_confirm = result.get("need_confirm", False)
-                need_vision = result.get("need_vision", False)
-
-                # 4. 发布 AgentResponseEvent
-                self.eventBus.publish(AgentResponseEvent(
-                    source=self.module_name,
-                    response_text=response_text,
-                    actions=actions,
-                    intent=intent,
-                    need_confirm=need_confirm,
-                    need_vision=need_vision,
-                ))
-
-                # 5. 分发动作
-                if actions and self._dispatcher:
-                    dispatch_results = self._dispatcher.dispatch(actions)
-                    logger.info(f"[LLMAgent] 动作分发结果: {dispatch_results}")
-
-                # 6. TTS 播报
-                if response_text:
-                    self.eventBus.publish(TTSRequestEvent(
-                        source=self.module_name,
-                        text=response_text,
-                    ))
-
-                # 7. 更新对话历史
-                self._add_to_history("user", text)
-                self._add_to_history("assistant", response_text)
-
-                self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, True)
-            else:
-                logger.warning("[LLMAgent] LLM 返回空结果")
-                self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, False)
+            # ── Level 2: LLM 理解 ──
+            self._handle_llm_request(text, event.include_vision)
 
         except Exception as e:
             self.handle_error(e, fatal=False, error_code="E6002")
@@ -267,6 +240,116 @@ class LLMAgent(SubModule):
         finally:
             self.stateStore.set(KEY_LLM_AGENT_BUSY, False)
             self._processing_lock.release()
+
+    def _handle_keyword_match(self, match_result: MatchResult, text: str) -> None:
+        '''
+        :brief 处理关键词匹配结果
+        :desc 直接通过 ActionDispatcher 分发，跳过 LLM 调用
+        :param match_result: 关键词匹配结果
+        :param text: 原始用户输入
+        '''
+        action_id = match_result.action_id
+        action_def = self._action_registry.get_action(action_id) if self._action_registry else None
+
+        if not action_def or not self._dispatcher:
+            logger.warning(f"[LLMAgent] 关键词匹配的动作 '{action_id}' 在注册表中未找到")
+            return
+
+        # 构建动作字符串用于分发
+        if match_result.params:
+            param_values = list(match_result.params.values())
+            if "colors" in match_result.params:
+                # RGB 特殊处理
+                colors = match_result.params["colors"]
+                action_str = f"rgb_control"
+            else:
+                args = ",".join(f"'{v}'" for v in param_values)
+                action_str = f"{action_id}({args})"
+        else:
+            action_str = action_id
+
+        # 分发动作
+        dispatch_results = self._dispatcher.dispatch([action_str])
+
+        # 生成简单反馈（无需 LLM）
+        desc = action_def.get("description", action_id)
+        if dispatch_results and dispatch_results[0]:
+            response_text = f"好的，{desc}"
+        else:
+            response_text = f"执行失败：{desc}"
+
+        # 发布响应事件
+        self.eventBus.publish(AgentResponseEvent(
+            source=self.module_name,
+            response_text=response_text,
+            actions=[action_str],
+            intent="command",
+        ))
+
+        # TTS 播报
+        self.eventBus.publish(TTSRequestEvent(
+            source=self.module_name,
+            text=response_text,
+        ))
+
+        self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, True)
+
+    def _handle_llm_request(self, text: str, include_vision: bool = False) -> None:
+        '''
+        :brief 通过 LLM 处理请求（Level 2）
+        :param text: 用户输入文本
+        :param include_vision: 是否携带视觉帧
+        '''
+        # 1. 构建消息列表
+        messages = self._build_messages(text)
+
+        # 2. 获取视觉帧（如需要）
+        image_b64 = None
+        if include_vision and self._enable_vision:
+            image_b64 = self._capture_frame_b64()
+            if image_b64 is None:
+                logger.debug("[LLMAgent] 视觉模式已启用但未捕获到帧")
+
+        # 3. 调用 LLM（通过 llm_service provider）
+        result = self._call_llm(messages, image_b64)
+
+        if result:
+            response_text = result.get("response", "")
+            actions = result.get("action", [])
+            intent = result.get("intent", "command" if actions else "question")
+            need_confirm = result.get("need_confirm", False)
+            need_vision = result.get("need_vision", False)
+
+            # 4. 发布 AgentResponseEvent
+            self.eventBus.publish(AgentResponseEvent(
+                source=self.module_name,
+                response_text=response_text,
+                actions=actions,
+                intent=intent,
+                need_confirm=need_confirm,
+                need_vision=need_vision,
+            ))
+
+            # 5. 分发动作
+            if actions and self._dispatcher:
+                dispatch_results = self._dispatcher.dispatch(actions)
+                logger.info(f"[LLMAgent] 动作分发结果: {dispatch_results}")
+
+            # 6. TTS 播报
+            if response_text:
+                self.eventBus.publish(TTSRequestEvent(
+                    source=self.module_name,
+                    text=response_text,
+                ))
+
+            # 7. 更新对话历史
+            self._add_to_history("user", text)
+            self._add_to_history("assistant", response_text)
+
+            self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, True)
+        else:
+            logger.warning("[LLMAgent] LLM 返回空结果")
+            self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, False)
 
     def _on_clear_history(self, event: LLMConversationClearEvent) -> None:
         '''

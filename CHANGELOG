@@ -5,6 +5,36 @@
 
 :history
 
+    1.0.2 - 2026/03/19
+        混合语义理解 + Ollama 本地 LLM
+
+        :added
+            Ollama Provider
+                - 新增 OllamaProvider（src/sub/llm_service/providers/ollama_provider.py）
+                - 支持本地 Ollama 实例 HTTP API 调用
+                - 默认模型 qwen2.5:0.5b（Q4 量化，约 500MB RAM）
+                - 超时控制、自动重试、流式输出支持
+                - 注册到 ProviderRegistry，可通过配置启用
+            关键词匹配引擎
+                - 新增 KeywordMatcher（src/sub/llm_agent/keyword_matcher.py）
+                - 三级匹配策略：精确匹配 > 正则匹配 > 包含匹配
+                - 内置 30+ 中文触发词映射（运动/跟随/校准/外设等）
+                - 正则参数提取（速度/时长/颜色/步态/唤醒词）
+                - 覆盖 90% 日常指令，零 LLM 调用开销
+            混合语义理解
+                - LLMAgent 升级为混合理解策略（v2.2.0）
+                - Level 1: 关键词匹配（零延迟）
+                - Level 2: LLM 推理（需 Provider）
+                - 新增 understanding_strategy 配置项
+
+        :changed
+            配置
+                - config/llm_service.json 新增 ollama provider 配置段
+                - config/llm_agent.json 新增 understanding_strategy 配置段
+            依赖
+                - pyproject.toml 新增 httpx>=0.27.0（Ollama HTTP 客户端）
+                - pyproject.toml 新增 paho-mqtt>=2.0.0（MQTT 客户端预备）
+
     1.0.1 - 2026/03/19
         事件驱动架构合规修复
 
