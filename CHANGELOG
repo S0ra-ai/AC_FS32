@@ -4,6 +4,14 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.5.8 - 2026/03/20
+        v1.5.8 添加 --enable-reset-env 参数
+
+        :added
+            CLI
+                - --enable-reset-env 参数（配合 --init），重置 env_imported 标记
+                - 使 EnvBootstrap 从 .env 重新导入配置到 system.json
+
     1.5.7 - 2026/03/20
         v1.5.7 修复 MotorDriver、音频设备、日志级别三项部署问题
 
