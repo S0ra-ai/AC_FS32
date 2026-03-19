@@ -5,6 +5,29 @@
 
 :history
 
+    1.0.1 - 2026/03/19
+        事件驱动架构合规修复
+
+        :changed
+            错误处理
+                - 消灭所有子模块中的 raise 跨模块边界（11 处 → handle_error + error_code）
+                - 所有 handle_error(fatal=True) 补充 error_code 参数（56 处）
+                - BaseErrorEvent 新增 error_code 字段
+                - SubModule.handle_error() 支持 error_code 参数
+                - MainController 致命错误 TTS 语音播报 + 后端推送
+            状态管理
+                - navigation/slam/perception_fusion 的 pose 同步到 StateStore
+                - 新增 states.py 定义状态键常量
+            数据传递
+                - llm_agent._latest_frame 迁移到 DataBuffer（显式 release）
+            架构解耦
+                - PIDController/ColorDetector 迁移到 core/utils/（消除跨子模块调用）
+                - MonitorAPI 改为优雅降级（非 raise ImportError）
+                - wakeup_word 串口错误改为 handle_error 事件报告
+            代码质量
+                - 12 处静默 ImportError 补充 logger.debug 日志
+                - 更新 doc/idea/code_standards.md 四大组件使用规范
+
     1.0.0 - 2026/03/19
         双平台集成 & 语义升级 & 文档全面改版
 
