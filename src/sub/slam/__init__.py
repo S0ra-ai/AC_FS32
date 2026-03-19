@@ -7,8 +7,10 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/19
+        :brief 新增 local/remote/hybrid 三种模式
     1.0.0 - 2025/01/15
         :brief 初始创建
 '''
@@ -28,6 +30,7 @@ from core.pub.event.navigation import (
     MapUpdateEvent,
 )
 from sub.controller.events import OdometryUpdateEvent
+from sub.ws_streamer.events import MapReceivedEvent
 
 # 公共状态键
 from core.pub.states.navigation import (
@@ -46,6 +49,7 @@ from .events import (
 
 # 模块私有状态键
 from .states import (
+    KEY_SLAM_MODE,
     KEY_SLAM_POSITION_X,
     KEY_SLAM_POSITION_Y,
     KEY_SLAM_POSITION_YAW,
@@ -81,6 +85,9 @@ class SlamModule(SubModule):
         self.module_name = "slam"
         self.logger = Logger.get_logger("SlamModule")
 
+        # 运行模式: local / remote / hybrid
+        self._mode: str = "local"
+
         # 占据栅格
         self._grid: Optional[OccupancyGrid] = None
         self._map_id: str = ""
@@ -115,6 +122,10 @@ class SlamModule(SubModule):
         '''
         config = self._load_config("slam", overrides=kwargs)
 
+        # 运行模式
+        self._mode = config.get("mode", "local")
+        self.logger.info(f"[Init] SLAM 模式: {self._mode}")
+
         # 地图参数
         map_cfg = config.get("map", {})
         resolution = map_cfg.get("resolution", 0.05)
@@ -123,17 +134,28 @@ class SlamModule(SubModule):
         origin_x = map_cfg.get("origin_x", -5.0)
         origin_y = map_cfg.get("origin_y", -5.0)
 
-        # 创建占据栅格
-        self._grid = OccupancyGrid(width, height, resolution, origin_x, origin_y)
+        # remote 模式配置
+        remote_cfg = config.get("remote", {})
+        self._send_raw_scans = remote_cfg.get("send_raw_scans", True)
+        self._receive_processed_map = remote_cfg.get("receive_processed_map", True)
 
-        # 传感器模型参数
-        sensor_cfg = config.get("sensor", {})
-        self._grid.set_sensor_params(
-            hit_prob=sensor_cfg.get("hit_probability", 0.9),
-            miss_prob=sensor_cfg.get("miss_probability", 0.3),
-            max_range=sensor_cfg.get("max_range", 8.0),
-            min_range=sensor_cfg.get("min_range", 0.1),
-        )
+        # hybrid 模式使用降分辨率本地栅格
+        if self._mode == "hybrid":
+            resolution = remote_cfg.get("local_preview_resolution", 0.2)
+            self.logger.info(f"[Init] Hybrid 模式本地预览分辨率: {resolution}")
+
+        # remote 模式不创建本地栅格
+        if self._mode != "remote":
+            self._grid = OccupancyGrid(width, height, resolution, origin_x, origin_y)
+            sensor_cfg = config.get("sensor", {})
+            self._grid.set_sensor_params(
+                hit_prob=sensor_cfg.get("hit_probability", 0.9),
+                miss_prob=sensor_cfg.get("miss_probability", 0.3),
+                max_range=sensor_cfg.get("max_range", 8.0),
+                min_range=sensor_cfg.get("min_range", 0.1),
+            )
+        else:
+            self._grid = None
 
         # 保存配置
         self._save_path = config.get("save_path", "maps/")
@@ -153,10 +175,15 @@ class SlamModule(SubModule):
         self.eventBus.subscribe(SlamLoadMapEvent, self._on_load_map)
         self.eventBus.subscribe(SlamResetMapEvent, self._on_reset_map)
 
+        # remote/hybrid 模式：订阅后端处理完的地图
+        if self._mode in ("remote", "hybrid"):
+            self.eventBus.subscribe(MapReceivedEvent, self._on_remote_map)
+
         # 初始化状态
         self.stateStore.set(KEY_NAV_SLAM_ACTIVE, True)
         self.stateStore.set(KEY_NAV_SLAM_MAP_READY, False)
         self.stateStore.set(KEY_SLAM_RUNNING, True)
+        self.stateStore.set(KEY_SLAM_MODE, self._mode)
         self.stateStore.set(KEY_SLAM_POSITION_X, 0.0)
         self.stateStore.set(KEY_SLAM_POSITION_Y, 0.0)
         self.stateStore.set(KEY_SLAM_POSITION_YAW, 0.0)
@@ -170,8 +197,8 @@ class SlamModule(SubModule):
         # 启动建图
         self._running = True
 
-        # 启动自动保存线程
-        if self._auto_save_interval > 0:
+        # 启动自动保存线程（remote 模式不需要）
+        if self._auto_save_interval > 0 and self._mode != "remote":
             self._auto_save_thread = threading.Thread(
                 target=self._auto_save_loop,
                 daemon=True,
@@ -203,6 +230,8 @@ class SlamModule(SubModule):
         self.eventBus.unsubscribe(SlamSaveMapEvent, self._on_save_map)
         self.eventBus.unsubscribe(SlamLoadMapEvent, self._on_load_map)
         self.eventBus.unsubscribe(SlamResetMapEvent, self._on_reset_map)
+        if self._mode in ("remote", "hybrid"):
+            self.eventBus.unsubscribe(MapReceivedEvent, self._on_remote_map)
 
         # 释放 DataBuffer
         if self._map_data_id is not None:
@@ -249,9 +278,13 @@ class SlamModule(SubModule):
 
     def _on_lidar_scan(self, event: LidarScanEvent) -> None:
         '''
-        :brief 处理 LiDAR 扫描数据，更新占据栅格
+        :brief 处理 LiDAR 扫描数据
+        :desc
+            local 模式: 更新本地占据栅格
+            remote 模式: 仅转发原始数据到后端（via ws_streamer）
+            hybrid 模式: 降分辨率本地更新 + 转发原始数据
         '''
-        if not self._running or self._grid is None:
+        if not self._running:
             return
 
         if not event.scan_points:
@@ -260,14 +293,20 @@ class SlamModule(SubModule):
         with self._pose_lock:
             px, py, pyaw = self._pose_x, self._pose_y, self._pose_yaw
 
-        updated = self._grid.update_from_scan(px, py, pyaw, event.scan_points)
-        self._update_count += updated
-        self.stateStore.set(KEY_SLAM_UPDATE_COUNT, self._update_count)
+        # remote / hybrid: 转发原始扫描数据（ws_streamer 订阅 LidarScanEvent）
+        # LidarScanEvent 已经由 HAL 发布，ws_streamer 直接订阅即可
+        # 这里无需额外操作，ws_streamer 自行消费
 
-        # 显著变化时发布地图更新
-        if self._update_count - self._last_published_count >= _MAP_PUBLISH_THRESHOLD:
-            self._publish_map_update()
-            self._last_published_count = self._update_count
+        # local / hybrid: 更新本地栅格
+        if self._mode != "remote" and self._grid is not None:
+            updated = self._grid.update_from_scan(px, py, pyaw, event.scan_points)
+            self._update_count += updated
+            self.stateStore.set(KEY_SLAM_UPDATE_COUNT, self._update_count)
+
+            # 显著变化时发布地图更新
+            if self._update_count - self._last_published_count >= _MAP_PUBLISH_THRESHOLD:
+                self._publish_map_update()
+                self._last_published_count = self._update_count
 
     def _on_start(self, event: SlamStartEvent) -> None:
         '''
@@ -311,6 +350,36 @@ class SlamModule(SubModule):
         :brief 处理重置地图事件
         '''
         self.reset_map()
+
+    def _on_remote_map(self, event: MapReceivedEvent) -> None:
+        '''
+        :brief 接收后端处理完的地图数据
+        :desc
+            remote/hybrid 模式下，后端通过 ws_streamer 回传处理后的地图。
+            将地图数据存入 DataBuffer 并发布 MapUpdateEvent。
+        '''
+        if not event.map_data_id:
+            return
+
+        self.logger.info(
+            f"[Remote] 收到后端地图 {event.map_data_id} "
+            f"({event.width}x{event.height}, res={event.resolution})"
+        )
+
+        # 更新状态
+        self.stateStore.set(KEY_SLAM_MAP_ID, event.map_data_id)
+        self.stateStore.set(KEY_SLAM_MAP_RESOLUTION, event.resolution)
+        self.stateStore.set(KEY_NAV_SLAM_MAP_READY, True)
+        self.stateStore.set(KEY_SLAM_MAP_DATA_ID, event.map_data_id)
+
+        # 发布地图更新事件供导航等模块使用
+        self.eventBus.publish(MapUpdateEvent(
+            source="slam",
+            map_id=event.map_data_id,
+            resolution=event.resolution,
+            width=event.width,
+            height=event.height,
+        ))
 
     # ============ 地图操作 ============
 
