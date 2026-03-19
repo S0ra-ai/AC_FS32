@@ -1464,8 +1464,8 @@ class MainController:
             # TTS 语音播报错误码
             self._announce_error(error_code, event.module)
 
-            # TODO: MQTT 推送错误到后端（T1 完成后启用）
-            # self._push_error_to_backend(error_code, event)
+            # MQTT 推送错误到后端
+            self._push_error_to_backend(error_code, event)
 
             self._restart_system()
 
@@ -1484,6 +1484,29 @@ class MainController:
             ))
         except Exception:
             self.logger.warning(f"TTS unavailable for error announcement: {error_code}")
+
+    def _push_error_to_backend(self, error_code: str, event):
+        '''
+        :brief 通过 MQTT 推送致命错误到后端
+        :param error_code: 错误码
+        :param event: 错误事件对象
+        '''
+        try:
+            from sub.mqtt_client.events import TelemetryPublishEvent
+            self.event_bus.publish(TelemetryPublishEvent(
+                source="MainController",
+                topic_suffix="events/error",
+                payload={
+                    "error_code": error_code,
+                    "module": getattr(event, 'module', ''),
+                    "message": getattr(event, 'message', ''),
+                    "detail": getattr(event, 'detail', ''),
+                    "timestamp": getattr(event, 'timestamp', 0),
+                },
+                qos=1,
+            ))
+        except Exception:
+            self.logger.warning(f"MQTT unavailable for error push: {error_code}")
 
     def _restart_system(self):
         '''
