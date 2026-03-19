@@ -21,7 +21,8 @@
     "llm_agent",
     "interaction_manager",
     "person_follower",
-    "mqtt_client"
+    "mqtt_client",
+    "ws_streamer"
   ],
   "modules": {
     "logger": {
@@ -161,6 +162,13 @@
       "class_name": "MqttClientModule",
       "config_file": "mqtt_client.json",
       "comment": "MQTT 客户端，机器人与服务器双向通信"
+    },
+    "ws_streamer": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "WsStreamerModule",
+      "config_file": "ws_streamer.json",
+      "comment": "WebSocket 流客户端，LiDAR/视频高带宽数据传输"
     }
   }
 }
