@@ -674,6 +674,10 @@
 
 ## 8. 系统端点
 
+前缀: `/api/system`
+
+🔒 所有端点需要认证（健康检查除外）
+
 ### GET `/api/health` — 健康检查
 
 无需认证。
@@ -683,7 +687,86 @@
 {
     "status": "ok",
     "service": "AC_FS32 Control Server",
-    "version": "1.0.0"
+    "version": "1.2.1"
+}
+```
+
+---
+
+### GET `/api/system/status` — 系统状态
+
+🔒 **需要认证**
+
+获取系统运行状态和 MQTT 连接信息。
+
+**响应** `200`:
+```json
+{
+    "status": "ok",
+    "version": "1.2.1",
+    "mqtt": {
+        "host": "localhost",
+        "port": 1883,
+        "connected": true
+    }
+}
+```
+
+---
+
+### GET `/api/system/config` — 系统配置
+
+🔒 **需要认证**
+
+获取系统配置信息，包括 MQTT、LLM 和用户列表。
+
+**响应** `200`:
+```json
+{
+    "mqtt": {
+        "host": "localhost",
+        "port": 1883,
+        "connected": true
+    },
+    "llm": {
+        "provider": "ollama",
+        "model": "qwen2.5:7b",
+        "api_url": "http://localhost:11434/v1"
+    },
+    "users": [
+        {
+            "username": "admin",
+            "role": "admin",
+            "created_at": "2025-01-01T00:00:00Z"
+        }
+    ]
+}
+```
+
+---
+
+### PUT `/api/system/config` — 更新系统配置
+
+🔒 **需要认证**
+
+更新系统配置（当前仅支持 LLM 配置，运行时生效）。
+
+**请求体**:
+```json
+{
+    "llm": {
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "api_url": "https://api.openai.com/v1"
+    }
+}
+```
+
+**响应** `200`:
+```json
+{
+    "success": true,
+    "message": "配置已更新"
 }
 ```
 

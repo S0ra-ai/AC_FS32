@@ -6,19 +6,36 @@
 :history
 
     1.2.1 - 2026/03/19
-        aarch64 平台兼容性修复
+        v1.2.1 系统收尾 — 前后端对接修复 + 依赖适配 + 系统 API
+
+        :added
+            后端
+                - 新增 backend/system/router.py: GET /api/system/status, GET/PUT /api/system/config
+                - main.py lifespan 中初始化对话引擎并注入依赖 (ConversationEngine + LlmClient)
+            前端
+                - 新增 NotFoundView.vue — 404 catch-all 页面
+                - api/index.js 补充对话 (chat/voiceUpload)、地图 (getMaps/deleteMap) API 方法
 
         :changed
             依赖管理
-                - mediapipe 移至可选依赖 [vision]（aarch64 无官方 wheel）
-                - openai-whisper 移至可选依赖 [whisper]（aarch64 编译耗时）
-                - piper-tts 移至可选依赖 [tts]（aarch64 需手动编译）
-                - opencv-python 改为 opencv-python-headless（无需 GUI 库）
-                - 新增 [desktop] 可选组（Windows 开发环境一键安装）
-            import 保护
-                - model_whisper: whisper 导入加 try/except guard
-                - hal_win/video: cv2 导入加 try/except guard
-                - perception_fusion: color_tracker / gesture_classifier / line_follower cv2+numpy 加 guard
+                - mediapipe 使用 PEP 508 平台标记 (platform_machine != 'aarch64')
+                - whisper/piper-tts 回归硬依赖（机器人端完整安装）
+                - 移除 [linux] 可选组，picamera2/pyalsaaudio 改为 apt 安装
+                - opencv-python-headless 保持（机器人无显示器）
+            前端修复
+                - DeviceDetailView WebSocket 路径: /ws/devices/{id}/telemetry → /ws/monitor/{id}
+                - ConversationView 替换裸 axios 为统一 api 服务层
+                - MapView 地图列表改用 api.getMaps() (原 getSystemStatus)
+                - Dashboard 建图按钮跳转到地图页面
+                - api/index.js 控制指令路径修复: /devices/{id}/command → /control/{id}/command
+                - Router 添加 404 catch-all 路由
+            文档
+                - README 版本徽章 1.0.0 → 1.2.1
+                - README 移除 ASCII 架构图（保留 SVG）
+                - README 安装说明更新（uv sync + apt）
+                - README 新增 Roadmap 段落
+                - backend_api.md 补充 System 端点文档 (status/config)
+                - doc/idea/ 状态字段更新
 
     1.2.0 - 2026/03/19
         v1.2.0 功能补全 — 预制指令 + 错误推送 + 语音对话 + 校准系统

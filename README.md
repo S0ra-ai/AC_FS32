@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.0.0-green)
+![Version](https://img.shields.io/badge/Version-1.2.1-green)
 ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi%20%7C%20Windows-orange)
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
@@ -31,22 +31,6 @@ AC_FS32 是一个**端云协同、事件驱动、模块化**的智能机器人�
 ---
 
 ## 🏗️ 系统架构
-
-```
-┌─────────────────┐        MQTT         ┌──────────────────┐       REST/WS      ┌───────────────┐
-│   Robot (RPi5)  │◄──────────────────►│  Backend Server  │◄──────────────────►│  Frontend     │
-│                 │   遥测/控制/事件     │                  │   API + 实时数据    │  (Vue 3)      │
-│  ┌───────────┐  │                     │  ┌────────────┐  │                     │               │
-│  │ EventBus  │  │   WebSocket         │  │ MQTT Bridge│  │                     │  仪表盘       │
-│  │ 20+ 子模块│  │◄──────────────────►│  │ Map Builder│  │                     │  设备管理     │
-│  │ HAL 硬件  │  │   LiDAR/地图流      │  │ Auth (JWT) │  │                     │  SLAM 地图    │
-│  │ SLAM 本地 │  │                     │  │ Device Mgmt│  │                     │  智能对话     │
-│  │ Ollama    │  │                     │  │ Conversation│ │                     │  数据分析     │
-│  └───────────┘  │                     │  │ Analytics  │  │                     │  系统设置     │
-└─────────────────┘                     │  └────────────┘  │                     └───────────────┘
-                                        │  SQLite · Uvicorn│
-                                        └──────────────────┘
-```
 
 <p align="center">
   <img src="doc/diagrams/architecture.svg" alt="AC_FS32 系统架构" width="100%"/>
@@ -119,8 +103,9 @@ docker compose up -d
 **后端 + 前端**
 
 ```bash
-# 安装后端依赖
-cd backend && pip install -r requirements.txt
+# 安装后端依赖（使用 uv）
+pip install uv
+cd backend && uv sync
 
 # 启动后端
 uvicorn backend.main:app --host 0.0.0.0 --port 8000
@@ -134,6 +119,8 @@ cd frontend && npm install && npm run build
 ```bash
 # 安装依赖
 uv sync
+# 安装 Linux 平台包
+sudo apt install -y python3-picamera2 python3-pyalsaaudio
 
 # 配置
 cp .env.example .env && vim .env
@@ -141,6 +128,8 @@ cp .env.example .env && vim .env
 # 启动机器人控制系统
 uv run python src/main.py
 ```
+
+> **注意**：mediapipe 在 aarch64 (树莓派) 上自动跳过，不影响系统运行。
 
 > **平台切换**：编辑 `config/system.json` 中 `platform.type`（0=测试 / 1=小车 / 2=小狗）
 >
@@ -311,6 +300,19 @@ AC_FS32/
 ├── pyproject.toml                   # 机器人端依赖管理 (uv)
 └── LICENSE                          # MPL-2.0
 ```
+
+---
+
+## 🗺️ Roadmap
+
+| 版本 | 状态 | 主要内容 |
+|------|------|----------|
+| v1.0.0 | ✅ 完成 | 核心框架迁移 (ROS2 → EventBus) |
+| v1.0.1 | ✅ 完成 | 事件驱动合规性修复、错误码体系 |
+| v1.1.0 | ✅ 完成 | 通信层 (MQTT/WS)、后端 API、前端控制台 |
+| v1.2.0 | ✅ 完成 | 预制指令集、语音对话、代码质量清理 |
+| v1.2.1 | ✅ 完成 | aarch64 适配、前后端对接修复、系统 API |
+| v1.3.0 | 📋 计划 | 四足适配、实时视频流、前端移动端适配 |
 
 ---
 
