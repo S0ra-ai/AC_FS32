@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.3.0
+:version 0.3.1
 :history
+    0.3.1 - 2026/03/20
+        :brief 系统启动后蜂鸣器短响 + TTS 播报"系统启动成功"
     0.3.0 - 2026/02/05
         :brief 添加 ConfigManager、HAL 设备访问、子模块热重载支持、MotorDriver 集成
     0.2.0 - 2026/01/09
@@ -1183,7 +1185,26 @@ class MainController:
         # 发布系统已启动事件
         self.event_bus.publish(SystemStartedEvent(reason="main_controller_started"))
         self.logger.debug(f"System started with {len(self.threads)} worker thread(s)")
+
+        # 启动提示：蜂鸣器 + TTS
+        self._notify_startup()
     
+    def _notify_startup(self):
+        '''
+        :brief 启动完成提示：蜂鸣器短响 + TTS 播报
+        '''
+        try:
+            if self.motor_driver:
+                self.motor_driver.set_buzzer(1000, 0.3)
+        except Exception as e:
+            self.logger.debug(f"Startup buzzer skipped: {e}")
+
+        try:
+            from sub.text_to_speech.events import TTSRequestEvent
+            self.event_bus.publish(TTSRequestEvent(text="系统启动成功"))
+        except Exception as e:
+            self.logger.debug(f"Startup TTS skipped: {e}")
+
     def run(self):
         '''
         :brief 主循环
