@@ -21,14 +21,14 @@ KEY_LLM_SERVICE_READY = "llm_service.ready"
 '''
 当前活跃的 Provider 名称
 :type str
-:values Provider 配置名，如 "aliyun", "openai"
+:values Provider 配置名，如 "local", "cloud"
 '''
 KEY_LLM_SERVICE_ACTIVE_PROVIDER = "llm_service.active_provider"
 
 '''
 已注册的 Provider 列表（JSON 字符串）
 :type str
-:values JSON 数组，如 '["aliyun", "openai"]'
+:values JSON 数组，如 '["local", "cloud"]'
 '''
 KEY_LLM_SERVICE_PROVIDERS = "llm_service.providers"
 

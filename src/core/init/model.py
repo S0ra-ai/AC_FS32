@@ -183,6 +183,9 @@ class ModelRegistry:
                     verify_by_loading=verify_by_loading,
                     event_bus=event_bus,
                 )
+            except KeyboardInterrupt:
+                logger.warning(f"Model '{spec.name}' initialization interrupted, skipping remaining models")
+                break
             except Exception:
                 logger.exception(f"Failed to initialize model '{spec.name}'")
 
@@ -358,10 +361,15 @@ def _init_entrypoint(
     '''
     :brief core.init 入口注册包装
     '''
-    logger.info("Models initialization begin.")
-    config = initialize_models(event_bus=event_bus)
-    logger.debug(f"Model init config: {config}")
-    logger.info("Models initialization end.")
+    try:
+        logger.info("Models initialization begin.")
+        config = initialize_models(event_bus=event_bus)
+        logger.debug(f"Model init config: {config}")
+        logger.info("Models initialization end.")
+    except KeyboardInterrupt:
+        logger.warning("Model initialization interrupted by user, continuing startup")
+    except Exception:
+        logger.exception("Model initialization failed, continuing startup")
 
 
 try:

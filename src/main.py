@@ -1,11 +1,15 @@
 '''
 :brief 主程序入口
-:desc 实例化 MainController 并启动系统
+:desc 实例化 MainController 并启动系统，支持 --init 首次初始化模式
 
 :author k1d
 :date 2025/12/27
-:version 1.2.0
+:version 1.3.1
 :history
+    1.3.1 - 2026/03/20
+        :brief --init 依赖检查列表增加 seaborn
+    1.3.0 - 2026/03/20
+        :brief 添加 --init CLI 参数，支持首次初始化（依赖检查、模型下载）
     1.2.0 - 2026/07/13
         :brief 添加 SIGTERM/SIGINT 信号处理，支持 Docker 优雅关闭
     1.1.0 - 2026/03/15
@@ -13,6 +17,9 @@
     1.0.0 - 2025/12/27
         :brief 初始版本
 '''
+import argparse
+import importlib
+import json
 import os
 import signal
 import sys
@@ -26,8 +33,119 @@ if str(_SRC_DIR) not in sys.path:
 
 from core import MainController
 
+# 首次初始化模式需要检查的依赖包：(import 名, 显示名)
+_REQUIRED_PACKAGES = [
+    ("torch",      "PyTorch"),
+    ("whisper",    "OpenAI Whisper"),
+    ("cv2",        "OpenCV"),
+    ("piper",      "Piper TTS"),
+    ("librosa",    "librosa"),
+    ("numpy",      "NumPy"),
+    ("pyaudio",    "PyAudio"),
+    ("serial",     "pyserial"),
+    ("fastapi",    "FastAPI"),
+    ("mediapipe",  "MediaPipe"),
+    ("seaborn",    "seaborn"),
+]
+
+
+def _check_dependencies(logger) -> int:
+    '''
+    :brief 检查关键依赖包是否可用
+    :param logger: Logger 实例
+    :return 缺失包数量
+    '''
+    logger.info("[Init] ===== 依赖检查 =====")
+    missing = 0
+    for mod_name, display_name in _REQUIRED_PACKAGES:
+        try:
+            importlib.import_module(mod_name)
+            logger.info(f"[Init]   ✓ {display_name} ({mod_name})")
+        except ImportError:
+            logger.warning(f"[Init]   ✗ {display_name} ({mod_name}) — 未安装")
+            missing += 1
+    if missing:
+        logger.warning(f"[Init] {missing} 个依赖包缺失，部分功能可能不可用")
+    else:
+        logger.info("[Init] 所有依赖包均已就绪")
+    return missing
+
+
+def _run_init_mode() -> int:
+    '''
+    :brief 执行首次初始化流程：依赖检查 → 模型下载 → 状态汇总
+    :return 退出码，0=成功，1=存在模型验证失败
+    '''
+    from core.init.model import INIT_CONFIG_FILE
+
+    # ── 1. 强制 first_start=True，让 MainController 初始化时触发完整模型下载 ──
+    if INIT_CONFIG_FILE.exists():
+        config = json.loads(INIT_CONFIG_FILE.read_text(encoding="utf-8"))
+    else:
+        config = {}
+    config["first_start"] = True
+    INIT_CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    INIT_CONFIG_FILE.write_text(json.dumps(config, indent=4), encoding="utf-8")
+
+    # ── 2. 创建 MainController（触发核心初始化 + 模型下载） ──
+    main = MainController()
+    logger = main.logger
+    logger.info("[Init] ===== 首次初始化模式 =====")
+
+    # ── 3. 依赖检查 ──
+    _check_dependencies(logger)
+
+    # ── 4. 模型状态汇总 ──
+    from core.ModelManager import get_model_manager
+    mgr = get_model_manager()
+    models = mgr.get_model_list()
+
+    logger.info("[Init] ===== 模型状态 =====")
+    failed = 0
+    if not models:
+        logger.warning("[Init] 没有已注册的模型")
+    else:
+        for name in models:
+            ok = mgr.verify_model(name)
+            info = mgr.get_model_info(name)
+            size = info.get("default_size", "?") if info else "?"
+            status = "✓ 就绪" if ok else "✗ 失败"
+            if not ok:
+                failed += 1
+            logger.info(f"[Init]   {status}  {name} (size={size})")
+
+    # ── 5. 汇总 ──
+    if failed:
+        logger.error(f"[Init] 初始化完成，{failed} 个模型验证失败")
+    else:
+        logger.info("[Init] 初始化完成，所有模型已就绪")
+
+    main.stop(reason="init_complete", detail="Init mode finished")
+    return 1 if failed else 0
+
+
+def _parse_args() -> argparse.Namespace:
+    '''
+    :brief 解析命令行参数
+    :return argparse.Namespace
+    '''
+    parser = argparse.ArgumentParser(
+        description="AC_FS32 智能机器人控制系统",
+    )
+    parser.add_argument(
+        "--init",
+        action="store_true",
+        help="首次初始化模式（下载模型、检查依赖）",
+    )
+    return parser.parse_args()
+
 
 if __name__ == "__main__":
+    args = _parse_args()
+
+    if args.init:
+        sys.exit(_run_init_mode())
+
     main = MainController()
 
     def _handle_signal(signum, frame):
@@ -46,7 +164,7 @@ if __name__ == "__main__":
         # 主循环
         main.logger.info("System running. Press Ctrl+C to stop.")
         main.run()
-            
+
     except KeyboardInterrupt:
         main.logger.info("Keyboard interrupt received")
     except Exception as exc:

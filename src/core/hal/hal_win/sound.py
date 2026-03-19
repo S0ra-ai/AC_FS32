@@ -5,8 +5,10 @@
 
 :author k1d
 :date 2025/12/28
-:version 0.1.0
+:version 0.2.0
 :history
+    0.2.0 - 2026/03/20
+        :brief AudioInput/AudioOutput 继承 HAL 基类，统一参数命名
     0.1.0 - 2025/12/28
         :brief First Commit
 '''
@@ -14,6 +16,8 @@ import pyaudio
 import logging
 import threading
 from typing import List, Dict, Optional, Tuple, Any
+
+from ..base import AudioInputDevice, AudioOutputDevice
 
 logger = logging.getLogger(__name__)
 
@@ -81,99 +85,144 @@ class AudioDeviceManager:
     def terminate(self):
         self.pa.terminate()
 
-class AudioInput:
-    def __init__(self, device_id: int, channels: int = 1, rate: int = 44100, chunk: int = 1024,
-                 sample_rate: int = None, chunk_size: int = None):
-        self.device_id = device_id
-        self.channels = channels
-        self.rate = sample_rate if sample_rate is not None else rate
-        self.chunk = chunk_size if chunk_size is not None else chunk
+class AudioInput(AudioInputDevice):
+    '''
+    :brief Windows PyAudio 音频输入设备
+    '''
+
+    def __init__(
+        self,
+        device_id: int = 0,
+        sample_rate: int = 44100,
+        channels: int = 1,
+        chunk_size: int = 1024
+    ):
+        '''
+        :brief 初始化音频输入设备
+        :param device_id: PyAudio 设备索引
+        :param sample_rate: 采样率
+        :param channels: 通道数
+        :param chunk_size: 每次读取的帧数
+        '''
+        super().__init__(device_id, sample_rate, channels, chunk_size)
         self.pa = pyaudio.PyAudio()
         self.stream = None
-        self._is_open = False
         self._lock = threading.Lock()
 
-    @property
-    def is_open(self) -> bool:
-        return self._is_open
-
     def open(self) -> bool:
+        '''
+        :brief 打开音频输入流
+        '''
         with self._lock:
             if self._is_open:
                 return True
             try:
                 self.stream = self.pa.open(format=pyaudio.paInt16,
-                                           channels=self.channels,
-                                           rate=self.rate,
+                                           channels=self._channels,
+                                           rate=self._sample_rate,
                                            input=True,
-                                           input_device_index=self.device_id,
-                                           frames_per_buffer=self.chunk)
+                                           input_device_index=self._device_id,
+                                           frames_per_buffer=self._chunk_size)
                 self._is_open = True
-                logger.info(f"Audio Input {self.device_id} opened.")
+                logger.info(f"AudioInput {self._device_id} opened, rate={self._sample_rate}")
                 return True
             except Exception as e:
                 logger.error(f"Error opening audio input: {e}")
                 return False
 
-    def read(self) -> bytes:
+    def read(self) -> Optional[bytes]:
+        '''
+        :brief 读取一块音频数据
+        :return 音频数据字节，失败返回 None
+        '''
         with self._lock:
             if not self._is_open or self.stream is None:
-                return b''
+                return None
             try:
-                return self.stream.read(self.chunk, exception_on_overflow=False)
+                return self.stream.read(self._chunk_size, exception_on_overflow=False)
             except Exception as e:
                 logger.error(f"Error reading audio: {e}")
-                return b''
+                return None
 
-    def close(self):
+    def close(self) -> None:
+        '''
+        :brief 关闭音频输入流
+        '''
+        self.stop_capture()
         with self._lock:
             if self.stream:
                 self.stream.stop_stream()
                 self.stream.close()
                 self.stream = None
             self._is_open = False
-            logger.info(f"Audio Input {self.device_id} closed.")
+            logger.info(f"AudioInput {self._device_id} closed")
 
-class AudioOutput:
-    def __init__(self, device_id: int, channels: int = 1, rate: int = 44100, chunk: int = 1024):
-        self.device_id = device_id
-        self.channels = channels
-        self.rate = rate
-        self.chunk = chunk
+class AudioOutput(AudioOutputDevice):
+    '''
+    :brief Windows PyAudio 音频输出设备
+    '''
+
+    def __init__(
+        self,
+        device_id: int = 0,
+        sample_rate: int = 44100,
+        channels: int = 1,
+        chunk_size: int = 1024
+    ):
+        '''
+        :brief 初始化音频输出设备
+        :param device_id: PyAudio 设备索引
+        :param sample_rate: 采样率
+        :param channels: 通道数
+        :param chunk_size: 每次写入的帧数
+        '''
+        super().__init__(device_id, sample_rate, channels, chunk_size)
         self.pa = pyaudio.PyAudio()
         self.stream = None
-        self._is_open = False
-
-    @property
-    def is_open(self) -> bool:
-        return self._is_open
 
     def open(self) -> bool:
+        '''
+        :brief 打开音频输出流
+        '''
+        if self._is_open:
+            return True
         try:
             self.stream = self.pa.open(format=pyaudio.paInt16,
-                                       channels=self.channels,
-                                       rate=self.rate,
+                                       channels=self._channels,
+                                       rate=self._sample_rate,
                                        output=True,
-                                       output_device_index=self.device_id,
-                                       frames_per_buffer=self.chunk)
+                                       output_device_index=self._device_id,
+                                       frames_per_buffer=self._chunk_size)
             self._is_open = True
-            logger.info(f"Audio Output {self.device_id} opened.")
+            logger.info(f"AudioOutput {self._device_id} opened, rate={self._sample_rate}")
             return True
         except Exception as e:
             logger.error(f"Error opening audio output: {e}")
             return False
 
-    def write(self, data: bytes):
+    def write(self, data: bytes) -> bool:
+        '''
+        :brief 写入音频数据
+        :param data: 音频数据字节
+        :return 成功返回 True
+        '''
         if not self._is_open or self.stream is None:
-            return
+            return False
         try:
             self.stream.write(data)
+            return True
         except Exception as e:
             logger.error(f"Error writing audio: {e}")
+            return False
 
-    def close(self):
+    def close(self) -> None:
+        '''
+        :brief 关闭音频输出流
+        '''
         if self.stream:
             self.stream.stop_stream()
             self.stream.close()
+            self.stream = None
         self.pa.terminate()
         self._is_open = False
+        logger.info(f"AudioOutput {self._device_id} closed")

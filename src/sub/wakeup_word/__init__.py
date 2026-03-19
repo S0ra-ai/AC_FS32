@@ -9,8 +9,11 @@
     - wonderecho: WonderEchoPro 硬件串口唤醒
 :author s0ra
 :date 2026/01/06
-:version 0.3.1
+:version 0.3.2
 :history
+    0.3.2 - 2026/03/20
+        :brief 修复 restart() 方法缺失定义
+        :details 补充 restart() 方法签名，遵循 SubModule 基类要求的重启流程
     0.3.1 - 2026/03/18
         :brief 新增 WonderEchoPro 硬件唤醒支持
         :details 通过 wakeup_method 配置切换软件/硬件唤醒方式
@@ -250,14 +253,19 @@ class WakeupController(SubModule):
 
         except Exception as e:
             self.handle_error(e, fatal=False, error_code="E6002")
+
+    def restart(self, **kwargs) -> None:
         '''
         :brief 重启模块
 
-        :param kwargs: 可选配置参数
+        :param kwargs: 可选配置参数，会与保存的配置合并
         '''
-        logger.info("正在重启唤醒词检测模块...")
+        logger.info("[Wakeup] 正在重启唤醒词检测模块...")
+        self._save_config_to_store()
         self.shutdown()
-        self.initialize(**kwargs)
+        saved_config = self._load_config_from_store()
+        saved_config.update(kwargs)
+        self.initialize(**saved_config)
 
     def subscribe_events(self) -> None:
         '''

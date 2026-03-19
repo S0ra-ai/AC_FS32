@@ -853,26 +853,47 @@ class MainController:
     def setup_hardware(self):
         '''
         :brief 初始化硬件设备
-        :desc 检测并初始化摄像头、麦克风、扬声器等硬件设备
+        :desc 检测并初始化摄像头、麦克风、扬声器等硬件设备。
+              每个设备独立捕获异常，确保单个设备故障不影响其他设备初始化。
         '''
         self.logger.info("Setting up hardware devices...")
         
-        audio_mgr = None
+        # --- 摄像头 ---
         try:
             self._setup_camera()
-            audio_mgr = self._setup_audio()
-            
-            # --- 电机驱动器 (MotorDriver) ---
-            self._setup_motor_driver()
-            
-            # --- LiDAR 设备 ---
-            self._setup_lidar()
-            
         except Exception as exc:
-            self._publish_controller_error("setup_hardware", exc)
+            self.logger.warning(f"Camera setup failed (non-fatal): {exc}")
+            self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
+            self._publish_controller_error("setup_camera", exc)
+        
+        # --- 音频设备 ---
+        audio_mgr = None
+        try:
+            audio_mgr = self._setup_audio()
+        except Exception as exc:
+            self.logger.warning(f"Audio setup failed (non-fatal): {exc}")
+            self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, False)
+            self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, False)
+            self._publish_controller_error("setup_audio", exc)
         finally:
             if audio_mgr:
                 audio_mgr.terminate()
+        
+        # --- 电机驱动器 (MotorDriver) ---
+        try:
+            self._setup_motor_driver()
+        except Exception as exc:
+            self.logger.warning(f"MotorDriver setup failed (non-fatal): {exc}")
+            self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
+            self._publish_controller_error("setup_motor_driver", exc)
+        
+        # --- LiDAR 设备 ---
+        try:
+            self._setup_lidar()
+        except Exception as exc:
+            self.logger.warning(f"LiDAR setup failed (non-fatal): {exc}")
+            self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
+            self._publish_controller_error("setup_lidar", exc)
     
     def _setup_camera(self):
         '''

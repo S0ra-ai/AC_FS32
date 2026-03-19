@@ -4,6 +4,76 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.5.4 - 2026/03/20
+        v1.5.4 YOLOv5 模型下载修复
+
+        :fixed
+            模型
+                - YOLOv5 install() 改用 GitHub Release 直接下载 .pt 文件
+                - 旧方式 torch.hub.load + model.save() 无法正确保存权重到项目目录
+
+    1.5.3 - 2026/03/20
+        v1.5.3 --init 模式验证修复 + YOLOv5 依赖补充
+
+        :added
+            依赖
+                - pyproject.toml 补充 seaborn>=0.13.0（YOLOv5 torch.hub 依赖）
+                - --init 依赖检查列表增加 seaborn
+
+        :fixed
+            模型
+                - Whisper verify() 误检全部 size，改为仅检查 default_size
+
+    1.5.2 - 2026/03/20
+        v1.5.2 --init 首次初始化模式 + 启动 Bug 修复
+
+        :added
+            CLI 参数
+                - main.py 添加 --init CLI 参数（依赖检查 + 模型下载 + 状态汇总）
+                - 用法: uv run python src/main.py --init
+
+        :fixed
+            HAL 音频
+                - Windows AudioOutput/AudioInput 参数名与 HAL 基类不一致 (rate/chunk → sample_rate/chunk_size)
+                - AudioInput/AudioOutput 改为继承 AudioInputDevice/AudioOutputDevice 基类
+            唤醒词
+                - WakeupController 缺少 restart() 抽象方法实现，导致无法实例化
+                - 补全 restart() 方法定义，遵循 SubModule 模板
+            模型
+                - NanoTrack 模型下载 URL 失效 (404)，更换为 HonglinChu/SiamTrackers 官方仓库
+
+        :removed
+            - 删除 sync_models.ps1 模型同步脚本（不再需要）
+
+    1.5.1 - 2025/07/15
+        v1.5.1 服务器域名统一 + 硬件初始化容错
+
+        :changed
+            - 默认服务器地址改为 fs.k1d.tech（MQTT/WS/API 统一域名）
+            - MQTT 客户端默认使用 TLS (8883 端口)
+            - 后端 CORS 允许 fs.k1d.tech 来源
+            - EnvBootstrap 新增服务器/MQTT 环境变量映射
+
+        :fixed
+            - MainController.setup_hardware() 每个设备独立异常捕获，单设备故障不影响其他设备初始化
+            - InteractionManager 新增 PROCESSING 超时保护（30s），防止 LLM 离线时状态机卡死
+
+    1.5.0 - 2025/07/15
+        v1.5.0 LLM 服务通用化重构 + 离线管道默认化
+
+        :changed
+            LLM 服务重构
+                - 合并 AliyunLLMProvider / OpenAIProvider / OllamaProvider 为统一的 OpenAICompatibleProvider
+                - llm_service.json 从 3 个命名 provider 简化为 local/cloud 通用实例，仅需 base_url + api_key + model
+                - 默认 LLM provider 改为本地 Ollama，完整离线语音管道 (Whisper + Ollama + Piper) 开箱即用
+            配置与命名
+                - LLM Agent 理解策略字段重命名: ollama_fallback_enabled → local_llm_fallback_enabled
+                - EnvBootstrap 环境变量映射更新为通用格式 (AC_FS32_LLM_* / AC_FS32_CLOUD_*)
+                - .env.example 模板简化
+
+        :removed
+            - 删除 aliyun_provider.py、openai_provider.py、ollama_provider.py（功能已合并）
+
     1.4.1 - 2026/03/19
         v1.4.1 Issue #1 补完 — 舵机定位 + WebSocket 实时推送 + 数据模型增强
 

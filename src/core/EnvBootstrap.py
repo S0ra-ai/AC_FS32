@@ -5,8 +5,10 @@
 
 :author Copilot
 :date 2026/03/18
-:version 1.0.0
+:version 2.0.0
 :history
+    2.0.0 - 2026/03/18
+        :brief 重构 LLM 提供商映射：aliyun/openai → local/cloud 通用格式
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
@@ -30,14 +32,22 @@ _ENV_MAPPINGS = [
     ("AC_FS32_MONITOR_HOST", "system", "monitor.host", None),
     ("AC_FS32_MONITOR_PORT", "system", "monitor.port", "_parse_int"),
     ("AC_FS32_LOG_LEVEL", "system", "logging.default_level", "_parse_upper"),
+    ("AC_FS32_SERVER_HOST", "system", "server.host", None),
+    ("AC_FS32_SERVER_API_BASE", "system", "server.api_base", None),
+    # --- mqtt_client.json ---
+    ("AC_FS32_MQTT_BROKER", "mqtt_client", "broker.host", None),
+    ("AC_FS32_MQTT_PORT", "mqtt_client", "broker.port", "_parse_int"),
+    ("AC_FS32_MQTT_USERNAME", "mqtt_client", "broker.username", None),
+    ("AC_FS32_MQTT_PASSWORD", "mqtt_client", "broker.password", None),
     # --- llm_service.json ---
     ("AC_FS32_LLM_PROVIDER", "llm_service", "default_provider", None),
-    ("AC_FS32_ALIYUN_API_KEY", "llm_service", "providers.aliyun.api_key", None),
-    ("AC_FS32_ALIYUN_BASE_URL", "llm_service", "providers.aliyun.base_url", None),
-    ("AC_FS32_ALIYUN_MODEL", "llm_service", "providers.aliyun.models.default", None),
-    ("AC_FS32_OPENAI_API_KEY", "llm_service", "providers.openai.api_key", None),
-    ("AC_FS32_OPENAI_BASE_URL", "llm_service", "providers.openai.base_url", None),
-    ("AC_FS32_OPENAI_MODEL", "llm_service", "providers.openai.models.default", None),
+    ("AC_FS32_LLM_BASE_URL", "llm_service", "providers.local.base_url", None),
+    ("AC_FS32_LLM_API_KEY", "llm_service", "providers.local.api_key", None),
+    ("AC_FS32_LLM_MODEL", "llm_service", "providers.local.model", None),
+    ("AC_FS32_LLM_VISION_MODEL", "llm_service", "providers.local.vision_model", None),
+    ("AC_FS32_CLOUD_BASE_URL", "llm_service", "providers.cloud.base_url", None),
+    ("AC_FS32_CLOUD_API_KEY", "llm_service", "providers.cloud.api_key", None),
+    ("AC_FS32_CLOUD_MODEL", "llm_service", "providers.cloud.model", None),
     # --- voice_recognition.json ---
     ("AC_FS32_ASR_PROVIDER", "voice_recognition", "provider", None),
     ("AC_FS32_ASR_MODEL_SIZE", "voice_recognition", "model_size", None),

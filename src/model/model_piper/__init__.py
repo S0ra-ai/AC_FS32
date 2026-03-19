@@ -49,6 +49,39 @@ class PiperModelLoader(ModelLoader):
         
         logger.info(f"PiperModelLoader initialized, model_dir: {self.model_dir}")
     
+    def initialize(
+        self,
+        *,
+        first_start: bool,
+        default_size: Optional[str],
+        verify_by_loading: bool,
+        event_bus=None,
+    ) -> None:
+        '''
+        :brief 初始化 Piper TTS 模型
+        :desc 验证模型文件，缺失时尝试下载
+        '''
+        size = default_size or self.default_size
+
+        _, ok = self.verify(size=size, load=False)
+        if not ok:
+            if first_start:
+                logger.info(f"Piper model missing, attempting install: {size}")
+                _, success = self.install(size=size)
+                if not success:
+                    logger.error(f"Failed to install Piper model: {size}")
+                    return
+
+                _, verified = self.verify(size=size, load=verify_by_loading)
+                if not verified:
+                    logger.error(f"Piper model verification failed after install: {size}")
+                return
+
+        if ok and verify_by_loading:
+            _, verified = self.verify(size=size, load=True)
+            if not verified:
+                logger.warning(f"Piper model load verification failed: {size}")
+    
     def get_allSizes(self) -> List[str]:
         '''
         :brief 获取支持的所有模型尺寸
