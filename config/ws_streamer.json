@@ -1,0 +1,17 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "ws_streamer",
+        "description": "WebSocket 流数据客户端配置 — 高带宽数据传输"
+    },
+    "enabled": false,
+    "auto_start": false,
+    "server_url": "ws://localhost:8080/ws/stream",
+    "device_id": "",
+    "max_fps": 10,
+    "stream_types": ["lidar"],
+    "compression": {
+        "use_msgpack": true,
+        "comment": "使用 msgpack 二进制序列化，比 JSON 小 40-60%"
+    }
+}
