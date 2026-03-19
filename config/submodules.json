@@ -1,0 +1,198 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "description": "子模块注册与启用配置"
+  },
+
+  "enabled_modules": [
+    "logger",
+    "voice_recognition",
+    "wakeup_word",
+    "text_to_speech",
+    "controller",
+    "object_tracking",
+    "line_following",
+    "yolo_detector",
+    "hand_gesture",
+    "lidar_controller",
+    "slam",
+    "navigation",
+    "llm_service",
+    "llm_agent",
+    "interaction_manager",
+    "person_follower",
+    "mqtt_client",
+    "ws_streamer",
+    "nano_tracker",
+    "fall_detection",
+    "qr_detector"
+  ],
+  "modules": {
+    "logger": {
+      "enabled": true,
+      "auto_start": true,
+      "config": {
+        "log_dir": "logs",
+        "default_level": "INFO"
+      }
+    },
+    "voice_recognition": {
+      "enabled": true,
+      "auto_start": false,
+      "class_name": "VoiceRecognition",
+      "config_file": "voice_recognition.json"
+    },
+    "wakeup_word": {
+      "enabled": true,
+      "auto_start": true,
+      "class_name": "WakeupController",
+      "config_file": "wakeup_word.json"
+    },
+    "text_to_speech": {
+      "enabled": true,
+      "auto_start": false,
+      "class_name": "TextToSpeechController",
+      "config_file": "text_to_speech.json"
+    },
+    "controller": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "ChassisController",
+      "config_file": "controller.json",
+      "comment": "底盘控制器，需要 MotorDriver HAL 设备"
+    },
+    "object_tracking": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "ObjectTracker",
+      "config_file": "object_tracking.json",
+      "comment": "颜色追踪，需要摄像头"
+    },
+    "line_following": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "LineFollower",
+      "config_file": "line_following.json",
+      "comment": "巡线，需要摄像头"
+    },
+    "yolo_detector": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "YoloDetector",
+      "config_file": "yolo_detector.json",
+      "comment": "YOLOv5 目标检测，需要 CUDA 或 CPU 推理"
+    },
+    "hand_gesture": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "HandGestureRecognizer",
+      "config_file": "hand_gesture.json",
+      "comment": "手势识别，需要 MediaPipe"
+    },
+    "lidar_controller": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "LidarController",
+      "config_file": "lidar_controller.json",
+      "comment": "LiDAR 控制器，需要 LiDAR 设备"
+    },
+    "slam": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "SlamModule",
+      "config_file": "slam.json",
+      "comment": "简化 SLAM，需要 LiDAR + 里程计"
+    },
+    "navigation": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "NavigationModule",
+      "config_file": "navigation.json",
+      "comment": "自主导航，需要 SLAM 地图"
+    },
+    "llm_service": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "LLMService",
+      "config_file": "llm_service.json",
+      "comment": "LLM 接口管理服务，管理 Provider 连接和模型选择"
+    },
+    "llm_agent": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "LLMAgent",
+      "config_file": "llm_agent.json",
+      "comment": "LLM Agent，对话管理与动作分发（依赖 llm_service）"
+    },
+    "interaction_manager": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "InteractionManager",
+      "config_file": "interaction_manager.json",
+      "comment": "交互管理器，编排语音交互流水线"
+    },
+    "perception_fusion": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "PerceptionFusion",
+      "config_file": "perception_fusion.json",
+      "comment": "多传感器感知融合"
+    },
+    "calibration": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "CalibrationModule",
+      "config_file": "calibration.json",
+      "comment": "校准工具（线速度/角速度/舵机）"
+    },
+    "teleop": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "TeleopController",
+      "config_file": "teleop.json",
+      "comment": "手柄/遥控控制"
+    },
+    "person_follower": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "PersonFollower",
+      "config_file": "person_follower.json",
+      "comment": "人员跟随，需要 YOLO 检测 + LiDAR + 底盘控制"
+    },
+    "mqtt_client": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "MqttClientModule",
+      "config_file": "mqtt_client.json",
+      "comment": "MQTT 客户端，机器人与服务器双向通信"
+    },
+    "ws_streamer": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "WsStreamerModule",
+      "config_file": "ws_streamer.json",
+      "comment": "WebSocket 流客户端，LiDAR/视频高带宽数据传输"
+    },
+    "nano_tracker": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "NanoTracker",
+      "config_file": "nano_tracker.json",
+      "comment": "NanoTrack 通用目标追踪，需要摄像头 + ONNX 模型"
+    },
+    "fall_detection": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "FallDetector",
+      "config_file": "fall_detection.json",
+      "comment": "MoveNet TFLite 跌倒检测，需要摄像头 + TFLite 模型"
+    },
+    "qr_detector": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "QRDetector",
+      "config_file": "qr_detector.json",
+      "comment": "QR 码检测，基于 OpenCV QRCodeDetector"
+    }
+  }
+}

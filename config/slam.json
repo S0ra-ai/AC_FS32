@@ -1,0 +1,25 @@
+{
+    "_meta": {
+        "version": "1.1.0",
+        "module": "slam",
+        "description": "SLAM 子模块配置"
+    },
+    "enabled": false,
+    "auto_start": false,
+    "mode": "local",
+    "mode_comment": "local=完全本地处理, remote=只采集发送到后端, hybrid=本地简化+后端精细",
+    "map": {
+        "resolution": 0.05,
+        "width": 200,
+        "height": 200,
+        "origin_x": -5.0,
+        "origin_y": -5.0
+    },
+    "remote": {
+        "send_raw_scans": true,
+        "receive_processed_map": true,
+        "local_preview_resolution": 0.2
+    },
+    "save_path": "maps/",
+    "auto_save_interval": 30
+}

@@ -1,0 +1,25 @@
+{
+    "_meta": {
+        "version": "1.1.0",
+        "module": "interaction_manager",
+        "description": "交互管理器配置"
+    },
+    "enabled": false,
+    "auto_start": false,
+    "multi_turn_enabled": true,
+    "multi_turn_timeout": 15.0,
+    "wakeup_prompt": "我在听",
+    "timeout_prompt": "没有听到你说话",
+    "error_prompt": "出了点问题，请再试一次",
+    "goodbye_prompt": "好的，有需要再叫我",
+    "include_vision": false,
+    "confirm_timeout": 10.0,
+    "confirm_positive_keywords": [
+        "是", "好", "好的", "对", "嗯", "可以", "行",
+        "没问题", "确认", "跟随", "开始", "继续"
+    ],
+    "confirm_negative_keywords": [
+        "不", "不要", "不是", "算了", "取消", "停",
+        "别", "不用", "不了", "停止"
+    ]
+}

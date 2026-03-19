@@ -1,0 +1,483 @@
+'''
+:brief MQTT 客户端子模块
+:desc 通过 MQTT 协议实现机器人与服务器的双向通信。
+      发布：设备状态、传感器遥测、系统事件
+      订阅：远程控制指令、配置更新
+      收到的 MQTT 消息转化为 EventBus 事件分发。
+
+      Topic 设计：
+      - ac_fs32/{device_id}/telemetry    → 遥测（电池/IMU/CPU/RAM）[QoS 0]
+      - ac_fs32/{device_id}/status       → 设备状态（在线/离线）[QoS 1, retain]
+      - ac_fs32/{device_id}/events       → 系统事件（唤醒/指令/错误）[QoS 1]
+      - ac_fs32/{device_id}/control      ← 远程控制指令 [QoS 1]
+      - ac_fs32/{device_id}/config       ← 配置更新推送 [QoS 1]
+
+:author
+:date 2026/03/19
+:version 1.0.0
+:history
+    1.0.0 - 2026/03/19
+        :brief 初始版本，连接管理/遥测发布/远程控制
+'''
+from __future__ import annotations
+
+import json
+import logging
+import platform
+import threading
+import time
+from typing import Any, Dict, Optional
+
+from core.init.submod import SubModule
+from core.pub.event.errors import BaseErrorEvent
+from .events import (
+    MqttConnectedEvent,
+    MqttDisconnectedEvent,
+    RemoteCommandEvent,
+    RemoteConfigUpdateEvent,
+    TelemetryPublishEvent,
+)
+from .states import (
+    KEY_MQTT_CONNECTED,
+    KEY_MQTT_BROKER_URL,
+    KEY_MQTT_DEVICE_ID,
+    KEY_MQTT_LAST_HEARTBEAT,
+    KEY_MQTT_MSG_SENT,
+    KEY_MQTT_MSG_RECEIVED,
+)
+
+logger = logging.getLogger(__name__)
+
+try:
+    import paho.mqtt.client as mqtt
+    _HAS_MQTT = True
+except ImportError:
+    _HAS_MQTT = False
+    logger.debug("[Deps] paho-mqtt 库不可用，MQTT 客户端功能将禁用")
+
+try:
+    import psutil
+    _HAS_PSUTIL = True
+except ImportError:
+    _HAS_PSUTIL = False
+    logger.debug("[Deps] psutil 不可用，系统遥测将受限")
+
+
+class MqttClientModule(SubModule):
+    '''
+    :brief MQTT 客户端子模块
+    :desc 管理 MQTT 连接、遥测发布、远程控制接收
+    '''
+
+    def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
+        super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
+        self.module_name = "mqtt_client"
+
+        self._client: Optional[Any] = None
+        self._device_id: str = ""
+        self._broker_host: str = "localhost"
+        self._broker_port: int = 1883
+        self._keepalive: int = 60
+        self._username: str = ""
+        self._password: str = ""
+        self._use_tls: bool = False
+        self._topic_prefix: str = "ac_fs32"
+        self._telemetry_interval: float = 5.0
+        self._heartbeat_interval: float = 30.0
+        self._connected: bool = False
+        self._msg_sent: int = 0
+        self._msg_received: int = 0
+        self._telemetry_thread: Optional[threading.Thread] = None
+        self._running: bool = False
+
+    # ============ 生命周期 ============
+
+    def initialize(self, **kwargs) -> None:
+        '''
+        :brief 初始化 MQTT 客户端
+        '''
+        if not _HAS_MQTT:
+            self.handle_error(
+                ImportError("paho-mqtt 库未安装，无法启动 MQTT 客户端"),
+                fatal=True, error_code="E1014",
+            )
+            return
+
+        try:
+            config = self._load_config("mqtt_client", kwargs)
+
+            # 加载配置
+            broker = config.get("broker", {})
+            self._broker_host = broker.get("host", "localhost")
+            self._broker_port = broker.get("port", 1883)
+            self._keepalive = broker.get("keepalive", 60)
+            self._username = broker.get("username", "")
+            self._password = broker.get("password", "")
+            self._use_tls = broker.get("use_tls", False)
+            self._topic_prefix = config.get("topic_prefix", "ac_fs32")
+            self._telemetry_interval = config.get("telemetry_interval", 5.0)
+            self._heartbeat_interval = config.get("heartbeat_interval", 30.0)
+
+            # 设备 ID：优先配置，否则根据平台生成
+            self._device_id = config.get("device_id", "")
+            if not self._device_id:
+                platform_type = self.get_platform()
+                platform_names = {0: "test", 1: "car", 2: "dog"}
+                prefix = platform_names.get(platform_type, "robot")
+                self._device_id = f"{prefix}-{platform.node()[:8]}"
+
+            # 创建 MQTT 客户端
+            callback_api = mqtt.CallbackAPIVersion.VERSION2
+            self._client = mqtt.Client(
+                callback_api_version=callback_api,
+                client_id=self._device_id,
+                clean_session=True,
+            )
+
+            # 设置回调
+            self._client.on_connect = self._on_connect
+            self._client.on_disconnect = self._on_disconnect
+            self._client.on_message = self._on_message
+
+            # 认证
+            if self._username:
+                self._client.username_pw_set(self._username, self._password)
+
+            # TLS
+            if self._use_tls:
+                self._client.tls_set()
+
+            # 遗嘱消息（设备离线通知）
+            status_topic = self._build_topic("status")
+            will_payload = json.dumps({
+                "online": False,
+                "device_id": self._device_id,
+                "timestamp": time.time(),
+            })
+            self._client.will_set(status_topic, will_payload, qos=1, retain=True)
+
+            # 初始化状态
+            self.stateStore.set(KEY_MQTT_CONNECTED, False)
+            self.stateStore.set(KEY_MQTT_BROKER_URL, f"{self._broker_host}:{self._broker_port}")
+            self.stateStore.set(KEY_MQTT_DEVICE_ID, self._device_id)
+            self.stateStore.set(KEY_MQTT_MSG_SENT, 0)
+            self.stateStore.set(KEY_MQTT_MSG_RECEIVED, 0)
+
+            # 订阅事件
+            self.subscribe_events()
+
+            # 连接 Broker（异步连接，on_connect 回调处理后续）
+            self._running = True
+            try:
+                self._client.connect_async(
+                    self._broker_host,
+                    self._broker_port,
+                    keepalive=self._keepalive,
+                )
+                self._client.loop_start()
+            except Exception as e:
+                logger.warning(f"[MQTT] 初始连接失败（将自动重连）: {e}")
+
+            # 启动遥测线程
+            self._telemetry_thread = threading.Thread(
+                target=self._telemetry_loop,
+                name="mqtt-telemetry",
+                daemon=True,
+            )
+            self._telemetry_thread.start()
+
+            self._initialized = True
+            logger.info(
+                f"[MQTT] 初始化完成 device_id={self._device_id} "
+                f"broker={self._broker_host}:{self._broker_port}"
+            )
+
+        except Exception as e:
+            self.handle_error(e, fatal=True, error_code="E5001")
+
+    def shutdown(self) -> None:
+        '''
+        :brief 关闭 MQTT 客户端
+        '''
+        self._running = False
+        self.unsubscribe_events()
+
+        if self._client:
+            # 发布离线状态
+            try:
+                self._publish(
+                    "status",
+                    {"online": False, "device_id": self._device_id, "timestamp": time.time()},
+                    qos=1, retain=True,
+                )
+            except Exception as e:
+                logger.debug(f"[Cleanup] 停止 MQTT 循环异常: {e}")
+
+            try:
+                self._client.loop_stop()
+                self._client.disconnect()
+            except Exception as e:
+                logger.debug(f"[Cleanup] 断开 MQTT 连接异常: {e}")
+            self._client = None
+
+        if self._telemetry_thread and self._telemetry_thread.is_alive():
+            self._telemetry_thread.join(timeout=3.0)
+
+        self._connected = False
+        self.stateStore.set(KEY_MQTT_CONNECTED, False)
+        self._initialized = False
+        logger.info("[MQTT] 已关闭")
+
+    def restart(self, **kwargs) -> None:
+        self._save_config_to_store()
+        self.shutdown()
+        saved_config = self._load_config_from_store()
+        saved_config.update(kwargs)
+        self.initialize(**saved_config)
+
+    # ============ 事件订阅 ============
+
+    def subscribe_events(self) -> None:
+        self.eventBus.subscribe(TelemetryPublishEvent, self._on_telemetry_publish)
+        self.eventBus.subscribe(BaseErrorEvent, self._on_system_error)
+
+    def unsubscribe_events(self) -> None:
+        self.eventBus.unsubscribe(TelemetryPublishEvent, self._on_telemetry_publish)
+        self.eventBus.unsubscribe(BaseErrorEvent, self._on_system_error)
+
+    # ============ MQTT 回调 ============
+
+    def _on_connect(self, client, userdata, flags, reason_code, properties=None) -> None:
+        '''
+        :brief MQTT 连接成功回调
+        '''
+        if reason_code == 0:
+            self._connected = True
+            self.stateStore.set(KEY_MQTT_CONNECTED, True)
+            logger.info(f"[MQTT] 已连接 Broker: {self._broker_host}:{self._broker_port}")
+
+            # 订阅控制和配置 Topic
+            control_topic = self._build_topic("control")
+            config_topic = self._build_topic("config")
+            client.subscribe(control_topic, qos=1)
+            client.subscribe(config_topic, qos=1)
+            logger.info(f"[MQTT] 已订阅: {control_topic}, {config_topic}")
+
+            # 发布在线状态
+            self._publish(
+                "status",
+                {
+                    "online": True,
+                    "device_id": self._device_id,
+                    "platform": self.get_platform(),
+                    "timestamp": time.time(),
+                },
+                qos=1, retain=True,
+            )
+
+            # 发布连接事件
+            self.eventBus.publish(MqttConnectedEvent(
+                source=self.module_name,
+                broker_url=f"{self._broker_host}:{self._broker_port}",
+                device_id=self._device_id,
+            ))
+        else:
+            logger.error(f"[MQTT] 连接失败 reason_code={reason_code}")
+
+    def _on_disconnect(self, client, userdata, flags, reason_code, properties=None) -> None:
+        '''
+        :brief MQTT 断开回调
+        '''
+        self._connected = False
+        self.stateStore.set(KEY_MQTT_CONNECTED, False)
+
+        will_reconnect = self._running
+        logger.warning(f"[MQTT] 连接断开 reason_code={reason_code} reconnect={will_reconnect}")
+
+        self.eventBus.publish(MqttDisconnectedEvent(
+            source=self.module_name,
+            reason=str(reason_code),
+            will_reconnect=will_reconnect,
+        ))
+
+    def _on_message(self, client, userdata, msg) -> None:
+        '''
+        :brief MQTT 消息接收回调
+        '''
+        self._msg_received += 1
+        self.stateStore.set(KEY_MQTT_MSG_RECEIVED, self._msg_received)
+
+        try:
+            topic = msg.topic
+            payload = json.loads(msg.payload.decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            logger.warning(f"[MQTT] 消息解析失败: {e}")
+            return
+
+        # 路由消息到对应处理器
+        control_topic = self._build_topic("control")
+        config_topic = self._build_topic("config")
+
+        if topic == control_topic:
+            self._handle_control_message(payload)
+        elif topic == config_topic:
+            self._handle_config_message(payload)
+        else:
+            logger.debug(f"[MQTT] 未知 Topic: {topic}")
+
+    # ============ 消息处理 ============
+
+    def _handle_control_message(self, payload: Dict) -> None:
+        '''
+        :brief 处理远程控制指令
+        :param payload: 指令 JSON 数据
+        '''
+        command_type = payload.get("command", "")
+        command_id = payload.get("command_id", "")
+        params = payload.get("params", {})
+
+        if not command_type:
+            logger.warning("[MQTT] 收到空控制指令")
+            return
+
+        logger.info(f"[MQTT] 收到控制指令: {command_type} params={params}")
+
+        self.eventBus.publish(RemoteCommandEvent(
+            source=self.module_name,
+            command_type=command_type,
+            command_id=command_id,
+            params=params,
+            device_id=self._device_id,
+        ))
+
+    def _handle_config_message(self, payload: Dict) -> None:
+        '''
+        :brief 处理远程配置更新
+        :param payload: 配置 JSON 数据
+        '''
+        config_key = payload.get("key", "")
+        config_value = payload.get("value", "")
+
+        if not config_key:
+            return
+
+        logger.info(f"[MQTT] 收到配置更新: {config_key}")
+
+        self.eventBus.publish(RemoteConfigUpdateEvent(
+            source=self.module_name,
+            config_key=config_key,
+            config_value=json.dumps(config_value) if not isinstance(config_value, str) else config_value,
+        ))
+
+    # ============ 事件处理 ============
+
+    def _on_telemetry_publish(self, event: TelemetryPublishEvent) -> None:
+        '''
+        :brief 处理遥测发布请求
+        '''
+        if not self._connected:
+            return
+
+        suffix = event.topic_suffix or "telemetry"
+        self._publish(suffix, event.payload, qos=event.qos)
+
+    def _on_system_error(self, event: BaseErrorEvent) -> None:
+        '''
+        :brief 将系统错误事件转发到 MQTT
+        '''
+        if not self._connected:
+            return
+
+        self._publish("events", {
+            "type": "error",
+            "error_code": event.error_code,
+            "module": event.source,
+            "message": event.message,
+            "timestamp": event.timestamp,
+        }, qos=1)
+
+    # ============ 遥测循环 ============
+
+    def _telemetry_loop(self) -> None:
+        '''
+        :brief 周期性发布遥测数据
+        '''
+        while self._running:
+            if self._connected:
+                try:
+                    telemetry = self._collect_telemetry()
+                    self._publish("telemetry", telemetry, qos=0)
+                except Exception as e:
+                    logger.error(f"[MQTT] 遥测发布失败: {e}")
+
+            time.sleep(self._telemetry_interval)
+
+    def _collect_telemetry(self) -> Dict[str, Any]:
+        '''
+        :brief 采集系统遥测数据
+        '''
+        data: Dict[str, Any] = {
+            "device_id": self._device_id,
+            "timestamp": time.time(),
+        }
+
+        # CPU 和内存
+        if _HAS_PSUTIL:
+            data["cpu_percent"] = psutil.cpu_percent(interval=None)
+            mem = psutil.virtual_memory()
+            data["memory_percent"] = mem.percent
+            data["memory_available_mb"] = round(mem.available / 1024 / 1024, 1)
+
+        # 电池（从 StateStore 获取，如果 motor_driver 有采集）
+        battery = self.stateStore.get("hal.battery_mv")
+        if battery is not None:
+            data["battery_mv"] = battery
+
+        # IMU（从 StateStore）
+        imu = self.stateStore.get("hal.imu")
+        if imu is not None:
+            data["imu"] = imu
+
+        return data
+
+    # ============ 发布工具 ============
+
+    def _publish(self, topic_suffix: str, payload: Dict, qos: int = 0, retain: bool = False) -> bool:
+        '''
+        :brief 发布 MQTT 消息
+        :param topic_suffix: Topic 后缀（如 "telemetry", "status"）
+        :param payload: JSON 可序列化数据
+        :param qos: QoS 级别 (0/1/2)
+        :param retain: 是否保留消息
+        :return: 是否成功
+        '''
+        if not self._client or not self._connected:
+            return False
+
+        topic = self._build_topic(topic_suffix)
+
+        try:
+            result = self._client.publish(
+                topic,
+                json.dumps(payload, ensure_ascii=False),
+                qos=qos,
+                retain=retain,
+            )
+            if result.rc == mqtt.MQTT_ERR_SUCCESS:
+                self._msg_sent += 1
+                self.stateStore.set(KEY_MQTT_MSG_SENT, self._msg_sent)
+                return True
+            else:
+                logger.warning(f"[MQTT] 发布失败 topic={topic} rc={result.rc}")
+                return False
+        except Exception as e:
+            logger.error(f"[MQTT] 发布异常 topic={topic}: {e}")
+            return False
+
+    def _build_topic(self, suffix: str) -> str:
+        '''
+        :brief 构建完整 MQTT Topic
+        :param suffix: Topic 后缀
+        :return: 如 "ac_fs32/car-001/telemetry"
+        '''
+        return f"{self._topic_prefix}/{self._device_id}/{suffix}"

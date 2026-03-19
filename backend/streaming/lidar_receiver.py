@@ -1,0 +1,91 @@
+'''
+:brief LiDAR 数据接收器
+:desc 通过 WebSocket 接收机器人端 LiDAR 扫描数据，
+      交由 SlamProcessor 处理后广播给前端客户端。
+
+:author AC_FS32
+:date 2026/03/19
+:version 1.0.0
+:history
+    1.0.0 - 2026/03/19
+        :brief Initial creation
+'''
+
+import logging
+from typing import Dict
+
+import msgpack
+from fastapi import WebSocket, WebSocketDisconnect
+
+from backend.mapping.slam_processor import slam_processor
+from backend.streaming.map_broadcaster import map_broadcaster
+
+logger = logging.getLogger(__name__)
+
+
+class LidarReceiver:
+    '''
+    :brief LiDAR WebSocket 接收器
+    :desc 每台机器人通过 WebSocket 上报 LiDAR 扫描帧，
+          接收器解包后更新栅格地图并触发广播。
+    '''
+
+    def __init__(self) -> None:
+        self._ws_connections: Dict[str, WebSocket] = {}
+
+    async def handle_robot_ws(self, websocket: WebSocket, device_id: str) -> None:
+        '''
+        :brief 处理机器人端 WebSocket 连接
+        :param websocket: 机器人 WebSocket
+        :param device_id: 设备 ID
+        '''
+        await websocket.accept()
+        self._ws_connections[device_id] = websocket
+        logger.info("[LiDAR] 机器人已连接 device=%s", device_id)
+
+        try:
+            while True:
+                raw = await websocket.receive_bytes()
+                await self._process_frame(device_id, raw)
+        except WebSocketDisconnect:
+            logger.info("[LiDAR] 机器人断开连接 device=%s", device_id)
+        except Exception as e:
+            logger.error("[LiDAR] 处理异常 device=%s: %s", device_id, e)
+        finally:
+            self._ws_connections.pop(device_id, None)
+
+    async def _process_frame(self, device_id: str, raw: bytes) -> None:
+        '''
+        :brief 解析并处理单帧 LiDAR 数据
+        :param device_id: 设备 ID
+        :param raw: msgpack 编码的原始字节
+        '''
+        try:
+            frame = msgpack.unpackb(raw, raw=False)
+        except Exception as e:
+            logger.warning("[LiDAR] msgpack 解码失败 device=%s: %s", device_id, e)
+            return
+
+        scan_data = frame.get("scan", {})
+        pose = frame.get("pose", {})
+
+        if not scan_data.get("ranges"):
+            return
+
+        # 更新栅格地图
+        slam_processor.process_scan(device_id, scan_data, pose)
+
+        # 获取更新后的地图并广播
+        grid = slam_processor.get_current_map(device_id)
+        if grid is not None:
+            metadata = {
+                "device_id": device_id,
+                "width": grid.shape[1],
+                "height": grid.shape[0],
+                "resolution": slam_processor._resolution,
+            }
+            await map_broadcaster.broadcast_map_update(device_id, grid, metadata)
+
+
+# 模块级单例
+lidar_receiver = LidarReceiver()

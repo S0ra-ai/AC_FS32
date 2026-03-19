@@ -1,0 +1,662 @@
+{
+    "_meta": {
+        "version": "2.0.0",
+        "module": "llm_agent",
+        "description": "LLM Agent 子模块配置（Provider 管理由 llm_service 负责）"
+    },
+    "enabled": false,
+    "auto_start": false,
+    "max_history": 20,
+    "enable_vision": true,
+    "system_prompt": "",
+    "understanding_strategy": {
+        "keyword_match_enabled": true,
+        "keyword_min_confidence": 0.7,
+        "ollama_fallback_enabled": true,
+        "online_llm_fallback_enabled": true
+    },
+    "action_registry": {
+        "object_tracking": {
+            "description": "追踪指定颜色的物体",
+            "event_class": "core.pub.event.vision.TrackingStartEvent",
+            "params": {
+                "target_type": {"type": "string", "default": "color"},
+                "target_value": {"type": "string"}
+            },
+            "examples": ["object_tracking('red')", "object_tracking('blue')"],
+            "preconditions": {
+                "description": "需要摄像头已启动",
+                "checks": [
+                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
+                ]
+            },
+            "function_schema": {
+                "name": "object_tracking",
+                "description": "追踪颜色物体",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "color": {"type": "string", "description": "目标颜色（英文）"}
+                    },
+                    "required": ["color"]
+                }
+            }
+        },
+        "line_following": {
+            "description": "沿指定颜色线条巡线",
+            "event_class": "core.pub.event.vision.TrackingStartEvent",
+            "params": {
+                "target_type": {"type": "string", "default": "line"},
+                "target_value": {"type": "string"}
+            },
+            "examples": ["line_following('black')", "line_following('white')"],
+            "preconditions": {
+                "description": "需要摄像头已启动",
+                "checks": [
+                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
+                ]
+            }
+        },
+        "follow_person": {
+            "description": "跟随人员",
+            "event_class": "core.pub.event.behavior.FollowStartEvent",
+            "params": {
+                "target_type": {"type": "string", "default": "person"},
+                "follow_distance": {"type": "float", "default": 1.0}
+            },
+            "examples": ["follow_person()", "follow_person('person')"],
+            "preconditions": {
+                "description": "需要摄像头已启动",
+                "checks": [
+                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
+                ]
+            },
+            "function_schema": {
+                "name": "follow_person",
+                "description": "开始跟随人员，机器人会检测到人后询问用户确认",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "distance": {"type": "number", "description": "跟随距离（米），默认1.0"}
+                    }
+                }
+            }
+        },
+        "stop_follow": {
+            "description": "停止跟随",
+            "event_class": "core.pub.event.behavior.FollowStopEvent",
+            "params": {
+                "reason": {"type": "string", "default": "user_command"}
+            },
+            "examples": ["stop_follow"],
+            "function_schema": {
+                "name": "stop_follow",
+                "description": "停止跟随人员",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
+        },
+        "stop": {
+            "description": "停止小车",
+            "event_class": "sub.controller.events.ChassisStopEvent",
+            "params": {},
+            "examples": ["stop"]
+        },
+        "forward": {
+            "description": "前进",
+            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "params": {
+                "linear_speed": {"type": "float", "default": 0.2},
+                "angular_speed": {"type": "float", "default": 0.0}
+            },
+            "examples": ["forward"]
+        },
+        "backward": {
+            "description": "后退",
+            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "params": {
+                "linear_speed": {"type": "float", "default": -0.2},
+                "angular_speed": {"type": "float", "default": 0.0}
+            },
+            "examples": ["backward"]
+        },
+        "turn_left": {
+            "description": "左转",
+            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "params": {
+                "linear_speed": {"type": "float", "default": 0.0},
+                "angular_speed": {"type": "float", "default": -0.5}
+            },
+            "examples": ["turn_left"]
+        },
+        "turn_right": {
+            "description": "右转",
+            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "params": {
+                "linear_speed": {"type": "float", "default": 0.0},
+                "angular_speed": {"type": "float", "default": 0.5}
+            },
+            "examples": ["turn_right"]
+        },
+        "stop_tracking": {
+            "description": "停止追踪",
+            "event_class": "core.pub.event.vision.TrackingStopEvent",
+            "params": {
+                "target_type": {"type": "string", "default": "color"}
+            },
+            "examples": ["stop_tracking"]
+        },
+        "rgb_control": {
+            "description": "控制 RGB 灯颜色",
+            "event_class": "sub.controller.events.RGBEvent",
+            "params": {
+                "colors": {"type": "rgb_tuple_list"}
+            },
+            "examples": ["(255,0,0)", "(0,255,0)", "(0,0,0)"]
+        },
+        "set_wakeup_word": {
+            "description": "替换唤醒词为指定词",
+            "event_class": "sub.wakeup_word.events.WakeupWordChangeEvent",
+            "params": {
+                "word": {"type": "string"},
+                "mode": {"type": "string", "default": "set"}
+            },
+            "examples": ["set_wakeup_word('小猫')"],
+            "function_schema": {
+                "name": "set_wakeup_word",
+                "description": "将唤醒词替换为用户指定的新词",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "word": {"type": "string", "description": "新的唤醒词"}
+                    },
+                    "required": ["word"]
+                }
+            }
+        },
+        "add_wakeup_word": {
+            "description": "添加一个唤醒词（保留已有的）",
+            "event_class": "sub.wakeup_word.events.WakeupWordChangeEvent",
+            "params": {
+                "word": {"type": "string"},
+                "mode": {"type": "string", "default": "add"}
+            },
+            "examples": ["add_wakeup_word('小猫')"],
+            "function_schema": {
+                "name": "add_wakeup_word",
+                "description": "在现有唤醒词的基础上添加一个新的唤醒词",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "word": {"type": "string", "description": "要添加的唤醒词"}
+                    },
+                    "required": ["word"]
+                }
+            }
+        },
+        "remove_wakeup_word": {
+            "description": "移除一个唤醒词",
+            "event_class": "sub.wakeup_word.events.WakeupWordChangeEvent",
+            "params": {
+                "word": {"type": "string"},
+                "mode": {"type": "string", "default": "remove"}
+            },
+            "examples": ["remove_wakeup_word('小狗')"],
+            "function_schema": {
+                "name": "remove_wakeup_word",
+                "description": "从唤醒词列表中移除一个唤醒词",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "word": {"type": "string", "description": "要移除的唤醒词"}
+                    },
+                    "required": ["word"]
+                }
+            }
+        },
+        "puppy_sit": {
+            "description": "四足机器人坐下",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "sit"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["坐下", "sit"],
+            "function_schema": {
+                "name": "puppy_sit",
+                "description": "让机器狗坐下",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
+        },
+        "puppy_stand": {
+            "description": "四足机器人站起来",
+            "event_class": "sub.controller.events.PuppyGoHomeEvent",
+            "params": {
+                "run_time": {"type": "int", "default": 500}
+            },
+            "examples": ["站起来", "stand"],
+            "function_schema": {
+                "name": "puppy_stand",
+                "description": "让机器狗站起来（回到默认站姿）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
+        },
+        "puppy_wave": {
+            "description": "四足机器人招手",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "wave"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["招手", "wave"],
+            "function_schema": {
+                "name": "puppy_wave",
+                "description": "让机器狗招手打招呼",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
+        },
+        "puppy_bow": {
+            "description": "四足机器人鞠躬",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "bow"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["鞠躬", "bow"],
+            "function_schema": {
+                "name": "puppy_bow",
+                "description": "让机器狗鞠躬",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
+        },
+        "puppy_push_up": {
+            "description": "四足机器人做俯卧撑",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "push_up"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["俯卧撑", "push up"],
+            "function_schema": {
+                "name": "puppy_push_up",
+                "description": "让机器狗做俯卧撑",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
+        },
+        "puppy_set_gait": {
+            "description": "设置四足机器人步态",
+            "event_class": "sub.controller.events.PuppyGaitEvent",
+            "params": {
+                "gait_name": {"type": "string"}
+            },
+            "examples": ["快走", "set_gait('fast')"],
+            "function_schema": {
+                "name": "puppy_set_gait",
+                "description": "设置机器狗的行走步态（fast/slow/walk/trot/amble/crawl/dance/mark_time）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "gait_name": {"type": "string", "description": "步态名称", "enum": ["fast", "slow", "walk", "trot", "amble", "crawl", "dance", "mark_time"]}
+                    },
+                    "required": ["gait_name"]
+                }
+            }
+        },
+        "puppy_action": {
+            "description": "执行四足机器人预录动作",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["做个动作", "puppy_action('twist')"],
+            "function_schema": {
+                "name": "puppy_action",
+                "description": "执行机器狗的预录动作（如 twist, shake_hand, high_five 等）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "action_name": {"type": "string", "description": "动作名称"}
+                    },
+                    "required": ["action_name"]
+                }
+            }
+        },
+        "calibrate_imu": {
+            "description": "校准IMU传感器，需要保持静止约30秒",
+            "event_class": "core.pub.event.hardware.HardwareCalibrationStartEvent",
+            "params": {
+                "device_type": {"type": "string", "default": "imu"},
+                "calibration_type": {"type": "string", "default": "full"}
+            },
+            "examples": ["calibrate_imu()", "calibrate_imu('quick')"],
+            "function_schema": {
+                "name": "calibrate_imu",
+                "description": "校准IMU传感器（需要静止30秒）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "calibration_type": {"type": "string", "enum": ["quick", "full"], "description": "校准类型"}
+                    }
+                }
+            }
+        },
+        "calibrate_camera": {
+            "description": "校准摄像头，需要棋盘格标定板",
+            "event_class": "core.pub.event.hardware.HardwareCalibrationStartEvent",
+            "params": {
+                "device_type": {"type": "string", "default": "camera"}
+            },
+            "examples": ["calibrate_camera()"],
+            "function_schema": {
+                "name": "calibrate_camera",
+                "description": "校准摄像头畸变参数",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "calibrate_lidar": {
+            "description": "配置激光雷达滤波参数",
+            "event_class": "core.pub.event.hardware.HardwareCalibrationStartEvent",
+            "params": {
+                "device_type": {"type": "string", "default": "lidar"}
+            },
+            "examples": ["calibrate_lidar()"],
+            "function_schema": {
+                "name": "calibrate_lidar",
+                "description": "校准LiDAR滤波参数",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "calibration_status": {
+            "description": "查询各设备校准状态",
+            "event_class": "core.pub.event.hardware.HardwareCalibrationStartEvent",
+            "params": {
+                "device_type": {"type": "string", "default": "status"}
+            },
+            "examples": ["calibration_status()"],
+            "function_schema": {
+                "name": "calibration_status",
+                "description": "查询校准状态",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "set_lidar_avoid": {
+            "description": "开启激光雷达避障模式",
+            "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+            "params": {
+                "mode": {"type": "int", "default": 1}
+            },
+            "examples": ["set_lidar_avoid()", "开启避障"],
+            "function_schema": {
+                "name": "set_lidar_avoid",
+                "description": "开启LiDAR避障模式",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "set_lidar_follow": {
+            "description": "开启激光雷达跟随模式",
+            "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+            "params": {
+                "mode": {"type": "int", "default": 2}
+            },
+            "examples": ["set_lidar_follow()", "雷达跟随"],
+            "function_schema": {
+                "name": "set_lidar_follow",
+                "description": "开启LiDAR跟随模式",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "set_lidar_guard": {
+            "description": "开启激光雷达守卫模式",
+            "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+            "params": {
+                "mode": {"type": "int", "default": 3}
+            },
+            "examples": ["set_lidar_guard()", "守卫模式"],
+            "function_schema": {
+                "name": "set_lidar_guard",
+                "description": "开启LiDAR守卫模式（面向最近物体）",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "set_lidar_off": {
+            "description": "关闭激光雷达行为控制",
+            "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
+            "params": {
+                "mode": {"type": "int", "default": 0}
+            },
+            "examples": ["set_lidar_off()", "关闭雷达"],
+            "function_schema": {
+                "name": "set_lidar_off",
+                "description": "关闭LiDAR行为控制",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "start_mapping": {
+            "description": "启动SLAM建图",
+            "event_class": "sub.slam.events.SlamStartEvent",
+            "params": {},
+            "examples": ["start_mapping()", "开始建图", "建地图"],
+            "function_schema": {
+                "name": "start_mapping",
+                "description": "启动SLAM建图，机器人边移动边构建环境地图",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "stop_mapping": {
+            "description": "停止SLAM建图",
+            "event_class": "sub.slam.events.SlamStopEvent",
+            "params": {},
+            "examples": ["stop_mapping()", "停止建图"],
+            "function_schema": {
+                "name": "stop_mapping",
+                "description": "停止SLAM建图并保存地图",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "save_map": {
+            "description": "保存当前地图",
+            "event_class": "sub.slam.events.SlamSaveMapEvent",
+            "params": {
+                "filename": {"type": "string", "default": ""}
+            },
+            "examples": ["save_map()", "保存地图"],
+            "function_schema": {
+                "name": "save_map",
+                "description": "保存当前SLAM构建的地图",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "filename": {"type": "string", "description": "文件名（可选）"}
+                    }
+                }
+            }
+        },
+        "navigate_to": {
+            "description": "导航到指定坐标",
+            "event_class": "core.pub.event.navigation.GoalPoseEvent",
+            "params": {
+                "x": {"type": "float", "default": 0.0},
+                "y": {"type": "float", "default": 0.0},
+                "yaw": {"type": "float", "default": 0.0}
+            },
+            "examples": ["navigate_to(1.0, 2.0)", "去坐标1,2"],
+            "function_schema": {
+                "name": "navigate_to",
+                "description": "导航到地图上的指定坐标",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "x": {"type": "number", "description": "目标 X 坐标（米）"},
+                        "y": {"type": "number", "description": "目标 Y 坐标（米）"},
+                        "yaw": {"type": "number", "description": "目标朝向角（弧度），默认0"}
+                    },
+                    "required": ["x", "y"]
+                }
+            }
+        },
+        "go_home": {
+            "description": "导航回到原点",
+            "event_class": "core.pub.event.navigation.GoalPoseEvent",
+            "params": {
+                "x": {"type": "float", "default": 0.0},
+                "y": {"type": "float", "default": 0.0},
+                "yaw": {"type": "float", "default": 0.0}
+            },
+            "examples": ["go_home()", "回原点", "回家"],
+            "function_schema": {
+                "name": "go_home",
+                "description": "导航回到起始原点(0,0)",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "start_patrol": {
+            "description": "启动巡逻模式",
+            "event_class": "sub.navigation.events.PatrolStartEvent",
+            "params": {
+                "loop": {"type": "bool", "default": true},
+                "speed": {"type": "float", "default": 0.2}
+            },
+            "examples": ["start_patrol()", "开始巡逻", "巡逻"],
+            "function_schema": {
+                "name": "start_patrol",
+                "description": "启动自主巡逻模式，沿预设路径循环巡逻",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "speed": {"type": "number", "description": "巡逻速度（m/s），默认0.2"}
+                    }
+                }
+            }
+        },
+        "stop_patrol": {
+            "description": "停止巡逻",
+            "event_class": "sub.navigation.events.PatrolStopEvent",
+            "params": {
+                "reason": {"type": "string", "default": "user_command"}
+            },
+            "examples": ["stop_patrol()", "停止巡逻"],
+            "function_schema": {
+                "name": "stop_patrol",
+                "description": "停止巡逻模式",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "buzzer": {
+            "description": "控制蜂鸣器",
+            "event_class": "sub.controller.events.BuzzerEvent",
+            "params": {
+                "frequency": {"type": "int", "default": 1000},
+                "duration": {"type": "float", "default": 0.5}
+            },
+            "examples": ["buzzer()", "响一下", "蜂鸣器"],
+            "function_schema": {
+                "name": "buzzer",
+                "description": "控制蜂鸣器发声",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "frequency": {"type": "integer", "description": "频率(Hz)，默认1000"},
+                        "duration": {"type": "number", "description": "持续时间(秒)，默认0.5"}
+                    }
+                }
+            }
+        },
+        "led_on": {
+            "description": "打开LED灯",
+            "event_class": "sub.controller.events.LEDEvent",
+            "params": {
+                "on": {"type": "bool", "default": true}
+            },
+            "examples": ["led_on()", "打开LED"],
+            "function_schema": {
+                "name": "led_on",
+                "description": "打开LED灯",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "led_off": {
+            "description": "关闭LED灯",
+            "event_class": "sub.controller.events.LEDEvent",
+            "params": {
+                "on": {"type": "bool", "default": false}
+            },
+            "examples": ["led_off()", "关闭LED"],
+            "function_schema": {
+                "name": "led_off",
+                "description": "关闭LED灯",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "display_text": {
+            "description": "在OLED屏幕显示文字",
+            "event_class": "sub.controller.events.OLEDEvent",
+            "params": {
+                "line": {"type": "int", "default": 0},
+                "text": {"type": "string", "default": ""}
+            },
+            "examples": ["display_text('Hello')", "显示文字"],
+            "function_schema": {
+                "name": "display_text",
+                "description": "在OLED屏幕上显示指定文字",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string", "description": "要显示的文字"},
+                        "line": {"type": "integer", "description": "显示行号（0-7），默认0"}
+                    },
+                    "required": ["text"]
+                }
+            }
+        },
+        "restart_module": {
+            "description": "重启指定子模块",
+            "event_class": "core.pub.event.lifecycle.SubmoduleReloadRequestEvent",
+            "params": {
+                "module_name": {"type": "string", "default": ""}
+            },
+            "examples": ["restart_module('voice_recognition')", "重启语音模块"],
+            "function_schema": {
+                "name": "restart_module",
+                "description": "重启指定的子模块",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "module_name": {"type": "string", "description": "子模块名称"}
+                    },
+                    "required": ["module_name"]
+                }
+            }
+        },
+        "shutdown": {
+            "description": "关闭系统",
+            "event_class": "core.pub.event.lifecycle.SystemShutdownRequestEvent",
+            "params": {
+                "graceful": {"type": "bool", "default": true}
+            },
+            "examples": ["shutdown()", "关机", "关闭系统"],
+            "function_schema": {
+                "name": "shutdown",
+                "description": "安全关闭整个系统",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        }
+    }
+}

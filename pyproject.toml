@@ -1,0 +1,64 @@
+[project]
+name = "ac-fs32"
+version = "1.3.0"
+description = "AC_FS32 智能机器人控制系统 — 事件驱动、模块化机器人控制框架"
+requires-python = ">=3.11,<3.12"
+readme = "README.md"
+license = {text = "MPL-2.0"}
+dependencies = [
+    "numpy>=2.0.0",
+    "pyaudio>=0.2.14",
+    "pyserial>=3.5",
+    "scipy>=1.10.0",
+    "rich>=14.0.0",
+    "psutil>=5.9.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.34.0",
+    "websockets>=12.0",
+    "opencv-python-headless>=4.8.0",
+    "openai-whisper>=20250625",
+    "torch>=2.0.0",
+    "librosa>=0.10.0",
+    "opencc-python-reimplemented>=0.1.7",
+    "piper-tts>=1.2.0",
+    "pillow>=12.0.0",
+    "mediapipe>=0.10.0; platform_machine != 'aarch64'",
+    "ultralytics>=8.0.0",
+    "pandas>=2.0.0",
+    "dashscope>=1.0.0",
+    "openai>=1.0.0",
+    "requests>=2.28.0",
+    "httpx>=0.27.0",
+    "paho-mqtt>=2.0.0",
+    "websocket-client>=1.7.0",
+    "msgpack>=1.0.0",
+    "sqlalchemy>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "passlib[bcrypt]>=1.7.4",
+    "pyjwt>=2.8.0",
+    "python-multipart>=0.0.6",
+    "tflite-runtime>=2.14.0; platform_machine == 'aarch64'",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "ruff>=0.4.0",
+]
+# 注意：Linux 平台特定包（picamera2, pyalsaaudio）通过系统包管理器安装：
+#   sudo apt install -y python3-picamera2 python3-pyalsaaudio
+
+[tool.uv]
+# PyTorch CPU-only 索引（树莓派无 CUDA）
+extra-index-url = ["https://download.pytorch.org/whl/cpu"]
+
+[tool.pytest.ini_options]
+testpaths = ["src/sub/test"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+src = ["src", "backend"]

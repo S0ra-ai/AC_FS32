@@ -1,0 +1,21 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "description": "AI 模型管理配置"
+    },
+
+    "first_start": false,
+    "verify_by_loading": true,
+    "_comment_verify": "是否通过实际加载验证模型(较慢但可靠)",
+    
+    "models": {
+        "model_whisper": {
+            "default_size": "base",
+            "_comment_size": "tiny/base/small/medium/large，推荐base平衡性能"
+        },
+        "model_nanotrack": {
+            "default_size": "sim",
+            "_comment_size": "sim: 轻量化 NanoTrack 跟踪模型"
+        }
+    }
+}

@@ -1,0 +1,23 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "teleop",
+    "description": "遥控控制配置"
+  },
+  "enabled": true,
+  "input_source": "auto",
+  "max_linear_speed": 0.35,
+  "max_angular_speed": 1.5,
+  "deadzone": 0.1,
+  "poll_rate": 20,
+  "speed_scale_step": 0.1,
+  "initial_speed_scale": 0.5,
+  "button_mapping": {
+    "emergency_stop": "BTN_SOUTH",
+    "buzzer": "BTN_EAST",
+    "led_toggle": "BTN_WEST",
+    "rgb_toggle": "BTN_NORTH",
+    "speed_down": "BTN_TL",
+    "speed_up": "BTN_TR"
+  }
+}

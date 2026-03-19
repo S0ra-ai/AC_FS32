@@ -1,0 +1,29 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "object_tracking",
+        "description": "颜色追踪子模块配置"
+    },
+    "enabled": true,
+    "auto_start": false,
+    "color_thresholds": {
+        "_comment": "LAB 颜色空间阈值 [L_min, L_max, A_min, A_max, B_min, B_max]",
+        "red": [0, 255, 150, 255, 100, 255],
+        "green": [0, 255, 0, 100, 0, 100],
+        "blue": [0, 255, 100, 140, 150, 255],
+        "yellow": [0, 255, 0, 110, 150, 255],
+        "black": [0, 50, 0, 255, 0, 255],
+        "white": [200, 255, 0, 255, 0, 255]
+    },
+    "pid": {
+        "yaw_kp": 0.006,
+        "yaw_ki": 0.0,
+        "yaw_kd": 0.0,
+        "distance_kp": 0.002,
+        "distance_ki": 0.0,
+        "distance_kd": 0.0
+    },
+    "min_contour_area": 100,
+    "blur_kernel_size": 5,
+    "max_speed": 0.3
+}

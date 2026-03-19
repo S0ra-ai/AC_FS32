@@ -1,0 +1,27 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "line_following",
+        "description": "巡线子模块配置"
+    },
+    "enabled": true,
+    "auto_start": false,
+    "target_color": "black",
+    "color_thresholds": {
+        "black": [0, 50, 0, 255, 0, 255],
+        "red": [0, 255, 150, 255, 100, 255],
+        "white": [200, 255, 0, 255, 0, 255]
+    },
+    "roi_zones": [
+        {"y_start": 0.90, "y_end": 0.95, "weight": 1.0},
+        {"y_start": 0.80, "y_end": 0.85, "weight": 0.8},
+        {"y_start": 0.70, "y_end": 0.75, "weight": 0.6}
+    ],
+    "pid": {
+        "kp": 0.008,
+        "ki": 0.0,
+        "kd": 0.002
+    },
+    "speed": 0.2,
+    "min_contour_area": 50
+}

@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "description": "语音合成模块配置"
+  },
+
+  "enabled": true,
+  "engine": "piper",
+  "_comment_engine": "piper(离线) 或 aliyun(在线)",
+  "rate": 1.0,
+  "volume": 0.8,
+  "model": "zh_CN-huayan-medium",
+  "sample_rate": 22050,
+  "channels": 1,
+  "chunk_size": 1024,
+  "buffer_size": 4096,
+  "language": "zh-cn",
+  "voice": "zh_CN-huayan-medium",
+  "pitch": 0.0,
+  "speed": 1.0
+}

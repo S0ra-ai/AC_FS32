@@ -1,0 +1,67 @@
+# AC_FS32 Docker Compose 部署配置
+# 用法：
+#   1. cp .env.example .env && 编辑 .env 填写 API Key 等配置
+#   2. docker compose up -d
+#
+# 服务：backend (FastAPI + 前端静态文件) + mosquitto (MQTT) + nginx (反向代理)
+# 注意：src/ 为树莓派机器人端代码，不包含在此部署中
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ac_fs32-backend:latest
+    container_name: ac_fs32_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PYTHONUNBUFFERED=1
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+    volumes:
+      - ./config:/app/config
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      mosquitto:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: ac_fs32_mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - mosquitto_config:/mosquitto/config
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  # 可选：nginx 反向代理（生产环境推荐开启）
+  nginx:
+    image: nginx:alpine
+    container_name: ac_fs32_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+    profiles:
+      - with-nginx
+
+volumes:
+  mosquitto_config:
+  mosquitto_data:
+  mosquitto_log:

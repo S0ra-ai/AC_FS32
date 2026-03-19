@@ -1,0 +1,24 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "navigation",
+        "description": "导航子模块配置"
+    },
+    "enabled": false,
+    "auto_start": false,
+    "planner": {
+        "type": "astar",
+        "resolution": 0.05,
+        "inflation_radius": 0.2
+    },
+    "local_planner": {
+        "type": "dwa",
+        "max_speed": 0.3,
+        "max_angular_speed": 1.0,
+        "lookahead_distance": 0.5
+    },
+    "goal_tolerance": {
+        "xy": 0.1,
+        "yaw": 0.1
+    }
+}

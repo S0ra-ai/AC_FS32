@@ -1,0 +1,201 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "chassis_quadruped",
+        "description": "四足机器人（小狗平台）底盘控制器配置"
+    },
+    "kinematics_type": "quadruped",
+    "chassis_type": "quadruped",
+    "enabled": true,
+    "auto_start": false,
+
+    "geometry": {
+        "body_length": 0.20,
+        "body_width": 0.15,
+        "upper_leg_length": 0.06,
+        "lower_leg_length": 0.06
+    },
+
+    "legs": {
+        "count": 4,
+        "servos_per_leg": 2,
+        "servo_map": {
+            "right_front": [1, 2],
+            "left_front": [3, 4],
+            "right_rear": [5, 6],
+            "left_rear": [7, 8]
+        }
+    },
+
+    "arm": {
+        "enabled": true,
+        "servo_ids": [9, 10, 11],
+        "default_position": {
+            "x": 8.51,
+            "y": 0.0,
+            "z": 3.3
+        },
+        "servo9_default": 1500
+    },
+
+    "servo_thresholds": {
+        "2": { "min": 650, "max": 2300 },
+        "4": { "min": 700, "max": 2350 },
+        "6": { "min": 650, "max": 2300 },
+        "8": { "min": 700, "max": 2350 }
+    },
+
+    "servo_deviation_file": "config/servo_deviation.json",
+
+    "limits": {
+        "max_linear_speed": 0.3,
+        "max_angular_speed": 1.0,
+        "max_yaw_rate": 1.5,
+        "servo_pulse_min": 500,
+        "servo_pulse_max": 2500
+    },
+
+    "gaits": {
+        "fast": {
+            "overlap_time": 0.1,
+            "swing_time": 0.15,
+            "clearance_time": 0.0,
+            "z_clearance": 5.0
+        },
+        "slow": {
+            "overlap_time": 0.4,
+            "swing_time": 0.3,
+            "clearance_time": 0.26,
+            "z_clearance": 4.0
+        },
+        "mark_time": {
+            "overlap_time": 0.2,
+            "swing_time": 0.1,
+            "clearance_time": 0.0,
+            "z_clearance": 5.0
+        },
+        "crawl": {
+            "overlap_time": 0.5,
+            "swing_time": 0.4,
+            "clearance_time": 0.3,
+            "z_clearance": 3.5
+        },
+        "walk": {
+            "overlap_time": 0.6,
+            "swing_time": 0.5,
+            "clearance_time": 0.35,
+            "z_clearance": 4.5
+        },
+        "trot": {
+            "overlap_time": 0.3,
+            "swing_time": 0.2,
+            "clearance_time": 0.15,
+            "z_clearance": 4.8
+        },
+        "amble": {
+            "overlap_time": 0.25,
+            "swing_time": 0.2,
+            "clearance_time": 0.1,
+            "z_clearance": 4.6
+        },
+        "dance": {
+            "overlap_time": 0.15,
+            "swing_time": 0.25,
+            "clearance_time": 0.05,
+            "z_clearance": 5.5
+        }
+    },
+
+    "default_gait": "fast",
+
+    "stances": {
+        "stand": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0,
+            "height": -10.0,
+            "x_shift": -0.5,
+            "stance_x": 0,
+            "stance_y": 0
+        },
+        "lie_down": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0,
+            "height": -5.0,
+            "x_shift": 2.0,
+            "stance_x": 0,
+            "stance_y": 0
+        },
+        "look_down": {
+            "roll": 0.0,
+            "pitch": -15.0,
+            "yaw": 0.0,
+            "height": -10.0,
+            "x_shift": -0.5,
+            "stance_x": 0,
+            "stance_y": 0
+        },
+        "look_down_10deg": {
+            "roll": 0.0,
+            "pitch": -10.0,
+            "yaw": 0.0,
+            "height": -9.0,
+            "x_shift": -0.1,
+            "stance_x": 0,
+            "stance_y": 0
+        },
+        "look_down_20deg": {
+            "roll": 0.0,
+            "pitch": -20.0,
+            "yaw": 0.0,
+            "height": -9.0,
+            "x_shift": -0.1,
+            "stance_x": 0,
+            "stance_y": 0
+        },
+        "look_down_30deg": {
+            "roll": 0.0,
+            "pitch": -30.0,
+            "yaw": 0.0,
+            "height": -9.6,
+            "x_shift": -1.4,
+            "stance_x": 1,
+            "stance_y": 0
+        },
+        "stand_low": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0,
+            "height": -7.0,
+            "x_shift": -0.5,
+            "stance_x": 0,
+            "stance_y": 0
+        }
+    },
+
+    "default_stance": "stand",
+
+    "self_balancing": {
+        "enabled": false,
+        "update_rate": 100,
+        "filter_k2": 0.02
+    },
+
+    "action_groups_dir": "src/data/action_groups",
+
+    "motor": {
+        "port": "/dev/rrc",
+        "baudrate": 1000000
+    },
+
+    "safety": {
+        "watchdog_timeout": 0.5,
+        "emergency_deceleration": 2.0
+    },
+
+    "odometry": {
+        "enabled": false,
+        "update_rate": 20
+    }
+}

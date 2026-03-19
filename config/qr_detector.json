@@ -1,0 +1,12 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "qr_detector",
+        "description": "QR 码检测模块配置"
+    },
+    "enabled": true,
+    "auto_start": false,
+
+    "max_fps": 5,
+    "dedup_cooldown": 3.0
+}

@@ -1,0 +1,166 @@
+<mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="420" background="#FAFAFA">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+
+    <!-- Title -->
+    <mxCell id="2" value="Hardware Abstraction Layer" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=18;fontStyle=1;fontColor=#1a237e;fontFamily=Helvetica;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="0" y="8" width="820" height="28" as="geometry"/>
+    </mxCell>
+
+    <!-- Subtitle -->
+    <mxCell id="3" value="跨平台硬件抽象 · 自动检测 · 统一接口" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=9;fontColor=#78909C;fontFamily=Helvetica;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="0" y="34" width="820" height="16" as="geometry"/>
+    </mxCell>
+
+    <!-- HALDevice base class -->
+    <mxCell id="5" value="&lt;b&gt;HALDevice&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:9px&quot;&gt;基类 · Abstract Base&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFCCBC;strokeColor=#FFAB91;fontColor=#BF360C;fontSize=12;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="375" y="62" width="150" height="40" as="geometry"/>
+    </mxCell>
+
+    <!-- VideoDevice -->
+    <mxCell id="6" value="&lt;b&gt;VideoDevice&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:9px&quot;&gt;摄像头&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="100" y="140" width="120" height="48" as="geometry"/>
+    </mxCell>
+
+    <!-- AudioInputDevice -->
+    <mxCell id="7" value="&lt;b&gt;AudioInputDevice&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:9px&quot;&gt;麦克风&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontColor=#1B5E20;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="245" y="140" width="120" height="48" as="geometry"/>
+    </mxCell>
+
+    <!-- AudioOutputDevice -->
+    <mxCell id="8" value="&lt;b&gt;AudioOutputDevice&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:9px&quot;&gt;扬声器&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontColor=#1B5E20;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="390" y="140" width="120" height="48" as="geometry"/>
+    </mxCell>
+
+    <!-- MotorDriverBase -->
+    <mxCell id="9" value="&lt;b&gt;MotorDriverBase&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:9px&quot;&gt;电机/舵机控制器&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="535" y="140" width="120" height="48" as="geometry"/>
+    </mxCell>
+
+    <!-- LidarDevice -->
+    <mxCell id="10" value="&lt;b&gt;LidarDevice&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:9px&quot;&gt;LiDAR 激光雷达&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="680" y="140" width="120" height="48" as="geometry"/>
+    </mxCell>
+
+    <!-- Inheritance edges: child → HALDevice (hollow triangle) -->
+    <mxCell id="11" style="endArrow=block;endFill=0;strokeColor=#90A4AE;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.1;entryY=1;entryDx=0;entryDy=0;" edge="1" source="6" target="5" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="12" style="endArrow=block;endFill=0;strokeColor=#90A4AE;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" source="7" target="5" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="13" style="endArrow=block;endFill=0;strokeColor=#90A4AE;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" source="8" target="5" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="14" style="endArrow=block;endFill=0;strokeColor=#90A4AE;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" source="9" target="5" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="15" style="endArrow=block;endFill=0;strokeColor=#90A4AE;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.9;entryY=1;entryDx=0;entryDy=0;" edge="1" source="10" target="5" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- get_hal_device() labels -->
+    <mxCell id="16" value="get_hal_device(&quot;camera&quot;)" style="text;html=1;align=center;verticalAlign=top;fontSize=7;fontColor=#78909C;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="100" y="190" width="120" height="14" as="geometry"/>
+    </mxCell>
+    <mxCell id="17" value="get_hal_device(&quot;microphone&quot;)" style="text;html=1;align=center;verticalAlign=top;fontSize=7;fontColor=#78909C;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="245" y="190" width="120" height="14" as="geometry"/>
+    </mxCell>
+    <mxCell id="18" value="get_hal_device(&quot;speaker&quot;)" style="text;html=1;align=center;verticalAlign=top;fontSize=7;fontColor=#78909C;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="390" y="190" width="120" height="14" as="geometry"/>
+    </mxCell>
+    <mxCell id="19" value="get_hal_device(&quot;motor&quot;)" style="text;html=1;align=center;verticalAlign=top;fontSize=7;fontColor=#78909C;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="535" y="190" width="120" height="14" as="geometry"/>
+    </mxCell>
+    <mxCell id="20" value="get_hal_device(&quot;lidar&quot;)" style="text;html=1;align=center;verticalAlign=top;fontSize=7;fontColor=#78909C;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="680" y="190" width="120" height="14" as="geometry"/>
+    </mxCell>
+
+    <!-- Divider line -->
+    <mxCell id="21" value="" style="line;strokeColor=#CFD8DC;dashed=1;strokeWidth=1;" vertex="1" parent="1">
+      <mxGeometry x="20" y="212" width="780" height="10" as="geometry"/>
+    </mxCell>
+
+    <!-- Platform badges -->
+    <mxCell id="22" value="&lt;b&gt;Linux / ARM&lt;/b&gt;" style="rounded=1;arcSize=12;html=1;fillColor=#E8EAF6;strokeColor=#C5CAE9;fontColor=#283593;fontSize=8;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="8" y="240" width="80" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="23" value="&lt;b&gt;Windows&lt;/b&gt;" style="rounded=1;arcSize=12;html=1;fillColor=#E8EAF6;strokeColor=#C5CAE9;fontColor=#283593;fontSize=8;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="8" y="298" width="80" height="30" as="geometry"/>
+    </mxCell>
+
+    <!-- Linux implementations -->
+    <mxCell id="24" value="V4L2&lt;br&gt;&lt;span style=&quot;font-size:7px&quot;&gt;/dev/video0&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="105" y="238" width="110" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="25" value="ALSA&lt;br&gt;&lt;span style=&quot;font-size:7px&quot;&gt;Input&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="250" y="238" width="110" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="26" value="ALSA&lt;br&gt;&lt;span style=&quot;font-size:7px&quot;&gt;Output&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="395" y="238" width="110" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="27" value="串口&lt;br&gt;&lt;span style=&quot;font-size:7px&quot;&gt;/dev/rrc&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="540" y="238" width="110" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="28" value="串口&lt;br&gt;&lt;span style=&quot;font-size:7px&quot;&gt;/dev/ldlidar&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="685" y="238" width="110" height="34" as="geometry"/>
+    </mxCell>
+
+    <!-- Windows implementations -->
+    <mxCell id="29" value="DirectShow" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="105" y="296" width="110" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="30" value="PyAudio&lt;br&gt;&lt;span style=&quot;font-size:7px&quot;&gt;Input&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="250" y="296" width="110" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="31" value="PyAudio&lt;br&gt;&lt;span style=&quot;font-size:7px&quot;&gt;Output&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="395" y="296" width="110" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="32" value="COM 端口" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="540" y="296" width="110" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="33" value="COM 端口" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;verticalAlign=middle;align=center;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="685" y="296" width="110" height="34" as="geometry"/>
+    </mxCell>
+
+    <!-- Dashed edges: Linux impl → abstract class -->
+    <mxCell id="34" style="dashed=1;endArrow=open;endFill=0;strokeColor=#B0BEC5;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" source="24" target="6" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="35" style="dashed=1;endArrow=open;endFill=0;strokeColor=#B0BEC5;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" source="25" target="7" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="36" style="dashed=1;endArrow=open;endFill=0;strokeColor=#B0BEC5;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" source="26" target="8" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="37" style="dashed=1;endArrow=open;endFill=0;strokeColor=#B0BEC5;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" source="27" target="9" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="38" style="dashed=1;endArrow=open;endFill=0;strokeColor=#B0BEC5;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" source="28" target="10" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Dashed edges: Windows impl → abstract class -->
+    <mxCell id="39" style="dashed=1;endArrow=open;endFill=0;strokeColor=#90A4AE;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" source="29" target="6" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="40" style="dashed=1;endArrow=open;endFill=0;strokeColor=#90A4AE;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" source="30" target="7" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="41" style="dashed=1;endArrow=open;endFill=0;strokeColor=#90A4AE;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" source="31" target="8" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="42" style="dashed=1;endArrow=open;endFill=0;strokeColor=#90A4AE;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" source="32" target="9" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="43" style="dashed=1;endArrow=open;endFill=0;strokeColor=#90A4AE;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" source="33" target="10" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Footer note -->
+    <mxCell id="44" value="访问接口: self.get_hal_device(key) — 在 SubModule 中获取 HAL 设备实例" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=8;fontColor=#90A4AE;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="100" y="350" width="700" height="16" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>

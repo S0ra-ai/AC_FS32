@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Copilot" agent="Copilot" version="1.0">
+  <diagram id="llm-arch" name="LLM Architecture">
+    <mxGraphModel dx="0" dy="0" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="480" background="#FAFAFA">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="2" value="LLM Architecture" style="text;html=1;align=center;verticalAlign=middle;fontSize=18;fontColor=#1a237e;fontFamily=Helvetica;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="0" y="8" width="820" height="25" as="geometry"/>
+        </mxCell>
+
+        <!-- Subtitle -->
+        <mxCell id="3" value="交互管理 → LLM Agent → LLM Service → Providers" style="text;html=1;align=center;verticalAlign=middle;fontSize=9;fontColor=#78909C;fontFamily=Helvetica;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="0" y="30" width="820" height="18" as="geometry"/>
+        </mxCell>
+
+        <!-- ═══════════ Layer 1: interaction_manager ═══════════ -->
+        <mxCell id="10" value="&lt;b&gt;interaction_manager&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:9px'&gt;(交互管理器)&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=11;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="205" y="55" width="260" height="55" as="geometry"/>
+        </mxCell>
+
+        <!-- interaction_manager description -->
+        <mxCell id="11" value="编排语音交互流水线" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontColor=#78909C;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="480" y="55" width="130" height="55" as="geometry"/>
+        </mxCell>
+
+        <!-- ═══════════ Arrow 1: interaction_manager → llm_agent ═══════════ -->
+        <mxCell id="20" style="endArrow=classic;html=1;strokeColor=#B0BEC5;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="10" target="30" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="21" value="AgentRequestEvent" style="edgeLabel;html=1;fontSize=8;fontStyle=2;fontColor=#78909C;labelBackgroundColor=none;" vertex="1" connectable="0" parent="20">
+          <mxGeometry x="0" relative="1" as="geometry">
+            <mxPoint x="75" y="0" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ═══════════ Layer 2: llm_agent ═══════════ -->
+        <mxCell id="30" value="&lt;b&gt;llm_agent&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:9px'&gt;(LLM Agent)&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=11;verticalAlign=top;spacingTop=5;whiteSpace=wrap;container=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="170" y="148" width="330" height="115" as="geometry"/>
+        </mxCell>
+
+        <!-- ActionDispatcher (inside llm_agent) -->
+        <mxCell id="31" value="&lt;b&gt;ActionDispatcher&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:7px'&gt;解析 LLM 输出 → 事件&lt;/span&gt;" style="rounded=1;arcSize=8;html=1;fillColor=#E1BEE7;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=9;shadow=0;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="30">
+          <mxGeometry x="20" y="50" width="135" height="45" as="geometry"/>
+        </mxCell>
+
+        <!-- ActionRegistry (inside llm_agent) -->
+        <mxCell id="32" value="&lt;b&gt;ActionRegistry&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:7px'&gt;配置驱动的动作注册&lt;/span&gt;" style="rounded=1;arcSize=8;html=1;fillColor=#E1BEE7;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=9;shadow=0;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="30">
+          <mxGeometry x="175" y="50" width="135" height="45" as="geometry"/>
+        </mxCell>
+
+        <!-- llm_agent description -->
+        <mxCell id="33" value="对话管理 + 动作分发" style="text;html=1;align=left;verticalAlign=top;fontSize=9;fontColor=#78909C;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="515" y="150" width="130" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- ═══════════ Arrow 2: llm_agent → llm_service ═══════════ -->
+        <mxCell id="40" style="endArrow=classic;html=1;strokeColor=#90CAF9;strokeWidth=1.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="30" target="50" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="41" value="chat()" style="edgeLabel;html=1;fontSize=8;fontStyle=2;fontColor=#78909C;labelBackgroundColor=none;" vertex="1" connectable="0" parent="40">
+          <mxGeometry x="0" relative="1" as="geometry">
+            <mxPoint x="35" y="0" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ═══════════ Layer 3: llm_service ═══════════ -->
+        <mxCell id="50" value="&lt;b&gt;llm_service&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:9px'&gt;(LLM 服务)&lt;/span&gt;" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=11;verticalAlign=top;spacingTop=5;whiteSpace=wrap;container=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="140" y="296" width="390" height="175" as="geometry"/>
+        </mxCell>
+
+        <!-- PromptManager (inside llm_service) -->
+        <mxCell id="51" value="&lt;b&gt;PromptManager&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:7px'&gt;提示词模板加载&lt;/span&gt;" style="rounded=1;arcSize=8;html=1;fillColor=#BBDEFB;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=9;shadow=0;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="50">
+          <mxGeometry x="15" y="42" width="140" height="38" as="geometry"/>
+        </mxCell>
+
+        <!-- KnowledgeBase (inside llm_service) -->
+        <mxCell id="52" value="&lt;b&gt;KnowledgeBase&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:7px'&gt;RAG 知识检索&lt;/span&gt;" style="rounded=1;arcSize=8;html=1;fillColor=#BBDEFB;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=9;shadow=0;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="50">
+          <mxGeometry x="170" y="42" width="140" height="38" as="geometry"/>
+        </mxCell>
+
+        <!-- providers/ label -->
+        <mxCell id="53" value="providers/" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontColor=#0D47A1;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="50">
+          <mxGeometry x="15" y="90" width="80" height="18" as="geometry"/>
+        </mxCell>
+
+        <!-- AliyunProvider -->
+        <mxCell id="54" value="AliyunProvider" style="rounded=1;arcSize=8;html=1;fillColor=#EDE7F6;strokeColor=#B39DDB;fontColor=#4527A0;fontSize=9;shadow=0;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="50">
+          <mxGeometry x="30" y="112" width="140" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- OpenAIProvider -->
+        <mxCell id="55" value="OpenAIProvider" style="rounded=1;arcSize=8;html=1;fillColor=#EDE7F6;strokeColor=#B39DDB;fontColor=#4527A0;fontSize=9;shadow=0;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="50">
+          <mxGeometry x="185" y="112" width="140" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- llm_service description -->
+        <mxCell id="56" value="Provider 生命周期管理" style="text;html=1;align=left;verticalAlign=top;fontSize=9;fontColor=#78909C;fontStyle=2;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="545" y="298" width="140" height="30" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

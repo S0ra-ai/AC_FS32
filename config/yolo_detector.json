@@ -1,0 +1,21 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "yolo_detector",
+        "description": "YOLOv5 目标检测子模块配置"
+    },
+    "enabled": false,
+    "auto_start": false,
+    "model": {
+        "name": "yolov5s",
+        "path": "model/yolov5s.pt",
+        "device": "cpu",
+        "confidence_threshold": 0.5,
+        "iou_threshold": 0.45
+    },
+    "inference": {
+        "input_size": 640,
+        "max_detections": 20,
+        "classes": []
+    }
+}

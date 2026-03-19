@@ -1,0 +1,42 @@
+<mxGraphModel>
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+<mxCell id="2" value="PersonFollower 状态机" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#1a237e;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="200" y="8" width="400" height="24" as="geometry"/></mxCell>
+<mxCell id="3" value="检测到人、丢失超时关键节点接入语音确认" style="text;html=1;align=center;fontSize=9;fontColor=#78909C;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="230" y="30" width="340" height="16" as="geometry"/></mxCell>
+
+<mxCell id="10" value="IDLE" style="ellipse;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=12;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="80" width="90" height="50" as="geometry"/></mxCell>
+<mxCell id="11" value="SEARCHING" style="ellipse;shadow=1;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=11;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="220" y="80" width="110" height="50" as="geometry"/></mxCell>
+<mxCell id="12" value="CONFIRMING" style="ellipse;shadow=1;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontColor=#1B5E20;fontSize=11;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="420" y="80" width="120" height="50" as="geometry"/></mxCell>
+<mxCell id="13" value="FOLLOWING" style="ellipse;shadow=1;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=11;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="630" y="80" width="110" height="50" as="geometry"/></mxCell>
+<mxCell id="14" value="LOST" style="ellipse;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=12;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="630" y="220" width="110" height="50" as="geometry"/></mxCell>
+<mxCell id="15" value="CONFIRMING&lt;br&gt;LOST" style="ellipse;shadow=1;html=1;fillColor=#FFCCBC;strokeColor=#FFAB91;fontColor=#BF360C;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="370" y="220" width="130" height="50" as="geometry"/></mxCell>
+
+<mxCell id="20" value="FollowStartEvent" style="endArrow=classic;curved=1;strokeColor=#78909C;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;edgeLabel;html=1;fontSize=8;fontColor=#37474F;" edge="1" parent="1" source="10" target="11"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="20L" value="FollowStartEvent" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#37474F;labelBackgroundColor=none;" vertex="1" connectable="0" parent="20"><mxGeometry relative="1" as="geometry"><mxPoint x="0" y="-10" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="21" style="endArrow=classic;curved=1;strokeColor=#90CAF9;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="11" target="12"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="21L" value="检测到人" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#0D47A1;labelBackgroundColor=none;" vertex="1" connectable="0" parent="21"><mxGeometry relative="1" as="geometry"><mxPoint x="0" y="-10" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="22" style="endArrow=classic;curved=1;strokeColor=#81C784;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="12" target="13"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="22L" value="确认跟随" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#1B5E20;labelBackgroundColor=none;" vertex="1" connectable="0" parent="22"><mxGeometry relative="1" as="geometry"><mxPoint x="0" y="-10" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="23" style="endArrow=classic;curved=1;strokeColor=#CE93D8;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="13" target="14"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="23L" value="目标丢失" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#4A148C;labelBackgroundColor=none;" vertex="1" connectable="0" parent="23"><mxGeometry relative="1" as="geometry"><mxPoint x="8" y="0" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="24" style="endArrow=classic;curved=1;strokeColor=#FFB74D;strokeWidth=1.5;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="14" target="15"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="24L" value="丢失超时" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#E65100;labelBackgroundColor=none;" vertex="1" connectable="0" parent="24"><mxGeometry relative="1" as="geometry"><mxPoint x="0" y="-10" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="25" style="endArrow=classic;curved=1;strokeColor=#FFAB91;strokeWidth=1.5;exitX=0;exitY=0.3;entryX=0.5;entryY=1;" edge="1" parent="1" source="15" target="11"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="25L" value="确认继续搜索" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#BF360C;labelBackgroundColor=none;" vertex="1" connectable="0" parent="25"><mxGeometry relative="1" as="geometry"><mxPoint x="-15" y="0" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="26" style="endArrow=classic;curved=1;strokeColor=#EF5350;strokeWidth=1.5;exitX=0.3;exitY=1;entryX=0.3;entryY=1;exitDx=0;exitDy=0;" edge="1" parent="1" source="15" target="10"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="350" y="310"/><mxPoint x="60" y="310"/></Array></mxGeometry></mxCell>
+<mxCell id="26L" value="拒绝/超时" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#EF5350;labelBackgroundColor=none;" vertex="1" connectable="0" parent="26"><mxGeometry relative="1" as="geometry"><mxPoint x="0" y="8" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="27" style="endArrow=classic;curved=1;strokeColor=#EF5350;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=1;entryY=1;" edge="1" parent="1" source="12" target="10"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="480" y="165"/><mxPoint x="300" y="180"/><mxPoint x="120" y="165"/></Array></mxGeometry></mxCell>
+<mxCell id="27L" value="拒绝/超时" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#EF5350;labelBackgroundColor=none;" vertex="1" connectable="0" parent="27"><mxGeometry relative="1" as="geometry"><mxPoint x="0" y="8" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="28" style="endArrow=classic;curved=1;strokeColor=#CE93D8;strokeWidth=1.5;exitX=1;exitY=1;entryX=1;entryY=0;" edge="1" parent="1" source="14" target="13"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="770" y="260"/><mxPoint x="770" y="140"/></Array></mxGeometry></mxCell>
+<mxCell id="28L" value="重新捕获" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#CE93D8;labelBackgroundColor=none;" vertex="1" connectable="0" parent="28"><mxGeometry relative="1" as="geometry"><mxPoint x="8" y="0" as="offset"/></mxGeometry></mxCell>
+</root>
+</mxGraphModel>

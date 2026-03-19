@@ -1,0 +1,34 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "description": "系统级配置（平台、监控服务等）"
+  },
+
+  "platform": {
+    "_comment": "启动平台配置: 0 = 测试平台(Windows), 1 = 小车(Ackermann), 2 = 小狗(Quadruped)",
+    "type": 0
+  },
+
+  "monitor": {
+    "_comment": "监控服务配置",
+    "enabled": false,
+    "host": "127.0.0.1",
+    "port": 9090,
+    "update_interval": 0.5,
+    "_comment_update_interval": "数据推送间隔（秒），建议 0.5-2 秒"
+  },
+  
+  "logging": {
+    "_comment": "日志配置",
+    "default_level": "INFO",
+    "log_dir": "logs"
+  },
+  
+  "hardware": {
+    "_comment": "硬件设备配置",
+    "auto_detect": true,
+    "camera_enabled": true,
+    "microphone_enabled": true,
+    "speaker_enabled": true
+  }
+}
