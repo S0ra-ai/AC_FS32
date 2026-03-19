@@ -11,6 +11,9 @@
             CLI 参数
                 - main.py 添加 --init CLI 参数（依赖检查 + 模型下载 + 状态汇总）
                 - 用法: uv run python src/main.py --init
+            依赖
+                - pyproject.toml 补充 seaborn>=0.13.0（YOLOv5 torch.hub 依赖）
+                - --init 依赖检查列表增加 seaborn
 
         :fixed
             HAL 音频
@@ -21,6 +24,7 @@
                 - 补全 restart() 方法定义，遵循 SubModule 模板
             模型
                 - NanoTrack 模型下载 URL 失效 (404)，更换为 HonglinChu/SiamTrackers 官方仓库
+                - Whisper verify() 误检全部 size，改为仅检查 default_size
 
         :removed
             - 删除 sync_models.ps1 模型同步脚本（不再需要）
