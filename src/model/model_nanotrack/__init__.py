@@ -4,8 +4,10 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/20
+        :brief 修复模型下载地址，切换至 HonglinChu/SiamTrackers 官方仓库
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
@@ -24,10 +26,10 @@ logger = logging.getLogger("model.nanotrack")
 DEFAULT_SIZE = "sim"
 SUPPORTED_SIZES = ["sim"]
 
-# NanoTrack ONNX model download URLs (OpenCV contrib)
+# NanoTrack ONNX model download URLs (HonglinChu/SiamTrackers 官方仓库)
 DOWNLOAD_URLS = {
-    "backbone": "https://raw.githubusercontent.com/niconielsen32/ObjectTracking/main/nanotrack_backbone_sim.onnx",
-    "head": "https://raw.githubusercontent.com/niconielsen32/ObjectTracking/main/nanotrack_head_sim.onnx",
+    "backbone": "https://raw.githubusercontent.com/HonglinChu/SiamTrackers/master/NanoTrack/models/nanotrackv1/nanotrack_backbone_sim.onnx",
+    "head": "https://raw.githubusercontent.com/HonglinChu/SiamTrackers/master/NanoTrack/models/nanotrackv1/nanotrack_head_sim.onnx",
 }
 
 # Expected model files for each size
