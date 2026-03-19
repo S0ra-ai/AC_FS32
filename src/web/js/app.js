@@ -1,33 +1,39 @@
 /**
- * AC_FS32 Monitor - Frontend Application
- * WebSocket 连接 + Tab 切换 + 数据渲染 + 控制面板
+ * AC_FS32 Monitor — Frontend Application v2.0
+ * Dark industrial dashboard with real-time event stream
  */
 (function () {
     'use strict';
 
-    // ============ 配置 ============
+    // ============ Config ============
     const WS_RECONNECT_INTERVAL = 3000;
+    const MAX_EVENT_STREAM = 500;
 
-    // ============ 状态 ============
+    // ============ State ============
     let ws = null;
     let wsConnected = false;
     let lastData = null;
+    let eventTypes = null;
+    let eventStream = [];
+    let halData = null;
 
-    // ============ DOM 引用 ============
-    const $status = document.getElementById('ws-status');
+    // ============ DOM Refs ============
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => document.querySelectorAll(sel);
 
     // ============ WebSocket ============
 
     function connectWebSocket() {
         const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
         const url = `${protocol}//${location.host}/ws`;
-
-        setStatus('connecting');
+        setWsStatus('connecting');
         ws = new WebSocket(url);
 
         ws.onopen = function () {
-            setStatus('connected');
+            setWsStatus('connected');
             wsConnected = true;
+            fetchEventTypes();
+            fetchHalStatus();
         };
 
         ws.onmessage = function (evt) {
@@ -35,7 +41,11 @@
                 const data = JSON.parse(evt.data);
                 if (data.type === 'system_data') {
                     lastData = data;
-                    renderAll(data);
+                    renderSystemData(data);
+                } else if (data.type === 'event') {
+                    onRealtimeEvent(data.data);
+                } else if (data.type === 'welcome') {
+                    // connected
                 }
             } catch (e) {
                 console.warn('Parse error:', e);
@@ -43,186 +53,504 @@
         };
 
         ws.onclose = function () {
-            setStatus('disconnected');
+            setWsStatus('disconnected');
             wsConnected = false;
             setTimeout(connectWebSocket, WS_RECONNECT_INTERVAL);
         };
 
-        ws.onerror = function () {
-            ws.close();
-        };
+        ws.onerror = function () { ws.close(); };
     }
 
-    function setStatus(state) {
-        $status.className = 'ws-' + state;
-        const labels = { connected: '● 已连接', disconnected: '● 未连接', connecting: '● 连接中...' };
-        $status.textContent = labels[state] || state;
-        document.getElementById('reconnectBtn').style.display =
-            (state === 'disconnected') ? 'inline-block' : 'none';
+    function setWsStatus(state) {
+        const el = $('#ws-status');
+        el.className = 'ws-indicator ' + state;
+        const labels = { connected: '已连接', disconnected: '未连接', connecting: '连接中...' };
+        el.querySelector('.ws-label').textContent = labels[state] || state;
     }
 
-    function sendCommand(command, params) {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify(Object.assign({ command: command }, params)));
-        }
+    // ============ REST API ============
+
+    function fetchEventTypes() {
+        fetch('/api/event_types')
+            .then(r => r.json())
+            .then(data => {
+                eventTypes = data.event_types || [];
+                renderEventTypeSelect();
+            })
+            .catch(e => console.warn('Failed to fetch event types:', e));
     }
 
-    // ============ Tab 切换 ============
+    function fetchHalStatus() {
+        fetch('/api/hal')
+            .then(r => r.json())
+            .then(data => {
+                halData = data;
+                renderHardware(data);
+            })
+            .catch(e => console.warn('Failed to fetch HAL status:', e));
+    }
 
-    document.querySelectorAll('.tab-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
-            document.querySelectorAll('.tab-content').forEach(function (c) { c.classList.remove('active'); });
-            btn.classList.add('active');
-            var tab = document.getElementById('tab-' + btn.dataset.tab);
-            if (tab) tab.classList.add('active');
+    function publishEvent(eventType, params) {
+        return fetch('/api/event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event_type: eventType, params: params })
+        }).then(r => r.json());
+    }
+
+    function moduleAction(action, moduleName) {
+        return fetch(`/api/module/${action}/${moduleName}`, { method: 'POST' })
+            .then(r => r.json());
+    }
+
+    // ============ Navigation ============
+
+    $$('.nav-item').forEach(function (item) {
+        item.addEventListener('click', function () {
+            $$('.nav-item').forEach(n => n.classList.remove('active'));
+            $$('.page').forEach(p => p.classList.remove('active'));
+            item.classList.add('active');
+            const page = $('#page-' + item.dataset.page);
+            if (page) page.classList.add('active');
+
+            // Refresh HAL data on hardware page
+            if (item.dataset.page === 'hardware') fetchHalStatus();
         });
     });
 
-    // ============ 渲染 ============
+    // ============ Rendering ============
 
-    function renderAll(data) {
-        renderOverview(data);
-        renderEvents(data);
-        renderStates(data);
-        renderStreams(data);
-        updateEventTypeSelect(data);
-    }
+    function renderSystemData(data) {
+        // Metrics
+        const subs = data.event_subscribers || {};
+        const states = data.states || {};
+        const db = data.databuffer || {};
+        const perf = data.performance || {};
 
-    function renderOverview(data) {
-        var subscribers = data.event_subscribers || {};
-        var states = data.states || {};
-        var databuffer = data.databuffer || {};
-        var eventTypes = Object.keys(subscribers).length;
-        var handlers = 0;
-        for (var k in subscribers) handlers += subscribers[k].length;
+        let eventTypeCount = Object.keys(subs).length;
+        let handlerCount = 0;
+        for (const k in subs) handlerCount += subs[k].length;
 
-        document.getElementById('metric-event-types').textContent = eventTypes;
-        document.getElementById('metric-handlers').textContent = handlers;
-        document.getElementById('metric-states').textContent = Object.keys(states).length;
-        document.getElementById('metric-databuffer').textContent = databuffer.total_count || 0;
+        setText('#m-event-types', eventTypeCount);
+        setText('#m-handlers', handlerCount);
+        setText('#m-states', Object.keys(states).length);
+        setText('#m-databuffer', db.total_count || 0);
 
-        // Performance metrics
-        var perf = data.performance || {};
-        document.getElementById('metric-cpu').textContent =
-            perf.cpu_percent != null ? perf.cpu_percent + '%' : '-';
-        document.getElementById('metric-memory').textContent =
-            perf.memory_percent != null ? perf.memory_percent + '%' : '-';
-        document.getElementById('metric-uptime').textContent =
-            perf.uptime_seconds != null ? formatUptime(perf.uptime_seconds) : '-';
+        // Performance
+        const cpu = perf.cpu_percent;
+        const mem = perf.memory_percent;
+        setText('#m-cpu', cpu != null ? cpu + '%' : '-%');
+        setText('#m-memory', mem != null ? mem + '%' : '-%');
+        setBar('#m-cpu-bar', cpu || 0);
+        setBar('#m-mem-bar', mem || 0);
 
-        // Streams overview
-        var streams = data.streams || {};
-        var container = document.getElementById('streams-overview');
-        var html = '';
-        for (var name in streams) {
-            var s = streams[name];
-            html += '<div class="stream-card"><span class="stream-name">' + esc(name) + '</span>';
-            html += ' <span class="stream-stats">订阅: ' + s.subscribers + ' | 队列: ' + s.queue_size + '/' + s.max_size;
-            html += ' | ' + (s.running ? '运行中' : '已停止') + '</span></div>';
+        // Uptime
+        if (perf.uptime_seconds != null) {
+            setText('#uptime-display', '运行时间: ' + formatUptime(perf.uptime_seconds));
         }
-        container.innerHTML = html || '<p>无流通道数据</p>';
 
-        // Recent events
-        var events = data.event_history || [];
-        var tbody = document.querySelector('#recent-events-table tbody');
-        var rows = '';
-        for (var i = events.length - 1; i >= Math.max(0, events.length - 10); i--) {
-            var e = events[i];
-            rows += '<tr><td>' + formatTime(e.timestamp) + '</td>';
-            rows += '<td><span class="event-badge">' + esc(e.type) + '</span></td>';
-            rows += '<td>' + esc(e.source || '') + '</td></tr>';
+        // Platform info
+        const platform = states['system.platform.type'];
+        if (platform != null) {
+            const names = { 0: '测试平台', 1: '小车 (Ackermann)', 2: '小狗 (Quadruped)' };
+            setText('#platform-info', names[platform] || 'Type ' + platform);
         }
-        tbody.innerHTML = rows || '<tr><td colspan="3">暂无事件</td></tr>';
-    }
 
-    function renderEvents(data) {
+        // Streams
+        renderStreams(data.streams || {});
+
+        // Dashboard recent events
+        renderDashEvents(data.event_history || []);
+
         // Subscribers
-        var subscribers = data.event_subscribers || {};
-        var tbody = document.querySelector('#subscribers-table tbody');
-        var rows = '';
-        var sortedKeys = Object.keys(subscribers).sort();
-        for (var i = 0; i < sortedKeys.length; i++) {
-            var k = sortedKeys[i];
-            rows += '<tr><td>' + esc(k) + '</td><td>' + subscribers[k].map(esc).join(', ') + '</td></tr>';
-        }
-        tbody.innerHTML = rows || '<tr><td colspan="2">无订阅</td></tr>';
+        renderSubscribers(subs);
 
-        // Event history
-        var events = data.event_history || [];
-        var htbody = document.querySelector('#event-history-table tbody');
-        var hrows = '';
-        for (var j = events.length - 1; j >= Math.max(0, events.length - 50); j--) {
-            var e = events[j];
-            var detail = '';
-            for (var key in e) {
-                if (['timestamp', 'type', 'source', 'event_id'].indexOf(key) === -1) {
-                    detail += key + '=' + JSON.stringify(e[key]) + ' ';
-                }
-            }
-            hrows += '<tr><td>' + formatTime(e.timestamp) + '</td>';
-            hrows += '<td><span class="event-badge">' + esc(e.type) + '</span></td>';
-            hrows += '<td>' + esc(e.source || '') + '</td>';
-            hrows += '<td>' + esc(detail.trim()) + '</td></tr>';
-        }
-        htbody.innerHTML = hrows || '<tr><td colspan="4">暂无事件</td></tr>';
+        // States
+        renderStates(states);
+
+        // Modules
+        renderModules(data);
     }
 
-    function renderStates(data) {
-        var states = data.states || {};
-        var filter = (document.getElementById('state-filter').value || '').toLowerCase();
-        var tbody = document.querySelector('#states-table tbody');
-        var rows = '';
-        var keys = Object.keys(states).sort();
-        for (var i = 0; i < keys.length; i++) {
-            var k = keys[i];
-            if (filter && k.toLowerCase().indexOf(filter) === -1) continue;
-            var v = states[k];
-            var display = typeof v === 'object' ? JSON.stringify(v) : String(v);
-            rows += '<tr><td><code>' + esc(k) + '</code></td><td>' + esc(display) + '</td></tr>';
+    function renderStreams(streams) {
+        const container = $('#dash-streams');
+        let html = '';
+        for (const name in streams) {
+            const s = streams[name];
+            const statusClass = s.running ? 'stream-status-running' : 'stream-status-stopped';
+            const statusText = s.running ? '运行中' : '停止';
+            html += `<div class="stream-card">
+                <span class="stream-name">${esc(name)}</span>
+                <div class="stream-info">
+                    <span>订阅: ${s.subscribers}</span>
+                    <span>队列: ${s.queue_size}/${s.max_size}</span>
+                    <span class="${statusClass}">${statusText}</span>
+                </div>
+            </div>`;
         }
-        tbody.innerHTML = rows || '<tr><td colspan="2">无状态数据</td></tr>';
+        container.innerHTML = html || '<div class="empty-state">无流通道</div>';
     }
 
-    // Listen for filter changes
-    document.getElementById('state-filter').addEventListener('input', function () {
-        if (lastData) renderStates(lastData);
+    function renderDashEvents(events) {
+        const container = $('#dash-events');
+        let html = '';
+        for (let i = events.length - 1; i >= Math.max(0, events.length - 15); i--) {
+            const e = events[i];
+            html += `<div class="event-item">
+                <span class="event-time">${formatTime(e.timestamp)}</span>
+                <span class="event-badge">${esc(e.type)}</span>
+                <span class="event-source">${esc(e.source || '')}</span>
+            </div>`;
+        }
+        container.innerHTML = html || '<div class="empty-state">暂无事件</div>';
+    }
+
+    // ============ Real-time Event Stream ============
+
+    function onRealtimeEvent(eventData) {
+        eventStream.push(eventData);
+        if (eventStream.length > MAX_EVENT_STREAM) {
+            eventStream = eventStream.slice(-MAX_EVENT_STREAM);
+        }
+        appendEventToStream(eventData);
+    }
+
+    function appendEventToStream(e) {
+        const container = $('#event-stream');
+        const filter = ($('#event-filter').value || '').toLowerCase();
+
+        if (filter && e.type.toLowerCase().indexOf(filter) === -1) return;
+
+        // Remove empty state
+        const empty = container.querySelector('.empty-state');
+        if (empty) empty.remove();
+
+        const handlers = (e.handlers || []).join(', ');
+        const detail = buildEventDetail(e);
+
+        const div = document.createElement('div');
+        div.className = 'event-item';
+        div.innerHTML = `
+            <span class="event-time">${formatTime(e.timestamp)}</span>
+            <div style="flex:1">
+                <span class="event-badge">${esc(e.type)}</span>
+                <span class="event-source">${esc(e.source || '')}</span>
+                ${detail ? `<div class="event-detail">${esc(detail)}</div>` : ''}
+                ${handlers ? `<div class="event-handlers">→ ${esc(handlers)}</div>` : ''}
+            </div>
+        `;
+        container.appendChild(div);
+
+        // Auto-scroll
+        if ($('#event-autoscroll').checked) {
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Limit DOM elements
+        while (container.children.length > MAX_EVENT_STREAM) {
+            container.removeChild(container.firstChild);
+        }
+    }
+
+    function buildEventDetail(e) {
+        const skip = ['timestamp', 'type', 'source', 'event_id', 'handlers'];
+        const parts = [];
+        for (const key in e) {
+            if (skip.indexOf(key) !== -1) continue;
+            parts.push(key + '=' + JSON.stringify(e[key]));
+        }
+        return parts.join(' ');
+    }
+
+    $('#btn-clear-events').addEventListener('click', function () {
+        eventStream = [];
+        $('#event-stream').innerHTML = '<div class="empty-state">等待事件...</div>';
     });
 
-    function renderStreams(data) {
-        var streams = data.streams || {};
-        var container = document.getElementById('streams-detail');
-        var html = '';
-        for (var name in streams) {
-            var s = streams[name];
-            html += '<article>';
-            html += '<header><strong>' + esc(name) + '</strong></header>';
-            html += '<p>订阅者: ' + s.subscribers + '</p>';
-            html += '<p>队列: ' + s.queue_size + ' / ' + s.max_size + '</p>';
-            html += '<p>状态: ' + (s.running ? '运行中' : '已停止') + '</p>';
-            html += '</article>';
+    $('#event-filter').addEventListener('input', function () {
+        // Re-render filtered stream
+        const container = $('#event-stream');
+        container.innerHTML = '';
+        const filter = this.value.toLowerCase();
+        const filtered = filter
+            ? eventStream.filter(e => e.type.toLowerCase().indexOf(filter) !== -1)
+            : eventStream;
+        if (filtered.length === 0) {
+            container.innerHTML = '<div class="empty-state">无匹配事件</div>';
+            return;
         }
-        container.innerHTML = html || '<p>无流通道</p>';
+        filtered.forEach(e => appendEventToStream(e));
+    });
+
+    // ============ Subscribers ============
+
+    function renderSubscribers(subs) {
+        const container = $('#event-subscribers');
+        const sorted = Object.keys(subs).sort();
+        let html = '';
+        for (const key of sorted) {
+            html += `<div class="subscriber-item">
+                <div class="subscriber-event">${esc(key)}</div>
+                <div class="subscriber-handlers">${subs[key].map(esc).join(', ')}</div>
+            </div>`;
+        }
+        container.innerHTML = html || '<div class="empty-state">无订阅</div>';
     }
 
-    var _eventTypesPopulated = false;
-    function updateEventTypeSelect(data) {
-        if (_eventTypesPopulated) return;
-        var subscribers = data.event_subscribers || {};
-        var select = document.getElementById('event-type-select');
-        var types = Object.keys(subscribers).sort();
-        if (types.length === 0) return;
-        _eventTypesPopulated = true;
-        select.innerHTML = '';
-        for (var i = 0; i < types.length; i++) {
-            var opt = document.createElement('option');
-            opt.value = types[i];
-            opt.textContent = types[i];
-            select.appendChild(opt);
+    // ============ States ============
+
+    function renderStates(states) {
+        const container = $('#states-list');
+        const filter = ($('#state-filter').value || '').toLowerCase();
+        const keys = Object.keys(states).sort();
+        let html = '';
+        for (const k of keys) {
+            if (filter && k.toLowerCase().indexOf(filter) === -1) continue;
+            const v = states[k];
+            const display = typeof v === 'object' ? JSON.stringify(v) : String(v);
+            html += `<div class="state-row">
+                <span class="state-key">${esc(k)}</span>
+                <span class="state-value">${esc(display)}</span>
+            </div>`;
+        }
+        container.innerHTML = html || '<div class="empty-state">无状态数据</div>';
+    }
+
+    $('#state-filter').addEventListener('input', function () {
+        if (lastData) renderStates(lastData.states || {});
+    });
+
+    // ============ Modules ============
+
+    function renderModules(data) {
+        // Use modules data from system_data or fetch
+        if (!data._modules_fetched) {
+            fetch('/api/modules')
+                .then(r => r.json())
+                .then(mods => {
+                    renderModulesGrid(mods);
+                })
+                .catch(() => {});
         }
     }
 
-    // ============ 快捷指令 ============
+    function renderModulesGrid(data) {
+        const container = $('#modules-grid');
+        const modules = data.modules || {};
+        const disabled = data.disabled || [];
+        let html = '';
+
+        for (const name in modules) {
+            const m = modules[name];
+            const running = m.running;
+            const statusClass = running ? 'running' : 'stopped';
+            const statusText = running ? '运行中' : '已停止';
+            html += `<div class="module-card">
+                <div class="module-card-header">
+                    <span class="module-name">${esc(name)}</span>
+                    <span class="module-status ${statusClass}">${statusText}</span>
+                </div>
+                <div class="module-class">${esc(m.class || '')}</div>
+                <div class="module-actions">
+                    <button class="btn btn-sm btn-success" onclick="AC.moduleCtl('start','${esc(name)}')" ${running ? 'disabled' : ''}>启动</button>
+                    <button class="btn btn-sm btn-danger" onclick="AC.moduleCtl('stop','${esc(name)}')" ${!running ? 'disabled' : ''}>停止</button>
+                    <button class="btn btn-sm btn-warning" onclick="AC.moduleCtl('reload','${esc(name)}')">重载</button>
+                </div>
+            </div>`;
+        }
+
+        for (const name of disabled) {
+            html += `<div class="module-card" style="opacity:0.5">
+                <div class="module-card-header">
+                    <span class="module-name">${esc(name)}</span>
+                    <span class="module-status disabled">已禁用</span>
+                </div>
+                <div class="module-class">—</div>
+            </div>`;
+        }
+
+        container.innerHTML = html || '<div class="empty-state">无模块数据</div>';
+    }
+
+    // ============ Hardware ============
+
+    function renderHardware(data) {
+        const container = $('#hardware-grid');
+        const devices = data.devices || {};
+        const icons = {
+            camera: '📷', microphone: '🎙️', speaker: '🔊',
+            motor_driver: '⚙️', lidar: '📡'
+        };
+        const labels = {
+            camera: '摄像头', microphone: '麦克风', speaker: '扬声器',
+            motor_driver: '电机驱动', lidar: '激光雷达'
+        };
+
+        let html = '';
+        for (const name in devices) {
+            const d = devices[name];
+            const available = d.available;
+            const dotClass = available ? 'online' : 'offline';
+            html += `<div class="hw-card">
+                <div class="hw-card-header">
+                    <span class="hw-name">${icons[name] || '📟'} ${labels[name] || name}</span>
+                    <span class="hw-status-dot ${dotClass}"></span>
+                </div>
+                <div class="hw-detail">`;
+
+            if (available) {
+                for (const key in d) {
+                    if (key === 'available') continue;
+                    html += `<div class="hw-detail-row">
+                        <span class="hw-detail-key">${esc(key)}</span>
+                        <span class="hw-detail-val">${esc(String(d[key]))}</span>
+                    </div>`;
+                }
+            } else {
+                html += '<div class="empty-state" style="padding:8px">不可用</div>';
+            }
+
+            html += '</div></div>';
+        }
+        container.innerHTML = html || '<div class="empty-state">无硬件数据</div>';
+    }
+
+    // ============ Event Publish ============
+
+    function renderEventTypeSelect() {
+        const select = $('#event-type-select');
+        if (!eventTypes || eventTypes.length === 0) {
+            select.innerHTML = '<option value="">无可用事件类型</option>';
+            return;
+        }
+        let html = '<option value="">选择事件类型...</option>';
+        for (const et of eventTypes) {
+            const sub = et.has_subscribers ? '' : ' (无订阅者)';
+            html += `<option value="${esc(et.name)}">${esc(et.name)}${sub}</option>`;
+        }
+        select.innerHTML = html;
+    }
+
+    $('#event-type-select').addEventListener('change', function () {
+        const name = this.value;
+        const container = $('#event-fields-container');
+        const textarea = $('#event-params');
+
+        if (!name || !eventTypes) {
+            container.innerHTML = '';
+            textarea.value = '{}';
+            return;
+        }
+
+        const et = eventTypes.find(t => t.name === name);
+        if (!et || et.fields.length === 0) {
+            container.innerHTML = '';
+            textarea.value = '{}';
+            return;
+        }
+
+        // Build default params from field definitions
+        const defaults = {};
+        for (const f of et.fields) {
+            if (f.default !== undefined) {
+                defaults[f.name] = f.default;
+            } else {
+                // Provide sensible defaults based on type
+                const typeDefaults = { float: 0.0, int: 0, bool: false, str: '', list: [], dict: {} };
+                defaults[f.name] = typeDefaults[f.type] !== undefined ? typeDefaults[f.type] : '';
+            }
+        }
+        textarea.value = JSON.stringify(defaults, null, 2);
+
+        // Build field info display
+        let html = '<div style="margin-bottom:8px">';
+        for (const f of et.fields) {
+            html += `<div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">
+                ${esc(f.name)}: <span style="color:var(--secondary)">${esc(f.type)}</span>
+                ${f.default !== undefined ? ` = ${JSON.stringify(f.default)}` : ''}
+            </div>`;
+        }
+        html += '</div>';
+        container.innerHTML = html;
+    });
+
+    $('#btn-publish').addEventListener('click', function () {
+        const eventType = $('#event-type-select').value;
+        const resultEl = $('#publish-result');
+
+        if (!eventType) {
+            resultEl.textContent = '请选择事件类型';
+            resultEl.className = 'publish-result error';
+            return;
+        }
+
+        let params;
+        try {
+            params = JSON.parse($('#event-params').value);
+        } catch (e) {
+            resultEl.textContent = 'JSON 解析错误: ' + e.message;
+            resultEl.className = 'publish-result error';
+            return;
+        }
+
+        publishEvent(eventType, params)
+            .then(d => {
+                if (d.status === 'ok') {
+                    resultEl.textContent = '✓ 发布成功: ' + eventType;
+                    resultEl.className = 'publish-result success';
+                } else {
+                    resultEl.textContent = '✗ ' + (d.error || '未知错误');
+                    resultEl.className = 'publish-result error';
+                }
+            })
+            .catch(e => {
+                resultEl.textContent = '请求失败: ' + e.message;
+                resultEl.className = 'publish-result error';
+            });
+    });
+
+    // ============ Chassis Control ============
+
+    const speedSlider = $('#speed-slider');
+    const savedSpeed = localStorage.getItem('ac_fs32_speed');
+    if (savedSpeed) {
+        speedSlider.value = savedSpeed;
+        setText('#speed-val', parseFloat(savedSpeed).toFixed(2));
+    }
+
+    speedSlider.addEventListener('input', function () {
+        setText('#speed-val', parseFloat(this.value).toFixed(2));
+        localStorage.setItem('ac_fs32_speed', this.value);
+    });
+
+    function getSpeed() { return parseFloat(speedSlider.value); }
+
+    $('#btn-forward').addEventListener('click', () =>
+        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed(), steering_angle: 0 }));
+    $('#btn-backward').addEventListener('click', () =>
+        publishEvent('ChassisMoveEvent', { linear_speed: -getSpeed(), steering_angle: 0 }));
+    $('#btn-left').addEventListener('click', () =>
+        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, steering_angle: 20 }));
+    $('#btn-right').addEventListener('click', () =>
+        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, steering_angle: -20 }));
+    $('#btn-stop').addEventListener('click', () =>
+        publishEvent('ChassisStopEvent', {}));
+
+    // Peripherals
+    $('#btn-buzzer').addEventListener('click', () =>
+        publishEvent('BuzzerEvent', { frequency: 1000, duration: 0.5 }));
+    $('#btn-led-on').addEventListener('click', () =>
+        publishEvent('LEDEvent', { on: true }));
+    $('#btn-led-off').addEventListener('click', () =>
+        publishEvent('LEDEvent', { on: false }));
+    $('#btn-rgb-red').addEventListener('click', () =>
+        publishEvent('RGBEvent', { colors: [[1, 255, 0, 0]] }));
+    $('#btn-rgb-green').addEventListener('click', () =>
+        publishEvent('RGBEvent', { colors: [[1, 0, 255, 0]] }));
+    $('#btn-rgb-off').addEventListener('click', () =>
+        publishEvent('RGBEvent', { colors: [[1, 0, 0, 0]] }));
+
+    // ============ Presets ============
 
     const PRESETS = {
         emergency_stop: { event_type: 'ChassisStopEvent', params: {} },
@@ -233,107 +561,43 @@
         stop_track: { event_type: 'TrackingStopEvent', params: {} },
     };
 
-    function publishPreset(name) {
-        const preset = PRESETS[name];
-        if (!preset) return;
-        publishEvent(preset.event_type, preset.params);
+    // ============ Module Control ============
+
+    function moduleCtl(action, name) {
+        moduleAction(action, name).then(d => {
+            if (d.status === 'ok') {
+                // Refresh modules list after short delay
+                setTimeout(() => {
+                    fetch('/api/modules').then(r => r.json()).then(renderModulesGrid).catch(() => {});
+                }, 500);
+            } else {
+                alert('操作失败: ' + (d.error || d.message || '未知错误'));
+            }
+        }).catch(e => alert('请求失败: ' + e.message));
     }
 
-    // ============ 控制面板 ============
+    // ============ Utilities ============
 
-    function publishEvent(eventType, params) {
-        fetch('/api/event', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ event_type: eventType, params: params })
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-            document.getElementById('publish-result').textContent =
-                d.status === 'ok' ? '发布成功: ' + eventType : '错误: ' + (d.error || '未知错误');
-        })
-        .catch(function (e) {
-            document.getElementById('publish-result').textContent = '请求失败: ' + e.message;
-        });
+    function setText(sel, text) {
+        const el = $(sel);
+        if (el) el.textContent = text;
     }
 
-    // Speed slider
-    var speedSlider = document.getElementById('speed-slider');
-    var savedSpeed = localStorage.getItem('ac_fs32_speed');
-    if (savedSpeed) {
-        speedSlider.value = savedSpeed;
-        document.getElementById('speed-val').textContent = parseFloat(savedSpeed).toFixed(2);
+    function setBar(sel, percent) {
+        const el = $(sel);
+        if (el) el.style.width = Math.min(100, Math.max(0, percent)) + '%';
     }
-    speedSlider.addEventListener('input', function () {
-        document.getElementById('speed-val').textContent = parseFloat(this.value).toFixed(2);
-        localStorage.setItem('ac_fs32_speed', this.value);
-    });
-
-    // Chassis controls
-    function getSpeed() {
-        return parseFloat(speedSlider.value);
-    }
-
-    document.getElementById('btn-forward').addEventListener('click', function () {
-        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed(), steering_angle: 0 });
-    });
-    document.getElementById('btn-backward').addEventListener('click', function () {
-        publishEvent('ChassisMoveEvent', { linear_speed: -getSpeed(), steering_angle: 0 });
-    });
-    document.getElementById('btn-left').addEventListener('click', function () {
-        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, steering_angle: 20 });
-    });
-    document.getElementById('btn-right').addEventListener('click', function () {
-        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, steering_angle: -20 });
-    });
-    document.getElementById('btn-stop').addEventListener('click', function () {
-        publishEvent('ChassisStopEvent', {});
-    });
-
-    // Peripherals
-    document.getElementById('btn-buzzer').addEventListener('click', function () {
-        publishEvent('BuzzerEvent', { frequency: 1000, duration: 0.5 });
-    });
-    document.getElementById('btn-led-on').addEventListener('click', function () {
-        publishEvent('LEDEvent', { on: true });
-    });
-    document.getElementById('btn-led-off').addEventListener('click', function () {
-        publishEvent('LEDEvent', { on: false });
-    });
-    document.getElementById('btn-rgb-red').addEventListener('click', function () {
-        publishEvent('RGBEvent', { colors: [[1, 255, 0, 0]] });
-    });
-    document.getElementById('btn-rgb-green').addEventListener('click', function () {
-        publishEvent('RGBEvent', { colors: [[1, 0, 255, 0]] });
-    });
-    document.getElementById('btn-rgb-off').addEventListener('click', function () {
-        publishEvent('RGBEvent', { colors: [[1, 0, 0, 0]] });
-    });
-
-    // Custom event publish
-    document.getElementById('btn-publish').addEventListener('click', function () {
-        var eventType = document.getElementById('event-type-select').value;
-        var paramsText = document.getElementById('event-params').value;
-        try {
-            var params = JSON.parse(paramsText);
-            publishEvent(eventType, params);
-        } catch (e) {
-            document.getElementById('publish-result').textContent = 'JSON 解析错误: ' + e.message;
-        }
-    });
-
-    // ============ 工具函数 ============
 
     function formatTime(ts) {
-        var d = new Date(ts * 1000);
+        const d = new Date(ts * 1000);
         return d.toLocaleTimeString('zh-CN', { hour12: false }) + '.' +
             String(d.getMilliseconds()).padStart(3, '0');
     }
 
     function formatUptime(seconds) {
-        var h = Math.floor(seconds / 3600);
-        var m = Math.floor((seconds % 3600) / 60);
-        var s = seconds % 60;
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = seconds % 60;
         return String(h).padStart(2, '0') + ':' +
             String(m).padStart(2, '0') + ':' +
             String(s).padStart(2, '0');
@@ -341,16 +605,22 @@
 
     function esc(str) {
         if (typeof str !== 'string') str = String(str);
-        var div = document.createElement('div');
+        const div = document.createElement('div');
         div.appendChild(document.createTextNode(str));
         return div.innerHTML;
     }
 
-    // ============ 启动 ============
-    // Expose functions for HTML onclick handlers
-    window.connectWebSocket = connectWebSocket;
-    window.publishPreset = publishPreset;
+    // ============ Global Exports ============
+    window.AC = {
+        connectWebSocket: connectWebSocket,
+        publishPreset: function (name) {
+            const preset = PRESETS[name];
+            if (preset) publishEvent(preset.event_type, preset.params);
+        },
+        moduleCtl: moduleCtl,
+    };
 
+    // ============ Start ============
     connectWebSocket();
 
 })();

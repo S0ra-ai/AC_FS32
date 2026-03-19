@@ -350,7 +350,8 @@ class MainController:
                 channels=self.channels,
                 host=host,
                 port=port,
-                update_interval=update_interval
+                update_interval=update_interval,
+                main_controller=self
             )
             self.logger.info(f"Monitor API initialized: http://{host}:{port}")
             
