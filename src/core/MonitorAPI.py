@@ -423,8 +423,8 @@ class MonitorAPI:
         for ws in clients:
             try:
                 await ws.close(code=1001, reason="Server shutting down")
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"[Cleanup] 关闭 WebSocket 异常: {e}")
     
     def start(self):
         '''启动监控服务'''

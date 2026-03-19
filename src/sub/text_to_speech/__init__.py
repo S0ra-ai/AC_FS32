@@ -342,7 +342,7 @@ class TextToSpeechController(SubModule):
             self._sample_rate = engine.sample_rate
             self.logger.info(f"[Engine] {engine.engine_name} 引擎初始化完成 (采样率: {self._sample_rate} Hz)")
         except Exception as e:
-            self.logger.error(f"[Engine] 初始化 TTS 引擎失败: {e}")
+            self.handle_error(e, fatal=True, error_code="E6001")
             raise
 
     def _cleanup_engine(self):

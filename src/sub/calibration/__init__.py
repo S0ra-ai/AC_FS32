@@ -382,8 +382,8 @@ class CalibrationModule(SubModule):
                 chassis_cfg = config_mgr.load("controller")
                 servo_cfg = chassis_cfg.get("servo", {})
                 initial_position = servo_cfg.get("steering_center", 1500)
-            except Exception:
-                pass
+            except Exception as e:
+                self.logger.debug(f"[Calibration] 读取舵机配置异常: {e}")
 
         # 获取 MotorDriver
         motor_driver = self.get_hal_device("motor")
@@ -616,8 +616,8 @@ class CalibrationModule(SubModule):
         # 确保接收已启用
         try:
             motor_driver.enable_reception(True)
-        except Exception:
-            pass
+        except Exception as e:
+            self.logger.debug(f"[Calibration] 启用数据接收异常: {e}")
 
         self._speak(f"开始采集数据，请保持静止 {duration} 秒")
         self._publish_hw_progress("imu", 5, f"开始 IMU 数据采集 ({duration}s)", f"开始采集数据，请保持静止 {duration} 秒")
@@ -977,8 +977,8 @@ class CalibrationModule(SubModule):
                 for dev in ("imu", "camera", "lidar"):
                     dev_cfg = cal_cfg.get(dev, {})
                     status[dev]["calibrated_at"] = dev_cfg.get("calibrated_at")
-            except Exception:
-                pass
+            except Exception as e:
+                self.logger.debug(f"[Calibration] 读取校准状态异常: {e}")
 
         self.eventBus.publish(HardwareCalibrationStatusEvent(
             source="CalibrationModule",

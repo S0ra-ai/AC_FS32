@@ -237,8 +237,8 @@ class SlamModule(SubModule):
         if self._map_data_id is not None:
             try:
                 self.dataBuffer.release(self._map_data_id)
-            except Exception:
-                pass
+            except Exception as e:
+                self.logger.debug(f"[Cleanup] 释放地图数据异常: {e}")
             self._map_data_id = None
 
         # 更新状态
@@ -458,8 +458,8 @@ class SlamModule(SubModule):
         if self._map_data_id is not None:
             try:
                 self.dataBuffer.release(self._map_data_id)
-            except Exception:
-                pass
+            except Exception as e:
+                self.logger.debug(f"[Cleanup] 释放地图数据异常: {e}")
 
         # 存入新数据
         self._map_data_id = self.dataBuffer.put(

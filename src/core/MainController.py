@@ -13,6 +13,7 @@
         :brief First Commit
 '''
 
+import logging
 import os
 import sys
 import time
@@ -184,8 +185,8 @@ class MainController:
         try:
             from .EnvBootstrap import run_env_bootstrap
             run_env_bootstrap(CONFIG_PATH, PROJECT_ROOT)
-        except Exception:
-            pass  # 引导失败不阻塞启动
+        except Exception as e:
+            logging.getLogger(__name__).warning(f"[Bootstrap] 环境引导失败 (不影响启动): {e}")
         
         self._platform_type: int = PLATFORM_TEST
     

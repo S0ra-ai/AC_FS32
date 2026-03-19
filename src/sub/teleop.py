@@ -274,8 +274,8 @@ class TeleopController(SubModule):
         # 发送停止指令确保底盘停止
         try:
             self.eventBus.publish(ChassisStopEvent(source=self.module_name))
-        except Exception:
-            pass
+        except Exception as e:
+            self.logger.warning(f"[Teleop] 发布停止事件异常: {e}")
 
         self.unsubscribe_events()
         self.stateStore.set(KEY_TELEOP_ACTIVE, False)

@@ -140,8 +140,8 @@ class WsStreamerModule(SubModule):
         if self._ws:
             try:
                 self._ws.close()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"[Cleanup] 关闭 WebSocket 异常: {e}")
             self._ws = None
 
         # 清空发送队列

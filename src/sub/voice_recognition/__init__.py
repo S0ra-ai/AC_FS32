@@ -274,8 +274,8 @@ class VoiceRecognition(SubModule):
             if self._audio_channel:
                 try:
                     self._audio_channel.unsubscribe(self._on_audio_chunk)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"[Cleanup] 取消音频订阅异常: {e}")
             
             if self._provider is not None:
                 self._provider.shutdown()
@@ -540,8 +540,8 @@ class VoiceRecognition(SubModule):
             if self._audio_channel:
                 try:
                     self._audio_channel.unsubscribe(self._on_audio_chunk)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"[Cleanup] 取消音频订阅异常: {e}")
             
             if self.recording_thread:
                 self.recording_thread.join(timeout=3)

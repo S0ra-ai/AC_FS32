@@ -197,8 +197,8 @@ class WhisperASRProvider(ASRProvider):
             if _WHISPER_DEPS_AVAILABLE and self._device == "cuda":
                 try:
                     torch.cuda.empty_cache()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"[Cleanup] 清理 CUDA 缓存异常: {e}")
         self._initialized = False
         self._streaming = False
         self._stream_buffer = []

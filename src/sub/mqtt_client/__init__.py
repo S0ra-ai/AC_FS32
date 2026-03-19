@@ -210,14 +210,14 @@ class MqttClientModule(SubModule):
                     {"online": False, "device_id": self._device_id, "timestamp": time.time()},
                     qos=1, retain=True,
                 )
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"[Cleanup] 停止 MQTT 循环异常: {e}")
 
             try:
                 self._client.loop_stop()
                 self._client.disconnect()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"[Cleanup] 断开 MQTT 连接异常: {e}")
             self._client = None
 
         if self._telemetry_thread and self._telemetry_thread.is_alive():
