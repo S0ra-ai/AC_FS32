@@ -20,7 +20,10 @@ import time
 from pathlib import Path
 from typing import Optional, Tuple, List, Any
 
-import whisper
+try:
+    import whisper
+except ImportError:
+    whisper = None
 
 from core.init.model import ModelLoader as BaseModelLoader
 

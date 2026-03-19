@@ -4,6 +4,21 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+
+    1.2.1 - 2026/03/19
+        aarch64 平台兼容性修复
+
+        :changed
+            依赖管理
+                - mediapipe 移至可选依赖 [vision]（aarch64 无官方 wheel）
+                - openai-whisper 移至可选依赖 [whisper]（aarch64 编译耗时）
+                - piper-tts 移至可选依赖 [tts]（aarch64 需手动编译）
+                - opencv-python 改为 opencv-python-headless（无需 GUI 库）
+                - 新增 [desktop] 可选组（Windows 开发环境一键安装）
+            import 保护
+                - model_whisper: whisper 导入加 try/except guard
+                - hal_win/video: cv2 导入加 try/except guard
+                - perception_fusion: color_tracker / gesture_classifier / line_follower cv2+numpy 加 guard
 
     1.2.0 - 2026/03/19
         v1.2.0 功能补全 — 预制指令 + 错误推送 + 语音对话 + 校准系统
