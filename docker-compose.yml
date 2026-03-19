@@ -2,51 +2,66 @@
 # 用法：
 #   1. cp .env.example .env && 编辑 .env 填写 API Key 等配置
 #   2. docker compose up -d
-# 首次启动自动将 .env 中的配置写入 config/*.json
+#
+# 服务：backend (FastAPI + 前端静态文件) + mosquitto (MQTT) + nginx (反向代理)
+# 注意：src/ 为树莓派机器人端代码，不包含在此部署中
 
 services:
-  ac_fs32:
+  backend:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ac_fs32:latest
-    container_name: ac_fs32
+    image: ac_fs32-backend:latest
+    container_name: ac_fs32_backend
     restart: unless-stopped
-
-    # 硬件访问需要特权模式（串口/摄像头/音频）
-    privileged: true
-    network_mode: host
-
-    devices:
-      - /dev/rrc:/dev/rrc             # STM32 电机驱动
-      - /dev/ttyUSB0:/dev/ttyUSB0     # LiDAR
-      - /dev/video0:/dev/video0       # 摄像头
-      - /dev/snd:/dev/snd             # 音频设备
-
-    volumes:
-      - ./config:/app/config            # 配置文件（首次启动需写入）
-      - ./logs:/app/logs                # 日志输出
-      - ./src/model:/app/src/model      # AI 模型（大文件，外部挂载）
-      - ac_fs32_data:/app/data          # 持久数据（地图、标定等）
-
-    # 从 .env 文件加载环境变量（可选，不存在则跳过）
+    ports:
+      - "8000:8000"
     env_file:
       - path: .env
         required: false
-
     environment:
       - PYTHONUNBUFFERED=1
-
-    # network_mode: host 时 ports 映射不生效，仅作文档用途
-    # ports:
-    #   - "9090:9090"
-
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+    volumes:
+      - ./config:/app/config
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      mosquitto:
+        condition: service_started
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
 
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: ac_fs32_mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - mosquitto_config:/mosquitto/config
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  # 可选：nginx 反向代理（生产环境推荐开启）
+  nginx:
+    image: nginx:alpine
+    container_name: ac_fs32_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+    profiles:
+      - with-nginx
+
 volumes:
-  ac_fs32_data:
-    name: ac_fs32_data
+  mosquitto_config:
+  mosquitto_data:
+  mosquitto_log:

@@ -8,9 +8,15 @@ bak/
 doc/
 *.md
 
+# 机器人端代码（运行在树莓派，不进 Docker）
+src/
+
 # 运行时产物（通过 volume 挂载）
 logs/
-src/model/
+data/
+
+# 前端 node_modules（Stage 1 会重新 npm ci）
+frontend/node_modules
 
 # Python 缓存
 __pycache__
@@ -20,6 +26,9 @@ __pycache__
 .venv/
 .env
 .env.example
+
+# uv 锁文件（Docker 中使用 pip）
+uv.lock
 
 # Docker 自身
 Dockerfile

@@ -1,87 +1,78 @@
 # AC_FS32 Docker 部署
-# 多阶段构建：构建器 + 运行时
-# 目标平台：linux/arm64 (树莓派), linux/amd64 (开发)
-# 优化：BuildKit 缓存挂载 + PyTorch CPU-only
+# 多阶段构建：前端构建 + 后端运行时
+# 目标平台：linux/amd64, linux/arm64
+# 注意：src/ 为树莓派机器人端代码，不包含在此镜像中
 
 # syntax=docker/dockerfile:1
 
 # ============================================================
-# Stage 1: 构建器 — 安装依赖
+# Stage 1: frontend-build — 构建 Vue 3 前端
 # ============================================================
-FROM python:3.11-slim-bookworm AS builder
-
-# 系统构建依赖（使用 BuildKit 缓存加速 apt）
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    cmake \
-    pkg-config \
-    libportaudio2 \
-    portaudio19-dev \
-    libopencv-dev \
-    libasound2-dev \
-    libsndfile1-dev \
-    ffmpeg \
-    git \
-    curl
-
-# 安装 uv 包管理器
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+FROM node:20-alpine AS frontend-build
 
 WORKDIR /build
 
-# 先复制依赖清单，利用 Docker 层缓存
-COPY pyproject.toml uv.lock ./
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
-# 用 uv 安装 Python 依赖（缓存挂载加速重复构建）
-# --extra-index-url 指定 PyTorch CPU-only 源，树莓派无 CUDA
-RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
-    UV_EXTRA_INDEX_URL="https://download.pytorch.org/whl/cpu" \
-    uv sync --frozen --no-dev --no-install-project
+COPY frontend/ ./
+RUN npm run build
 
 # ============================================================
-# Stage 2: 运行时 — 精简镜像
+# Stage 2: backend — FastAPI 后端运行时
 # ============================================================
-FROM python:3.11-slim-bookworm AS runtime
+FROM python:3.11-slim AS backend
 
-# 运行时系统依赖（仅链接库，不含编译工具）
+# 系统依赖
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && apt-get install -y --no-install-recommends \
-    libportaudio2 \
-    libasound2 \
-    libsndfile1 \
-    libopencv-core406 \
-    libopencv-imgproc406 \
-    libopencv-imgcodecs406 \
-    libopencv-videoio406 \
-    v4l-utils \
-    ffmpeg \
-    procps
+    curl \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# 从构建器复制已安装的 Python 虚拟环境
-COPY --from=builder /build/.venv /app/.venv
+# 先复制依赖清单，利用 Docker 层缓存
+COPY pyproject.toml ./
 
-# 将虚拟环境加入 PATH
-ENV PATH="/app/.venv/bin:$PATH" \
-    VIRTUAL_ENV="/app/.venv" \
-    PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+# 安装后端相关 Python 依赖（排除 torch/whisper 等机器人端重型包）
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install --no-cache-dir \
+    "fastapi>=0.115.0" \
+    "uvicorn[standard]>=0.34.0" \
+    "websockets>=12.0" \
+    "paho-mqtt>=2.0.0" \
+    "sqlalchemy>=2.0.0" \
+    "pydantic-settings>=2.0.0" \
+    "passlib[bcrypt]>=1.7.4" \
+    "pyjwt>=2.8.0" \
+    "python-multipart>=0.0.6" \
+    "httpx>=0.27.0" \
+    "requests>=2.28.0" \
+    "openai>=1.0.0" \
+    "dashscope>=1.0.0" \
+    "websocket-client>=1.7.0" \
+    "msgpack>=1.0.0" \
+    "pillow>=12.0.0"
 
-# 复制源代码
-COPY src/ ./src/
+# 复制后端源代码
+COPY backend/ ./backend/
+
+# 从前端构建阶段复制产物
+COPY --from=frontend-build /build/dist /app/static
 
 # 复制默认配置（运行时通过 volume 覆盖）
 COPY config/ ./config/
 
-# 创建日志和数据目录
-RUN mkdir -p /app/logs /app/data
+# 创建数据和日志目录
+RUN mkdir -p /app/data /app/logs
 
-# 健康检查：验证主进程存活
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD pgrep -f "python src/main.py" || exit 1
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
-CMD ["python", "src/main.py"]
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:8000/docs || exit 1
+
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
