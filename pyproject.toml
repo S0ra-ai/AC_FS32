@@ -40,14 +40,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-linux = [
-    "picamera2>=0.3.0",
-    "pyalsaaudio>=0.10.0",
-]
 dev = [
     "pytest>=7.0.0",
     "ruff>=0.4.0",
 ]
+# 注意：Linux 平台特定包（picamera2, pyalsaaudio）通过系统包管理器安装：
+#   sudo apt install -y python3-picamera2 python3-pyalsaaudio
 
 [tool.uv]
 # PyTorch CPU-only 索引（树莓派无 CUDA）
