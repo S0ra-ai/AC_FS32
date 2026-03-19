@@ -1,6 +1,6 @@
 # 系统升级计划：通用平台 + 本地AI + 云端通信
 
-> **状态**: 草案  
+> **状态**: 实施中 (T12/T13 进行中，其余已完成)  
 > **创建**: 2025/01  
 > **范围**: 机器人端通信层、服务器后端、统一前端、本地AI语义理解
 
@@ -75,7 +75,9 @@ ac_fs32/{device_id}/config       ← 配置更新推送              [QoS 1]
 
 ### Phase 1: 机器人端 — 通信层 + 本地 AI
 
-#### T1: MQTT 客户端子模块
+#### T1: MQTT 客户端子模块 ✅
+
+**状态**: 已完成
 
 **目标**: 机器人通过 MQTT 与服务器通信
 
@@ -92,7 +94,9 @@ ac_fs32/{device_id}/config       ← 配置更新推送              [QoS 1]
 
 **依赖**: `paho-mqtt>=2.0.0`
 
-#### T2: WebSocket 流数据客户端
+#### T2: WebSocket 流数据客户端 ✅
+
+**状态**: 已完成
 
 **目标**: 高带宽数据(LiDAR 扫描/视频帧)传输到后端
 
@@ -109,7 +113,9 @@ ac_fs32/{device_id}/config       ← 配置更新推送              [QoS 1]
 
 **依赖**: `websocket-client>=1.7.0`, `msgpack>=1.0.0`
 
-#### T3: SLAM 精简模式
+#### T3: SLAM 精简模式 ✅
+
+**状态**: 已完成
 
 **目标**: SLAM 支持本地/远程/混合三种模式
 
@@ -130,7 +136,9 @@ ac_fs32/{device_id}/config       ← 配置更新推送              [QoS 1]
   }
   ```
 
-#### T4: Ollama LLM Provider
+#### T4: Ollama LLM Provider ✅
+
+**状态**: 已完成
 
 **目标**: 本地运行小型 LLM 进行语义理解
 
@@ -148,7 +156,9 @@ ac_fs32/{device_id}/config       ← 配置更新推送              [QoS 1]
 
 **依赖**: `ollama>=0.4.0`
 
-#### T5: 混合语义理解策略
+#### T5: 混合语义理解策略 ✅
+
+**状态**: 已完成
 
 **目标**: 三级语义理解 — 关键词(零开销) → Ollama(本地) → 在线 LLM
 
@@ -169,7 +179,9 @@ ac_fs32/{device_id}/config       ← 配置更新推送              [QoS 1]
 
 ### Phase 2: 服务器端后端 (全新构建)
 
-#### T6: 后端项目骨架
+#### T6: 后端项目骨架 ✅
+
+**状态**: 已完成
 
 **目标**: FastAPI 后端，完整功能，部署在服务器
 
@@ -226,7 +238,9 @@ backend/
     └── control.py
 ```
 
-#### T7: 后端核心实现
+#### T7: 后端核心实现 ✅
+
+**状态**: 已完成
 
 - FastAPI 骨架(main.py + CORS + lifespan)
 - 数据库(SQLAlchemy + SQLite，ORM 模型: User, Device, TelemetryRecord, Map)
@@ -238,7 +252,9 @@ backend/
 - 远程控制(前端→REST→MQTT→机器人)
 - 遥测数据存储+查询(时间范围、设备过滤)
 
-#### T8: 后端 API 端点
+#### T8: 后端 API 端点 ✅
+
+**状态**: 已完成
 
 ```
 POST   /api/auth/register                → 用户注册
@@ -266,7 +282,9 @@ WS     /ws/stream/{device_id}            ← 接收机器人流数据
 WS     /ws/monitor/{device_id}           → 推送实时数据给前端
 ```
 
-#### T8.5: 后端对话引擎
+#### T8.5: 后端对话引擎 ✅
+
+**状态**: 已完成
 
 > 详见 [frontend_conversation.md](frontend_conversation.md)
 
@@ -290,7 +308,9 @@ WS     /ws/conversation/{device_id}      → 实时对话 WebSocket
 
 ### Phase 3: 统一前端
 
-#### T9: 前端重构
+#### T9: 前端重构 ✅
+
+**状态**: 已完成
 
 **目标**: 平台无关的统一 Vue 控制台
 
@@ -336,7 +356,9 @@ frontend/src/
 └── router/index.js
 ```
 
-#### T10: 前端核心页面
+#### T10: 前端核心页面 ✅
+
+**状态**: 已完成
 
 - 登录页(JWT 认证)
 - 仪表盘(设备卡片列表 + 关键指标)
@@ -346,7 +368,9 @@ frontend/src/
 - 数据分析(echarts 遥测历史图表)
 - 系统设置(配置管理)
 
-#### T15: 前端智能对话
+#### T15: 前端智能对话 ✅
+
+**状态**: 已完成
 
 > 详见 [frontend_conversation.md](frontend_conversation.md)
 
@@ -371,7 +395,9 @@ frontend/src/
                                        └→ 工作流: 编排 → 逐步执行 → 进度推送
 ```
 
-#### T16: 预制指令集
+#### T16: 预制指令集 ✅
+
+**状态**: 已完成
 
 > 详见 [preset_commands.md](preset_commands.md)
 
@@ -386,14 +412,18 @@ frontend/src/
 
 ### Phase 4: 清理 + 文档 + 集成
 
-#### T11: 清理旧代码
+#### T11: 清理旧代码 ✅
+
+**状态**: 已完成
 
 - 将旧 `backend/` 移入 `bak/backend_puppyfit/`
 - 将旧 `frontend/` 移入 `bak/frontend_puppyfit/`
 - 清理 pyproject.toml 中不再需要的依赖
 - 更新 .gitignore
 
-#### T12: 文档更新
+#### T12: 文档更新 🔄
+
+**状态**: 进行中
 
 - `doc/ARCHITECTURE.md` — 新增通信架构章节(MQTT+WS)、混合语义理解流程图
 - `doc/CONFIGURATION.md` — mqtt_client.json/ws_streamer.json/ollama 配置说明
@@ -405,7 +435,9 @@ frontend/src/
 - `doc/idea/` 下所有功能规范文档保持同步更新
 - 每个版本的变更写入 `CHANGELOG`
 
-#### T13: Docker 更新
+#### T13: Docker 更新 🔄
+
+**状态**: 进行中
 
 - 更新根目录 docker-compose.yml (机器人端)
 - 新建 backend/docker-compose.yml (Mosquitto + 后端 + 可选 PostgreSQL)

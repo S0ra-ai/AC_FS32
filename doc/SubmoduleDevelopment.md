@@ -2471,6 +2471,213 @@ doc/
 
 ---
 
-**最后更新**: 2026/07/15
-**文档版本**: 3.3.0
+## MQTT 客户端集成
+
+子模块可通过 `mqtt_client` 子模块向后端服务器发布 MQTT 消息。`mqtt_client` 已作为独立子模块运行，其他模块通过 EventBus 事件机制与其交互。
+
+### 发布遥测数据
+
+```python
+from sub.mqtt_client.events import MqttPublishEvent
+
+class YourModule(SubModule):
+    def _send_telemetry(self, data: dict):
+        """通过 MQTT 发布遥测数据到后端"""
+        self.eventBus.publish(MqttPublishEvent(
+            topic=f"ac_fs32/{{device_id}}/telemetry",
+            payload=data,
+            qos=0
+        ))
+```
+
+### 接收远程控制指令
+
+```python
+from sub.mqtt_client.events import RemoteCommandEvent
+
+class YourModule(SubModule):
+    def initialize(self, **kwargs):
+        self.eventBus.subscribe(RemoteCommandEvent, self._on_remote_command)
+    
+    def _on_remote_command(self, event: RemoteCommandEvent):
+        """处理后端下发的远程控制指令"""
+        if event.action == "move":
+            linear = event.params.get("linear_speed", 0)
+            angular = event.params.get("angular_speed", 0)
+            # 执行运动控制...
+```
+
+### MQTT Topic 规范
+
+| Topic | 方向 | QoS | 说明 |
+|-------|------|-----|------|
+| `ac_fs32/{device_id}/telemetry` | 上行 | 0 | 传感器遥测 (电池/IMU/CPU) |
+| `ac_fs32/{device_id}/status` | 上行 | 1 | 设备在线状态 (retain) |
+| `ac_fs32/{device_id}/events` | 上行 | 1 | 系统事件 (错误/唤醒/重启) |
+| `ac_fs32/{device_id}/control` | 下行 | 1 | 远程控制指令 |
+| `ac_fs32/{device_id}/config` | 下行 | 1 | 配置更新推送 |
+
+### 配置 (config/mqtt_client.json)
+
+```json
+{
+    "broker": {
+        "host": "your-server.com",
+        "port": 1883,
+        "username": "",
+        "password": ""
+    },
+    "device_id": "robot_001",
+    "heartbeat_interval": 30,
+    "auto_reconnect": true
+}
+```
+
+---
+
+## WebSocket 流数据传输
+
+`ws_streamer` 子模块负责将高带宽数据（LiDAR 扫描、视频帧）通过 WebSocket 实时传输到后端。
+
+### 发布 LiDAR 数据到后端
+
+```python
+from sub.ws_streamer.events import StreamSendEvent
+
+class YourModule(SubModule):
+    def _on_lidar_scan(self, event):
+        """将 LiDAR 扫描数据通过 WS 发送到后端"""
+        self.eventBus.publish(StreamSendEvent(
+            stream_type="lidar",
+            data={
+                "scan": {
+                    "ranges": event.ranges,
+                    "angle_min": event.angle_min,
+                    "angle_max": event.angle_max
+                },
+                "pose": {
+                    "x": event.pose_x,
+                    "y": event.pose_y,
+                    "theta": event.pose_theta
+                }
+            }
+        ))
+```
+
+### MQTT vs WebSocket 选择
+
+| 维度 | MQTT | WebSocket |
+|------|------|-----------|
+| 消息大小 | 小 (<1KB) | 大 (LiDAR ~50KB/帧) |
+| 用途 | 控制指令、遥测、事件 | LiDAR 点云、视频流、实时地图 |
+| QoS | 支持 (0/1/2) | 不支持 |
+| 延迟 | 中 | 低 |
+| 编码 | JSON | msgpack (二进制) |
+
+### 配置 (config/ws_streamer.json)
+
+```json
+{
+    "server_url": "ws://your-server.com:8000/ws/stream/{device_id}",
+    "stream_types": ["lidar"],
+    "max_fps": 10,
+    "auto_reconnect": true
+}
+```
+
+---
+
+## SLAM 工作模式
+
+SLAM 子模块支持三种工作模式，通过 `config/slam.json` 的 `mode` 字段切换：
+
+### 模式对比
+
+| 模式 | 处理位置 | 适用场景 | 说明 |
+|------|----------|----------|------|
+| `local` | 机器人端 | 离线环境 | 完全本地处理，分辨率受限于 RPi 算力 |
+| `remote` | 后端服务器 | 有网络连接 | 机器人只采集原始数据，后端做完整 SLAM |
+| `hybrid` | 两端协作 | 推荐默认 | 本地做低分辨率预览，后端做精细建模 |
+
+### 配置示例
+
+```json
+{
+    "mode": "remote",
+    "local": {
+        "resolution": 0.05,
+        "max_range": 12.0
+    },
+    "remote": {
+        "send_raw_scans": true,
+        "receive_processed_map": true,
+        "local_preview_resolution": 0.2
+    }
+}
+```
+
+### 数据流
+
+```
+[LiDAR 传感器] → [slam 子模块]
+                      │
+          ┌───────────┼───────────┐
+          │           │           │
+       local       remote      hybrid
+          │           │           │
+     本地栅格    ws_streamer   本地预览
+     更新地图    → 后端 SLAM    + 后端精细
+          │        ↓  ↑          │
+          │     处理后地图       合并
+          │     → DataBuffer     │
+          └───────────┼───────────┘
+                      │
+               [navigation 子模块]
+```
+
+---
+
+## 后端 API 集成模式
+
+子模块与后端 API 的交互主要通过 MQTT 和 WebSocket 间接进行，不直接调用 REST API。
+
+### 架构分层
+
+```
+子模块 (src/sub/)
+    ↓ EventBus 事件
+mqtt_client / ws_streamer 子模块
+    ↓ MQTT / WebSocket
+后端 (backend/)
+    ↓ REST API
+前端 (frontend/)
+```
+
+### 常见集成模式
+
+**1. 遥测上报**：子模块 → StateStore → mqtt_client 定时采集 → MQTT → 后端 analytics
+
+**2. 远程控制**：前端 REST → 后端 control → MQTT → mqtt_client → EventBus → 目标子模块
+
+**3. 地图数据**：slam → ws_streamer → WebSocket → 后端 map_builder → WebSocket → 前端地图
+
+**4. 对话执行**：前端对话 → 后端 LLM → 意图解析 → MQTT 指令 → mqtt_client → EventBus → 执行
+
+### 后端 API 端点速查
+
+详细 API 文档参见 [后端 API 文档](idea/backend_api.md)。
+
+| 模块 | 端点前缀 | 说明 |
+|------|----------|------|
+| 认证 | `/api/auth/` | 注册/登录/刷新令牌 |
+| 设备 | `/api/devices/` | 设备 CRUD + 状态查询 |
+| 控制 | `/api/control/` | 远程指令 → MQTT 下发 |
+| 地图 | `/api/maps/` | 地图列表/详情/图片/建图控制 |
+| 分析 | `/api/analytics/` | 遥测查询/统计/清理 |
+| 对话 | `/api/conversation/` | LLM 对话/历史/WebSocket |
+
+---
+
+**最后更新**: 2025/07/15
+**文档版本**: 4.0.0
 **作者**: AC_FS32 开发团队
