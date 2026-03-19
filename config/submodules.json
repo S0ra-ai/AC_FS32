@@ -22,7 +22,10 @@
     "interaction_manager",
     "person_follower",
     "mqtt_client",
-    "ws_streamer"
+    "ws_streamer",
+    "nano_tracker",
+    "fall_detection",
+    "qr_detector"
   ],
   "modules": {
     "logger": {
@@ -169,6 +172,27 @@
       "class_name": "WsStreamerModule",
       "config_file": "ws_streamer.json",
       "comment": "WebSocket 流客户端，LiDAR/视频高带宽数据传输"
+    },
+    "nano_tracker": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "NanoTracker",
+      "config_file": "nano_tracker.json",
+      "comment": "NanoTrack 通用目标追踪，需要摄像头 + ONNX 模型"
+    },
+    "fall_detection": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "FallDetector",
+      "config_file": "fall_detection.json",
+      "comment": "MoveNet TFLite 跌倒检测，需要摄像头 + TFLite 模型"
+    },
+    "qr_detector": {
+      "enabled": false,
+      "auto_start": false,
+      "class_name": "QRDetector",
+      "config_file": "qr_detector.json",
+      "comment": "QR 码检测，基于 OpenCV QRCodeDetector"
     }
   }
 }
