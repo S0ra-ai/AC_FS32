@@ -58,3 +58,19 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# ── 安全检查 ──
+_INSECURE_DEFAULT_KEY = "ac_fs32_dev_secret_key_change_in_production"
+
+if settings.SECRET_KEY == _INSECURE_DEFAULT_KEY:
+    import logging as _logging
+    _logger = _logging.getLogger(__name__)
+    _logger.warning(
+        "\n"
+        "╔══════════════════════════════════════════════════════════╗\n"
+        "║  ⚠️  WARNING: 正在使用默认 JWT 密钥！                    ║\n"
+        "║  这是一个严重的安全隐患！                                ║\n"
+        "║  请在 .env 文件中设置 SECRET_KEY 环境变量               ║\n"
+        "║  例如: SECRET_KEY=your-random-secret-key-here           ║\n"
+        "╚══════════════════════════════════════════════════════════╝"
+    )

@@ -11,6 +11,8 @@
 '''
 
 import logging
+import secrets
+import string
 
 from passlib.context import CryptContext
 
@@ -22,7 +24,16 @@ logger = logging.getLogger(__name__)
 _pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 _DEFAULT_ADMIN_USERNAME = "admin"
-_DEFAULT_ADMIN_PASSWORD = "admin123"
+
+
+def _generate_random_password(length: int = 16) -> str:
+    '''
+    :brief 生成随机安全密码
+    :param length: 密码长度
+    :return: 随机密码字符串
+    '''
+    alphabet = string.ascii_letters + string.digits + "!@#$%^&*"
+    return ''.join(secrets.choice(alphabet) for _ in range(length))
 
 
 def init_database() -> None:
@@ -37,15 +48,25 @@ def init_database() -> None:
     try:
         existing = db.query(User).filter(User.username == _DEFAULT_ADMIN_USERNAME).first()
         if existing is None:
+            password = _generate_random_password()
             admin = User(
                 username=_DEFAULT_ADMIN_USERNAME,
-                password_hash=_pwd_context.hash(_DEFAULT_ADMIN_PASSWORD),
+                password_hash=_pwd_context.hash(password),
                 role="admin",
                 is_active=True,
             )
             db.add(admin)
             db.commit()
-            logger.info("[DB] 默认管理员账户已创建 (admin / admin123)")
+            logger.warning(
+                "\n"
+                "╔══════════════════════════════════════════════════╗\n"
+                "║  默认管理员账户已创建                             ║\n"
+                "║  用户名: admin                                   ║\n"
+                "║  密码: %-40s  ║\n"
+                "║  ⚠️  请立即修改密码！此密码仅显示一次！            ║\n"
+                "╚══════════════════════════════════════════════════╝",
+                password,
+            )
         else:
             logger.info("[DB] 管理员账户已存在，跳过创建")
     except Exception as e:
