@@ -6,7 +6,7 @@
 
 ---
 
-## 一、机器人端 — 子模块 (21 个)
+## 一、机器人端 — 子模块 (24 个)
 
 ### 1. 底盘控制 (controller)
 
@@ -374,7 +374,7 @@
 |------|------|----------|
 | system.json | 系统 | 平台类型 (0/1/2)、监控服务、日志级别 |
 | hal.json | HAL | 设备路径、检测模式 |
-| submodules.json | 主控 | 21 个子模块启停配置 |
+| submodules.json | 主控 | 24 个子模块启停配置 |
 | controller.json | 底盘 | 轮距、轴距、最大速度 |
 | controller_quadruped.json | 四足 | 四足运动学参数 |
 | calibration.json | 校准 | 校准参数 |
