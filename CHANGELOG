@@ -4,6 +4,41 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.6.2 - 2026/03/20
+        v1.6.2 提高底盘测试驱动速度
+
+        :changed
+            测试
+                - 前进/后退线速度 0.15 → 0.35 m/s，持续 1.0 → 1.5s
+                - 左转/右转线速度 0.10 → 0.25 m/s，角速度 0.5 → 0.8 rad/s
+
+    1.6.1 - 2026/03/20
+        v1.6.1 修复 --test 模式多项竞争与启动问题
+
+        :fixed
+            测试
+                - text_to_speech 改为 auto_start=true，修复测试模式下 TTS 未启动导致 speak() 返回 None
+                - _speak_and_wait 改为先订阅 TTSSpeakEndEvent 再调用 speak()，修复事件竞争
+                - 通过 request_id 匹配 TTSSpeakEndEvent，避免捕获启动播报事件
+                - 测试模式 skip_startup_notify=True，跳过"系统启动成功"播报
+                - 去除 test_runner 中冗余的 tts.start() / ctrl.start() 调用
+
+    1.6.0 - 2026/03/20
+        v1.6.0 添加 --test 硬件功能测试模式
+
+        :added
+            CLI
+                - --test {tts,asr,controller,all} 参数，支持子系统功能测试
+                - tts: 语音合成播放测试
+                - asr: 语音识别录音测试
+                - controller: 底盘前进/后退/左转/右转测试
+                - all: 依次运行全部测试
+                - 每个测试完成后蜂鸣器短响确认
+            文件
+                - 新建 src/test_runner.py 测试运行器
+            配置
+                - controller 模块默认启用 (enabled=true, auto_start=true)
+
     1.5.9 - 2026/03/20
         v1.5.9 修复 TTS 合成成功但无声音输出
 

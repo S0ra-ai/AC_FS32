@@ -1158,10 +1158,11 @@ class MainController:
         from sub.logger.events import LogLevelChangeEvent
         self.event_bus.publish(LogLevelChangeEvent(level=level.upper()))
 
-    def start(self):
+    def start(self, skip_startup_notify: bool = False):
         '''
         :brief 启动系统主循环
         :desc 启动后台硬件工作线程，等待控制事件。
+        :param skip_startup_notify: 跳过启动播报（测试模式使用）
         '''
         self.logger.debug("Starting system main loop...")
         # 发布系统启动中事件
@@ -1205,7 +1206,8 @@ class MainController:
         self.logger.debug(f"System started with {len(self.threads)} worker thread(s)")
 
         # 启动提示：蜂鸣器 + TTS
-        self._notify_startup()
+        if not skip_startup_notify:
+            self._notify_startup()
     
     def _notify_startup(self):
         '''
