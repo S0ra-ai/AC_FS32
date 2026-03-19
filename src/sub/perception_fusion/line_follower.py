@@ -18,8 +18,14 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-import cv2
-import numpy as np
+try:
+    import cv2
+except ImportError:
+    cv2 = None
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 from sub.perception_fusion.pid import PID
 from sub.perception_fusion.color_tracker import COLOR_PRESETS

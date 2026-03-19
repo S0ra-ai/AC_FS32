@@ -16,8 +16,14 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Optional
 
-import cv2
-import numpy as np
+try:
+    import cv2
+except ImportError:
+    cv2 = None
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 DEFAULT_CONFIG = {
     "min_points": 5,            # 最少分类点数
