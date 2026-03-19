@@ -21,6 +21,9 @@ class ExerciseSessionCreate(BaseModel):
     :brief 创建运动训练会话请求体
     '''
     device_id: str
+    user_id: Optional[str] = Field(None, description="用户 ID")
+    class_name: Optional[str] = Field(None, description="班级名称")
+    task_name: Optional[str] = Field(None, description="任务名称")
     exercise_type: str = Field(..., description="运动类型: situp, pushup, squat, plank")
     duration_sec: int = Field(0, ge=0, description="持续时间（秒）")
     rep_count: int = Field(0, ge=0, description="重复次数")
@@ -34,6 +37,9 @@ class ExerciseSessionResponse(BaseModel):
     '''
     id: int
     device_id: str
+    user_id: Optional[str] = None
+    class_name: Optional[str] = None
+    task_name: Optional[str] = None
     exercise_type: str
     duration_sec: int
     rep_count: int
@@ -63,6 +69,9 @@ class ExerciseQuery(BaseModel):
     :brief 运动数据查询参数
     '''
     device_id: str
+    user_id: Optional[str] = None
+    class_name: Optional[str] = None
+    task_name: Optional[str] = None
     exercise_type: Optional[str] = None
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
@@ -75,5 +84,7 @@ class LeaderboardEntry(BaseModel):
     '''
     rank: int
     device_id: str
+    username: Optional[str] = None
+    class_name: Optional[str] = None
     best_count: int
     total_sessions: int

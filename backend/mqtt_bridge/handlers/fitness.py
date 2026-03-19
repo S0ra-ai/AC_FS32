@@ -36,6 +36,9 @@ def handle_fitness(device_id: str, payload: Dict[str, Any]) -> None:
 
         session = ExerciseSession(
             device_id=device.id,
+            user_id=payload.get("user_id"),
+            class_name=payload.get("class_name"),
+            task_name=payload.get("task_name"),
             exercise_type=payload.get("type", "unknown"),
             duration_sec=int(payload.get("duration", 0)),
             rep_count=int(payload.get("reps", 0)),

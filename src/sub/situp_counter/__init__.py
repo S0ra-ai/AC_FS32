@@ -106,6 +106,14 @@ class SitupCounter(SubModule):
         # MQTT reporting
         self._enable_mqtt_report: bool = True
 
+        # Servo positioning (dog platform only)
+        self._servo_enabled: bool = False
+        self._servo_type: str = "bus"
+        self._camera_servo_id: int = 1
+        self._observe_position: int = 500
+        self._rest_position: int = 150
+        self._servo_duration_ms: int = 800
+
         self._lock = threading.Lock()
 
     def initialize(self, **kwargs: Any) -> None:
@@ -142,6 +150,22 @@ class SitupCounter(SubModule):
 
             # MQTT
             self._enable_mqtt_report = config.get("enable_mqtt_report", True)
+
+            # Servo config (dog platform only)
+            servo_cfg = config.get("servo", {})
+            self._servo_enabled = servo_cfg.get("enabled", False)
+            self._servo_type = servo_cfg.get("type", "bus")
+            self._camera_servo_id = servo_cfg.get("camera_servo_id", 1)
+            self._observe_position = servo_cfg.get("observe_position", 500)
+            self._rest_position = servo_cfg.get("rest_position", 150)
+            self._servo_duration_ms = servo_cfg.get("duration_ms", 800)
+
+            # Only enable servo on dog platform (platform_type == 2)
+            if self._servo_enabled:
+                platform = self.get_platform()
+                if platform != 2:  # Not dog platform
+                    self._servo_enabled = False
+                    logger.info("[SitupCounter] 非小狗平台，禁用舵机定位")
 
             # Load model
             if not self._load_model(model_path):
@@ -182,6 +206,8 @@ class SitupCounter(SubModule):
             if self._interpreter is not None:
                 self._interpreter = None
                 logger.info("[SitupCounter] 模型已释放")
+
+            self._move_servo_to_rest()
 
             self._initialized = False
             logger.info("[SitupCounter] 已关闭")
@@ -253,6 +279,9 @@ class SitupCounter(SubModule):
         self.stateStore.set(KEY_SITUP_STATE, "init")
         self.stateStore.set(KEY_SITUP_INITIALIZED, False)
 
+        # Servo positioning (dog platform)
+        self._move_servo_to_observe()
+
         # TTS guidance
         self._speak("收到，请在摄像头前躺好，准备开始仰卧起坐")
 
@@ -307,6 +336,9 @@ class SitupCounter(SubModule):
 
             # MQTT report
             self._report_session(total_count, duration, avg_interval)
+
+        # Servo reset (dog platform)
+        self._move_servo_to_rest()
 
         logger.info(f"[SitupCounter] 计数已停止 (总计 {total_count} 个, 耗时 {duration:.1f}s)")
 
@@ -481,6 +513,58 @@ class SitupCounter(SubModule):
             direction=self._engine.direction,
             initialized=self._engine.initialized,
         ))
+
+    # ── Servo positioning ──
+
+    def _move_servo_to_observe(self) -> None:
+        '''
+        :brief 移动舵机到仰卧起坐观测位置
+        :desc 仅小狗平台生效，移动摄像头舵机使其对准地面用户
+        '''
+        if not self._servo_enabled:
+            return
+        try:
+            motor = self.get_hal_device("motor")
+            if motor is None:
+                logger.warning("[SitupCounter] 无法获取电机设备")
+                return
+            if self._servo_type == "bus":
+                motor.bus_servo_set_position(
+                    self._servo_duration_ms,
+                    [[self._camera_servo_id, self._observe_position]]
+                )
+            else:
+                motor.pwm_servo_set_position(
+                    self._servo_duration_ms,
+                    [[self._camera_servo_id, self._observe_position]]
+                )
+            logger.info(f"[SitupCounter] 舵机已移动到观测位置 (id={self._camera_servo_id}, pos={self._observe_position})")
+        except Exception as e:
+            logger.warning(f"[SitupCounter] 舵机定位失败: {e}")
+
+    def _move_servo_to_rest(self) -> None:
+        '''
+        :brief 复位舵机到初始位置
+        '''
+        if not self._servo_enabled:
+            return
+        try:
+            motor = self.get_hal_device("motor")
+            if motor is None:
+                return
+            if self._servo_type == "bus":
+                motor.bus_servo_set_position(
+                    self._servo_duration_ms,
+                    [[self._camera_servo_id, self._rest_position]]
+                )
+            else:
+                motor.pwm_servo_set_position(
+                    self._servo_duration_ms,
+                    [[self._camera_servo_id, self._rest_position]]
+                )
+            logger.info(f"[SitupCounter] 舵机已复位 (id={self._camera_servo_id}, pos={self._rest_position})")
+        except Exception as e:
+            logger.warning(f"[SitupCounter] 舵机复位失败: {e}")
 
     # ── TTS ──
 
