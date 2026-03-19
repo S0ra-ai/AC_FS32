@@ -23,6 +23,7 @@ from typing import Dict, Optional, Type
 from .base import LLMProvider
 from .aliyun_provider import AliyunLLMProvider
 from .openai_provider import OpenAIProvider
+from .ollama_provider import OllamaProvider
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ logger = logging.getLogger(__name__)
 _BUILTIN_PROVIDERS: Dict[str, Type[LLMProvider]] = {
     "AliyunLLMProvider": AliyunLLMProvider,
     "OpenAIProvider": OpenAIProvider,
+    "OllamaProvider": OllamaProvider,
 }
 
 

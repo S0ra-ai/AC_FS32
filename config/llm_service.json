@@ -25,6 +25,17 @@
                 "default": "gpt-4o",
                 "vision": "gpt-4o"
             }
+        },
+        "ollama": {
+            "class": "OllamaProvider",
+            "enabled": false,
+            "host": "http://localhost:11434",
+            "models": {
+                "default": "qwen2.5:0.5b",
+                "vision": ""
+            },
+            "timeout": 30.0,
+            "max_retries": 1
         }
     },
     "custom_providers_path": "",
