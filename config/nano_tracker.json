@@ -1,0 +1,30 @@
+{
+    "_meta": {
+        "version": "1.0.0",
+        "module": "nano_tracker",
+        "description": "NanoTrack 目标追踪模块配置"
+    },
+    "enabled": true,
+    "auto_start": false,
+
+    "backbone_model": "nanotrack_backbone_sim.onnx",
+    "neckhead_model": "nanotrack_head_sim.onnx",
+    "model_dir": "",
+
+    "auto_follow": false,
+    "max_lost_frames": 30,
+
+    "pid": {
+        "angular_kp": 0.003,
+        "angular_ki": 0.0,
+        "angular_kd": 0.0001,
+        "linear_kp": 0.002,
+        "linear_ki": 0.0,
+        "linear_kd": 0.0
+    },
+
+    "max_linear_speed": 0.2,
+    "max_angular_speed": 1.0,
+    "angular_dead_zone": 20,
+    "target_area_ratio": 0.15
+}
