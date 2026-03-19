@@ -43,6 +43,7 @@ _REQUIRED_PACKAGES = [
     ("serial",     "pyserial"),
     ("fastapi",    "FastAPI"),
     ("mediapipe",  "MediaPipe"),
+    ("seaborn",    "seaborn"),
 ]
 
 

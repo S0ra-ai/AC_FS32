@@ -118,7 +118,7 @@ class ModelLoader(BaseModelLoader):
 
     def _resolve_sizes(self, size: Optional[str]) -> List[str]:
         if size is None:
-            return self._SUPPORTED_SIZES
+            return [self.default_size] if self.default_size else self._SUPPORTED_SIZES
 
         if size not in self._SUPPORTED_SIZES:
             raise ValueError(f"Unsupported model size: {size}")
