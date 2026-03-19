@@ -4,6 +4,31 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.4.1 - 2026/03/19
+        v1.4.1 Issue #1 补完 — 舵机定位 + WebSocket 实时推送 + 数据模型增强
+
+        :added
+            舵机定位
+                - 小狗平台自动移动舵机到观测位置 (bus/PWM 双模式支持)
+                - config/situp_counter.json 新增 servo 配置段
+                - 仅 platform_type=2 (小狗) 时生效，其他平台自动跳过
+            WebSocket 实时推送
+                - MonitorAPI 新增 /ws/fitness 专用 WebSocket 端点
+                - SitupCountUpdateEvent/SitupSessionEndEvent 实时广播
+                - 支持客户端通过 WS 发送 start/stop 命令
+            数据模型增强
+                - ExerciseSession 新增 user_id, class_name, task_name 字段
+                - fitness REST API 新增多维查询参数
+                - MQTT handler 解析新字段
+                - 排行榜支持按用户/班级聚合
+            前端实时显示
+                - FitnessView.vue 新增实时计数面板 (72px 大字号)
+                - WebSocket 自动连接 + 指数退避重连
+                - 活跃运动状态指示 + 停止按钮
+
+        :fixed
+            - Issue #1: 小狗仰卧起坐系统功能补完 (Closes #1)
+
     1.4.0 - 2026/03/19
         v1.4.0 健身互动系统 — 仰卧起坐计数 + 运动框架 + 前后端集成
 
