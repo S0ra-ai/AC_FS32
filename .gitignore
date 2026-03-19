@@ -4,6 +4,11 @@ bak/
 *.onnx
 *.onnx.json
 
+# Frontend
+node_modules/
+frontend/dist/
+frontend/node_modules/
+
 # 云端 API 配置（含密钥，禁止提交）
 config/cloud_api.json
 
