@@ -1105,7 +1105,7 @@ class MainController:
         '''
         if self.mic:
             self.mic.close()
-        self.mic = AudioInput(device_id=device_id, rate=rate)
+        self.mic = AudioInput(device_id=device_id, sample_rate=rate)
         self.logger.info(f"Switched to Mic ID: {device_id} (Rate: {rate})")
 
     def set_log_level(self, level: str):

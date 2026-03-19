@@ -150,6 +150,9 @@ class ModelLoader(BaseModelLoader):
             del model
             logger.info(f"Model downloaded: {target_size}")
             return target_size, True
+        except ImportError as ie:
+            logger.error(f"Failed to download model {target_size}: missing dependency '{ie.name}', run: pip install {ie.name}")
+            return target_size, False
         except Exception as e:
             logger.error(f"Failed to download model {target_size}: {e}")
             return target_size, False

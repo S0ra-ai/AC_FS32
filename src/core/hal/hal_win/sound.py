@@ -82,11 +82,12 @@ class AudioDeviceManager:
         self.pa.terminate()
 
 class AudioInput:
-    def __init__(self, device_id: int, channels: int = 1, rate: int = 44100, chunk: int = 1024):
+    def __init__(self, device_id: int, channels: int = 1, rate: int = 44100, chunk: int = 1024,
+                 sample_rate: int = None, chunk_size: int = None):
         self.device_id = device_id
         self.channels = channels
-        self.rate = rate
-        self.chunk = chunk
+        self.rate = sample_rate if sample_rate is not None else rate
+        self.chunk = chunk_size if chunk_size is not None else chunk
         self.pa = pyaudio.PyAudio()
         self.stream = None
         self._is_open = False
