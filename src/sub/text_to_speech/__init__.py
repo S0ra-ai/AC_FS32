@@ -28,6 +28,7 @@ CONFIG_FILE = CONFIG_PATH / "text_to_speech.json"
 # 核心组件
 from core import EventBus, StateStore, DataBuffer, StreamChannel
 from core.pub.event import SystemStoppingEvent
+from core.pub.event.hardware import AudioOutputStreamControlEvent
 from core.init.submod import SubModule
 
 # 日志系统
@@ -467,6 +468,7 @@ class TextToSpeechController(SubModule):
                 
             if audio_data:
                 self.logger.info("开始播放音频...")
+                self.eventBus.publish(AudioOutputStreamControlEvent(action="start"))
                 self._play_audio(audio_data)
                 self.logger.info("[Audio] 音频播放完成")
                 success = True
