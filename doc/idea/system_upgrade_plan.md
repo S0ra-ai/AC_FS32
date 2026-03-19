@@ -1,6 +1,6 @@
 # 系统升级计划：通用平台 + 本地AI + 云端通信
 
-> **状态**: 实施中 (T12/T13 进行中，其余已完成)  
+> **状态**: ✅ 全部完成  
 > **创建**: 2025/01  
 > **范围**: 机器人端通信层、服务器后端、统一前端、本地AI语义理解
 
@@ -421,9 +421,9 @@ frontend/src/
 - 清理 pyproject.toml 中不再需要的依赖
 - 更新 .gitignore
 
-#### T12: 文档更新 🔄
+#### T12: 文档更新 ✅
 
-**状态**: 进行中
+**状态**: 完成
 
 - `doc/ARCHITECTURE.md` — 新增通信架构章节(MQTT+WS)、混合语义理解流程图
 - `doc/CONFIGURATION.md` — mqtt_client.json/ws_streamer.json/ollama 配置说明
@@ -435,9 +435,9 @@ frontend/src/
 - `doc/idea/` 下所有功能规范文档保持同步更新
 - 每个版本的变更写入 `CHANGELOG`
 
-#### T13: Docker 更新 🔄
+#### T13: Docker 更新 ✅
 
-**状态**: 进行中
+**状态**: 完成
 
 - 更新根目录 docker-compose.yml (机器人端)
 - 新建 backend/docker-compose.yml (Mosquitto + 后端 + 可选 PostgreSQL)

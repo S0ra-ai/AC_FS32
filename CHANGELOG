@@ -5,6 +5,20 @@
 
 :history
 
+    1.1.1 - 2026/03/19
+        运行时错误修复
+
+        :fixed
+            AudioInput 参数兼容
+                - Windows AudioInput.__init__ 同时接受 rate/chunk 和 sample_rate/chunk_size
+                - MainController.switch_microphone() 使用 sample_rate= 关键字参数
+            TTS 初始化死循环
+                - Piper 模型缺失时 fatal=True → fatal=False，TTS 优雅降级
+                - 避免 MainController _fatal_monitor_loop 无限重启
+            YOLOv5 pandas 依赖
+                - pyproject.toml 新增 pandas>=2.0.0
+                - model_yolo 新增 ImportError 特定处理，提示缺失依赖名称
+
     1.1.0 - 2026/03/19
         系统升级 Phase 1+2: 通信模块 + 后端服务
 
@@ -31,6 +45,13 @@
                 - 遥测分析（时序查询/设备摘要/数据清理）
                 - 对话引擎（LLM 对话/工作流编排/指令下发）
                 - SQLAlchemy ORM（User/Device/Telemetry/Map/Conversation）
+            Vue 3 统一控制台
+                - 新增 frontend/（Vite + Vue 3 + Element Plus + Pinia）
+                - 登录/仪表盘/设备管理/地图可视化/对话/设置 6 个页面
+                - WebSocket 实时遥测、方向控制面板、智能对话 UI
+            Docker 部署
+                - 多阶段 Dockerfile（前端构建 + 后端运行）
+                - docker-compose.yml（后端 + Mosquitto + Nginx 三服务）
 
         :changed
             旧代码清理
