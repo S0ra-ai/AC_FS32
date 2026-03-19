@@ -25,6 +25,7 @@ try:
 except ImportError as _e:
     _VR_DEPS_AVAILABLE = False
     _VR_DEPS_ERROR = str(_e)
+    logging.getLogger(__name__).debug(f"[Deps] numpy 不可用，语音识别功能将禁用: {_e}")
 
 from core.init.submod import SubModule
 from config import CONFIG_PATH
@@ -51,6 +52,7 @@ try:
     from sub.wakeup_word.events import WakeupDetectedEvent
 except ImportError:
     WakeupDetectedEvent = None
+    logging.getLogger(__name__).debug("[Deps] wakeup_word 模块不可用，唤醒词联动功能将禁用")
 from .states import (
     KEY_VR_MODEL_NAME,
     KEY_VR_MODEL_SIZE,
@@ -196,7 +198,11 @@ class VoiceRecognition(SubModule):
         '''
         try:
             if not _VR_DEPS_AVAILABLE:
-                raise ImportError(f"Voice recognition dependencies not available: {_VR_DEPS_ERROR}")
+                self.handle_error(
+                    ImportError(f"Voice recognition dependencies not available: {_VR_DEPS_ERROR}"),
+                    fatal=True, error_code="E1005"
+                )
+                return False
             
             logger.info("Initializing Voice Recognition module...")
             
@@ -248,8 +254,8 @@ class VoiceRecognition(SubModule):
             logger.info("Voice Recognition module initialized successfully")
             
         except Exception as e:
-            self.handle_error(e, fatal=True)
-            raise
+            self.handle_error(e, fatal=True, error_code="E6001")
+            return False
 
     def shutdown(self) -> None:
         '''
@@ -286,7 +292,7 @@ class VoiceRecognition(SubModule):
             logger.info("Voice Recognition module shutdown complete")
             
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs) -> None:
         '''
@@ -388,7 +394,11 @@ class VoiceRecognition(SubModule):
 
         provider_cls = providers.get(provider_name)
         if provider_cls is None:
-            raise ValueError(f"Unknown ASR provider: '{provider_name}'. Supported: {list(providers.keys())}")
+            self.handle_error(
+                ValueError(f"Unknown ASR provider: '{provider_name}'. Supported: {list(providers.keys())}"),
+                fatal=True, error_code="E3004"
+            )
+            return None
 
         logger.info(f"[ASR] Creating provider: {provider_name}")
         return provider_cls(config)
@@ -417,9 +427,17 @@ class VoiceRecognition(SubModule):
                     fallback_config["provider"] = "whisper"
                     self._provider = self._create_provider(fallback_config)
                     if not self._provider.initialize():
-                        raise RuntimeError("Whisper fallback provider initialization failed")
+                        self.handle_error(
+                            RuntimeError("Whisper fallback provider initialization failed"),
+                            fatal=True, error_code="E6001"
+                        )
+                        return
                 else:
-                    raise RuntimeError("Whisper provider initialization failed")
+                    self.handle_error(
+                        RuntimeError("Whisper provider initialization failed"),
+                        fatal=True, error_code="E6001"
+                    )
+                    return
             load_time = time.time() - start_time
 
             self.stateStore.set(KEY_VR_MODEL_LOADED, True)
@@ -445,7 +463,7 @@ class VoiceRecognition(SubModule):
             )
             self.eventBus.publish(event)
 
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E1005")
             raise
 
     def start_recording(self):
@@ -503,7 +521,7 @@ class VoiceRecognition(SubModule):
             
         except Exception as e:
             logger.error(f"Failed to start recording: {e}")
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return False
 
     def stop_recording(self):
@@ -543,7 +561,7 @@ class VoiceRecognition(SubModule):
             
         except Exception as e:
             logger.error(f"Error stopping recording: {e}")
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_stop_event(self, event: VoiceRecognitionStopEvent):
         '''
@@ -562,7 +580,7 @@ class VoiceRecognition(SubModule):
         '''
         logger.error(f"Received error event: {event.error_type} - {event.error_message}")
         if event.is_fatal:
-            self.handle_error(Exception(event.error_message), fatal=True)
+            self.handle_error(Exception(event.error_message), fatal=True, error_code="E6001")
 
     def _on_control_event(self, event: VoiceRecognitionControlEvent):
         '''
@@ -741,12 +759,12 @@ class VoiceRecognition(SubModule):
                     
                 except Exception as e:
                     logger.error(f"Recording worker error: {e}")
-                    self.handle_error(e, fatal=False)
+                    self.handle_error(e, fatal=False, error_code="E6002")
                     break
             
         except Exception as e:
             logger.error(f"Recording worker initialization error: {e}")
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             
         finally:
             logger.info("Recording worker terminated")
@@ -782,7 +800,7 @@ class VoiceRecognition(SubModule):
                     
         except Exception as e:
             logger.error(f"Audio processing error: {e}")
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _publish_result(self, asr_result: ASRResult):
         '''
@@ -853,7 +871,7 @@ class VoiceRecognition(SubModule):
             return None
         except Exception as e:
             logger.error(f"File transcription error: {e}")
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return {"error": str(e)}
 
 

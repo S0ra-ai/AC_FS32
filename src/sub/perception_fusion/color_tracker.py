@@ -11,9 +11,12 @@
 '''
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 import cv2
 import numpy as np
@@ -118,7 +121,8 @@ class ColorTracker:
         if lab_range is None:
             lab_range = COLOR_PRESETS.get(color_name)
             if lab_range is None:
-                raise ValueError(f"未知颜色 '{color_name}'，请提供 lab_range 参数")
+                logger.warning(f"[ColorTracker] 未知颜色 '{color_name}'，请提供 lab_range 参数")
+                return None
 
         self._lab_min = np.array(
             [lab_range["L"][0], lab_range["A"][0], lab_range["B"][0]], dtype=np.uint8

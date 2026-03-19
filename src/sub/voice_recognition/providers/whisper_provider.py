@@ -33,6 +33,7 @@ try:
 except ImportError as _e:
     _WHISPER_DEPS_AVAILABLE = False
     _WHISPER_DEPS_ERROR = str(_e)
+    logger.debug(f"[Deps] Whisper 依赖不可用 (torch/whisper/librosa/scipy/opencc)，离线 ASR 将禁用: {_e}")
 
 
 class WhisperASRProvider(ASRProvider):

@@ -49,7 +49,7 @@ from .states import (
     KEY_LIDAR_NEAREST_ANGLE,
     KEY_LIDAR_OBSTACLE_PRESENT,
 )
-from sub.common.pid_controller import PIDController
+from core.utils.pid_controller import PIDController
 from .scan_processor import ScanProcessor
 from sub.logger import Logger
 
@@ -161,7 +161,7 @@ class LidarController(SubModule):
             )
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E2007")
             raise
 
     def shutdown(self) -> None:
@@ -190,7 +190,7 @@ class LidarController(SubModule):
             logger.info("LiDAR 控制器已关闭")
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs) -> None:
         '''
@@ -338,7 +338,7 @@ class LidarController(SubModule):
             self._process_scan(scan_data, mode)
         except Exception as e:
             logger.error(f"扫描处理异常: {e}")
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _process_scan(self, scan_data: List[ScanPoint], mode: int) -> None:
         '''

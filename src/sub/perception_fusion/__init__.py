@@ -44,6 +44,9 @@ from .states import (
     KEY_FUSION_NEAREST_DISTANCE,
     KEY_FUSION_NEAREST_ANGLE,
     KEY_FUSION_RATE_ACTUAL,
+    KEY_FUSION_ROBOT_X,
+    KEY_FUSION_ROBOT_Y,
+    KEY_FUSION_ROBOT_YAW,
 )
 
 # 融合核心
@@ -155,7 +158,7 @@ class PerceptionFusion(SubModule):
             self.logger.info("[Init] 感知融合模块初始化完成")
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
             raise
 
     def shutdown(self) -> None:
@@ -179,7 +182,7 @@ class PerceptionFusion(SubModule):
             self.logger.info("[Shutdown] 感知融合模块已关闭")
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs) -> None:
         '''
@@ -230,7 +233,7 @@ class PerceptionFusion(SubModule):
                     self._robot_yaw,
                 )
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_obstacle_detected(self, event: ObstacleDetectedEvent) -> None:
         '''处理障碍物检测事件'''
@@ -251,7 +254,7 @@ class PerceptionFusion(SubModule):
             with self._lock:
                 self._obstacle_tracker.update([(wx, wy, 0.8)])
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_detection_result(self, event: DetectionResultEvent) -> None:
         '''处理视觉检测结果事件'''
@@ -271,7 +274,7 @@ class PerceptionFusion(SubModule):
                     self._robot_yaw,
                 )
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_tracking_result(self, event: TrackingResultEvent) -> None:
         '''处理目标追踪结果事件'''
@@ -298,13 +301,17 @@ class PerceptionFusion(SubModule):
                     self._robot_yaw,
                 )
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_odometry_update(self, event: OdometryUpdateEvent) -> None:
         '''处理里程计更新事件'''
         self._robot_x = event.x
         self._robot_y = event.y
         self._robot_yaw = event.yaw
+
+        self.stateStore.set(KEY_FUSION_ROBOT_X, event.x)
+        self.stateStore.set(KEY_FUSION_ROBOT_Y, event.y)
+        self.stateStore.set(KEY_FUSION_ROBOT_YAW, event.yaw)
 
     # ============ 融合循环 ============
 
@@ -364,7 +371,7 @@ class PerceptionFusion(SubModule):
                 self._publish_scene(objects)
 
             except Exception as e:
-                self.handle_error(e, fatal=False)
+                self.handle_error(e, fatal=False, error_code="E6002")
 
             # 精确定时
             elapsed = time.monotonic() - loop_start

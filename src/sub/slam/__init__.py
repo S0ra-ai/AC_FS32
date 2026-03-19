@@ -54,6 +54,9 @@ from .states import (
     KEY_SLAM_MAP_RESOLUTION,
     KEY_SLAM_MAP_DATA_ID,
     KEY_SLAM_UPDATE_COUNT,
+    KEY_SLAM_POSE_X,
+    KEY_SLAM_POSE_Y,
+    KEY_SLAM_POSE_YAW,
 )
 
 # 内部组件
@@ -157,6 +160,9 @@ class SlamModule(SubModule):
         self.stateStore.set(KEY_SLAM_POSITION_X, 0.0)
         self.stateStore.set(KEY_SLAM_POSITION_Y, 0.0)
         self.stateStore.set(KEY_SLAM_POSITION_YAW, 0.0)
+        self.stateStore.set(KEY_SLAM_POSE_X, 0.0)
+        self.stateStore.set(KEY_SLAM_POSE_Y, 0.0)
+        self.stateStore.set(KEY_SLAM_POSE_YAW, 0.0)
         self.stateStore.set(KEY_SLAM_MAP_ID, self._map_id)
         self.stateStore.set(KEY_SLAM_MAP_RESOLUTION, resolution)
         self.stateStore.set(KEY_SLAM_UPDATE_COUNT, 0)
@@ -237,6 +243,9 @@ class SlamModule(SubModule):
         self.stateStore.set(KEY_SLAM_POSITION_X, event.x)
         self.stateStore.set(KEY_SLAM_POSITION_Y, event.y)
         self.stateStore.set(KEY_SLAM_POSITION_YAW, event.yaw)
+        self.stateStore.set(KEY_SLAM_POSE_X, event.x)
+        self.stateStore.set(KEY_SLAM_POSE_Y, event.y)
+        self.stateStore.set(KEY_SLAM_POSE_YAW, event.yaw)
 
     def _on_lidar_scan(self, event: LidarScanEvent) -> None:
         '''
@@ -286,7 +295,7 @@ class SlamModule(SubModule):
         try:
             self.save_map(filename)
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_load_map(self, event: SlamLoadMapEvent) -> None:
         '''
@@ -295,7 +304,7 @@ class SlamModule(SubModule):
         try:
             self.load_map(event.filename)
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_reset_map(self, event: SlamResetMapEvent) -> None:
         '''
@@ -426,4 +435,4 @@ class SlamModule(SubModule):
             try:
                 self.save_map()
             except Exception as e:
-                self.handle_error(e, fatal=False)
+                self.handle_error(e, fatal=False, error_code="E6002")

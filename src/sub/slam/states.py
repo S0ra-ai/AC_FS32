@@ -65,3 +65,24 @@ KEY_SLAM_MAP_DATA_ID = "slam.map.data_id"
 :values 累计更新的栅格数量
 '''
 KEY_SLAM_UPDATE_COUNT = "slam.update_count"
+
+'''
+SLAM 位姿 X 坐标（跨模块可见）
+:type float
+:values 浮点数，单位：米 (m)
+'''
+KEY_SLAM_POSE_X = "slam.pose_x"
+
+'''
+SLAM 位姿 Y 坐标（跨模块可见）
+:type float
+:values 浮点数，单位：米 (m)
+'''
+KEY_SLAM_POSE_Y = "slam.pose_y"
+
+'''
+SLAM 航向角（跨模块可见）
+:type float
+:values 浮点数，单位：弧度 (rad)
+'''
+KEY_SLAM_POSE_YAW = "slam.pose_yaw"

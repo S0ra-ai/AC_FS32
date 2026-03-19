@@ -245,7 +245,7 @@ class ChassisController(SubModule):
             ))
             
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
             raise
     
     def shutdown(self) -> None:
@@ -286,7 +286,7 @@ class ChassisController(SubModule):
             logger.info("底盘控制器已关闭")
             
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
     
     def restart(self, **kwargs) -> None:
         '''
@@ -528,7 +528,7 @@ class ChassisController(SubModule):
             
         except Exception as e:
             logger.error(f"移动失败: {e}")
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return False
     
     def stop(self) -> bool:
@@ -792,7 +792,7 @@ class ChassisController(SubModule):
             self._motor_driver.set_buzzer(event.frequency, event.duration)
             logger.debug(f"[Buzzer] freq={event.frequency}Hz, dur={event.duration}s")
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
     
     def _on_led(self, event: LEDEvent) -> None:
         '''处理 LED 事件'''
@@ -808,7 +808,7 @@ class ChassisController(SubModule):
                 self._motor_driver.set_led(event.on)
                 logger.debug(f"[LED] {'ON' if event.on else 'OFF'}")
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
     
     def _on_rgb(self, event: RGBEvent) -> None:
         '''处理 RGB 灯事件'''
@@ -818,7 +818,7 @@ class ChassisController(SubModule):
             self._motor_driver.set_rgb(event.colors)
             logger.debug(f"[RGB] {len(event.colors)} lights set")
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
     
     def _on_oled(self, event: OLEDEvent) -> None:
         '''处理 OLED 显示事件'''
@@ -828,7 +828,7 @@ class ChassisController(SubModule):
             self._motor_driver.set_oled_text(event.line, event.text)
             logger.debug(f"[OLED] line={event.line} text='{event.text}'")
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
     
     # ============ 传感器读取 ============
     
@@ -853,7 +853,7 @@ class ChassisController(SubModule):
                 battery_mv=battery_data
             ))
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
     
     def start_sensor_loop(self, interval: float = 1.0) -> None:
         '''

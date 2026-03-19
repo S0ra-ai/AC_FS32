@@ -52,6 +52,7 @@ try:
 except ImportError:
     _inputs_lib = None  # type: ignore
     HAS_INPUTS_LIB = False
+    logging.getLogger(__name__).debug("[Deps] inputs 库不可用，USB 手柄遥控将禁用")
 
 if TYPE_CHECKING:
     from core.EventBus import EventBus

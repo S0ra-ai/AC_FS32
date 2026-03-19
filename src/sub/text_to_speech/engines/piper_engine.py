@@ -30,6 +30,7 @@ try:
 except ImportError:
     PiperVoice = None  # type: ignore
     _PIPER_AVAILABLE = False
+    logger.debug("[Deps] piper-tts 不可用，Piper 离线语音合成将禁用")
 
 
 class PiperTTSEngine(TTSEngine):

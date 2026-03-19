@@ -44,6 +44,7 @@ try:
     _SERIAL_AVAILABLE = True
 except ImportError:
     _SERIAL_AVAILABLE = False
+    logging.getLogger(__name__).debug("[Deps] serial 不可用，WonderEchoPro 硬件唤醒将禁用")
 
 # 导入SubModule基类
 from core.init.submod import SubModule
@@ -226,9 +227,9 @@ class WakeupController(SubModule):
                 self.start()
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
             self._initialized = False
-            raise
+            return False
 
     def shutdown(self) -> None:
         '''
@@ -248,9 +249,7 @@ class WakeupController(SubModule):
             logger.info("[Wakeup] 模块已关闭")
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
-
-    def restart(self, **kwargs) -> None:
+            self.handle_error(e, fatal=False, error_code="E6002")
         '''
         :brief 重启模块
 
@@ -357,24 +356,23 @@ class WakeupController(SubModule):
         :raises RuntimeError: pyserial 不可用或串口打开失败
         '''
         if not _SERIAL_AVAILABLE:
-            raise RuntimeError("[Wakeup] pyserial 不可用，请安装: pip install pyserial")
+            self.handle_error(
+                RuntimeError("[Wakeup] pyserial 不可用，请安装: pip install pyserial"),
+                fatal=True, error_code="E2009",
+            )
+            return
 
-        port = None
+        # TODO: 迁移到 HAL 设备抽象 (WonderEcho 串口设备)
         try:
-            port = serial.Serial(
+            self._wonderecho_serial = serial.Serial(
                 port=self._wonderecho_port,
                 baudrate=self._wonderecho_baudrate,
                 timeout=1.0
             )
-            self._wonderecho_serial = port
-            port = None  # 移交所有权
             logger.info(f"[Wakeup] WonderEchoPro 串口已打开: {self._wonderecho_port} @ {self._wonderecho_baudrate}")
         except Exception as e:
-            logger.error(f"[Wakeup] WonderEchoPro 串口打开失败: {e}")
-            raise
-        finally:
-            if port is not None:
-                port.close()
+            self.handle_error(e, fatal=True, error_code="E2009")
+            return
 
     def _init_states(self) -> None:
         '''
@@ -454,7 +452,7 @@ class WakeupController(SubModule):
             return True
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return False
 
     def _start_wonderecho(self) -> bool:
@@ -517,7 +515,7 @@ class WakeupController(SubModule):
             return True
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return False
 
     def _on_audio_chunk(self, data):
@@ -582,11 +580,11 @@ class WakeupController(SubModule):
                             self._process_audio()
 
             except Exception as e:
-                self.handle_error(e, fatal=False)
+                self.handle_error(e, fatal=False, error_code="E6002")
                 time.sleep(0.1)
 
             except Exception as e:
-                self.handle_error(e, fatal=False)
+                self.handle_error(e, fatal=False, error_code="E6002")
                 time.sleep(0.1)
 
     def _energy_vad_detect(self, audio_data: bytes) -> bool:
@@ -631,7 +629,7 @@ class WakeupController(SubModule):
                 self._on_wakeup_detected(detected_word)
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _detect_wakeup_word(self, audio_data: bytes) -> bool:
         '''
@@ -902,7 +900,7 @@ class WakeupController(SubModule):
 
             except Exception as e:
                 if self._running:
-                    self.handle_error(e, fatal=False)
+                    self.handle_error(e, fatal=False, error_code="E6002")
                     time.sleep(0.5)
 
         logger.info("[Wakeup] WonderEchoPro 监听已停止")

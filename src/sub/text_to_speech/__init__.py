@@ -133,7 +133,7 @@ class TextToSpeechController(SubModule):
             self.logger.info(f"TTS模块初始化完成 (引擎: {self._engine}, 模型: {self._model})")
             return True
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
             self._initialized = False
             self.logger.exception("TTS模块初始化失败")
             return False
@@ -158,7 +158,7 @@ class TextToSpeechController(SubModule):
             self._initialized = False
             self.logger.info("TTS模块已关闭")
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             self.logger.exception("TTS模块关闭异常")
 
     def restart(self, **kwargs):
@@ -189,7 +189,7 @@ class TextToSpeechController(SubModule):
             self.logger.info("TTS模块已启动")
             return True
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return False
 
     def stop(self):
@@ -204,7 +204,7 @@ class TextToSpeechController(SubModule):
             self.logger.info("TTS模块已停止")
             return True
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return False
 
     def _load_config(self):
@@ -324,10 +324,18 @@ class TextToSpeechController(SubModule):
             self.logger.info(f"[Engine] 初始化 TTS 引擎: {self._engine}")
             engine = self._create_engine(self._engine)
             if engine is None:
-                raise RuntimeError(f"无法创建 TTS 引擎: {self._engine}")
+                self.handle_error(
+                    RuntimeError(f"无法创建 TTS 引擎: {self._engine}"),
+                    fatal=True, error_code="E6001"
+                )
+                return
 
             if not engine.initialize():
-                raise RuntimeError(f"TTS 引擎初始化失败: {self._engine}")
+                self.handle_error(
+                    RuntimeError(f"TTS 引擎初始化失败: {self._engine}"),
+                    fatal=True, error_code="E6001"
+                )
+                return
 
             self._tts_engine_instance = engine
             # 同步引擎实际采样率

@@ -31,8 +31,8 @@ from core.pub.states.vision import (
     KEY_VISION_TRACKING_TARGET_VALUE,
 )
 from sub.controller.events import ChassisMoveEvent, ChassisStopEvent
-from sub.common.pid_controller import PIDController
-from sub.object_tracking.color_detector import ColorDetector
+from core.utils.pid_controller import PIDController
+from core.utils.color_detector import ColorDetector
 from sub.logger import Logger
 
 if TYPE_CHECKING:
@@ -175,7 +175,7 @@ class LineFollower(SubModule):
             logger.info("[LineFollower] 初始化完成")
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
 
     def shutdown(self) -> None:
         self._stop_following()
@@ -341,4 +341,4 @@ class LineFollower(SubModule):
                     self._lost_count = 0
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")

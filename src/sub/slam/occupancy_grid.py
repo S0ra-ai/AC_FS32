@@ -17,6 +17,8 @@ import logging
 import math
 from typing import List, Tuple, Optional
 
+logger = logging.getLogger(__name__)
+
 try:
     import numpy as np
 except ImportError:
@@ -230,10 +232,11 @@ class OccupancyGrid:
         :param grid_data: shape=(height, width) 的 float64 数组
         '''
         if grid_data.shape != (self._height, self._width):
-            raise ValueError(
-                f"栅格尺寸不匹配: 期望 ({self._height}, {self._width})，"
+            logger.error(
+                f"[OccupancyGrid] 栅格尺寸不匹配: 期望 ({self._height}, {self._width})，"
                 f"实际 {grid_data.shape}"
             )
+            return None
         self._grid = grid_data.astype(np.float64)
 
     def get_probability_grid(self) -> np.ndarray:

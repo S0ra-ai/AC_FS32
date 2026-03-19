@@ -73,8 +73,11 @@ class MonitorAPI:
         update_interval: float = 0.5
     ):
         if not _FASTAPI_AVAILABLE:
-            raise ImportError("fastapi/uvicorn not installed. Run: pip install fastapi uvicorn")
+            logger.warning("fastapi/uvicorn not installed. Monitor API disabled. Run: pip install fastapi uvicorn")
+            self._available = False
+            return
         
+        self._available = True
         self.event_bus = event_bus
         self.state_store = state_store
         self.data_buffer = data_buffer
@@ -425,6 +428,9 @@ class MonitorAPI:
     
     def start(self):
         '''启动监控服务'''
+        if not self._available:
+            logger.warning("Monitor API not available, skipping start")
+            return
         if self._running:
             return
         
@@ -439,7 +445,7 @@ class MonitorAPI:
     
     def stop(self):
         '''停止监控服务'''
-        if not self._running:
+        if not self._available or not self._running:
             return
         
         self._running = False

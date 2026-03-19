@@ -163,7 +163,7 @@ class YoloDetector(SubModule):
             logger.info(f"[YoloDetector] 初始化完成 (device={self._device})")
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E4002")
 
     def shutdown(self) -> None:
         self._stop_detecting()
@@ -369,4 +369,4 @@ class YoloDetector(SubModule):
             ))
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
