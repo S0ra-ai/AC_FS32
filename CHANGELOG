@@ -4,6 +4,14 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.5.4 - 2026/03/20
+        v1.5.4 YOLOv5 模型下载修复
+
+        :fixed
+            模型
+                - YOLOv5 install() 改用 GitHub Release 直接下载 .pt 文件
+                - 旧方式 torch.hub.load + model.save() 无法正确保存权重到项目目录
+
     1.5.3 - 2026/03/20
         v1.5.3 --init 模式验证修复 + YOLOv5 依赖补充
 
