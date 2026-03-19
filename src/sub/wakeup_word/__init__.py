@@ -227,9 +227,9 @@ class WakeupController(SubModule):
                 self.start()
 
         except Exception as e:
-            self.handle_error(e, fatal=True)
+            self.handle_error(e, fatal=True, error_code="E6001")
             self._initialized = False
-            raise
+            return False
 
     def shutdown(self) -> None:
         '''
@@ -249,9 +249,7 @@ class WakeupController(SubModule):
             logger.info("[Wakeup] 模块已关闭")
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
-
-    def restart(self, **kwargs) -> None:
+            self.handle_error(e, fatal=False, error_code="E6002")
         '''
         :brief 重启模块
 
@@ -454,7 +452,7 @@ class WakeupController(SubModule):
             return True
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return False
 
     def _start_wonderecho(self) -> bool:
@@ -517,7 +515,7 @@ class WakeupController(SubModule):
             return True
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
             return False
 
     def _on_audio_chunk(self, data):
@@ -582,11 +580,11 @@ class WakeupController(SubModule):
                             self._process_audio()
 
             except Exception as e:
-                self.handle_error(e, fatal=False)
+                self.handle_error(e, fatal=False, error_code="E6002")
                 time.sleep(0.1)
 
             except Exception as e:
-                self.handle_error(e, fatal=False)
+                self.handle_error(e, fatal=False, error_code="E6002")
                 time.sleep(0.1)
 
     def _energy_vad_detect(self, audio_data: bytes) -> bool:
@@ -631,7 +629,7 @@ class WakeupController(SubModule):
                 self._on_wakeup_detected(detected_word)
 
         except Exception as e:
-            self.handle_error(e, fatal=False)
+            self.handle_error(e, fatal=False, error_code="E6002")
 
     def _detect_wakeup_word(self, audio_data: bytes) -> bool:
         '''
@@ -902,7 +900,7 @@ class WakeupController(SubModule):
 
             except Exception as e:
                 if self._running:
-                    self.handle_error(e, fatal=False)
+                    self.handle_error(e, fatal=False, error_code="E6002")
                     time.sleep(0.5)
 
         logger.info("[Wakeup] WonderEchoPro 监听已停止")

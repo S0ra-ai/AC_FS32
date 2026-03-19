@@ -11,9 +11,12 @@
 '''
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 import numpy as np
 
@@ -96,7 +99,8 @@ class LidarController:
         :param mode: 0=关闭, 1=避障, 2=跟随, 3=守卫
         '''
         if not 0 <= mode <= 3:
-            raise ValueError(f"Invalid mode {mode}, must be 0-3")
+            logger.error(f"[LidarController] Invalid mode {mode}, must be 0-3")
+            return
         self._mode = mode
         self.reset()
 
