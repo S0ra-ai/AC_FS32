@@ -168,13 +168,31 @@ class AudioOutput(AudioOutputDevice):
     
     def write(self, data: bytes) -> bool:
         '''
-        :brief 写入音频数据
+        :brief 写入音频数据（分块写入，每块 periodsize 帧）
+        :param data: PCM 音频数据 (int16 格式)
         '''
         if not self._is_open or not self._pcm:
+            logger.warning("AudioOutput.write() called but device not open")
             return False
         
         try:
-            self._pcm.write(data)
+            # 每帧字节数: channels * 2 (int16)
+            frame_bytes = self._channels * 2
+            chunk_bytes = self._chunk_size * frame_bytes
+            total_frames = len(data) // frame_bytes
+            written_frames = 0
+            offset = 0
+            
+            while offset < len(data):
+                chunk = data[offset:offset + chunk_bytes]
+                # 末尾不足一个 period 时补静音
+                if len(chunk) < chunk_bytes:
+                    chunk = chunk + b'\x00' * (chunk_bytes - len(chunk))
+                self._pcm.write(chunk)
+                written_frames += self._chunk_size
+                offset += chunk_bytes
+            
+            logger.debug(f"AudioOutput wrote {total_frames} frames ({len(data)} bytes)")
             return True
         except Exception as e:
             logger.error(f"Failed to write audio: {e}")

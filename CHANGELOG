@@ -4,6 +4,22 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.7.1 - 2026/03/20
+        v1.7.1 修复音频输出通道错误 & 小狗平台串口探测
+
+        :fixed
+            音频输出
+                - 修复 TTS 模块使用错误的 StreamChannel 导致无声音的严重 BUG
+                  (原因: 所有子模块默认传入 audio_input 通道，TTS 误将其当作 audio_output 使用，
+                   导致音频数据发布到 audio_input 而非 audio_output，_play_audio_callback 永远收不到数据)
+                - AudioOutput.write() 改为分块写入 (按 periodsize 分帧)，避免 ALSA 大块写入问题
+                - _play_audio_callback 增加详细诊断日志 (设备状态、写入结果)
+
+        :added
+            电机驱动器
+                - 小狗平台 (platform.type=2) 自动探测 /dev/ttyUSB0~2 串口设备
+                - 候选设备依次尝试，支持开发阶段接口不固定的场景
+
     1.7.0 - 2026/03/20
         v1.7.0 监控系统扩展与前端重设计
 
