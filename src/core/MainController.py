@@ -1019,7 +1019,7 @@ class MainController:
         '''
         :brief 初始化电机驱动器
         :desc 根据 hal.json 配置初始化 MotorDriver。
-              测试平台(0)跳过，小车(1)/小狗(2)平台初始化串口连接
+              测试平台(0)跳过，小车(1)使用 /dev/rrc，小狗(2)自动探测 /dev/ttyUSB0-2
         '''
         # 测试平台不初始化电机
         if self._platform_type == PLATFORM_TEST:
@@ -1046,21 +1046,43 @@ class MainController:
             port = motor_config.get("device", "/dev/rrc")
             baudrate = motor_config.get("baudrate", 1000000)
             
+            # 构建候选设备列表：小狗平台自动探测 ttyUSB0-2
+            candidate_ports = [port]
+            if self._platform_type == PLATFORM_DOG:
+                for i in range(3):
+                    usb_port = f"/dev/ttyUSB{i}"
+                    if usb_port not in candidate_ports:
+                        candidate_ports.append(usb_port)
+            
             platform_name = PLATFORM_NAMES.get(self._platform_type, "unknown")
-            self.logger.info(f"Initializing MotorDriver ({platform_name}): device={port}, baudrate={baudrate}")
             
-            self.motor_driver = MotorDriver(device=port, baudrate=baudrate)
-            self.motor_driver.open()
+            # 依次尝试候选设备
+            for try_port in candidate_ports:
+                self.logger.info(f"Initializing MotorDriver ({platform_name}): device={try_port}, baudrate={baudrate}")
+                try:
+                    self.motor_driver = MotorDriver(device=try_port, baudrate=baudrate)
+                    self.motor_driver.open()
+                    
+                    if self.motor_driver.is_connected():
+                        self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, True)
+                        self.state_store.set(KEY_HAL_MOTOR_DRIVER_PORT, try_port)
+                        self.logger.info(f"MotorDriver initialized successfully on {try_port}")
+                        return
+                    else:
+                        self.logger.debug(f"MotorDriver on {try_port}: opened but not connected")
+                        self.motor_driver.close()
+                        self.motor_driver = None
+                except Exception as port_err:
+                    self.logger.debug(f"MotorDriver on {try_port} failed: {port_err}")
+                    if self.motor_driver:
+                        try:
+                            self.motor_driver.close()
+                        except Exception:
+                            pass
+                    self.motor_driver = None
             
-            # 验证连接
-            if self.motor_driver.is_connected():
-                self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, True)
-                self.state_store.set(KEY_HAL_MOTOR_DRIVER_PORT, port)
-                self.logger.info("MotorDriver initialized successfully")
-            else:
-                self.logger.warning("MotorDriver failed to connect")
-                self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
-                self.motor_driver = None
+            self.logger.warning(f"MotorDriver: no working device found (tried {candidate_ports})")
+            self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
                 
         except Exception as e:
             self.logger.warning(f"Failed to initialize MotorDriver: {e}")
@@ -1795,12 +1817,24 @@ class MainController:
 
     def _play_audio_callback(self, data):
         '''
-        :brief 音频播放回调
+        :brief 音频播放回调（从 audio_output StreamChannel 接收数据）
         '''
         try:
-            if self.audio_out_enabled and self.speaker:
-                if not self.speaker.is_open:
-                    self.speaker.open()
-                self.speaker.write(data)
+            if not self.audio_out_enabled:
+                self.logger.debug("[AudioCB] 音频输出未启用，丢弃数据")
+                return
+            if not self.speaker:
+                self.logger.warning("[AudioCB] Speaker 设备不可用，丢弃数据")
+                return
+            if not self.speaker.is_open:
+                self.logger.info("[AudioCB] Speaker 未打开，正在打开...")
+                if not self.speaker.open():
+                    self.logger.error("[AudioCB] Speaker 打开失败")
+                    return
+            result = self.speaker.write(data)
+            if not result:
+                self.logger.warning(f"[AudioCB] Speaker.write() 返回 False, 数据大小: {len(data)} bytes")
+            else:
+                self.logger.debug(f"[AudioCB] 播放音频数据: {len(data)} bytes")
         except Exception as exc:
             self._publish_controller_error("play_audio_callback", exc)
