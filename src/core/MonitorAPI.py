@@ -2,22 +2,25 @@
 :brief FastAPI 监控服务
 :desc 
     提供 REST API + WebSocket 双向通信的监控服务。
-    替代旧的 MonitorServer（纯 WebSocket 推送），新增：
-    - REST 端点查询系统状态
-    - WebSocket 双向通信（Push + 客户端命令）
+    - REST 端点查询系统状态、事件类型、HAL 设备、子模块
+    - WebSocket 双向通信（Push + 客户端命令 + 实时事件流）
     - 静态文件服务（web/ 前端）
-    - 事件发布接口
+    - 事件发布接口（支持事件类型自省）
+    - 子模块控制（start/stop/reload）
 
 :author AI
 :date 2026/02/05
-:version 1.0.0
+:version 2.0.0
 :history
+    2.0.0 - 2026/03/20
+        :brief 重大扩展：事件类型自省、HAL 状态、模块控制、实时事件推送、前端重设计
     1.0.0 - 2026/02/05
         :brief 初始版本，替代 MonitorServer
 '''
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import logging
 import threading
@@ -70,7 +73,8 @@ class MonitorAPI:
         channels: dict,
         host: str = "127.0.0.1",
         port: int = 9090,
-        update_interval: float = 0.5
+        update_interval: float = 0.5,
+        main_controller: Optional[Any] = None
     ):
         if not _FASTAPI_AVAILABLE:
             logger.warning("fastapi/uvicorn not installed. Monitor API disabled. Run: pip install fastapi uvicorn")
@@ -82,6 +86,7 @@ class MonitorAPI:
         self.state_store = state_store
         self.data_buffer = data_buffer
         self.channels = channels
+        self._main_controller = main_controller
         
         self.host = host
         self.port = port
@@ -161,6 +166,16 @@ class MonitorAPI:
         async def get_modules():
             '''子模块列表'''
             return self._get_modules()
+        
+        @app.get("/api/event_types")
+        async def get_event_types():
+            '''所有可用事件类型及字段定义'''
+            return {"event_types": self._get_event_types()}
+        
+        @app.get("/api/hal")
+        async def get_hal():
+            '''HAL 设备状态'''
+            return self._get_hal_status()
         
         @app.post("/api/event")
         async def publish_event(body: dict):
@@ -317,7 +332,7 @@ class MonitorAPI:
     # ============ 事件记录 ============
     
     def _on_any_event(self, event):
-        '''记录事件到历史'''
+        '''记录事件到历史，并实时推送到 WebSocket 客户端'''
         event_info = {
             'timestamp': time.time(),
             'type': type(event).__name__,
@@ -335,15 +350,59 @@ class MonitorAPI:
             except (TypeError, ValueError):
                 event_info[k] = str(v)
         
+        # 添加订阅者信息（哪些 handler 会处理此事件）
+        event_class = type(event)
+        subscribers = self.event_bus.get_subscribers()
+        handlers = []
+        for et, hs in subscribers.items():
+            if issubclass(event_class, et) or et == event_class:
+                handlers.extend(getattr(h, '__name__', str(h)) for h in hs)
+        event_info['handlers'] = handlers
+        
         with self._event_history_lock:
             self._event_history.append(event_info)
             if len(self._event_history) > self._max_history:
                 excess = len(self._event_history) - self._max_history
                 del self._event_history[:excess]
         
+        # 实时推送到 WebSocket 客户端
+        self._push_event_to_clients(event_info)
+        
         # Broadcast fitness events to dedicated clients
         if type(event).__name__ in ('SitupCountUpdateEvent', 'SitupSessionEndEvent', 'SitupStartEvent', 'SitupStopEvent'):
             self._broadcast_fitness_event(event_info)
+    
+    # ============ 实时事件推送 ============
+    
+    def _push_event_to_clients(self, event_info: dict) -> None:
+        '''
+        :brief 实时推送单个事件到所有 WebSocket 客户端
+        '''
+        with self._ws_clients_lock:
+            if not self._ws_clients:
+                return
+        
+        msg = {"type": "event", "data": event_info}
+        if self._loop and self._loop.is_running():
+            asyncio.run_coroutine_threadsafe(
+                self._broadcast_to_ws(msg),
+                self._loop
+            )
+    
+    async def _broadcast_to_ws(self, msg: dict) -> None:
+        '''发送消息到所有主 WebSocket 客户端'''
+        with self._ws_clients_lock:
+            clients = self._ws_clients.copy()
+        dead = []
+        for ws in clients:
+            try:
+                await ws.send_json(msg)
+            except Exception:
+                dead.append(ws)
+        if dead:
+            with self._ws_clients_lock:
+                for ws in dead:
+                    self._ws_clients.discard(ws)
     
     # ============ 数据收集 ============
     
@@ -436,16 +495,174 @@ class MonitorAPI:
         return stats
     
     def _get_modules(self) -> dict:
-        '''获取子模块信息'''
-        # 从 StateStore 中收集模块状态
+        '''获取子模块信息（增强版：包含运行状态和类名）'''
         modules = {}
-        for key in self.state_store.keys():
-            parts = key.split('.')
-            if len(parts) >= 2:
-                mod = parts[0]
-                if mod not in ('system', 'hal'):
-                    modules.setdefault(mod, {})
-        return {"modules": modules}
+        if self._main_controller and hasattr(self._main_controller, 'submodules'):
+            for name, instance in self._main_controller.submodules.items():
+                running = getattr(instance, '_running', False)
+                class_name = type(instance).__name__
+                modules[name] = {
+                    'running': running,
+                    'class': class_name,
+                }
+        
+        # 同时收集已禁用模块的信息
+        disabled = []
+        if self._main_controller and hasattr(self._main_controller, 'submodule_configs'):
+            for name, cfg in self._main_controller.submodule_configs.items():
+                if name not in modules:
+                    disabled.append(name)
+        
+        return {"modules": modules, "disabled": disabled}
+    
+    def _get_event_types(self) -> list:
+        '''
+        :brief 扫描所有 Event 子类，返回类型定义和字段信息
+        :desc 用于前端自动生成事件发布表单
+        '''
+        from core.EventBus import Event
+        
+        result = []
+        seen = set()
+        base_fields = {'source', 'event_id', 'timestamp'}
+        
+        def scan(cls):
+            for sub in cls.__subclasses__():
+                if sub.__name__ in seen:
+                    continue
+                seen.add(sub.__name__)
+                
+                fields = []
+                if dataclasses.is_dataclass(sub):
+                    for f in dataclasses.fields(sub):
+                        if f.name in base_fields:
+                            continue
+                        field_info = {
+                            'name': f.name,
+                            'type': self._simplify_type(f.type),
+                        }
+                        if f.default is not dataclasses.MISSING:
+                            try:
+                                json.dumps(f.default)
+                                field_info['default'] = f.default
+                            except (TypeError, ValueError):
+                                field_info['default'] = str(f.default)
+                        elif f.default_factory is not dataclasses.MISSING:
+                            try:
+                                val = f.default_factory()
+                                json.dumps(val)
+                                field_info['default'] = val
+                            except Exception:
+                                field_info['default'] = '[]'
+                        fields.append(field_info)
+                
+                # 检查是否有订阅者
+                subscribers = self.event_bus.get_subscribers()
+                has_subscribers = any(
+                    et.__name__ == sub.__name__ for et in subscribers
+                )
+                
+                result.append({
+                    'name': sub.__name__,
+                    'module': sub.__module__,
+                    'fields': fields,
+                    'has_subscribers': has_subscribers,
+                })
+                scan(sub)
+        
+        scan(Event)
+        result.sort(key=lambda x: x['name'])
+        return result
+    
+    def _simplify_type(self, type_hint) -> str:
+        '''将 Python 类型注解简化为前端可用的类型字符串'''
+        type_str = str(type_hint)
+        if 'float' in type_str:
+            return 'float'
+        elif 'int' in type_str:
+            return 'int'
+        elif 'bool' in type_str:
+            return 'bool'
+        elif 'str' in type_str:
+            return 'str'
+        elif 'list' in type_str.lower() or 'List' in type_str:
+            return 'list'
+        elif 'dict' in type_str.lower() or 'Dict' in type_str:
+            return 'dict'
+        elif 'Optional' in type_str:
+            inner = type_str.replace('typing.Optional[', '').rstrip(']')
+            return self._simplify_type(inner)
+        return 'str'
+    
+    def _get_hal_status(self) -> dict:
+        '''获取 HAL 设备状态'''
+        devices = {}
+        mc = self._main_controller
+        if not mc:
+            return {"devices": devices}
+        
+        # Camera
+        cam = getattr(mc, 'camera', None)
+        if cam:
+            devices['camera'] = {
+                'available': True,
+                'device': getattr(cam, 'device_path', str(getattr(cam, '_device', '?'))),
+                'resolution': f"{getattr(cam, '_width', '?')}x{getattr(cam, '_height', '?')}",
+                'fps': getattr(cam, '_fps', '?'),
+                'running': getattr(cam, '_running', False),
+            }
+        else:
+            devices['camera'] = {'available': False}
+        
+        # Microphone
+        mic = getattr(mc, 'mic', None)
+        if mic:
+            devices['microphone'] = {
+                'available': True,
+                'device': getattr(mic, '_device_name', 'default'),
+                'sample_rate': getattr(mic, '_rate', '?'),
+                'running': getattr(mic, '_running', False),
+            }
+        else:
+            devices['microphone'] = {'available': False}
+        
+        # Speaker
+        spk = getattr(mc, 'speaker', None)
+        if spk:
+            devices['speaker'] = {
+                'available': True,
+                'device': getattr(spk, '_device_name', 'default'),
+                'sample_rate': getattr(spk, '_rate', '?'),
+                'running': getattr(spk, '_running', False),
+            }
+        else:
+            devices['speaker'] = {'available': False}
+        
+        # Motor Driver
+        motor = getattr(mc, 'motor_driver', None)
+        if motor:
+            devices['motor_driver'] = {
+                'available': True,
+                'device': getattr(motor, '_port', '?'),
+                'baudrate': getattr(motor, '_baudrate', '?'),
+                'connected': getattr(motor, '_connected', False),
+            }
+        else:
+            devices['motor_driver'] = {'available': False}
+        
+        # LiDAR
+        lidar = getattr(mc, 'lidar', None)
+        if lidar:
+            devices['lidar'] = {
+                'available': True,
+                'device': getattr(lidar, '_port', '?'),
+                'type': getattr(lidar, '_lidar_type', '?'),
+                'running': getattr(lidar, '_running', False),
+            }
+        else:
+            devices['lidar'] = {'available': False}
+        
+        return {"devices": devices}
     
     def _get_performance(self) -> dict:
         '''获取系统性能指标'''
@@ -490,7 +707,7 @@ class MonitorAPI:
             return {"error": str(e)}
     
     def _handle_module_action(self, action: str, module_name: str) -> dict:
-        '''子模块控制'''
+        '''子模块控制：start/stop/reload'''
         if action not in ("start", "stop", "reload"):
             return {"error": f"Unknown action: {action}"}
         
@@ -499,10 +716,28 @@ class MonitorAPI:
             self.event_bus.publish(SubmoduleReloadRequestEvent(module_name=module_name))
             return {"status": "ok", "action": "reload", "module": module_name}
         
-        return {
-            "status": "error",
-            "message": f"Module start/stop not supported via API. Use EventBus lifecycle events or 'reload' action."
-        }
+        # start / stop
+        mc = self._main_controller
+        if not mc or not hasattr(mc, 'submodules'):
+            return {"error": "MainController not available"}
+        
+        instance = mc.submodules.get(module_name)
+        if not instance:
+            return {"error": f"Module not found: {module_name}"}
+        
+        try:
+            if action == "start":
+                if hasattr(instance, 'start'):
+                    instance.start()
+                    return {"status": "ok", "action": "start", "module": module_name}
+                return {"error": f"Module '{module_name}' has no start() method"}
+            elif action == "stop":
+                if hasattr(instance, 'stop'):
+                    instance.stop()
+                    return {"status": "ok", "action": "stop", "module": module_name}
+                return {"error": f"Module '{module_name}' has no stop() method"}
+        except Exception as e:
+            return {"error": f"Failed to {action} module '{module_name}': {e}"}
     
     # ============ 生命周期 ============
     

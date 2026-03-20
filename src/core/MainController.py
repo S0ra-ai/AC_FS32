@@ -3,8 +3,12 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.3.0
+:version 0.3.2
 :history
+    0.3.2 - 2026/03/20
+        :brief 修复 MotorDriver 未 open()、音频 DeviceInfo 属性访问、日志级别从 system.json 读取
+    0.3.1 - 2026/03/20
+        :brief 系统启动后蜂鸣器短响 + TTS 播报"系统启动成功"
     0.3.0 - 2026/02/05
         :brief 添加 ConfigManager、HAL 设备访问、子模块热重载支持、MotorDriver 集成
     0.2.0 - 2026/01/09
@@ -193,11 +197,22 @@ class MainController:
     def _init_logging(self):
         '''
         :brief 初始化日志系统
-        :desc Logger 子模块初始化，输出系统环境信息
+        :desc Logger 子模块初始化，输出系统环境信息。
+              日志级别从 config/system.json 的 logging.default_level 读取，
+              若未配置则默认 INFO。
         '''
+        # 从 system.json 读取日志级别（EnvBootstrap 已在此之前运行）
+        log_level = "INFO"
+        if self.config_manager:
+            try:
+                system_cfg = self.config_manager.load("system")
+                log_level = system_cfg.get("logging", {}).get("default_level", "INFO")
+            except Exception:
+                pass
+        
         # type: ignore - Logger 接受 None 作为 StreamChannel 参数
         self.logger_mod = Logger(self.event_bus, self.state_store, self.data_buffer, None)  # type: ignore
-        self.logger_mod.initialize(default_level="INFO")
+        self.logger_mod.initialize(default_level=log_level)
         self.logger = Logger.get_logger("MainController")
         
         self.logger.info("System initializing...")
@@ -335,7 +350,8 @@ class MainController:
                 channels=self.channels,
                 host=host,
                 port=port,
-                update_interval=update_interval
+                update_interval=update_interval,
+                main_controller=self
             )
             self.logger.info(f"Monitor API initialized: http://{host}:{port}")
             
@@ -964,13 +980,13 @@ class MainController:
             mic_info = input_devices[0]
             if preferred_input:
                 for dev in input_devices:
-                    if dev.get('id') == preferred_input or dev.get('name') == preferred_input:
+                    if dev.id == preferred_input or dev.name == preferred_input:
                         mic_info = dev
                         break
             
-            self.logger.info(f"Selected Mic: {mic_info['name']}")
-            rate = int(mic_info.get('rate', sample_rate))
-            self.mic = AudioInput(device_id=mic_info['id'], sample_rate=rate, channels=channels, chunk_size=chunk_size)
+            self.logger.info(f"Selected Mic: {mic_info.name}")
+            rate = int(mic_info.extra.get('rate', sample_rate))
+            self.mic = AudioInput(device_id=mic_info.id, sample_rate=rate, channels=channels, chunk_size=chunk_size)
             self.state_store.set(KEY_HAL_MICROPHONE_AVAILABLE, True)
         else:
             self.logger.warning("No microphone found.")
@@ -981,13 +997,17 @@ class MainController:
             spk_info = output_devices[0]
             if preferred_output:
                 for dev in output_devices:
-                    if dev.get('id') == preferred_output or dev.get('name') == preferred_output:
+                    if dev.id == preferred_output or dev.name == preferred_output:
                         spk_info = dev
                         break
             
-            self.logger.info(f"Selected Speaker: {spk_info['name']}")
-            rate = int(spk_info.get('rate', sample_rate))
-            self.speaker = AudioOutput(device_id=spk_info['id'], sample_rate=rate, channels=channels, chunk_size=chunk_size)
+            self.logger.info(f"Selected Speaker: {spk_info.name}")
+            output_rate = audio_config.get("output_sample_rate", None)
+            if output_rate:
+                rate = int(output_rate)
+            else:
+                rate = int(spk_info.extra.get('rate', sample_rate))
+            self.speaker = AudioOutput(device_id=spk_info.id, sample_rate=rate, channels=channels, chunk_size=chunk_size)
             self.state_store.set(KEY_HAL_SPEAKER_AVAILABLE, True)
         else:
             self.logger.warning("No speaker found.")
@@ -999,7 +1019,7 @@ class MainController:
         '''
         :brief 初始化电机驱动器
         :desc 根据 hal.json 配置初始化 MotorDriver。
-              测试平台(0)跳过，小车(1)/小狗(2)平台初始化串口连接
+              测试平台(0)跳过，小车(1)使用 /dev/rrc，小狗(2)自动探测 /dev/ttyUSB0-2
         '''
         # 测试平台不初始化电机
         if self._platform_type == PLATFORM_TEST:
@@ -1026,20 +1046,43 @@ class MainController:
             port = motor_config.get("device", "/dev/rrc")
             baudrate = motor_config.get("baudrate", 1000000)
             
+            # 构建候选设备列表：小狗平台自动探测 ttyUSB0-2
+            candidate_ports = [port]
+            if self._platform_type == PLATFORM_DOG:
+                for i in range(3):
+                    usb_port = f"/dev/ttyUSB{i}"
+                    if usb_port not in candidate_ports:
+                        candidate_ports.append(usb_port)
+            
             platform_name = PLATFORM_NAMES.get(self._platform_type, "unknown")
-            self.logger.info(f"Initializing MotorDriver ({platform_name}): device={port}, baudrate={baudrate}")
             
-            self.motor_driver = MotorDriver(device=port, baudrate=baudrate)
+            # 依次尝试候选设备
+            for try_port in candidate_ports:
+                self.logger.info(f"Initializing MotorDriver ({platform_name}): device={try_port}, baudrate={baudrate}")
+                try:
+                    self.motor_driver = MotorDriver(device=try_port, baudrate=baudrate)
+                    self.motor_driver.open()
+                    
+                    if self.motor_driver.is_connected():
+                        self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, True)
+                        self.state_store.set(KEY_HAL_MOTOR_DRIVER_PORT, try_port)
+                        self.logger.info(f"MotorDriver initialized successfully on {try_port}")
+                        return
+                    else:
+                        self.logger.debug(f"MotorDriver on {try_port}: opened but not connected")
+                        self.motor_driver.close()
+                        self.motor_driver = None
+                except Exception as port_err:
+                    self.logger.debug(f"MotorDriver on {try_port} failed: {port_err}")
+                    if self.motor_driver:
+                        try:
+                            self.motor_driver.close()
+                        except Exception:
+                            pass
+                    self.motor_driver = None
             
-            # 验证连接
-            if self.motor_driver.is_connected():
-                self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, True)
-                self.state_store.set(KEY_HAL_MOTOR_DRIVER_PORT, port)
-                self.logger.info("MotorDriver initialized successfully")
-            else:
-                self.logger.warning("MotorDriver failed to connect")
-                self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
-                self.motor_driver = None
+            self.logger.warning(f"MotorDriver: no working device found (tried {candidate_ports})")
+            self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
                 
         except Exception as e:
             self.logger.warning(f"Failed to initialize MotorDriver: {e}")
@@ -1138,10 +1181,11 @@ class MainController:
         from sub.logger.events import LogLevelChangeEvent
         self.event_bus.publish(LogLevelChangeEvent(level=level.upper()))
 
-    def start(self):
+    def start(self, skip_startup_notify: bool = False):
         '''
         :brief 启动系统主循环
         :desc 启动后台硬件工作线程，等待控制事件。
+        :param skip_startup_notify: 跳过启动播报（测试模式使用）
         '''
         self.logger.debug("Starting system main loop...")
         # 发布系统启动中事件
@@ -1183,7 +1227,29 @@ class MainController:
         # 发布系统已启动事件
         self.event_bus.publish(SystemStartedEvent(reason="main_controller_started"))
         self.logger.debug(f"System started with {len(self.threads)} worker thread(s)")
+
+        # 启动提示：蜂鸣器 + TTS
+        if not skip_startup_notify:
+            self._notify_startup()
     
+    def _notify_startup(self):
+        '''
+        :brief 启动完成提示：蜂鸣器短响 + TTS 播报
+        '''
+        try:
+            if self.motor_driver:
+                self.motor_driver.set_buzzer(1000, 0.3)
+        except Exception as e:
+            self.logger.debug(f"Startup buzzer skipped: {e}")
+
+        tts = self.submodules.get("text_to_speech")
+        if tts and hasattr(tts, 'start') and hasattr(tts, 'speak'):
+            try:
+                tts.start()
+                tts.speak("系统启动成功")
+            except Exception as e:
+                self.logger.debug(f"Startup TTS skipped: {e}")
+
     def run(self):
         '''
         :brief 主循环
@@ -1751,10 +1817,24 @@ class MainController:
 
     def _play_audio_callback(self, data):
         '''
-        :brief 音频播放回调
+        :brief 音频播放回调（从 audio_output StreamChannel 接收数据）
         '''
         try:
-            if self.audio_out_enabled and self.speaker and self.speaker.is_open:
-                self.speaker.write(data)
+            if not self.audio_out_enabled:
+                self.logger.debug("[AudioCB] 音频输出未启用，丢弃数据")
+                return
+            if not self.speaker:
+                self.logger.warning("[AudioCB] Speaker 设备不可用，丢弃数据")
+                return
+            if not self.speaker.is_open:
+                self.logger.info("[AudioCB] Speaker 未打开，正在打开...")
+                if not self.speaker.open():
+                    self.logger.error("[AudioCB] Speaker 打开失败")
+                    return
+            result = self.speaker.write(data)
+            if not result:
+                self.logger.warning(f"[AudioCB] Speaker.write() 返回 False, 数据大小: {len(data)} bytes")
+            else:
+                self.logger.debug(f"[AudioCB] 播放音频数据: {len(data)} bytes")
         except Exception as exc:
             self._publish_controller_error("play_audio_callback", exc)

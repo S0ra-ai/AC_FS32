@@ -7,8 +7,12 @@
 
 :author xwj
 :date 2026/01/09
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/20
+        :brief 修复音频输出通道错误
+        :details 在 initialize() 中从 MainController 获取正确的 audio_output StreamChannel,
+                 而非使用构造时默认传入的 audio_input 通道
     1.1.0 - 2026/03/18
         :brief 引擎模式重构
         :details 抽象 TTSEngine 基类，支持 piper / aliyun 引擎动态切换
@@ -28,6 +32,7 @@ CONFIG_FILE = CONFIG_PATH / "text_to_speech.json"
 # 核心组件
 from core import EventBus, StateStore, DataBuffer, StreamChannel
 from core.pub.event import SystemStoppingEvent
+from core.pub.event.hardware import AudioOutputStreamControlEvent
 from core.init.submod import SubModule
 
 # 日志系统
@@ -125,6 +130,15 @@ class TextToSpeechController(SubModule):
 
     def initialize(self, **kwargs):
         try:
+            # 获取正确的音频输出通道（构造时传入的是 audio_input 通道）
+            if self._main_controller:
+                audio_out_channel = self._main_controller.get_channel("audio_output")
+                if audio_out_channel:
+                    self._audio_output_channel = audio_out_channel
+                    self.logger.info("[Audio] 已获取 audio_output StreamChannel")
+                else:
+                    self.logger.warning("[Audio] audio_output StreamChannel 不可用，音频播放将无法工作")
+
             self._load_config()
             self._initialize_engine()
             self._init_states()
@@ -467,6 +481,7 @@ class TextToSpeechController(SubModule):
                 
             if audio_data:
                 self.logger.info("开始播放音频...")
+                self.eventBus.publish(AudioOutputStreamControlEvent(action="start"))
                 self._play_audio(audio_data)
                 self.logger.info("[Audio] 音频播放完成")
                 success = True

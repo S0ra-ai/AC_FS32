@@ -133,6 +133,15 @@ uv sync
 ```bash
 # 使用 uv 运行（自动使用虚拟环境）
 uv run python src/main.py
+
+# 首次初始化（检查依赖、下载模型）
+uv run python src/main.py --init
+
+# 硬件功能测试
+uv run python src/main.py --test tts          # 语音合成测试
+uv run python src/main.py --test asr          # 语音识别测试
+uv run python src/main.py --test controller   # 底盘控制测试
+uv run python src/main.py --test all          # 全部测试
 ```
 
 或手动激活虚拟环境：

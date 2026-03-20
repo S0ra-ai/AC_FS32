@@ -17,9 +17,9 @@
   },
 
   "monitor": {
-    "_comment": "监控服务配置",
+    "_comment": "监控服务配置 (host: 0.0.0.0 允许局域网访问，127.0.0.1 仅本机)",
     "enabled": false,
-    "host": "127.0.0.1",
+    "host": "0.0.0.0",
     "port": 9090,
     "update_interval": 0.5,
     "_comment_update_interval": "数据推送间隔（秒），建议 0.5-2 秒"

@@ -1,11 +1,15 @@
 '''
 :brief 主程序入口
-:desc 实例化 MainController 并启动系统，支持 --init 首次初始化模式
+:desc 实例化 MainController 并启动系统，支持 --init / --test 模式
 
 :author k1d
 :date 2025/12/27
-:version 1.3.1
+:version 1.5.0
 :history
+    1.5.0 - 2026/03/20
+        :brief 添加 --test 参数，支持 TTS/ASR/Controller 硬件功能测试
+    1.4.0 - 2026/03/20
+        :brief 添加 --enable-reset-env 参数，配合 --init 重新从 .env 导入配置
     1.3.1 - 2026/03/20
         :brief --init 依赖检查列表增加 seaborn
     1.3.0 - 2026/03/20
@@ -69,6 +73,19 @@ def _check_dependencies(logger) -> int:
     else:
         logger.info("[Init] 所有依赖包均已就绪")
     return missing
+
+
+def _reset_env_imported():
+    '''
+    :brief 重置 system.json 中的 env_imported 标记
+    :desc 使下次 EnvBootstrap 重新从 .env 读取配置
+    '''
+    from config import CONFIG_PATH
+    system_file = CONFIG_PATH / "system.json"
+    if system_file.exists():
+        config = json.loads(system_file.read_text(encoding="utf-8"))
+        config["env_imported"] = False
+        system_file.write_text(json.dumps(config, indent=4, ensure_ascii=False), encoding="utf-8")
 
 
 def _run_init_mode() -> int:
@@ -137,11 +154,28 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="首次初始化模式（下载模型、检查依赖）",
     )
+    parser.add_argument(
+        "--enable-reset-env",
+        action="store_true",
+        help="重置 env_imported 标记，从 .env 重新导入配置（需配合 --init 使用）",
+    )
+    parser.add_argument(
+        "--test",
+        choices=["tts", "asr", "controller", "all"],
+        metavar="{tts,asr,controller,all}",
+        help="硬件功能测试模式（tts=语音合成, asr=语音识别, controller=底盘, all=全部）",
+    )
     return parser.parse_args()
 
 
 if __name__ == "__main__":
     args = _parse_args()
+
+    if args.enable_reset_env:
+        if not args.init:
+            print("错误: --enable-reset-env 需要配合 --init 使用")
+            sys.exit(1)
+        _reset_env_imported()
 
     if args.init:
         sys.exit(_run_init_mode())
@@ -155,6 +189,27 @@ if __name__ == "__main__":
 
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
+
+    # --test 模式：启动硬件和子模块后运行测试，然后退出
+    if args.test:
+        try:
+            main.setup_hardware()
+            main.initialize_submodules()
+            main.start(skip_startup_notify=True)
+
+            from test_runner import TestRunner
+            runner = TestRunner(main)
+            exit_code = runner.run(args.test)
+        except KeyboardInterrupt:
+            main.logger.info("Test interrupted")
+            exit_code = 1
+        except Exception as exc:
+            main.logger.exception("Test mode error")
+            exit_code = 1
+        finally:
+            main.shutdown_submodules()
+            main.stop(reason="test_complete", detail=f"Test mode: {args.test}")
+        sys.exit(exit_code)
 
     try:
         main.setup_hardware()

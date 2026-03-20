@@ -6,6 +6,7 @@
   },
   "audio": {
     "sample_rate": 44100,
+    "output_sample_rate": 22050,
     "channels": 1,
     "chunk_size": 1024,
     "format": "int16",

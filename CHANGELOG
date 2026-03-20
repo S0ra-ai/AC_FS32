@@ -4,6 +4,130 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.7.1 - 2026/03/20
+        v1.7.1 修复音频输出通道错误 & 小狗平台串口探测
+
+        :fixed
+            音频输出
+                - 修复 TTS 模块使用错误的 StreamChannel 导致无声音的严重 BUG
+                  (原因: 所有子模块默认传入 audio_input 通道，TTS 误将其当作 audio_output 使用，
+                   导致音频数据发布到 audio_input 而非 audio_output，_play_audio_callback 永远收不到数据)
+                - AudioOutput.write() 改为分块写入 (按 periodsize 分帧)，避免 ALSA 大块写入问题
+                - _play_audio_callback 增加详细诊断日志 (设备状态、写入结果)
+
+        :added
+            电机驱动器
+                - 小狗平台 (platform.type=2) 自动探测 /dev/ttyUSB0~2 串口设备
+                - 候选设备依次尝试，支持开发阶段接口不固定的场景
+
+    1.7.0 - 2026/03/20
+        v1.7.0 监控系统扩展与前端重设计
+
+        :added
+            监控后端 (MonitorAPI)
+                - GET /api/event_types：事件类型自省接口，返回所有 Event 子类及字段定义
+                - GET /api/hal：HAL 设备状态接口（摄像头、麦克风、扬声器、电机、LiDAR）
+                - 实时事件推送：每个事件触发时立即通过 WebSocket 推送到前端
+                - 事件流中附带 handlers 信息（哪些处理器会响应此事件）
+                - 子模块 start/stop 支持（原仅支持 reload）
+                - 增强 /api/modules：返回模块运行状态、类名、已禁用模块列表
+                - MonitorAPI 接收 main_controller 引用，可访问子模块和 HAL 设备
+
+            监控前端
+                - 完全重设计：深色工业风主题，JetBrains Mono + Inter 字体
+                - 侧边栏导航：仪表盘、事件流、状态、模块、控制、硬件 6 个页面
+                - 实时事件流面板：自动滚动、过滤、展示事件详情和处理器链
+                - 事件发布增强：选择事件类型后自动生成字段定义和默认参数
+                - 子模块管理：启动/停止/重载控件
+                - 硬件状态面板：显示各 HAL 设备的可用性和配置
+                - CPU/内存进度条、平台信息显示、运行时间
+
+        :changed
+            配置
+                - config/system.json: monitor.host 默认改为 0.0.0.0（允许局域网访问）
+
+    1.6.2 - 2026/03/20
+        v1.6.2 提高底盘测试驱动速度
+
+        :changed
+            测试
+                - 前进/后退线速度 0.15 → 0.35 m/s，持续 1.0 → 1.5s
+                - 左转/右转线速度 0.10 → 0.25 m/s，角速度 0.5 → 0.8 rad/s
+
+    1.6.1 - 2026/03/20
+        v1.6.1 修复 --test 模式多项竞争与启动问题
+
+        :fixed
+            测试
+                - text_to_speech 改为 auto_start=true，修复测试模式下 TTS 未启动导致 speak() 返回 None
+                - _speak_and_wait 改为先订阅 TTSSpeakEndEvent 再调用 speak()，修复事件竞争
+                - 通过 request_id 匹配 TTSSpeakEndEvent，避免捕获启动播报事件
+                - 测试模式 skip_startup_notify=True，跳过"系统启动成功"播报
+                - 去除 test_runner 中冗余的 tts.start() / ctrl.start() 调用
+
+    1.6.0 - 2026/03/20
+        v1.6.0 添加 --test 硬件功能测试模式
+
+        :added
+            CLI
+                - --test {tts,asr,controller,all} 参数，支持子系统功能测试
+                - tts: 语音合成播放测试
+                - asr: 语音识别录音测试
+                - controller: 底盘前进/后退/左转/右转测试
+                - all: 依次运行全部测试
+                - 每个测试完成后蜂鸣器短响确认
+            文件
+                - 新建 src/test_runner.py 测试运行器
+            配置
+                - controller 模块默认启用 (enabled=true, auto_start=true)
+
+    1.5.9 - 2026/03/20
+        v1.5.9 修复 TTS 合成成功但无声音输出
+
+        :fixed
+            音频
+                - Piper 引擎输出 float32 格式，ALSA 设备期望 S16_LE (int16)，数据格式不兼容
+                - TTS 播放前未发布 AudioOutputStreamControlEvent 导致 Speaker 从未启用
+                - _play_audio_callback 仅在 Speaker 已打开时写入，增加自动打开逻辑
+                - Speaker 采样率 44100Hz 与 TTS 输出 22050Hz 不匹配，新增 output_sample_rate 配置
+
+    1.5.8 - 2026/03/20
+        v1.5.8 添加 --enable-reset-env 参数
+
+        :added
+            CLI
+                - --enable-reset-env 参数（配合 --init），重置 env_imported 标记
+                - 使 EnvBootstrap 从 .env 重新导入配置到 system.json
+
+    1.5.7 - 2026/03/20
+        v1.5.7 修复 MotorDriver、音频设备、日志级别三项部署问题
+
+        :fixed
+            硬件
+                - MotorDriver 创建后未调用 open() 导致连接永远失败
+                - 音频设备列表使用 dict 语法访问 DeviceInfo dataclass 导致 Linux 报错
+                - Windows AudioDeviceManager 返回 dict 而非 DeviceInfo，与基类接口不一致
+            日志
+                - Logger 初始化硬编码 INFO 级别，未读取 system.json 中 logging.default_level 配置
+                - .env 中设置的 AC_FS32_LOG_LEVEL 经 EnvBootstrap 写入 JSON 后被忽略
+
+    1.5.6 - 2026/03/20
+        v1.5.6 修复启动提示 TTS 未触发
+
+        :fixed
+            启动提示
+                - TTS 模块 auto_start=false 导致 TTSRequestEvent 被忽略
+                - 改为直接获取 TTS 实例调用 start() + speak()
+
+    1.5.5 - 2026/03/20
+        v1.5.5 系统启动提示音
+
+        :added
+            启动提示
+                - 系统启动完成后蜂鸣器短响 (1000Hz, 0.3s)
+                - TTS 播报"系统启动成功"
+                - 测试平台无电机驱动时自动跳过蜂鸣器
+
     1.5.4 - 2026/03/20
         v1.5.4 YOLOv5 模型下载修复
 

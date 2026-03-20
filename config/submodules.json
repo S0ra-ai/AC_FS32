@@ -51,13 +51,13 @@
     },
     "text_to_speech": {
       "enabled": true,
-      "auto_start": false,
+      "auto_start": true,
       "class_name": "TextToSpeechController",
       "config_file": "text_to_speech.json"
     },
     "controller": {
-      "enabled": false,
-      "auto_start": false,
+      "enabled": true,
+      "auto_start": true,
       "class_name": "ChassisController",
       "config_file": "controller.json",
       "comment": "底盘控制器，需要 MotorDriver HAL 设备"
