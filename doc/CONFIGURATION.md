@@ -21,7 +21,7 @@
 |------|------|--------|------|
 | `platform.type` | int | `0` | 平台类型：`0`=测试（Windows），`1`=小车（Ackermann），`2`=小狗（Quadruped） |
 | `monitor.enabled` | bool | `false` | 是否启用 MonitorAPI 监控服务 |
-| `monitor.host` | string | `"127.0.0.1"` | 监控服务监听地址，远程访问设为 `"0.0.0.0"` |
+| `monitor.host` | string | `"0.0.0.0"` | 监控服务监听地址，`"0.0.0.0"` 局域网可访问，`"127.0.0.1"` 仅本机 |
 | `monitor.port` | int | `9090` | 监控服务端口 |
 | `monitor.update_interval` | float | `0.5` | 数据推送间隔（秒），建议 0.5-2 |
 | `logging.default_level` | string | `"INFO"` | 默认日志级别：`DEBUG`/`INFO`/`WARNING`/`ERROR` |
@@ -32,6 +32,39 @@
 | `hardware.speaker_enabled` | bool | `true` | 是否启用扬声器 |
 
 > **注意**：环境变量 `AC_FS32_PLATFORM` 优先于 `platform.type` 配置。可选值：`test`、`car`、`dog`。
+
+### 监控服务使用指南
+
+启用后通过浏览器访问 `http://<设备IP>:9090`，功能包括：
+
+**REST API**
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| GET | `/api/status` | 系统状态概览（CPU、内存、运行时间） |
+| GET | `/api/states` | 所有 StateStore 键值 |
+| GET | `/api/events` | 最近事件历史记录 |
+| GET | `/api/subscribers` | 事件订阅关系 |
+| GET | `/api/databuffer` | DataBuffer 数据缓冲状态 |
+| GET | `/api/streams` | StreamChannel 通道状态 |
+| GET | `/api/performance` | 性能计数器 |
+| GET | `/api/modules` | 已加载子模块及运行状态 |
+| GET | `/api/event_types` | 所有 Event 子类及字段定义（用于动态表单） |
+| GET | `/api/hal` | HAL 硬件设备状态 |
+| POST | `/api/event` | 发布事件（JSON body 含 `type` 和 `data`） |
+| POST | `/api/module/start/{name}` | 启动子模块 |
+| POST | `/api/module/stop/{name}` | 停止子模块 |
+| POST | `/api/module/reload/{name}` | 热重载子模块 |
+
+**WebSocket**
+
+- 连接 `ws://<设备IP>:9090/ws`
+- 自动推送：`system_data`（周期性）+ 每个事件触发的实时推送
+- 事件数据包含触发的 handlers 信息
+
+**前端界面**
+
+6 个页面：仪表盘（Dashboard）、事件流（Events）、状态（States）、模块（Modules）、控制（Control）、硬件（Hardware）。
 
 ---
 
@@ -92,12 +125,16 @@ HAL 设备的默认配置参数。
 
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `sample_rate` | int | `44100` | 采样率 (Hz) |
+| `sample_rate` | int | `44100` | 输入采样率 (Hz) |
+| `output_sample_rate` | int | — | 输出采样率 (Hz)，未设置时使用 `sample_rate`。TTS (Piper) 需要 `22050` |
 | `channels` | int | `1` | 声道数 |
 | `chunk_size` | int | `1024` | 每次读取的采样数 |
 | `format` | string | `"int16"` | 采样格式 |
 | `input_device` | string | `"default"` | ALSA 输入设备名 |
 | `output_device` | string | `"default"` | ALSA 输出设备名 |
+
+> **提示**：使用 `aplay -l` 查看可用输出设备。若系统运行 PipeWire/PulseAudio，`"default"` 会自动路由到正确设备。
+> 也可指定 ALSA 硬件设备（如 `"plughw:2,0"`）绕过音频服务器直接访问。
 
 ### video — 视频
 
@@ -116,6 +153,9 @@ HAL 设备的默认配置参数。
 | `device` | string | `"/dev/rrc"` | STM32 串口设备路径 |
 | `baudrate` | int | `1000000` | 波特率 |
 | `timeout` | float | `0.5` | 串口超时（秒） |
+
+> **小狗平台串口探测**：当 `system.json` 的 `platform.type=2`（小狗）时，若配置的设备路径打开失败，
+> 系统会自动尝试 `/dev/ttyUSB0`、`/dev/ttyUSB1`、`/dev/ttyUSB2`。适用于开发阶段 USB 串口接口不固定的场景。
 
 ### lidar — LiDAR
 
