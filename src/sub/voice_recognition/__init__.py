@@ -4,8 +4,10 @@
 
 :author xwj
 :date 2026/01/04
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/20
+        :brief 唤醒词检测后增加 TTS 语音反馈 ("我在听")
     1.1.0 - 2026/03/18
         :brief 重构为 ASR 提供者模式，支持 Whisper/Aliyun 动态切换
     1.0.0 - 2026/01/04
@@ -610,7 +612,7 @@ class VoiceRecognition(SubModule):
     def _on_wakeup_detected(self, event):
         '''
         :brief 处理唤醒词检测事件
-        :desc 当检测到唤醒词时，启动或重置语音识别
+        :desc 当检测到唤醒词时，播放语音反馈，然后启动语音识别
         :param event: 唤醒词检测事件对象
         '''
         logger.info(f"[Wakeup] 检测到唤醒词: '{event.wakeup_word}'")
@@ -629,7 +631,20 @@ class VoiceRecognition(SubModule):
             # 停止当前录音
             self.stop_recording()
         
-        # 首次启动语音识别
+        # 语音反馈：告知用户系统已唤醒
+        try:
+            from sub.text_to_speech.events import TTSRequestEvent
+            self.eventBus.publish(TTSRequestEvent(
+                text="我在听",
+                source="voice_recognition",
+            ))
+            logger.debug("[Wakeup] 已发布 TTS 反馈: '我在听'")
+            # 等待 TTS 播放完成，避免麦克风录到反馈音
+            time.sleep(1.5)
+        except Exception as e:
+            logger.warning(f"[Wakeup] TTS 反馈失败: {e}")
+        
+        # 启动语音识别
         logger.debug(f"[ASR] 准备介入: 启动语音识别会话")
         
         # 更新状态
