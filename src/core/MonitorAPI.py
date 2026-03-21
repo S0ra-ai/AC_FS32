@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/02/05
-:version 6.0.0
+:version 6.1.0
 :history
+    6.1.0 - 2026/03/21
+        :brief 新增 POST /api/system/shutdown 端点（发布 SystemShutdownRequestEvent）
     6.0.0 - 2026/05/19
         :brief Monitor v7.0: 事件统计API、事件/状态导出API
     5.0.0 - 2026/03/22
@@ -377,6 +379,26 @@ class MonitorAPI:
             if "error" not in result:
                 logger.info(f"[API] Workflow abort from {request.client.host if request.client else 'unknown'}")
             return JSONResponse(result, status_code=200 if "error" not in result else 400)
+        
+        @app.post("/api/system/shutdown", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def system_shutdown(request: Request):
+            '''请求系统优雅关闭'''
+            try:
+                body = await request.json() if request.headers.get("content-type") == "application/json" else {}
+            except Exception:
+                body = {}
+            graceful = body.get("graceful", True)
+            timeout = min(body.get("timeout", 5.0), 30.0)
+            
+            from core.pub.event.lifecycle import SystemShutdownRequestEvent
+            self._event_bus.publish(SystemShutdownRequestEvent(
+                source="MonitorAPI",
+                graceful=graceful,
+                timeout=timeout,
+                reason=f"API shutdown request from {request.client.host if request.client else 'unknown'}",
+            ))
+            logger.info(f"[API] System shutdown requested from {request.client.host if request.client else 'unknown'}")
+            return JSONResponse({"status": "shutdown_requested", "graceful": graceful})
         
         # --- WebSocket 端点 ---
         

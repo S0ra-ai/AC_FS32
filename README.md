@@ -2,9 +2,10 @@
 
 **端云协同模块化智能机器人控制系统**
 
+![Version](https://img.shields.io/badge/Version-1.16.0-brightgreen?style=for-the-badge)
+
 ![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.15.5-green)
 ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi%20%7C%20Windows-orange)
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)

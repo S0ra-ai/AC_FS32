@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2026/01/04
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/21
+        :brief 新增模型预检 + 自动安装机制 (_verify_and_autoinstall_models)
     1.0.0 - 2026/01/04
         :brief 初始版本
 '''
@@ -335,11 +337,81 @@ def discover_and_register_models(model_root: Optional[Path] = None) -> None:
                     )
 
 
+def _verify_and_autoinstall_models() -> None:
+    '''
+    :brief 验证已注册模型文件是否存在，缺失时自动安装
+    :desc 遍历 MODEL_REGISTRY 中所有模型，通过 ModelManager 验证文件
+          存在性。对缺失的模型尝试调用 install_models 脚本自动下载。
+    '''
+    try:
+        from core.ModelManager import get_model_manager
+        model_manager = get_model_manager()
+    except Exception:
+        logger.debug("ModelManager not available, skipping auto-install check")
+        return
+
+    if model_manager is None:
+        return
+
+    models = model_manager.get_model_list()
+    if not models:
+        return
+
+    missing_models = []
+    for name in models:
+        try:
+            ok = model_manager.verify_model(name)
+            if not ok:
+                missing_models.append(name)
+        except Exception as e:
+            logger.debug(f"Model '{name}' verification error: {e}")
+            missing_models.append(name)
+
+    if not missing_models:
+        logger.info(f"All {len(models)} registered model(s) verified OK")
+        return
+
+    logger.warning(
+        f"Missing models detected: {missing_models}. Attempting auto-install..."
+    )
+
+    # 尝试使用 install_models 脚本进行自动安装
+    try:
+        import sys
+        from pathlib import Path
+        scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
+        if str(scripts_dir) not in sys.path:
+            sys.path.insert(0, str(scripts_dir))
+
+        from install_models import install_model
+        for name in missing_models:
+            # install_models 中使用的名称可能需要去掉 model_ 前缀
+            short_name = name.replace("model_", "") if name.startswith("model_") else name
+            try:
+                logger.info(f"Auto-installing model '{short_name}'...")
+                success = install_model(short_name, verify=False, prefer_original=False)
+                if success:
+                    logger.info(f"Model '{short_name}' auto-installed successfully")
+                else:
+                    logger.warning(f"Model '{short_name}' auto-install returned failure")
+            except Exception as e:
+                logger.warning(f"Model '{short_name}' auto-install failed: {e}")
+    except ImportError:
+        logger.warning("install_models script not available, skipping auto-install")
+    except Exception as e:
+        logger.warning(f"Auto-install process failed: {e}")
+
+
 def initialize_models(event_bus: Optional["EventBus"] = None) -> Dict[str, Any]:
     '''
     :brief 统一初始化所有已注册模型
+    :desc 发现并注册模型 → 验证并自动安装缺失模型 → 初始化所有模型
     '''
     discover_and_register_models()
+
+    # 验证模型文件，缺失时自动安装
+    _verify_and_autoinstall_models()
+
     config = load_init_config(MODEL_REGISTRY)
     MODEL_REGISTRY.initialize_all(config, event_bus=event_bus)
 

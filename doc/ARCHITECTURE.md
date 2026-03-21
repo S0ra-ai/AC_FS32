@@ -183,12 +183,31 @@ class SubModule:
 ### 4.3 错误处理
 
 ```python
-# 非致命错误：记录日志，模块自行恢复
+# 非致命错误：记录日志 + 发布 SubmoduleErrorEvent
 self.handle_error(e, fatal=False)
 
 # 致命错误：发布 FatalSubsystemErrorEvent → MainController 决策（重启/降级）
 self.handle_error(e, fatal=True)
 ```
+
+非致命错误通过 `SubmoduleErrorEvent` 广播，监控系统和其他模块可以订阅感知。
+致命错误通过 `FatalSubsystemErrorEvent` 升级到主控，触发模块或系统级重启。
+
+### 4.4 模型容错与自动修复 (v1.16.0)
+
+系统启动时自动检测已注册模型的文件完整性，缺失时尝试从 COS 源自动下载：
+
+```
+initialize_models()
+  ├─ discover_and_register_models()   # 扫描 model_* 包
+  ├─ _verify_and_autoinstall_models() # 逐个验证 → 缺失自动安装
+  └─ MODEL_REGISTRY.initialize_all()  # 初始化所有模型
+```
+
+**容错原则：**
+- 模型缺失不阻塞系统启动，标记为降级运行
+- 子模块在 `initialize()` 中检测模型可用性（如 NanoTracker 的 `_model_available` 标志）
+- 运行时请求使用不可用的模型时，发布 `SubmoduleErrorEvent` 而非崩溃
 
 ---
 
@@ -243,7 +262,23 @@ event_bus.subscribe(HardwareEvent, handler)
 - 模块私有事件：`sub/<module>/events.py`
 - 命名：`CamelCase` + `Event` 后缀
 
-### 5.5 典型事件流
+### 5.5 核心事件流转 (v1.16.0)
+
+**生命周期事件** — MainController 自动发布：
+
+| 事件 | 触发时机 | 用途 |
+|------|---------|------|
+| `SystemStartingEvent` | `start()` 开始 | 通知系统启动中 |
+| `SystemStartedEvent` | `start()` 完成 | 通知系统就绪 |
+| `SubmoduleStartedEvent` | 子模块 `initialize()` 后 | 跟踪模块加载 |
+| `SubmoduleStoppedEvent` | 子模块 `shutdown()` 后 | 跟踪模块卸载 |
+| `SubmoduleErrorEvent` | `handle_error(fatal=False)` | 非致命错误广播 |
+| `SystemShutdownRequestEvent` | MonitorAPI `/api/system/shutdown` | 事件驱动优雅关闭 |
+
+**视觉事件链** — NanoTracker 完整事件流：
+`TrackingStartEvent` → `TrackingResultEvent` (每帧) → `TrackingLostEvent` / `TrackingStopEvent`
+
+### 5.6 典型事件流
 
 <p align="center">
   <img src="diagrams/event_pipeline.svg" alt="事件驱动流水线" width="820">

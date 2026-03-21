@@ -4,6 +4,34 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.16.0 - 2026/03/22
+        v1.16.0 模型容错 + 核心事件接入
+
+        :feat
+            src/core/init/model.py (v1.1.0)
+                - 新增 _verify_and_autoinstall_models(): 启动时自动检测缺失模型并尝试下载安装
+                - 模型预检失败不阻塞系统启动，降级运行
+            src/core/MainController.py (v0.3.5)
+                - 子模块初始化后发布 SubmoduleStartedEvent
+                - 子模块关闭后发布 SubmoduleStoppedEvent
+            src/core/init/submod.py (v1.2.0)
+                - handle_error(fatal=False) 时发布 SubmoduleErrorEvent 事件
+            src/core/MonitorAPI.py (v6.1.0)
+                - 新增 POST /api/system/shutdown 端点
+                - 发布 SystemShutdownRequestEvent 实现事件驱动优雅关闭
+
+        :fix
+            src/sub/nano_tracker/__init__.py (v1.0.2)
+                - 新增模型文件存在性提前验证 (_model_available 标志)
+                - 模型缺失时安全拒绝启动追踪，发布 SubmoduleErrorEvent
+                - 追踪启动时发布 TrackingStartEvent (补全视觉事件链)
+                - 修复 lazy-load 崩溃: 模型缺失不再导致首帧处理时系统崩溃
+
+        :docs
+            README.md - 版本徽章独立行 + for-the-badge 大号样式
+
+    ────────────────────────────────────────────────────────────────
+
     1.15.5 - 2026/03/21
         v1.15.5 修复 YOLO/NanoTrack 模型路径
 

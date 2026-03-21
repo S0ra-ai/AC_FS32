@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.3.4
+:version 0.3.5
 :history
+    0.3.5 - 2026/03/21
+        :brief 子模块生命周期事件: SubmoduleStartedEvent/StoppedEvent 发布
     0.3.4 - 2026/03/21
         :brief 关闭 HAL 设备时调用 dispose() 释放 PyAudio 实例
     0.3.3 - 2026/03/21
@@ -117,6 +119,7 @@ from .pub.event import (
     SubmoduleReloadedEvent,
     SubmoduleStartedEvent,
     SubmoduleStoppedEvent,
+    SubmoduleErrorEvent,
 )
 
 # 私有状态键 - 仅主控使用
@@ -638,6 +641,12 @@ class MainController:
             
             self.logger.info(f"Module '{module_name}' initialized successfully")
             
+            # 发布子模块启动事件
+            self.event_bus.publish(SubmoduleStartedEvent(
+                source="MainController",
+                module_name=module_name,
+            ))
+            
             # 自动启动（如果配置）
             auto_start = module_cfg.get("auto_start", False)
             if auto_start and hasattr(instance, 'start'):
@@ -702,6 +711,12 @@ class MainController:
                     instance.shutdown()
                     self.logger.info(f"Module '{module_name}' shut down")
                     self._update_submodule_status(module_name, "stopped")
+                    
+                    # 发布子模块停止事件
+                    self.event_bus.publish(SubmoduleStoppedEvent(
+                        source="MainController",
+                        module_name=module_name,
+                    ))
             except Exception as e:
                 self.logger.error(f"Error shutting down module '{module_name}': {e}")
         
