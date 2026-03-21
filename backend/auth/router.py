@@ -47,6 +47,27 @@ def _build_token_response(user: User) -> TokenResponse:
     )
 
 
+def _login_response_data(user: User, token_resp: TokenResponse) -> dict:
+    '''
+    :brief 构建登录/注册成功的响应 data
+    :desc 包含 token（前端直接读取）和 user 信息。
+    :param user: User ORM 对象
+    :param token_resp: 令牌响应
+    :return dict
+    '''
+    return {
+        "token": token_resp.access_token,
+        "access_token": token_resp.access_token,
+        "token_type": token_resp.token_type,
+        "expires_in": token_resp.expires_in,
+        "user": {
+            "id": user.id,
+            "username": user.username,
+            "role": user.role,
+        },
+    }
+
+
 @router.post("/register", response_model=ApiResponse)
 async def register(req: RegisterRequest, db: Session = Depends(get_db)):
     '''
@@ -65,7 +86,7 @@ async def register(req: RegisterRequest, db: Session = Depends(get_db)):
     user = User(
         username=req.username,
         password_hash=_pwd_context.hash(req.password),
-        role=req.role,
+        role="viewer",
         is_active=True,
     )
     db.add(user)
@@ -74,7 +95,7 @@ async def register(req: RegisterRequest, db: Session = Depends(get_db)):
 
     logger.info("[Auth] 用户注册成功: %s (role=%s)", user.username, user.role)
     token_resp = _build_token_response(user)
-    return ApiResponse(success=True, message="注册成功", data=token_resp.model_dump())
+    return ApiResponse(success=True, message="注册成功", data=_login_response_data(user, token_resp))
 
 
 @router.post("/login", response_model=ApiResponse)
@@ -100,7 +121,7 @@ async def login(req: LoginRequest, db: Session = Depends(get_db)):
 
     logger.info("[Auth] 用户登录: %s", user.username)
     token_resp = _build_token_response(user)
-    return ApiResponse(success=True, message="登录成功", data=token_resp.model_dump())
+    return ApiResponse(success=True, message="登录成功", data=_login_response_data(user, token_resp))
 
 
 @router.post("/refresh", response_model=ApiResponse)
@@ -111,7 +132,7 @@ async def refresh_token(current_user: User = Depends(get_current_user)):
     :return 包含新令牌的统一响应
     '''
     token_resp = _build_token_response(current_user)
-    return ApiResponse(success=True, message="令牌已刷新", data=token_resp.model_dump())
+    return ApiResponse(success=True, message="令牌已刷新", data=_login_response_data(current_user, token_resp))
 
 
 @router.get("/me", response_model=ApiResponse)

@@ -7,7 +7,9 @@ export interface LoginParams {
 
 export interface LoginResult {
   token: string
+  access_token: string
   user: {
+    id: string
     username: string
     role: string
   }
@@ -15,11 +17,11 @@ export interface LoginResult {
 
 export const authApi = {
   login: (data: LoginParams) =>
-    http.post<LoginResult>('/api/auth/login', data),
+    http.post<{ data: LoginResult }>('/api/auth/login', data).then(r => (r as any).data ?? r),
 
-  register: (data: LoginParams) =>
-    http.post('/api/auth/register', data),
+  register: (data: LoginParams & { role?: string }) =>
+    http.post<{ data: LoginResult }>('/api/auth/register', data).then(r => (r as any).data ?? r),
 
   refreshToken: () =>
-    http.post<{ token: string }>('/api/auth/refresh'),
+    http.post<{ data: LoginResult }>('/api/auth/refresh').then(r => (r as any).data ?? r),
 }

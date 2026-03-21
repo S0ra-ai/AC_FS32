@@ -26,10 +26,11 @@ class LoginRequest(BaseModel):
 class RegisterRequest(BaseModel):
     '''
     :brief 注册请求体
+    :desc role 字段已移除，新注册用户默认为 viewer 角色。
+         仅管理员可通过 /api/admin/users 修改角色。
     '''
     username: str = Field(..., min_length=2, max_length=64)
     password: str = Field(..., min_length=6)
-    role: str = Field(default="operator", pattern=r"^(admin|operator|viewer|teacher)$")
 
 
 class TokenResponse(BaseModel):
