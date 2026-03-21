@@ -15,6 +15,10 @@
         },
         "model_yolo": {
             "default_size": "yolov5s"
+        },
+        "model_movenet": {
+            "default_size": "lightning",
+            "_comment_size": "lightning: 轻量化姿态估计 (fall_detection/situp_counter)"
         }
     },
     "_meta": {

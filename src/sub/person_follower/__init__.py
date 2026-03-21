@@ -7,21 +7,23 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.0.1
 :history
+    1.0.1 - 2026/03/21
+        :brief 统一日志为 Logger.get_logger
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
 from __future__ import annotations
 
 import math
-import logging
 import threading
 import time
 import uuid
 from typing import Optional, Dict, Any, List, Tuple, TYPE_CHECKING
 
 from core.init.submod import SubModule
+from sub.logger import Logger
 
 # 公共事件
 from core.pub.event.behavior import FollowStartEvent, FollowStopEvent, FollowStatusEvent
@@ -49,7 +51,7 @@ from .states import (
     STATE_CONFIRMING_LOST,
 )
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("PersonFollower")
 
 
 class SimplePID:

@@ -7,8 +7,10 @@
 
 :author AI
 :date 2026/03/19
-:version 1.0.0
+:version 1.0.1
 :history
+    1.0.1 - 2026/03/21
+        :brief 修复 TTSRequestEvent import 路径, _counting 线程安全
     1.0.0 - 2026/03/19
         :brief 初始版本，从 bak/puppyfit_ws 迁移并适配事件驱动架构
 '''
@@ -250,9 +252,10 @@ class SitupCounter(SubModule):
         :param duration_sec: 倒计时秒数
         :desc 重置引擎、订阅视频流、启动倒计时、语音引导
         '''
-        if self._counting:
-            logger.warning("[SitupCounter] 已在计数中")
-            return
+        with self._lock:
+            if self._counting:
+                logger.warning("[SitupCounter] 已在计数中")
+                return
 
         if self._interpreter is None:
             logger.warning("[SitupCounter] 无法启动：模型未加载")
@@ -270,7 +273,8 @@ class SitupCounter(SubModule):
         if self._video_channel:
             self._video_channel.subscribe(self._process_frame)
 
-        self._counting = True
+        with self._lock:
+            self._counting = True
         self._duration_sec = duration_sec
 
         # Update state
@@ -292,8 +296,9 @@ class SitupCounter(SubModule):
         :brief 停止仰卧起坐计数
         :param publish_end: 是否发布会话结束事件
         '''
-        if not self._counting:
-            return
+        with self._lock:
+            if not self._counting:
+                return
 
         # Cancel timer
         if self._timer is not None:
@@ -304,7 +309,8 @@ class SitupCounter(SubModule):
         if self._video_channel:
             self._video_channel.unsubscribe(self._process_frame)
 
-        self._counting = False
+        with self._lock:
+            self._counting = False
 
         # Calculate stats
         total_count = self._engine.count if self._engine else 0
@@ -390,8 +396,9 @@ class SitupCounter(SubModule):
              1. 未初始化 → process_init (检测人体方向+阈值)
              2. 已初始化 → process_frame (状态机计数)
         '''
-        if not self._counting or self._interpreter is None:
-            return
+        with self._lock:
+            if not self._counting or self._interpreter is None:
+                return
         if np is None or cv2 is None:
             return
 
@@ -577,7 +584,7 @@ class SitupCounter(SubModule):
             return
 
         try:
-            from core.pub.event.ai import TTSRequestEvent
+            from sub.text_to_speech.events import TTSRequestEvent
             self.eventBus.publish(TTSRequestEvent(
                 source=self.module_name,
                 text=text,
