@@ -4,6 +4,16 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.13.0 - 2026/03/22
+        v1.13.0 模型统一下载工具
+
+        :feat
+            scripts/install_models.py - 新增
+                - 统一下载/验证所有 AI 模型 (Whisper/Piper/YOLOv5/NanoTrack)
+                - --status 检查安装状态, --only 选择性下载, --verify 加载验证
+                - 绕过 HAL 导入链, 独立运行无需 pyaudio 等硬件依赖
+                - 支持 Ctrl+C 中断, 下载进度日志, 汇总报告
+
     1.7.6 - 2026/03/21
         v1.7.6 修复音频输出采样率不匹配导致日志刷屏
 
