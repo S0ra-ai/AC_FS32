@@ -4,6 +4,17 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.15.5 - 2026/03/21
+        v1.15.5 修复 YOLO/NanoTrack 模型路径
+
+        :fix
+            src/sub/nano_tracker/__init__.py (v1.0.1)
+                - 默认 model_dir 从 src/model 修正为 src/model/model_nanotrack
+                - 修复模型文件无法定位的路径错误
+            config/yolo_detector.json
+                - model.path 从 model/yolov5s.pt 修正为 model/model_yolo/yolov5s.pt
+                - 修复 ModelManager 不可用时回退路径错误
+
     1.15.4 - 2026/03/21
         v1.15.4 全量图表字体修复 + 文档导航 + 监视器集成文档
 

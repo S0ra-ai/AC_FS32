@@ -6,8 +6,10 @@
 
 :author AI
 :date 2026/03/19
-:version 1.0.0
+:version 1.0.1
 :history
+    1.0.1 - 2026/03/21
+        :brief 修复模型路径: 默认 model_dir 补全 model_nanotrack 子目录
     1.0.0 - 2026/03/19
         :brief 初始版本
 '''
@@ -571,7 +573,7 @@ class NanoTracker(SubModule):
         '''
         model_dir = config.get("model_dir", "")
         if not model_dir:
-            model_dir = MODEL_PATH
+            model_dir = os.path.join(MODEL_PATH, "model_nanotrack")
 
         backbone = config.get("backbone_model", "nanotrack_backbone_sim.onnx")
         neckhead = config.get("neckhead_model", "nanotrack_head_sim.onnx")

@@ -8,7 +8,7 @@
     "auto_start": false,
     "model": {
         "name": "yolov5s",
-        "path": "model/yolov5s.pt",
+        "path": "model/model_yolo/yolov5s.pt",
         "device": "cpu",
         "confidence_threshold": 0.5,
         "iou_threshold": 0.45
