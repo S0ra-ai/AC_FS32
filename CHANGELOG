@@ -2,11 +2,62 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.18.1
+:version 1.19.0
 :last_update 2026/03/21
 '''
 
 :history
+    1.19.0 - 2026/03/21
+        :brief 前端 TMUI 3.2 组件库集成 - 全页面迁移 + 跨平台适配
+
+        :add
+            frontend/src/uni_modules/tm-ui/
+                - 集成 TMUI 3.2 组件库 (gitee clone, easycom 自动注册)
+                - 引入 remixicon 图标字体 + tmui.css 全局样式
+            frontend/src/pages/error/404.vue
+                - 新增 404 错误页 (TMUI 组件)
+            frontend/src/components/error-state/error-state.vue
+                - 新增通用错误/空状态组件
+
+        :update
+            frontend/src/pages/login/login.vue
+                - 迁移至 tm-input + tm-button + tm-sheet
+            frontend/src/pages/index/index.vue
+                - 迁移至 tm-sheet + tm-text + tm-tag + tm-progress
+                - 连接状态标签使用 tm-tag (带 wifi 图标)
+            frontend/src/pages/devices/devices.vue
+                - 迁移至 tm-button + tm-sheet + tm-icon + tm-modal
+                - 空状态使用 tm-icon (smartphone-line)
+            frontend/src/pages/devices/detail.vue
+                - 迁移至 tm-sheet + tm-text + tm-tag + tm-cell
+                - 新增遥测历史区域 (WebSocket 实时数据)
+            frontend/src/pages/map/map.vue
+                - 迁移至 tm-sheet + tm-cell + tm-button
+            frontend/src/pages/conversation/conversation.vue
+                - 迁移至 tm-input + tm-button + tm-icon
+                - 添加 H5 平台条件编译 (#ifndef H5) 保护录音 API
+            frontend/src/pages/fitness/fitness.vue
+                - 迁移至 tm-tabs + tm-button + tm-tag + tm-sheet
+                - 新增排行榜 Tab (奖牌高亮)
+            frontend/src/pages/settings/settings.vue
+                - 迁移至 tm-cell + tm-sheet + tm-button
+                - 新增系统管理面板 (CPU/内存/模块/HAL)
+            frontend/src/pages.json
+                - 添加 404 路由 + error-state easycom 注册
+            frontend/src/App.vue
+                - 全局引入 remixicon.min.css + tmui.css
+            frontend/src/main.ts
+                - 注册 TMUI 插件 (app.use(tmUi))
+            frontend/package.json
+                - 添加 sass devDependency (TMUI SCSS 依赖)
+
+        :fix
+            TMUI 组件 API 兼容性
+                - tm-button/tm-tag: label 属性改为 slot 内容 (无 label prop)
+                - tm-button size: normal->n, large->g (有效值 xs/s/m/n/g)
+                - remixicon 图标: 移除多余 ri- 前缀 (tm-icon 自动添加)
+                - mic-line -> mic-2-line, lock-line -> lock-2-line (子集限制)
+
     1.18.1 - 2026/03/21
         :brief 前端完善 - TypeScript/路由守卫/系统状态/图标
 
