@@ -41,6 +41,18 @@ src/
 │   ├── fitness/            # 健身追踪
 │   ├── map/                # 地图/建图
 │   ├── settings/           # 设置
+│   ├── admin/              # 管理后台 (6 页, admin 角色)
+│   │   ├── dashboard/      # 管理仪表盘 (统计/趋势/快捷操作)
+│   │   ├── teachers/       # 教师管理 (CRUD/重置密码)
+│   │   ├── students/       # 学生管理 (CRUD/调班/封禁)
+│   │   ├── classes/        # 班级管理 (年级/班主任/学生)
+│   │   ├── exercises/      # 运动项目字典 (启用/禁用)
+│   │   └── logs/           # 系统操作日志 (时间线/筛选)
+│   ├── teacher/            # 教师端 (4 页, teacher 角色)
+│   │   ├── dashboard/      # 教师仪表盘 (KPI/进度/预警)
+│   │   ├── tasks/          # 任务发布 (学生/运动/目标)
+│   │   ├── grades/         # 学生成绩 (卡片/详情/进度)
+│   │   └── profile/        # 个人资料 (编辑/密码)
 │   └── error/              # 404 错误页
 ├── components/             # 公共组件
 │   ├── control-pad/        # 遥控摇杆
@@ -54,7 +66,11 @@ src/
 │   ├── request.ts          # uni.request 封装 (Token/401/429)
 │   ├── auth.ts             # 认证 API
 │   ├── device.ts           # 设备 API
-│   └── fitness.ts          # 健身 API
+│   ├── fitness.ts          # 健身 API
+│   └── modules/            # 扩展 API 模块
+│       ├── admin.ts        # 管理后台 (22 个方法)
+│       ├── teacher.ts      # 教师端 (5 个方法)
+│       └── achievement.ts  # 成就系统 (3 个方法)
 ├── utils/
 │   └── websocket.ts        # WebSocket 封装 (自动重连/ping-pong)
 ├── uni_modules/
@@ -78,6 +94,16 @@ src/
 | 健身追踪 | `/pages/fitness/fitness` | 运动计数、排行榜 |
 | 地图 | `/pages/map/map` | SLAM 建图控制 |
 | 设置 | `/pages/settings/settings` | 服务器/MQTT/AI模型/账户配置 |
+| 管理仪表盘 | `/pages/admin/dashboard` | 统计卡片/打卡趋势/快捷操作 (admin) |
+| 教师管理 | `/pages/admin/teachers` | 教师 CRUD/搜索/重置密码 (admin) |
+| 学生管理 | `/pages/admin/students` | 学生 CRUD/班级筛选/调班/封禁 (admin) |
+| 班级管理 | `/pages/admin/classes` | 班级 CRUD/年级/班主任绑定 (admin) |
+| 运动项目 | `/pages/admin/exercises` | 运动项目字典/启用禁用 (admin) |
+| 系统日志 | `/pages/admin/logs` | 操作日志时间线/类型筛选 (admin) |
+| 教师仪表盘 | `/pages/teacher/dashboard` | KPI 卡片/能力进度/预警 (teacher) |
+| 任务发布 | `/pages/teacher/tasks` | 学生选择/目标设定/历史记录 (teacher) |
+| 学生成绩 | `/pages/teacher/grades` | 成绩卡片/详情弹窗/进度条 (teacher) |
+| 教师资料 | `/pages/teacher/profile` | 个人信息编辑/修改密码 (teacher) |
 
 ## 响应式布局
 

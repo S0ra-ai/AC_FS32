@@ -2,11 +2,70 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.20.0
+:version 1.21.0
 :last_update 2026/03/21
 '''
 
 :history
+    1.21.0 - 2026/03/21
+        :brief 管理后台/教师端/成就系统 - 三角色全功能实现
+
+        :add
+            backend/admin/router.py
+                - 管理后台 API (19 个端点): 仪表盘统计/用户/教师/班级/学生 CRUD/运动项目/操作日志
+                - 全部端点 admin 角色守卫
+            backend/achievements/router.py
+                - 成就系统 API (3 个端点): 我的成就/可用成就/检查解锁
+                - 8 条预定义成就规则 (首次运动/连续打卡/累计次数/单项精通)
+            backend/teacher/router.py
+                - 教师端 API (5 个端点): 学生列表/运动项目/任务发布/任务管理/统计
+            backend/database/models.py
+                - 7 个新数据模型: Teacher, Student, Class, ExerciseType, AdminLog, Achievement, Task
+            backend/auth/schemas.py
+                - 用户角色新增 teacher 类型
+            frontend/src/api/modules/admin.ts
+                - 管理后台 API 客户端 (22 个方法)
+            frontend/src/api/modules/teacher.ts
+                - 教师端 API 客户端 (5 个方法)
+            frontend/src/api/modules/achievement.ts
+                - 成就系统 API 客户端 (3 个方法)
+            frontend/src/pages/admin/dashboard.vue
+                - 管理员仪表盘: 4 统计卡片 + 7 日打卡趋势柱状图 + 6 快捷操作
+            frontend/src/pages/admin/teachers.vue
+                - 教师管理: 搜索/新增/编辑/重置密码, 卡片列表 + 状态标签
+            frontend/src/pages/admin/students.vue
+                - 学生管理: 搜索/班级筛选/状态筛选/新增/调班/封禁, 卡片列表
+            frontend/src/pages/admin/classes.vue
+                - 班级管理: 年级标签/班主任/学生数, 新增/编辑/绑定教师
+            frontend/src/pages/admin/exercises.vue
+                - 运动项目字典: 项目列表/启用禁用/新增编辑
+            frontend/src/pages/admin/logs.vue
+                - 系统操作日志: 时间线展示/操作类型筛选/分页加载
+            frontend/src/pages/teacher/dashboard.vue
+                - 教师仪表盘: 4 KPI 卡片 + 能力进度条 + 快捷操作 + 预警提示
+            frontend/src/pages/teacher/tasks.vue
+                - 任务发布: 学生/运动选择器 + 目标设定 + 历史记录 + 状态标签
+            frontend/src/pages/teacher/grades.vue
+                - 学生成绩: 搜索/卡片网格/详情弹窗 + 任务记录 + 进度条
+            frontend/src/pages/teacher/profile.vue
+                - 教师个人资料: 头像/可编辑字段/只读信息/修改密码/退出登录
+
+        :update
+            frontend/src/pages/index/index.vue
+                - 新增 SVG 趋势折线图 (7日运动数据)
+                - 新增活动时间线 (最近操作记录)
+                - 新增健身统计卡片 (运动次数/连续天数/总时长)
+                - 新增 "我的勋章" 展示区 (3列网格, 已解锁/未解锁)
+            frontend/src/pages/settings/settings.vue
+                - 新增管理后台入口 (admin 角色可见)
+                - 新增教师端入口 (teacher 角色可见)
+            frontend/src/pages.json
+                - 新增 10 条路由 (admin/* 6 页 + teacher/* 4 页)
+            backend/main.py
+                - 注册 3 个新路由模块 (admin/achievements/teacher)
+            backend/database/init_db.py
+                - 种子数据: 默认运动项目类型
+
     1.20.0 - 2026/03/21
         :brief 前端功能完善 - 注册/登录增强/对话持久化 + 桌面端响应式适配
 
