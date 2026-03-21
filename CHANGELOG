@@ -2,6 +2,9 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
+:version 1.17.3
+:last_update 2026/03/21
+'''
 
 :history
     1.17.3 - 2026/03/21
@@ -1736,8 +1739,8 @@
         
         :changed
             注释风格统一
-                - 状态键使用文档字符串注释（''' 注释 '''）
-                - 注释格式：:type <类型> | :values <可能的值>
+                - 状态键使用文档字符串注 注）
+                - 注释格式：:type <类型 |:values <可能的值>
                 - 先写说明，后写状态定义
             
             文档重构
