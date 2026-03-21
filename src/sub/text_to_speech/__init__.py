@@ -483,6 +483,7 @@ class TextToSpeechController(SubModule):
                 self.logger.info("开始播放音频...")
                 self.eventBus.publish(AudioOutputStreamControlEvent(action="start"))
                 self._play_audio(audio_data)
+                self.eventBus.publish(AudioOutputStreamControlEvent(action="stop"))
                 self.logger.info("[Audio] 音频播放完成")
                 success = True
             else:

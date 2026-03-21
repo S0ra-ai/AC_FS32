@@ -268,6 +268,7 @@ class MainController:
         self._video_enabled = threading.Event()
         self._audio_in_enabled = threading.Event()
         self._audio_out_enabled = threading.Event()
+        self._speaker_open_failures = 0
         
         # 监控服务器
         self.monitor_server: Optional[Any] = None
@@ -1799,7 +1800,10 @@ class MainController:
     def _audio_out_worker(self):
         '''
         :brief 音频播放工作线程
+        :desc 监听 audio_out_enabled 标志, 自动管理 speaker 开关。
+              speaker.open() 连续失败 3 次后停止重试, 避免日志刷屏。
         '''
+        MAX_OPEN_FAILURES = 3
         try:
             while self.running:
                 speaker = self.speaker  # Re-read each iteration (may become None during stop)
@@ -1808,7 +1812,17 @@ class MainController:
                     continue
                 if self._audio_out_enabled.wait(timeout=0.1):
                     if not speaker.is_open:
-                        speaker.open()
+                        if self._speaker_open_failures >= MAX_OPEN_FAILURES:
+                            time.sleep(1.0)
+                            continue
+                        if not speaker.open():
+                            self._speaker_open_failures += 1
+                            if self._speaker_open_failures >= MAX_OPEN_FAILURES:
+                                self.logger.error(
+                                    f"[HAL-Speaker] 连续 {MAX_OPEN_FAILURES} 次打开失败, "
+                                    "停止自动重试")
+                        else:
+                            self._speaker_open_failures = 0
                 else:
                     if speaker.is_open:
                         speaker.close()
@@ -1818,6 +1832,8 @@ class MainController:
     def _play_audio_callback(self, data):
         '''
         :brief 音频播放回调（从 audio_output StreamChannel 接收数据）
+        :desc 自动检测 TTS 采样率与 speaker 实际采样率的差异,
+              必要时通过线性插值重采样。
         '''
         try:
             if not self.audio_out_enabled:
@@ -1831,6 +1847,12 @@ class MainController:
                 if not self.speaker.open():
                     self.logger.error("[AudioCB] Speaker 打开失败")
                     return
+
+            src_rate = self.state_store.get("text_to_speech.sample_rate")
+            dst_rate = self.speaker.sample_rate
+            if src_rate and int(src_rate) != dst_rate:
+                data = self._resample_audio(data, int(src_rate), dst_rate)
+
             result = self.speaker.write(data)
             if not result:
                 self.logger.warning(f"[AudioCB] Speaker.write() 返回 False, 数据大小: {len(data)} bytes")
@@ -1838,3 +1860,21 @@ class MainController:
                 self.logger.debug(f"[AudioCB] 播放音频数据: {len(data)} bytes")
         except Exception as exc:
             self._publish_controller_error("play_audio_callback", exc)
+
+    @staticmethod
+    def _resample_audio(data: bytes, src_rate: int, dst_rate: int) -> bytes:
+        '''
+        :brief 线性插值重采样 (int16 mono)
+        :param data: 原始 PCM 字节 (int16)
+        :param src_rate: 原始采样率
+        :param dst_rate: 目标采样率
+        :return 重采样后的 PCM 字节
+        '''
+        import numpy as np
+        samples = np.frombuffer(data, dtype=np.int16).astype(np.float64)
+        new_length = int(len(samples) * dst_rate / src_rate)
+        if new_length == 0:
+            return data
+        indices = np.linspace(0, len(samples) - 1, new_length)
+        resampled = np.interp(indices, np.arange(len(samples)), samples)
+        return np.clip(resampled, -32768, 32767).astype(np.int16).tobytes()
