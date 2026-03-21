@@ -34,6 +34,14 @@
 - [llm_service.json — LLM 接口管理配置](#llm_servicejson--llm-接口管理配置)
 - [teleop.json — 遥控控制配置](#teleopjson--遥控控制配置)
 - [cloud_api.json — 云端 API 配置](#cloud_apijson--云端-api-配置)
+- [fall_detection.json — 跌倒检测配置](#fall_detectionjson--跌倒检测配置)
+- [mqtt_client.json — MQTT 客户端配置](#mqtt_clientjson--mqtt-客户端配置)
+- [nano_tracker.json — NanoTrack 目标追踪配置](#nano_trackerjson--nanotrack-目标追踪配置)
+- [qr_detector.json — QR 码检测配置](#qr_detectorjson--qr-码检测配置)
+- [servo_deviation.json — 舵机偏差数据](#servo_deviationjson--舵机偏差数据)
+- [situp_counter.json — 仰卧起坐计数配置](#situp_counterjson--仰卧起坐计数配置)
+- [workflows.json — 工作流定义配置](#workflowsjson--工作流定义配置)
+- [ws_streamer.json — WebSocket 流配置](#ws_streamerjson--websocket-流配置)
 
 ---
 
@@ -887,3 +895,207 @@ LLM 返回 JSON 格式，包含以下字段：
 | `aliyun.tts_model` | string | `"sambert-zhinan-v1"` | 在线语音合成模型 |
 
 > **注意**：LLM 相关的 API 配置已移至 `llm_service.json`。此文件仅用于 ASR/TTS 云端服务。
+
+---
+
+## fall_detection.json — 跌倒检测配置
+
+跌倒检测模块 (MoveNet TFLite) 配置。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用模块 |
+| `auto_start` | bool | `false` | 是否自动启动 |
+| `model_path` | string | `""` | 模型文件路径（空则使用默认路径） |
+| `max_fps` | int | `10` | 最大推理帧率 |
+| `buffer_size` | int | `3` | 时序缓冲帧数 |
+| `confirm_count` | int | `2` | 确认跌倒所需的最小帧数（≥N/buffer_size 帧判定） |
+| `fall_threshold_ratio` | float | `0.75` | 跌倒判定宽高比阈值 |
+| `enable_buzzer` | bool | `true` | 跌倒时是否触发蜂鸣器警报 |
+| `enable_distress_motion` | bool | `false` | 跌倒时是否执行求救动作 |
+| `alert_cooldown` | float | `10.0` | 警报冷却时间（秒） |
+
+---
+
+## mqtt_client.json — MQTT 客户端配置
+
+MQTT 客户端配置，用于机器人与服务器双向通信。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `false` | 是否启用模块 |
+| `auto_start` | bool | `false` | 是否自动启动 |
+| `device_id` | string | `""` | 设备唯一标识 |
+| `topic_prefix` | string | `"ac_fs32"` | MQTT 主题前缀 |
+| `telemetry_interval` | float | `5.0` | 遥测数据上报间隔（秒） |
+| `heartbeat_interval` | float | `30.0` | 心跳间隔（秒） |
+
+### broker — 服务器连接
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `broker.host` | string | `"fs.k1d.tech"` | MQTT 服务器地址 |
+| `broker.port` | int | `8883` | 服务器端口 |
+| `broker.keepalive` | int | `60` | 保活间隔（秒） |
+| `broker.username` | string | `""` | 用户名 |
+| `broker.password` | string | `""` | 密码 |
+| `broker.use_tls` | bool | `true` | 是否使用 TLS 加密 |
+
+### topics — 主题配置
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `topics.telemetry` | object | 遥测主题（QoS 0，含上报间隔） |
+| `topics.status` | object | 状态主题（QoS 1，retain） |
+| `topics.events` | object | 事件主题（QoS 1） |
+| `topics.control` | object | 控制主题（QoS 1） |
+| `topics.config` | object | 配置主题（QoS 1） |
+
+---
+
+## nano_tracker.json — NanoTrack 目标追踪配置
+
+NanoTrack 轻量级单目标追踪模块配置。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用模块 |
+| `auto_start` | bool | `false` | 是否自动启动 |
+| `backbone_model` | string | `"nanotrack_backbone_sim.onnx"` | 骨干网络模型文件名 |
+| `neckhead_model` | string | `"nanotrack_head_sim.onnx"` | 头部网络模型文件名 |
+| `model_dir` | string | `""` | 模型文件目录（空则使用默认路径） |
+| `auto_follow` | bool | `false` | 是否自动跟随目标（发布 ChassisMoveEvent） |
+| `max_lost_frames` | int | `30` | 目标丢失最大帧数（超过则进入 LOST 状态） |
+| `max_linear_speed` | float | `0.2` | 最大线速度 (m/s) |
+| `max_angular_speed` | float | `1.0` | 最大角速度 (rad/s) |
+| `angular_dead_zone` | int | `20` | 角速度死区（像素） |
+| `target_area_ratio` | float | `0.15` | 目标面积占比阈值 |
+
+### pid — PID 控制参数
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `pid.angular_kp` | float | `0.003` | 角速度比例系数 |
+| `pid.angular_ki` | float | `0.0` | 角速度积分系数 |
+| `pid.angular_kd` | float | `0.0001` | 角速度微分系数 |
+| `pid.linear_kp` | float | `0.002` | 线速度比例系数 |
+| `pid.linear_ki` | float | `0.0` | 线速度积分系数 |
+| `pid.linear_kd` | float | `0.0` | 线速度微分系数 |
+
+---
+
+## qr_detector.json — QR 码检测配置
+
+QR 码检测模块配置。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用模块 |
+| `auto_start` | bool | `false` | 是否自动启动 |
+| `max_fps` | int | `5` | 最大检测帧率 |
+| `dedup_cooldown` | float | `3.0` | 去重冷却时间（秒，相同数据在此期间不重复发布） |
+
+---
+
+## servo_deviation.json — 舵机偏差数据
+
+舵机零位偏移校准数据，由校准工具自动生成。格式为舵机 ID → 偏差值的键值映射。
+
+```json
+{"1": 77, "2": -20, "3": -37, ...}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `<servo_id>` | int | 舵机偏差值（正负整数），键为舵机 ID 字符串 |
+
+> **注意**: 此文件由 `calibration` 子模块的舵机偏差校准功能自动写入，通常不需要手动编辑。
+
+---
+
+## situp_counter.json — 仰卧起坐计数配置
+
+仰卧起坐计数模块配置（基于 MoveNet 姿态估计）。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用模块 |
+| `auto_start` | bool | `false` | 是否自动启动 |
+| `model_path` | string | `""` | 模型文件路径（空则使用默认路径） |
+| `max_fps` | int | `10` | 最大推理帧率 |
+| `up_angle` | float | `0.42` | "起"状态角度阈值 (cos 值) |
+| `down_angle` | float | `0.87` | "坐"状态角度阈值 (cos 值) |
+| `motion_frames` | int | `3` | 状态转换所需连续帧数（去抖） |
+| `init_length` | int | `4` | 初始化阶段采样帧数 |
+| `init_angle_tolerance` | float | `0.005` | 初始化角度容差 |
+| `min_confidence` | float | `0.2` | 关键点最低置信度 |
+| `default_duration_sec` | int | `60` | 默认运动时长（秒） |
+| `enable_tts` | bool | `true` | 是否启用语音播报 |
+| `encourage_interval` | int | `10` | 鼓励播报间隔（秒） |
+| `enable_mqtt_report` | bool | `true` | 是否通过 MQTT 上报健身数据 |
+
+### servo — 舵机控制
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `servo.enabled` | bool | `true` | 是否启用舵机控制 |
+| `servo.type` | string | `"bus"` | 舵机类型（`bus` / `pwm`） |
+| `servo.camera_servo_id` | int | `1` | 摄像头舵机 ID |
+| `servo.observe_position` | int | `500` | 观察位置 |
+| `servo.rest_position` | int | `150` | 休息位置 |
+| `servo.duration_ms` | int | `800` | 舵机运动时长（毫秒） |
+| `servo.body_servo_ids` | int[] | `[9,10,11,12,13,14,15,16]` | 身体舵机 ID 列表 |
+| `servo.body_crouch_positions` | int[][] | `[[9,500],...]` | 蹲伏姿态位置 |
+
+---
+
+## workflows.json — 工作流定义配置
+
+预设工作流定义，由 WorkflowEngine 加载执行。
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `workflows` | array | 工作流定义列表 |
+| `workflows[].id` | string | 工作流唯一标识 |
+| `workflows[].name` | string | 工作流名称 |
+| `workflows[].description` | string | 工作流描述 |
+| `workflows[].trigger` | string | 语音触发词 |
+| `workflows[].category` | string | 分类：`behavior` / `navigation` / `vision` / `interaction` / `system` / `safety` |
+| `workflows[].steps` | array | 步骤列表（DAG 定义） |
+| `workflows[].steps[].id` | string | 步骤 ID |
+| `workflows[].steps[].type` | string | 步骤类型：`publish_event` / `wait_event` / `check_state` / `module_action` / `delay` / `tts_notify` |
+| `workflows[].steps[].depends_on` | string[] | 依赖的步骤 ID 列表 |
+
+### 预设工作流
+
+| ID | 名称 | 分类 | 触发词 |
+|----|------|------|--------|
+| `follow_person` | 人员跟随 | behavior | "跟着我" |
+| `stop_follow` | 停止跟随 | behavior | "别跟了" |
+| `obstacle_avoid` | 避障模式 | navigation | "打开避障" |
+| `emergency_stop` | 紧急停止 | safety | "紧急停止" |
+| `object_tracking` | 目标追踪 | vision | "追踪红色" |
+| `line_following` | 巡线模式 | navigation | "开始巡线" |
+| `self_check` | 系统自检 | system | "系统自检" |
+| `voice_interaction` | 语音交互 | interaction | "开始对话" |
+
+---
+
+## ws_streamer.json — WebSocket 流配置
+
+WebSocket 流数据客户端配置，用于高带宽数据传输。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `false` | 是否启用模块 |
+| `auto_start` | bool | `false` | 是否自动启动 |
+| `server_url` | string | `"wss://fs.k1d.tech/ws/stream"` | WebSocket 服务器地址 |
+| `device_id` | string | `""` | 设备唯一标识 |
+| `max_fps` | int | `10` | 最大发送帧率 |
+| `stream_types` | string[] | `["lidar"]` | 启用的流类型 |
+
+### compression — 压缩配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `compression.use_msgpack` | bool | `true` | 使用 msgpack 二进制序列化（比 JSON 小 40-60%） |

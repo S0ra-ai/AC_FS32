@@ -2,7 +2,7 @@
 
 > 嵌入式实时监控服务 — REST + WebSocket 双通道
 
-**版本**: 6.0.0
+**版本**: 6.1.0
 **端口**: 9090 (可通过 `config/system.json` 配置)
 **绑定**: 127.0.0.1 (可配置)
 
@@ -513,6 +513,28 @@ POST 端点需要认证 (api_key) 和速率限制。
 
 ---
 
+### POST /api/system/shutdown
+
+执行系统优雅关闭。需要 API Key 认证。
+
+**响应** (成功):
+```json
+{
+  "status": "ok",
+  "message": "System shutting down"
+}
+```
+
+**响应** (未认证):
+```json
+{
+  "error": "AUTH_REQUIRED",
+  "message": "API key required"
+}
+```
+
+---
+
 ## WebSocket 端点
 
 ### WS /ws
@@ -601,6 +623,8 @@ POST 端点需要认证 (api_key) 和速率限制。
 |------|------|
 | `GET /` | Web 控制面板入口 (`src/web/index.html`) |
 | `GET /static/*` | 静态资源 (`src/web/` 目录) |
+
+> **注意**: `src/web/` 目录在当前代码库中已被移除，静态文件服务在该目录不存在时自动禁用。Web 控制面板现由独立的 `frontend/` 应用提供。
 
 ---
 

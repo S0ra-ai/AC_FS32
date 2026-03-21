@@ -142,25 +142,25 @@ git push origin feature/your-feature
 
 测试模式通过 `main.py --test <name>` 触发，由 `TestRunner` 类执行。要添加新的硬件测试项：
 
-1. 在 `src/main.py` 的 `TestRunner` 类中添加测试方法：
+1. 在 `src/test_runner.py` 的 `TestRunner` 类中添加测试方法：
 
 ```python
-async def _test_your_module(self):
+def _test_your_module(self):
     """你的模块测试"""
     logger.info("Testing your_module...")
     module = YourModule(self.event_bus, self.state_store, self.data_buffer, self.stream_channel)
     module._set_main_controller(self.mc)
     module.initialize()
     # 执行测试操作
-    await asyncio.sleep(2)
+    time.sleep(2)
     module.shutdown()
 ```
 
-2. 在 `_run_test()` 方法的分支中注册：
+2. 在 `run()` 方法的分支中注册：
 
 ```python
 elif test_name == "your_module":
-    await self._test_your_module()
+    self._test_your_module()
 ```
 
 3. 更新 `all` 测试组以包含新测试项。
