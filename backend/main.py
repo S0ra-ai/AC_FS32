@@ -118,6 +118,9 @@ def _mount_routers() -> None:
         ("backend.fitness.router", "/api/fitness", "健身"),
         ("backend.conversation.router", "/api/conversation", "对话"),
         ("backend.system.router", "/api/system", "系统"),
+        ("backend.admin.router", "/api/admin", "管理后台"),
+        ("backend.achievements.router", "/api/achievements", "成就系统"),
+        ("backend.teacher.router", "/api/teacher", "教师端"),
     ]
     for module_path, prefix, tag in router_modules:
         try:

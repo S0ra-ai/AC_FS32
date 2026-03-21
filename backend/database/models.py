@@ -1,11 +1,14 @@
 '''
 :brief ORM 数据模型定义
-:desc 包含用户、设备、遥测记录、地图、对话消息等核心数据表。
+:desc 包含用户、设备、遥测记录、地图、对话消息、教师、学生、班级、
+     运动项目、管理日志、成就、任务等核心数据表。
 
 :author AC_FS32
 :date 2026/03/19
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/21
+        :brief 新增 Teacher, Student, Class, ExerciseType, AdminLog, Achievement, Task 模型
     1.0.0 - 2026/03/19
         :brief Initial creation
 '''
@@ -50,6 +53,10 @@ class User(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
     messages = relationship("ConversationMessage", back_populates="user", lazy="dynamic")
+    teacher_profile = relationship("Teacher", back_populates="user", uselist=False)
+    student_profile = relationship("Student", back_populates="user", uselist=False)
+    achievements = relationship("Achievement", back_populates="user", lazy="dynamic")
+    admin_logs = relationship("AdminLog", back_populates="operator", lazy="dynamic")
 
 
 class Device(Base):
@@ -138,3 +145,126 @@ class ExerciseSession(Base):
 
     device = relationship("Device")
     user = relationship("User")
+
+
+class Teacher(Base):
+    '''教师表'''
+
+    __tablename__ = "teachers"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    user_id = Column(String(32), ForeignKey("users.id"), nullable=True, unique=True)
+    name = Column(String(64), nullable=False)
+    employee_id = Column(String(32), unique=True, nullable=False)
+    phone = Column(String(20), nullable=True)
+    status = Column(String(16), nullable=False, default="active")
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+    user = relationship("User", back_populates="teacher_profile")
+    classes = relationship("Class", back_populates="head_teacher", lazy="dynamic")
+    tasks = relationship("Task", back_populates="teacher", lazy="dynamic")
+
+
+class Class(Base):
+    '''班级表'''
+
+    __tablename__ = "classes"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    name = Column(String(64), nullable=False, unique=True)
+    grade = Column(Integer, nullable=False, default=1)
+    head_teacher_id = Column(String(32), ForeignKey("teachers.id"), nullable=True)
+    student_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+    head_teacher = relationship("Teacher", back_populates="classes")
+    students = relationship("Student", back_populates="class_ref", lazy="dynamic")
+
+
+class Student(Base):
+    '''学生表'''
+
+    __tablename__ = "students"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    user_id = Column(String(32), ForeignKey("users.id"), nullable=True, unique=True)
+    name = Column(String(64), nullable=False)
+    student_id = Column(String(32), unique=True, nullable=False)
+    class_id = Column(String(32), ForeignKey("classes.id"), nullable=True, index=True)
+    parent_name = Column(String(64), nullable=True)
+    parent_phone = Column(String(20), nullable=True)
+    status = Column(String(16), nullable=False, default="active")
+    last_active = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+    user = relationship("User", back_populates="student_profile")
+    class_ref = relationship("Class", back_populates="students")
+    tasks = relationship("Task", back_populates="student", lazy="dynamic")
+
+
+class ExerciseType(Base):
+    '''运动项目表'''
+
+    __tablename__ = "exercise_types"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    name = Column(String(64), nullable=False, unique=True)
+    unit = Column(String(16), nullable=False, default="个")
+    description = Column(Text, nullable=True)
+    status = Column(String(16), nullable=False, default="active")
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class AdminLog(Base):
+    '''管理操作日志表'''
+
+    __tablename__ = "admin_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    operator_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
+    operator_name = Column(String(64), nullable=False)
+    action_type = Column(String(32), nullable=False, index=True)
+    target = Column(String(128), nullable=False)
+    detail = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+    operator = relationship("User", back_populates="admin_logs")
+
+
+class Achievement(Base):
+    '''成就/勋章表'''
+
+    __tablename__ = "achievements"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    user_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
+    type = Column(String(32), nullable=False, index=True)
+    title = Column(String(64), nullable=False)
+    description = Column(Text, nullable=True)
+    icon = Column(String(16), nullable=False, default="🏅")
+    earned_at = Column(DateTime, default=_utcnow, nullable=False)
+
+    user = relationship("User", back_populates="achievements")
+
+
+class Task(Base):
+    '''任务表：教师布置的运动任务'''
+
+    __tablename__ = "tasks"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    title = Column(String(128), nullable=False)
+    teacher_id = Column(String(32), ForeignKey("teachers.id"), nullable=False, index=True)
+    student_id = Column(String(32), ForeignKey("students.id"), nullable=True, index=True)
+    device_id = Column(String(32), ForeignKey("devices.id"), nullable=True)
+    exercise_type = Column(String(32), nullable=False)
+    target_count = Column(Integer, nullable=False)
+    unit = Column(String(16), nullable=False, default="个")
+    weight = Column(Float, nullable=False, default=1.0)
+    deadline = Column(DateTime, nullable=True)
+    status = Column(String(16), nullable=False, default="pending")
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+    teacher = relationship("Teacher", back_populates="tasks")
+    student = relationship("Student", back_populates="tasks")
+    device = relationship("Device")
