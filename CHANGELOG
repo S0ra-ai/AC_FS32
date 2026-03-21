@@ -4,6 +4,32 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.17.0 - 2026/03/21
+        :brief 底盘控制器预制动作系统 + 平台感知 move/stop
+
+        :feat
+            src/sub/controller/__init__.py (v1.3.0)
+                - move()/stop() 重构为平台感知: 自动根据 kinematics_type 分发至阿克曼或四足执行路径
+                - 修复 ChassisMoveEvent 在四足平台不生效的问题 (原 move 仅含阿克曼逻辑)
+                - 新增预制动作系统: _on_preset_action() 处理 ChassisPresetActionEvent
+                - 支持 11 种命名动作: forward/backward/turn_left/turn_right/rotate_left/rotate_right/stop/arc_left/arc_right/speed_up/slow_down
+                - 定时动作通过 _preset_worker 线程执行, 完成后发布 ChassisPresetActionCompleteEvent
+            src/sub/controller/events.py (v0.7.0)
+                - 新增 ChassisPresetActionEvent 和 ChassisPresetActionCompleteEvent
+                - 新增 11 个 ACTION_* 预制动作常量和 ALL_PRESET_ACTIONS 列表
+            src/sub/controller/states.py (v0.5.0)
+                - 新增 KEY_CHASSIS_PRESET_ACTION 状态键
+
+        :config
+            config/controller.json
+                - 新增 presets 段: default_linear_speed/turn_angular_speed/arc_angular_speed/speed_step/min_linear_for_rotate
+            config/controller_quadruped.json
+                - 新增 presets 段: 四足平台专属默认速度参数
+            config/llm_agent.json
+                - forward/backward/turn_left/turn_right 迁移至 ChassisPresetActionEvent (支持 speed/duration 参数)
+                - 新增 rotate_left/rotate_right/arc_left/arc_right/speed_up/slow_down 动作
+                - 新增 9 个四足专属语音指令: lie_down/shake_hands/stretch/jump/nod/shake_head/boxing/moonwalk/kick_ball
+
     1.16.2 - 2026/03/22
         :brief README 精简重构 + 版本徽章居中醒目
 

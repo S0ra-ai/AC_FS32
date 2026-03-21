@@ -1,14 +1,16 @@
 '''
-:brief 阿克曼底盘控制模块
+:brief 底盘控制模块
 :desc 
-    提供阿克曼转向底盘的控制功能，仅依赖 HAL MotorDriver。
-    采用事件驱动架构，支持速度控制、转向控制和紧急停止。
-    集成运动学策略和里程计功能。
+    提供底盘控制功能，支持阿克曼转向（小车）和四足（小狗）两种平台。
+    采用事件驱动架构，通过运动学策略模式自动适配硬件差异。
+    支持速度控制、转向控制、预制动作、紧急停止和里程计。
 
 :author yy, k1d, AI
 :date 2026/02/05
-:version 1.2.0
+:version 1.3.0
 :history
+    1.3.0 - 2026/03/21
+        :brief 平台感知 move()/stop()，新增预制动作系统
     1.2.0 - 2026/03/18
         :brief 集成四足平台支持（PuppyMotionEngine、ActionGroupPlayer、四足事件处理）
     1.1.0 - 2026/03/18
@@ -60,6 +62,20 @@ from .events import (
     PuppyGoHomeEvent,
     PuppyArmEvent,
     PuppySelfBalanceEvent,
+    ChassisPresetActionEvent,
+    ChassisPresetActionCompleteEvent,
+    ALL_PRESET_ACTIONS,
+    ACTION_FORWARD,
+    ACTION_BACKWARD,
+    ACTION_TURN_LEFT,
+    ACTION_TURN_RIGHT,
+    ACTION_ROTATE_LEFT,
+    ACTION_ROTATE_RIGHT,
+    ACTION_STOP,
+    ACTION_ARC_LEFT,
+    ACTION_ARC_RIGHT,
+    ACTION_SPEED_UP,
+    ACTION_SLOW_DOWN,
 )
 
 # 运动学策略
@@ -90,6 +106,7 @@ from .states import (
     KEY_CHASSIS_LINEAR_CORRECTION,
     KEY_CHASSIS_ANGULAR_CORRECTION,
     KEY_CHASSIS_KINEMATICS_TYPE,
+    KEY_CHASSIS_PRESET_ACTION,
     STATE_CHASSIS_IDLE,
     STATE_CHASSIS_MOVING,
     STATE_CHASSIS_TURNING,
@@ -142,14 +159,16 @@ class AckermannConfig:
 
 class ChassisController(SubModule):
     '''
-    :brief 阿克曼底盘控制器
+    :brief 底盘控制器
     :desc 
-        控制阿克曼转向底盘（前轮转向，后轮驱动）。
-        通过 HAL MotorDriver 与硬件通信。
+        支持阿克曼转向（小车）和四足（小狗）两种平台。
+        通过运动学策略模式自动适配硬件差异。
+        提供预制动作系统、速度控制、里程计和传感器读取。
     
     :attention
         - 仅依赖 HAL MotorDriver，不直接操作串口
         - 配置通过 ConfigManager 或 kwargs 传入
+        - move()/stop() 自动根据 kinematics_type 选择执行路径
     '''
     
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
@@ -442,6 +461,8 @@ class ChassisController(SubModule):
         self.eventBus.subscribe(PuppyGoHomeEvent, self._on_puppy_go_home)
         self.eventBus.subscribe(PuppyArmEvent, self._on_puppy_arm)
         self.eventBus.subscribe(PuppySelfBalanceEvent, self._on_puppy_self_balance)
+        # 预制动作
+        self.eventBus.subscribe(ChassisPresetActionEvent, self._on_preset_action)
     
     def unsubscribe_events(self) -> None:
         self.eventBus.unsubscribe(ChassisMoveEvent, self._on_move)
@@ -465,102 +486,163 @@ class ChassisController(SubModule):
         self.eventBus.unsubscribe(PuppyGoHomeEvent, self._on_puppy_go_home)
         self.eventBus.unsubscribe(PuppyArmEvent, self._on_puppy_arm)
         self.eventBus.unsubscribe(PuppySelfBalanceEvent, self._on_puppy_self_balance)
+        # 预制动作
+        self.eventBus.unsubscribe(ChassisPresetActionEvent, self._on_preset_action)
     
     # ============ 核心控制方法 ============
     
     def move(self, linear_speed: float, angular_speed: float) -> bool:
         '''
-        :brief 控制底盘移动
+        :brief 控制底盘移动（自动适配平台）
         :param linear_speed: 线速度 (m/s)
         :param angular_speed: 角速度 (rad/s)
         :return: 成功返回 True
         '''
-        if not self._initialized or self._emergency_stop_event.is_set() or self._config is None:
+        if not self._initialized or self._emergency_stop_event.is_set():
             return False
-        
-        if self._motor_driver is None:
-            logger.warning("MotorDriver 不可用")
-            return False
-        
-        config = self._config  # 类型断言
         
         try:
-            # 限制速度
-            linear = max(-config.max_linear_speed,
-                        min(config.max_linear_speed, linear_speed))
-            
-            # 计算转向角（阿克曼几何）
-            steering_angle = self._calc_steering_angle(linear, angular_speed)
-            
-            # 计算电机值
-            motor_value = linear * config.motor_speed_factor
-            
-            # 发送电机命令
-            speeds = [
-                [config.left_rear_motor_id, motor_value],
-                [config.right_rear_motor_id, motor_value],
-            ]
-            self._motor_driver.set_motor_speed(speeds)
-            
-            # 发送舵机命令
-            servo_value = self._calc_servo_value(steering_angle)
-            self._motor_driver.pwm_servo_set_position(
-                duration=100,
-                positions=[[config.steering_servo_id, servo_value]]
-            )
-            
-            # 更新状态
-            self._current_linear_speed = linear
-            self._current_angular_speed = angular_speed
-            self._current_steering_angle = steering_angle
-            
-            self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, linear)
-            self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, angular_speed)
-            self.stateStore.set(KEY_CHASSIS_CURRENT_STEERING_ANGLE, steering_angle)
-            
-            # 更新底盘状态
-            new_state = STATE_CHASSIS_TURNING if abs(steering_angle) > 1.0 else STATE_CHASSIS_MOVING
-            if abs(linear) < 0.01:
-                new_state = STATE_CHASSIS_IDLE
-            self.stateStore.set(KEY_CHASSIS_STATE, new_state)
-            
-            return True
-            
+            if isinstance(self._kinematics, QuadrupedKinematics):
+                return self._move_quadruped(linear_speed, angular_speed)
+            else:
+                return self._move_ackermann(linear_speed, angular_speed)
         except Exception as e:
             logger.error(f"移动失败: {e}")
             self.handle_error(e, fatal=False, error_code="E6002")
             return False
     
-    def stop(self) -> bool:
+    def _move_ackermann(self, linear_speed: float, angular_speed: float) -> bool:
         '''
-        :brief 停止底盘
+        :brief 阿克曼平台移动
+        :param linear_speed: 线速度 (m/s)
+        :param angular_speed: 角速度 (rad/s)
         :return: 成功返回 True
         '''
         if self._motor_driver is None or self._config is None:
+            logger.warning("MotorDriver 不可用")
             return False
         
         config = self._config
         
+        # 限制速度
+        linear = max(-config.max_linear_speed,
+                    min(config.max_linear_speed, linear_speed))
+        
+        # 计算转向角（阿克曼几何）
+        steering_angle = self._calc_steering_angle(linear, angular_speed)
+        
+        # 计算电机值
+        motor_value = linear * config.motor_speed_factor
+        
+        # 发送电机命令
+        speeds = [
+            [config.left_rear_motor_id, motor_value],
+            [config.right_rear_motor_id, motor_value],
+        ]
+        self._motor_driver.set_motor_speed(speeds)
+        
+        # 发送舵机命令
+        servo_value = self._calc_servo_value(steering_angle)
+        self._motor_driver.pwm_servo_set_position(
+            duration=100,
+            positions=[[config.steering_servo_id, servo_value]]
+        )
+        
+        # 更新状态
+        self._current_linear_speed = linear
+        self._current_angular_speed = angular_speed
+        self._current_steering_angle = steering_angle
+        
+        self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, linear)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, angular_speed)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_STEERING_ANGLE, steering_angle)
+        
+        # 更新底盘状态
+        new_state = STATE_CHASSIS_TURNING if abs(steering_angle) > 1.0 else STATE_CHASSIS_MOVING
+        if abs(linear) < 0.01:
+            new_state = STATE_CHASSIS_IDLE
+        self.stateStore.set(KEY_CHASSIS_STATE, new_state)
+        
+        return True
+    
+    def _move_quadruped(self, linear_speed: float, angular_speed: float) -> bool:
+        '''
+        :brief 四足平台移动（委托 PuppyMotionEngine）
+        :param linear_speed: 线速度 (m/s)
+        :param angular_speed: 角速度 (rad/s)
+        :return: 成功返回 True
+        '''
+        if self._kinematics is None:
+            logger.warning("运动学策略未初始化")
+            return False
+        
+        limits = self._current_config.get('limits', {})
+        max_linear = limits.get('max_linear_speed', 0.3)
+        max_angular = limits.get('max_angular_speed', 1.0)
+        
+        linear = max(-max_linear, min(max_linear, linear_speed))
+        angular = max(-max_angular, min(max_angular, angular_speed))
+        
+        self._kinematics.compute(linear, angular)
+        
+        # 更新状态
+        self._current_linear_speed = linear
+        self._current_angular_speed = angular
+        
+        self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, linear)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, angular)
+        
+        new_state = STATE_CHASSIS_MOVING if (abs(linear) > 0.01 or abs(angular) > 0.01) else STATE_CHASSIS_IDLE
+        self.stateStore.set(KEY_CHASSIS_STATE, new_state)
+        
+        return True
+    
+    def stop(self) -> bool:
+        '''
+        :brief 停止底盘（自动适配平台）
+        :return: 成功返回 True
+        '''
         try:
-            # 停止电机
-            speeds = [
-                [config.left_rear_motor_id, 0],
-                [config.right_rear_motor_id, 0],
-            ]
-            self._motor_driver.set_motor_speed(speeds)
-            
-            # 更新状态
-            self._current_linear_speed = 0.0
-            self._current_angular_speed = 0.0
-            self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
-            self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
-            
-            return True
-            
+            if isinstance(self._kinematics, QuadrupedKinematics):
+                return self._stop_quadruped()
+            else:
+                return self._stop_ackermann()
         except Exception as e:
             logger.error(f"停止失败: {e}")
             return False
+    
+    def _stop_ackermann(self) -> bool:
+        '''阿克曼平台停止'''
+        if self._motor_driver is None or self._config is None:
+            return False
+        
+        config = self._config
+        speeds = [
+            [config.left_rear_motor_id, 0],
+            [config.right_rear_motor_id, 0],
+        ]
+        self._motor_driver.set_motor_speed(speeds)
+        
+        self._current_linear_speed = 0.0
+        self._current_angular_speed = 0.0
+        self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
+        
+        return True
+    
+    def _stop_quadruped(self) -> bool:
+        '''四足平台停止'''
+        if self._kinematics is not None:
+            self._kinematics.compute(0.0, 0.0)
+        
+        self._current_linear_speed = 0.0
+        self._current_angular_speed = 0.0
+        self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
+        
+        return True
     
     def emergency_stop(self) -> bool:
         '''
@@ -957,6 +1039,151 @@ class ChassisController(SubModule):
             return
         kin.set_self_balancing(event.enabled)
     
+    # ============ 预制动作系统 ============
+    
+    def _on_preset_action(self, event: ChassisPresetActionEvent) -> None:
+        '''
+        :brief 处理预制动作事件
+        :desc 将高层命名动作翻译为平台特定的 move/stop 调用
+        '''
+        if not self._initialized:
+            return
+        
+        action = event.action
+        if action not in ALL_PRESET_ACTIONS:
+            logger.warning(f"[Preset] 未知动作: {action}")
+            return
+        
+        # 读取预制参数
+        presets = self._current_config.get('presets', {})
+        default_linear = presets.get('default_linear_speed', 0.3)
+        turn_angular = presets.get('turn_angular_speed', 0.7)
+        arc_angular = presets.get('arc_angular_speed', 0.3)
+        speed_step = presets.get('speed_step', 0.1)
+        min_rotate_linear = presets.get('min_linear_for_rotate', 0.05)
+        
+        speed = event.speed if event.speed > 0 else default_linear
+        is_quadruped = isinstance(self._kinematics, QuadrupedKinematics)
+        
+        # 解析动作 → (linear, angular)
+        linear, angular = 0.0, 0.0
+        
+        if action == ACTION_FORWARD:
+            linear, angular = speed, 0.0
+        elif action == ACTION_BACKWARD:
+            linear, angular = -speed, 0.0
+        elif action == ACTION_TURN_LEFT:
+            linear, angular = speed * 0.5, -turn_angular
+        elif action == ACTION_TURN_RIGHT:
+            linear, angular = speed * 0.5, turn_angular
+        elif action == ACTION_ROTATE_LEFT:
+            # 阿克曼无法原地旋转，使用极低速前进+最大转向
+            linear = 0.0 if is_quadruped else min_rotate_linear
+            angular = -turn_angular
+        elif action == ACTION_ROTATE_RIGHT:
+            linear = 0.0 if is_quadruped else min_rotate_linear
+            angular = turn_angular
+        elif action == ACTION_STOP:
+            self._motion_cancel.set()
+            self.stop()
+            self.stateStore.set(KEY_CHASSIS_PRESET_ACTION, "")
+            self.eventBus.publish(ChassisStatusEvent(
+                state=STATE_CHASSIS_IDLE,
+                linear_speed=0.0,
+                angular_speed=0.0,
+            ))
+            return
+        elif action == ACTION_ARC_LEFT:
+            linear, angular = speed, -arc_angular
+        elif action == ACTION_ARC_RIGHT:
+            linear, angular = speed, arc_angular
+        elif action == ACTION_SPEED_UP:
+            current = abs(self._current_linear_speed)
+            direction = 1.0 if self._current_linear_speed >= 0 else -1.0
+            max_speed = self._current_config.get('limits', {}).get(
+                'max_linear_speed', 0.6)
+            linear = direction * min(current + speed_step, max_speed)
+            angular = self._current_angular_speed
+        elif action == ACTION_SLOW_DOWN:
+            current = abs(self._current_linear_speed)
+            direction = 1.0 if self._current_linear_speed >= 0 else -1.0
+            linear = direction * max(current - speed_step, 0.0)
+            angular = self._current_angular_speed
+        
+        self.stateStore.set(KEY_CHASSIS_PRESET_ACTION, action)
+        
+        if event.duration > 0:
+            self._start_preset_timed(action, linear, angular, event.duration)
+        else:
+            result = self.move(linear, angular)
+            if result:
+                self.eventBus.publish(ChassisStatusEvent(
+                    state=self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE),
+                    linear_speed=linear,
+                    angular_speed=angular,
+                ))
+                logger.info(f"[Preset] {action} (linear={linear:.2f}, angular={angular:.2f})")
+    
+    def _start_preset_timed(self, action: str, linear: float,
+                            angular: float, duration: float) -> None:
+        '''
+        :brief 启动定时预制动作
+        :param action: 动作名称
+        :param linear: 线速度
+        :param angular: 角速度
+        :param duration: 持续时间 (秒)
+        '''
+        # 取消之前的定时运动
+        self._motion_cancel.set()
+        if self._motion_thread and self._motion_thread.is_alive():
+            self._motion_thread.join(timeout=2.0)
+        
+        self._motion_cancel.clear()
+        self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_MOVING)
+        
+        self._motion_thread = threading.Thread(
+            target=self._preset_worker,
+            args=(action, linear, angular, duration),
+            daemon=True,
+        )
+        self._motion_thread.start()
+    
+    def _preset_worker(self, action: str, linear: float,
+                       angular: float, duration: float) -> None:
+        '''
+        :brief 预制定时动作线程
+        '''
+        start_time = time.time()
+        try:
+            result = self.move(linear, angular)
+            if not result:
+                self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_ERROR)
+                return
+            
+            self._motion_cancel.wait(timeout=duration)
+            actual = time.time() - start_time
+            
+            self.stop()
+            self.stateStore.set(KEY_CHASSIS_PRESET_ACTION, "")
+            
+            if self._motion_cancel.is_set():
+                self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_IDLE)
+                logger.info(f"[Preset] {action} 被取消")
+            else:
+                self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_COMPLETED)
+                self.eventBus.publish(ChassisPresetActionCompleteEvent(
+                    action=action,
+                    success=True,
+                    actual_duration=actual,
+                ))
+                logger.info(f"[Preset] {action} 完成 ({actual:.2f}s)")
+        
+        except Exception as e:
+            self.stop()
+            self.stateStore.set(KEY_CHASSIS_MOTION_STATUS, STATE_CHASSIS_MOTION_ERROR)
+            self.stateStore.set(KEY_CHASSIS_PRESET_ACTION, "")
+            logger.error(f"[Preset] {action} 异常: {e}")
+    
     # ============ 运动学策略 ============
     
     def _init_kinematics(self, config_dict: Dict[str, Any]) -> None:
@@ -1261,6 +1488,21 @@ __all__ = [
     'PuppyGoHomeEvent',
     'PuppyArmEvent',
     'PuppySelfBalanceEvent',
+    # 预制动作
+    'ChassisPresetActionEvent',
+    'ChassisPresetActionCompleteEvent',
+    'ALL_PRESET_ACTIONS',
+    'ACTION_FORWARD',
+    'ACTION_BACKWARD',
+    'ACTION_TURN_LEFT',
+    'ACTION_TURN_RIGHT',
+    'ACTION_ROTATE_LEFT',
+    'ACTION_ROTATE_RIGHT',
+    'ACTION_STOP',
+    'ACTION_ARC_LEFT',
+    'ACTION_ARC_RIGHT',
+    'ACTION_SPEED_UP',
+    'ACTION_SLOW_DOWN',
     # 状态
     'KEY_CHASSIS_STATE',
     'KEY_CHASSIS_IS_RUNNING',
@@ -1270,6 +1512,7 @@ __all__ = [
     'KEY_CHASSIS_ODOM_X',
     'KEY_CHASSIS_ODOM_Y',
     'KEY_CHASSIS_ODOM_YAW',
+    'KEY_CHASSIS_PRESET_ACTION',
     'STATE_CHASSIS_IDLE',
     'STATE_CHASSIS_MOVING',
     'STATE_CHASSIS_TURNING',

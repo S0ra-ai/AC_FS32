@@ -50,5 +50,14 @@
     "update_rate": 20,
     "linear_correction_factor": 1.0,
     "angular_correction_factor": 1.0
+  },
+  "presets": {
+    "default_linear_speed": 0.3,
+    "slow_linear_speed": 0.15,
+    "fast_linear_speed": 0.5,
+    "turn_angular_speed": 0.7,
+    "arc_angular_speed": 0.3,
+    "speed_step": 0.1,
+    "min_linear_for_rotate": 0.05
   }
 }
