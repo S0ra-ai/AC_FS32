@@ -81,25 +81,25 @@
     <mxCell id="ai_label" value="AI 能力" style="text;fontSize=11;fontStyle=1;align=left;fillColor=none;strokeColor=none;fontColor=#996600;" vertex="1" parent="1">
       <mxGeometry x="125" y="158" width="60" height="16" as="geometry"/>
     </mxCell>
-    <mxCell id="ai1" value="语音识别 (Whisper)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+    <mxCell id="ai1" value="语音识别 (Whisper)" style="text;fontSize=11;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
       <mxGeometry x="125" y="180" width="160" height="16" as="geometry"/>
     </mxCell>
-    <mxCell id="ai2" value="语音合成 (Piper TTS)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+    <mxCell id="ai2" value="语音合成 (Piper TTS)" style="text;fontSize=11;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
       <mxGeometry x="125" y="200" width="160" height="16" as="geometry"/>
     </mxCell>
-    <mxCell id="ai3" value="目标检测 (YOLOv5)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+    <mxCell id="ai3" value="目标检测 (YOLOv5)" style="text;fontSize=11;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
       <mxGeometry x="125" y="220" width="160" height="16" as="geometry"/>
     </mxCell>
-    <mxCell id="ai4" value="目标跟踪 (NanoTrack)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+    <mxCell id="ai4" value="目标跟踪 (NanoTrack)" style="text;fontSize=11;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
       <mxGeometry x="125" y="240" width="160" height="16" as="geometry"/>
     </mxCell>
-    <mxCell id="ai5" value="人体跟随 (自主导航)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+    <mxCell id="ai5" value="人体跟随 (自主导航)" style="text;fontSize=11;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
       <mxGeometry x="125" y="260" width="160" height="16" as="geometry"/>
     </mxCell>
-    <mxCell id="ai6" value="健身辅助 (仰卧起坐)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+    <mxCell id="ai6" value="健身辅助 (仰卧起坐)" style="text;fontSize=11;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
       <mxGeometry x="125" y="280" width="160" height="16" as="geometry"/>
     </mxCell>
-    <mxCell id="ai7" value="LLM 语义理解 (规划中)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+    <mxCell id="ai7" value="LLM 语义理解 (规划中)" style="text;fontSize=11;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
       <mxGeometry x="125" y="300" width="160" height="16" as="geometry"/>
     </mxCell>
 
@@ -128,7 +128,7 @@
     </mxCell>
 
     <!-- App features -->
-    <mxCell id="app_feat" value="- 实时视频监控&#xa;- 远程语音对话&#xa;- 一键紧急呼叫&#xa;- 运动轨迹查看" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#666;whiteSpace=wrap;" vertex="1" parent="1">
+    <mxCell id="app_feat" value="- 实时视频监控&#xa;- 远程语音对话&#xa;- 一键紧急呼叫&#xa;- 运动轨迹查看" style="text;fontSize=11;align=left;fillColor=none;strokeColor=none;fontColor=#666;whiteSpace=wrap;" vertex="1" parent="1">
       <mxGeometry x="600" y="215" width="120" height="60" as="geometry"/>
     </mxCell>
 
@@ -138,7 +138,7 @@
     </mxCell>
 
     <!-- Footer note -->
-    <mxCell id="footer" value="通信: Wi-Fi / BLE  |  控制: UART 1Mbps (STM32)  |  平台: Raspberry Pi 4/5" style="text;fontSize=9;fontStyle=2;align=center;fillColor=none;strokeColor=none;fontColor=#999;" vertex="1" parent="1">
+    <mxCell id="footer" value="通信: Wi-Fi / BLE  |  控制: UART 1Mbps (STM32)  |  平台: Raspberry Pi 4/5" style="text;fontSize=11;fontStyle=2;align=center;fillColor=none;strokeColor=none;fontColor=#999;" vertex="1" parent="1">
       <mxGeometry x="80" y="460" width="580" height="14" as="geometry"/>
     </mxCell>
   </root>

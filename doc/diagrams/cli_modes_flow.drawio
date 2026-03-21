@@ -78,15 +78,15 @@
     <mxCell id="ei2" style=" endArrow=classic;strokeColor=#82b366;" edge="1" source="i1" target="i2" parent="1"/>
     
     <!-- -enable-reset-env decision -->
-    <mxCell id="reset_dec" value="--enable-&#xa;reset-env?" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="1">
+    <mxCell id="reset_dec" value="--enable-&#xa;reset-env?" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
       <mxGeometry x="350" y="400" width="100" height="60" as="geometry"/>
     </mxCell>
     <mxCell id="ei3" style=" endArrow=classic;strokeColor=#82b366;" edge="1" source="i2" target="reset_dec" parent="1"/>
     
-    <mxCell id="i3" value="从 .env 重新&#xa;导入配置" style=" rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;whiteSpace=wrap;" vertex="1" parent="1">
+    <mxCell id="i3" value="从 .env 重新&#xa;导入配置" style=" rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
       <mxGeometry x="470" y="410" width="100" height="40" as="geometry"/>
     </mxCell>
-    <mxCell id="ei3b" value="是" style=" endArrow=classic;strokeColor=#82b366;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=10;" edge="1" source="reset_dec" target="i3" parent="1"/>
+    <mxCell id="ei3b" value="是" style=" endArrow=classic;strokeColor=#82b366;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=11;" edge="1" source="reset_dec" target="i3" parent="1"/>
     
     <mxCell id="i4" value="✅ 初始化完成，退出" style=" rounded=1;fillColor=#60a917;fontColor=#ffffff;strokeColor=#2D7600;fontSize=12;fontStyle=1;" vertex="1" parent="1">
       <mxGeometry x="330" y="480" width="140" height="36" as="geometry"/>
@@ -113,19 +113,19 @@
     </mxCell>
     <mxCell id="et2" style=" endArrow=classic;strokeColor=#b85450;" edge="1" source="t1" target="test_dec" parent="1"/>
     
-    <mxCell id="t_tts" value="🔊 TTS&#xa;播放测试短语" style=" rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;whiteSpace=wrap;" vertex="1" parent="1">
+    <mxCell id="t_tts" value="🔊 TTS&#xa;播放测试短语" style=" rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
       <mxGeometry x="530" y="410" width="100" height="44" as="geometry"/>
     </mxCell>
-    <mxCell id="t_asr" value="🎤 ASR&#xa;录音+识别" style=" rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;whiteSpace=wrap;" vertex="1" parent="1">
+    <mxCell id="t_asr" value="🎤 ASR&#xa;录音+识别" style=" rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
       <mxGeometry x="640" y="410" width="100" height="44" as="geometry"/>
     </mxCell>
-    <mxCell id="t_ctrl" value="🚗 Controller&#xa;前后左右各1.5s" style=" rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;whiteSpace=wrap;" vertex="1" parent="1">
+    <mxCell id="t_ctrl" value="🚗 Controller&#xa;前后左右各1.5s" style=" rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
       <mxGeometry x="750" y="410" width="110" height="44" as="geometry"/>
     </mxCell>
     
-    <mxCell id="et_tts" value="tts" style=" endArrow=classic;strokeColor=#b85450;fontSize=9;" edge="1" source="test_dec" target="t_tts" parent="1"/>
-    <mxCell id="et_asr" value="asr" style=" endArrow=classic;strokeColor=#b85450;fontSize=9;" edge="1" source="test_dec" target="t_asr" parent="1"/>
-    <mxCell id="et_ctrl" value="controller" style=" endArrow=classic;strokeColor=#b85450;fontSize=9;" edge="1" source="test_dec" target="t_ctrl" parent="1"/>
+    <mxCell id="et_tts" value="tts" style=" endArrow=classic;strokeColor=#b85450;fontSize=11;" edge="1" source="test_dec" target="t_tts" parent="1"/>
+    <mxCell id="et_asr" value="asr" style=" endArrow=classic;strokeColor=#b85450;fontSize=11;" edge="1" source="test_dec" target="t_asr" parent="1"/>
+    <mxCell id="et_ctrl" value="controller" style=" endArrow=classic;strokeColor=#b85450;fontSize=11;" edge="1" source="test_dec" target="t_ctrl" parent="1"/>
     
     <mxCell id="t_end" value="🏁 测试完成，退出" style=" rounded=1;fillColor=#a61c00;fontColor=#ffffff;strokeColor=#6b0000;fontSize=12;fontStyle=1;" vertex="1" parent="1">
       <mxGeometry x="610" y="480" width="140" height="36" as="geometry"/>
@@ -139,7 +139,7 @@
     </mxCell>
     
     <!-- all label -->
-    <mxCell id="all_label" value="all = tts → asr → controller" style="text;fontSize=10;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#999999;" vertex="1" parent="1">
+    <mxCell id="all_label" value="all = tts → asr → controller" style="text;fontSize=11;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#999999;" vertex="1" parent="1">
       <mxGeometry x="600" y="520" width="180" height="16" as="geometry"/>
     </mxCell>
   </root>

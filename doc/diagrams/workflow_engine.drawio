@@ -53,27 +53,27 @@
           <mxGeometry x="30" y="315" width="160" height="18" as="geometry"/>
         </mxCell>
 
-        <mxCell id="12" value="publish_event&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;发布事件&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=9;arcSize=14;" vertex="1" parent="1">
+        <mxCell id="12" value="publish_event&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;发布事件&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=11;arcSize=14;" vertex="1" parent="1">
           <mxGeometry x="30" y="336" width="88" height="38" as="geometry"/>
         </mxCell>
 
-        <mxCell id="13" value="wait_event&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;等待事件&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=9;arcSize=14;" vertex="1" parent="1">
+        <mxCell id="13" value="wait_event&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;等待事件&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=11;arcSize=14;" vertex="1" parent="1">
           <mxGeometry x="125" y="336" width="82" height="38" as="geometry"/>
         </mxCell>
 
-        <mxCell id="14" value="check_state&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;检查状态&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=9;arcSize=14;" vertex="1" parent="1">
+        <mxCell id="14" value="check_state&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;检查状态&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=11;arcSize=14;" vertex="1" parent="1">
           <mxGeometry x="214" y="336" width="85" height="38" as="geometry"/>
         </mxCell>
 
-        <mxCell id="15" value="module_action&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;模块动作&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=9;arcSize=14;" vertex="1" parent="1">
+        <mxCell id="15" value="module_action&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;模块动作&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=11;arcSize=14;" vertex="1" parent="1">
           <mxGeometry x="306" y="336" width="92" height="38" as="geometry"/>
         </mxCell>
 
-        <mxCell id="16" value="delay&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;延时&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=9;arcSize=14;" vertex="1" parent="1">
+        <mxCell id="16" value="delay&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;延时&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=11;arcSize=14;" vertex="1" parent="1">
           <mxGeometry x="405" y="336" width="55" height="38" as="geometry"/>
         </mxCell>
 
-        <mxCell id="17" value="tts_notify&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;语音通知&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=9;arcSize=14;" vertex="1" parent="1">
+        <mxCell id="17" value="tts_notify&lt;br&gt;&lt;font style=&quot;font-size:8px&quot;&gt;语音通知&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2D1B4E;strokeColor=#A371F7;fontColor=#FFFFFF;fontSize=11;arcSize=14;" vertex="1" parent="1">
           <mxGeometry x="467" y="336" width="82" height="38" as="geometry"/>
         </mxCell>
 
@@ -82,19 +82,19 @@
           <mxGeometry x="30" y="395" width="120" height="18" as="geometry"/>
         </mxCell>
 
-        <mxCell id="19" value="WorkflowStartedEvent&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;工作流启动&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B3D2E;strokeColor=#3FB950;fontColor=#FFFFFF;fontSize=10;fontStyle=1;arcSize=14;shadow=1;" vertex="1" parent="1">
+        <mxCell id="19" value="WorkflowStartedEvent&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;工作流启动&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B3D2E;strokeColor=#3FB950;fontColor=#FFFFFF;fontSize=11;fontStyle=1;arcSize=14;shadow=1;" vertex="1" parent="1">
           <mxGeometry x="30" y="416" width="160" height="40" as="geometry"/>
         </mxCell>
 
-        <mxCell id="20" value="WorkflowStepEvent&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;步骤执行&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B3D2E;strokeColor=#3FB950;fontColor=#FFFFFF;fontSize=10;fontStyle=1;arcSize=14;shadow=1;" vertex="1" parent="1">
+        <mxCell id="20" value="WorkflowStepEvent&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;步骤执行&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B3D2E;strokeColor=#3FB950;fontColor=#FFFFFF;fontSize=11;fontStyle=1;arcSize=14;shadow=1;" vertex="1" parent="1">
           <mxGeometry x="200" y="416" width="150" height="40" as="geometry"/>
         </mxCell>
 
-        <mxCell id="21" value="WorkflowCompletedEvent&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;工作流完成&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B3D2E;strokeColor=#3FB950;fontColor=#FFFFFF;fontSize=10;fontStyle=1;arcSize=14;shadow=1;" vertex="1" parent="1">
+        <mxCell id="21" value="WorkflowCompletedEvent&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;工作流完成&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B3D2E;strokeColor=#3FB950;fontColor=#FFFFFF;fontSize=11;fontStyle=1;arcSize=14;shadow=1;" vertex="1" parent="1">
           <mxGeometry x="360" y="416" width="175" height="40" as="geometry"/>
         </mxCell>
 
-        <mxCell id="22" value="StateStore 更新&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;状态写入&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B3D2E;strokeColor=#3FB950;fontColor=#FFFFFF;fontSize=10;fontStyle=1;arcSize=14;shadow=1;" vertex="1" parent="1">
+        <mxCell id="22" value="StateStore 更新&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;状态写入&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B3D2E;strokeColor=#3FB950;fontColor=#FFFFFF;fontSize=11;fontStyle=1;arcSize=14;shadow=1;" vertex="1" parent="1">
           <mxGeometry x="545" y="416" width="120" height="40" as="geometry"/>
         </mxCell>
 
@@ -142,7 +142,7 @@
         </mxCell>
 
         <!-- ==================== EDGES: Executor → Step Types ==================== -->
-        <mxCell id="e6" value="执行" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;html=1;strokeColor=#A371F7;strokeWidth=1.5;endArrow=block;endFill=1;dashed=1;dashPattern=8 4;fontColor=#A371F7;fontSize=10;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" source="10" target="15" parent="1">
+        <mxCell id="e6" value="执行" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;html=1;strokeColor=#A371F7;strokeWidth=1.5;endArrow=block;endFill=1;dashed=1;dashPattern=8 4;fontColor=#A371F7;fontSize=11;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" source="10" target="15" parent="1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
 
@@ -156,19 +156,19 @@
         </mxCell>
 
         <!-- ==================== EDGES: System Components ↔ Engine ==================== -->
-        <mxCell id="e9" value="管理" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F85149;strokeWidth=1.5;startArrow=block;startFill=1;endArrow=block;endFill=1;fontColor=#F85149;fontSize=9;exitX=0;exitY=0.5;entryX=1;entryY=0.15;curved=1;" edge="1" source="24" target="7" parent="1">
+        <mxCell id="e9" value="管理" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F85149;strokeWidth=1.5;startArrow=block;startFill=1;endArrow=block;endFill=1;fontColor=#F85149;fontSize=11;exitX=0;exitY=0.5;entryX=1;entryY=0.15;curved=1;" edge="1" source="24" target="7" parent="1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
 
-        <mxCell id="e10" value="发布/订阅" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F85149;strokeWidth=1.5;startArrow=block;startFill=1;endArrow=block;endFill=1;fontColor=#F85149;fontSize=9;exitX=0;exitY=0.5;entryX=1;entryY=0.45;curved=1;" edge="1" source="25" target="7" parent="1">
+        <mxCell id="e10" value="发布/订阅" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F85149;strokeWidth=1.5;startArrow=block;startFill=1;endArrow=block;endFill=1;fontColor=#F85149;fontSize=11;exitX=0;exitY=0.5;entryX=1;entryY=0.45;curved=1;" edge="1" source="25" target="7" parent="1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
 
-        <mxCell id="e11" value="状态读写" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F85149;strokeWidth=1.5;startArrow=block;startFill=1;endArrow=block;endFill=1;fontColor=#F85149;fontSize=9;exitX=0;exitY=0.5;entryX=1;entryY=0.75;curved=1;" edge="1" source="26" target="7" parent="1">
+        <mxCell id="e11" value="状态读写" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F85149;strokeWidth=1.5;startArrow=block;startFill=1;endArrow=block;endFill=1;fontColor=#F85149;fontSize=11;exitX=0;exitY=0.5;entryX=1;entryY=0.75;curved=1;" edge="1" source="26" target="7" parent="1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
 
-        <mxCell id="e12" value="模块调用" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F85149;strokeWidth=1.5;startArrow=block;startFill=1;endArrow=block;endFill=1;fontColor=#F85149;fontSize=9;exitX=0;exitY=0.5;entryX=1;entryY=0.95;curved=1;" edge="1" source="27" target="7" parent="1">
+        <mxCell id="e12" value="模块调用" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F85149;strokeWidth=1.5;startArrow=block;startFill=1;endArrow=block;endFill=1;fontColor=#F85149;fontSize=11;exitX=0;exitY=0.5;entryX=1;entryY=0.95;curved=1;" edge="1" source="27" target="7" parent="1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
 

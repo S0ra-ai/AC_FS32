@@ -12,10 +12,10 @@
     <mxCell id="h_user" value="👤 用户" style="rounded=1;fillColor=#e8eaf6;strokeColor=#5c6bc0;fontStyle=1;fontSize=11;fontColor=#1a1a2e;" vertex="1" parent="1">
       <mxGeometry x="40" y="50" width="80" height="35" as="geometry"/>
     </mxCell>
-    <mxCell id="h_pf" value="PersonFollower" style="rounded=1;fillColor=#e3f2fd;strokeColor=#42a5f5;fontStyle=1;fontSize=10;fontColor=#1a1a2e;" vertex="1" parent="1">
+    <mxCell id="h_pf" value="PersonFollower" style="rounded=1;fillColor=#e3f2fd;strokeColor=#42a5f5;fontStyle=1;fontSize=11;fontColor=#1a1a2e;" vertex="1" parent="1">
       <mxGeometry x="170" y="50" width="110" height="35" as="geometry"/>
     </mxCell>
-    <mxCell id="h_im" value="InteractionMgr" style="rounded=1;fillColor=#fff3e0;strokeColor=#ff9800;fontStyle=1;fontSize=10;fontColor=#1a1a2e;" vertex="1" parent="1">
+    <mxCell id="h_im" value="InteractionMgr" style="rounded=1;fillColor=#fff3e0;strokeColor=#ff9800;fontStyle=1;fontSize=11;fontColor=#1a1a2e;" vertex="1" parent="1">
       <mxGeometry x="340" y="50" width="110" height="35" as="geometry"/>
     </mxCell>
     <mxCell id="h_tts" value="TTS" style="rounded=1;fillColor=#f3e5f5;strokeColor=#ab47bc;fontStyle=1;fontSize=11;fontColor=#1a1a2e;" vertex="1" parent="1">
@@ -43,7 +43,7 @@
     </mxCell>
 
     <!-- Step 1: User voice command -->
-    <mxCell id="s1_label" value="① &quot;跟随我&quot;" style="text;fontSize=9;fontColor=#5c6bc0;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+    <mxCell id="s1_label" value="① &quot;跟随我&quot;" style="text;fontSize=11;fontColor=#5c6bc0;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="40" y="100" width="80" height="15" as="geometry"/>
     </mxCell>
     <mxCell id="s1" value="" style="endArrow=classic;strokeColor=#5c6bc0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1">
@@ -52,17 +52,17 @@
         <mxPoint x="225" y="125" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="s1t" value="FollowStartEvent" style="text;fontSize=8;fontColor=#555;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+    <mxCell id="s1t" value="FollowStartEvent" style="text;fontSize=11;fontColor=#555;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="105" y="110" width="100" height="15" as="geometry"/>
     </mxCell>
 
     <!-- Step 2: PF enters SEARCHING -->
-    <mxCell id="s2" value="SEARCHING" style="rounded=0;fillColor=#e3f2fd;strokeColor=#42a5f5;fontSize=9;fontColor=#1a1a2e;align=center;" vertex="1" parent="1">
+    <mxCell id="s2" value="SEARCHING" style="rounded=0;fillColor=#e3f2fd;strokeColor=#42a5f5;fontSize=11;fontColor=#1a1a2e;align=center;" vertex="1" parent="1">
       <mxGeometry x="210" y="135" width="30" height="30" as="geometry"/>
     </mxCell>
 
     <!-- Step 3: Detection found -->
-    <mxCell id="s3_label" value="② 检测到人 (YOLO)" style="text;fontSize=9;fontColor=#42a5f5;align=left;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+    <mxCell id="s3_label" value="② 检测到人 (YOLO)" style="text;fontSize=11;fontColor=#42a5f5;align=left;fillColor=none;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="170" y="175" width="120" height="15" as="geometry"/>
     </mxCell>
 
@@ -73,7 +73,7 @@
         <mxPoint x="395" y="200" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="s4t" value="③ VoiceConfirmRequestEvent&#xa;&quot;要跟随吗？&quot;" style="text;fontSize=8;fontColor=#ff9800;align=center;fillColor=none;strokeColor=none;fontStyle=1;" vertex="1" parent="1">
+    <mxCell id="s4t" value="③ VoiceConfirmRequestEvent&#xa;&quot;要跟随吗？&quot;" style="text;fontSize=11;fontColor=#ff9800;align=center;fillColor=none;strokeColor=none;fontStyle=1;" vertex="1" parent="1">
       <mxGeometry x="240" y="185" width="145" height="20" as="geometry"/>
     </mxCell>
 
@@ -84,7 +84,7 @@
         <mxPoint x="545" y="230" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="s5t" value="④ TTSRequestEvent" style="text;fontSize=8;fontColor=#ab47bc;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+    <mxCell id="s5t" value="④ TTSRequestEvent" style="text;fontSize=11;fontColor=#ab47bc;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="420" y="217" width="110" height="15" as="geometry"/>
     </mxCell>
 
@@ -95,7 +95,7 @@
         <mxPoint x="80" y="260" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="s6t" value="⑤ 🔊 &quot;我看到前方有一个人，要跟随吗？&quot;" style="text;fontSize=8;fontColor=#ab47bc;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+    <mxCell id="s6t" value="⑤ 🔊 &quot;我看到前方有一个人，要跟随吗？&quot;" style="text;fontSize=11;fontColor=#ab47bc;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="130" y="247" width="280" height="15" as="geometry"/>
     </mxCell>
 
@@ -106,7 +106,7 @@
         <mxPoint x="675" y="300" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="s7t" value="⑥ 🎤 &quot;好的&quot; → ASR" style="text;fontSize=8;fontColor=#66bb6a;align=center;fillColor=none;strokeColor=none;fontStyle=1;" vertex="1" parent="1">
+    <mxCell id="s7t" value="⑥ 🎤 &quot;好的&quot; → ASR" style="text;fontSize=11;fontColor=#66bb6a;align=center;fillColor=none;strokeColor=none;fontStyle=1;" vertex="1" parent="1">
       <mxGeometry x="250" y="287" width="200" height="15" as="geometry"/>
     </mxCell>
 
@@ -117,12 +117,12 @@
         <mxPoint x="395" y="330" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="s8t" value="⑦ VoiceRecognitionResultEvent" style="text;fontSize=8;fontColor=#66bb6a;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+    <mxCell id="s8t" value="⑦ VoiceRecognitionResultEvent" style="text;fontSize=11;fontColor=#66bb6a;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="440" y="317" width="185" height="15" as="geometry"/>
     </mxCell>
 
     <!-- Step 9: Keyword matching -->
-    <mxCell id="s9" value="关键词匹配&#xa;&quot;好的&quot; → ✓" style="rounded=1;fillColor=#fffde7;strokeColor=#fdd835;fontSize=8;fontColor=#1a1a2e;align=center;" vertex="1" parent="1">
+    <mxCell id="s9" value="关键词匹配&#xa;&quot;好的&quot; → ✓" style="rounded=1;fillColor=#fffde7;strokeColor=#fdd835;fontSize=11;fontColor=#1a1a2e;align=center;" vertex="1" parent="1">
       <mxGeometry x="370" y="345" width="80" height="30" as="geometry"/>
     </mxCell>
 
@@ -133,12 +133,12 @@
         <mxPoint x="225" y="395" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="s10t" value="⑧ VoiceConfirmResponseEvent&#xa;confirmed=true" style="text;fontSize=8;fontColor=#ff9800;align=center;fillColor=none;strokeColor=none;fontStyle=1;" vertex="1" parent="1">
+    <mxCell id="s10t" value="⑧ VoiceConfirmResponseEvent&#xa;confirmed=true" style="text;fontSize=11;fontColor=#ff9800;align=center;fillColor=none;strokeColor=none;fontStyle=1;" vertex="1" parent="1">
       <mxGeometry x="240" y="380" width="145" height="20" as="geometry"/>
     </mxCell>
 
     <!-- Step 11: PF enters FOLLOWING -->
-    <mxCell id="s11" value="FOLLOWING" style="rounded=0;fillColor=#e8f5e9;strokeColor=#66bb6a;fontSize=9;fontColor=#1a1a2e;align=center;" vertex="1" parent="1">
+    <mxCell id="s11" value="FOLLOWING" style="rounded=0;fillColor=#e8f5e9;strokeColor=#66bb6a;fontSize=11;fontColor=#1a1a2e;align=center;" vertex="1" parent="1">
       <mxGeometry x="210" y="410" width="30" height="30" as="geometry"/>
     </mxCell>
 
@@ -149,12 +149,12 @@
         <mxPoint x="80" y="460" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="s12t" value="⑨ 🔊 &quot;好的，开始跟随&quot;" style="text;fontSize=8;fontColor=#ab47bc;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+    <mxCell id="s12t" value="⑨ 🔊 &quot;好的，开始跟随&quot;" style="text;fontSize=11;fontColor=#ab47bc;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="90" y="447" width="130" height="15" as="geometry"/>
     </mxCell>
 
     <!-- Note box -->
-    <mxCell id="note" value="💡 关键词匹配在 InteractionManager 中&#xa;完成，不经过 LLM，节省 RPi5 算力" style="rounded=1;fillColor=#f5f5f5;strokeColor=#e0e0e0;fontSize=9;fontColor=#666;align=left;spacingLeft=8;" vertex="1" parent="1">
+    <mxCell id="note" value="💡 关键词匹配在 InteractionManager 中&#xa;完成，不经过 LLM，节省 RPi5 算力" style="rounded=1;fillColor=#f5f5f5;strokeColor=#e0e0e0;fontSize=11;fontColor=#666;align=left;spacingLeft=8;" vertex="1" parent="1">
       <mxGeometry x="500" y="380" width="240" height="35" as="geometry"/>
     </mxCell>
   </root>

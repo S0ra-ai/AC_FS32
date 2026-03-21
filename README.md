@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.15.3-green)
+![Version](https://img.shields.io/badge/Version-1.15.4-green)
 ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi%20%7C%20Windows-orange)
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
@@ -276,6 +276,7 @@ docker compose up -d
 | [固件文档](doc/firmware/) | STM32 串口协议、固件架构 |
 | [用户场景图](doc/diagrams/user_scenario.svg) | 视障辅助机器人应用场景示意 (端云协同) |
 | [架构图 (.drawio)](doc/diagrams/) | 系统架构图、多模态交互流程图 |
+| [文档导航](doc/INDEX.md) | 按角色分类的文档索引 (用户 / 开发者 / 架构师) |
 | [贡献指南](CONTRIBUTING.md) | 参与贡献流程 |
 | [变更日志](CHANGELOG) | 版本历史 |
 
@@ -354,6 +355,7 @@ AC_FS32/
 | v1.14.0 | ✅ 完成 | 腾讯云 COS 模型托管 + --upload CLI |
 | v1.15.1 | ✅ 完成 | COS 默认下载源 + APPID 自动检测 + 认证增强 + 用户场景图 |
 | v1.15.3 | ✅ 完成 | 文档大范围重构: 归档整理、缺失 SVG 导出、TOC 导航、内容去重 |
+| v1.15.4 | ✅ 完成 | 全量图表字体修复 + 文档导航页 + 监视器集成文档 + CHANGELOG 时间修正 |
 | v2.0 | 📋 计划 | 四足深度适配、实时视频流、前端移动端适配 |
 
 ---

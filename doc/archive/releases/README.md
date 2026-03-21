@@ -15,7 +15,16 @@
 | [v1_5_2_init_mode.md](v1_5_2_init_mode.md) | v1.5.2 | `--init` 首次初始化模式 + Bug 修复 |
 | [v1_7_0_monitor_extension.md](v1_7_0_monitor_extension.md) | v1.7.0 | 监控系统扩展与前端重设计 |
 | [v1_8_0_workflow_engine.md](v1_8_0_workflow_engine.md) | v1.8.0 | 工作流引擎与监控系统增强 |
+| [error_codes.md](error_codes.md) | — | 错误码表（统一错误码定义与分类） |
+| [frontend_conversation.md](frontend_conversation.md) | v1.2.0 | 前端智能对话系统 |
+| [preset_commands.md](preset_commands.md) | v1.2.0 | 预制指令集 |
 
 ## 归档标准
 
 当版本规划中的全部任务完成并合入 `develop` 分支后，将规划文档从 `doc/idea/` 移入此目录。
+
+## 版本留存策略
+
+- 已完成实施的功能文档归档至本目录，作为历史参考保留。
+- 文档保留 **N+2 个次版本**：例如当前版本为 v1.15.x 时，v1.13.x 及更早版本的归档文档可被清理。
+- 仍有未完成阶段的活跃规划文档保留在 `doc/idea/` 目录中，不做归档。

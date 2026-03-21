@@ -68,41 +68,41 @@
         <!-- ==================== EVENT FLOW ARROWS ==================== -->
 
         <!-- ① WakeupWord → VoiceRecognition : WakeupDetectedEvent -->
-        <mxCell id="f1" value="① WakeupDetectedEvent" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;html=1;strokeColor=#58A6FF;strokeWidth=2;endArrow=block;endFill=1;fontColor=#58A6FF;fontSize=10;fontStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=#0D1117;" edge="1" source="10" target="11" parent="1">
+        <mxCell id="f1" value="① WakeupDetectedEvent" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;html=1;strokeColor=#58A6FF;strokeWidth=2;endArrow=block;endFill=1;fontColor=#58A6FF;fontSize=11;fontStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=#0D1117;" edge="1" source="10" target="11" parent="1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
 
         <!-- ② VoiceRecognition → MainController : ASRResultEvent -->
-        <mxCell id="f2" value="② ASRResultEvent" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;html=1;strokeColor=#58A6FF;strokeWidth=2;endArrow=block;endFill=1;fontColor=#58A6FF;fontSize=10;fontStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=#0D1117;" edge="1" source="11" target="12" parent="1">
+        <mxCell id="f2" value="② ASRResultEvent" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;html=1;strokeColor=#58A6FF;strokeWidth=2;endArrow=block;endFill=1;fontColor=#58A6FF;fontSize=11;fontStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelBackgroundColor=#0D1117;" edge="1" source="11" target="12" parent="1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
 
         <!-- ③ MainController → TextToSpeech : TTSRequestEvent -->
-        <mxCell id="f3" value="③ TTSRequestEvent" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#3FB950;strokeWidth=2;endArrow=block;endFill=1;fontColor=#3FB950;fontSize=10;fontStyle=1;exitX=0.2;exitY=1;entryX=0.8;entryY=0;curved=1;labelBackgroundColor=#0D1117;" edge="1" source="12" target="13" parent="1">
+        <mxCell id="f3" value="③ TTSRequestEvent" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#3FB950;strokeWidth=2;endArrow=block;endFill=1;fontColor=#3FB950;fontSize=11;fontStyle=1;exitX=0.2;exitY=1;entryX=0.8;entryY=0;curved=1;labelBackgroundColor=#0D1117;" edge="1" source="12" target="13" parent="1">
           <mxGeometry x="0.1" y="15" relative="1" as="geometry">
             <mxPoint as="offset"/>
           </mxGeometry>
         </mxCell>
 
         <!-- ④ TextToSpeech → MainController : TTSCompleteEvent -->
-        <mxCell id="f4" value="④ TTSCompleteEvent" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F59E0B;strokeWidth=2;endArrow=block;endFill=1;fontColor=#F59E0B;fontSize=10;fontStyle=1;exitX=1;exitY=0;entryX=0;entryY=1;curved=1;dashed=1;dashPattern=8 4;labelBackgroundColor=#0D1117;" edge="1" source="13" target="12" parent="1">
+        <mxCell id="f4" value="④ TTSCompleteEvent" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#F59E0B;strokeWidth=2;endArrow=block;endFill=1;fontColor=#F59E0B;fontSize=11;fontStyle=1;exitX=1;exitY=0;entryX=0;entryY=1;curved=1;dashed=1;dashPattern=8 4;labelBackgroundColor=#0D1117;" edge="1" source="13" target="12" parent="1">
           <mxGeometry x="-0.1" y="-15" relative="1" as="geometry">
             <mxPoint as="offset"/>
           </mxGeometry>
         </mxCell>
 
         <!-- ⑤ MainController → ChassisController : ChassisMoveEvent -->
-        <mxCell id="f5" value="⑤ ChassisMoveEvent" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#A371F7;strokeWidth=2;endArrow=block;endFill=1;fontColor=#A371F7;fontSize=10;fontStyle=1;exitX=0.6;exitY=1;entryX=0.5;entryY=0;curved=1;labelBackgroundColor=#0D1117;" edge="1" source="12" target="14" parent="1">
+        <mxCell id="f5" value="⑤ ChassisMoveEvent" style="rounded=1;orthogonalLoop=1;html=1;strokeColor=#A371F7;strokeWidth=2;endArrow=block;endFill=1;fontColor=#A371F7;fontSize=11;fontStyle=1;exitX=0.6;exitY=1;entryX=0.5;entryY=0;curved=1;labelBackgroundColor=#0D1117;" edge="1" source="12" target="14" parent="1">
           <mxGeometry x="0.1" y="10" relative="1" as="geometry">
             <mxPoint as="offset"/>
           </mxGeometry>
         </mxCell>
 
         <!-- ==================== LEGEND ==================== -->
-        <mxCell id="lg1" value="事件流图例" style="text;fontSize=10;fontStyle=1;fontColor=#8B949E;align=left;verticalAlign=top;fillColor=none;strokeColor=none;html=1;" vertex="1" parent="1">
+        <mxCell id="lg1" value="事件流图例" style="text;fontSize=11;fontStyle=1;fontColor=#8B949E;align=left;verticalAlign=top;fillColor=none;strokeColor=none;html=1;" vertex="1" parent="1">
           <mxGeometry x="40" y="490" width="80" height="18" as="geometry"/>
         </mxCell>
-        <mxCell id="lg2" value="&lt;font color=&quot;#58A6FF&quot;&gt;━━&lt;/font&gt; 识别链路 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#3FB950&quot;&gt;━━&lt;/font&gt; TTS请求 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#F59E0B&quot;&gt;- - -&lt;/font&gt; TTS回调 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#A371F7&quot;&gt;━━&lt;/font&gt; 底盘控制 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#30363D&quot;&gt;- - -&lt;/font&gt; 总线连接" style="text;fontSize=10;fontColor=#8B949E;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;html=1;" vertex="1" parent="1">
+        <mxCell id="lg2" value="&lt;font color=&quot;#58A6FF&quot;&gt;━━&lt;/font&gt; 识别链路 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#3FB950&quot;&gt;━━&lt;/font&gt; TTS请求 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#F59E0B&quot;&gt;- - -&lt;/font&gt; TTS回调 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#A371F7&quot;&gt;━━&lt;/font&gt; 底盘控制 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#30363D&quot;&gt;- - -&lt;/font&gt; 总线连接" style="text;fontSize=11;fontColor=#8B949E;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;html=1;" vertex="1" parent="1">
           <mxGeometry x="40" y="508" width="700" height="20" as="geometry"/>
         </mxCell>
 
