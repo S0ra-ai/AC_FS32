@@ -17,8 +17,8 @@
           </view>
           <view class="setting-item">
             <text class="setting-label">连接状态</text>
-            <text class="setting-value" :class="connected ? 'text-success' : 'text-danger'">
-              {{ connected ? '已连接' : '未连接' }}
+            <text class="setting-value" :class="system.connected ? 'text-success' : 'text-danger'">
+              {{ system.connected ? '已连接' : '未连接' }}
             </text>
           </view>
         </view>
@@ -102,30 +102,21 @@
 import { ref, onMounted } from 'vue'
 import { getStatusBarHeight } from '@/utils/platform'
 import { useAuthStore } from '@/store/auth'
+import { useSystemStore } from '@/store/system'
 import { setBaseUrl } from '@/api/request'
 import { systemApi } from '@/api/modules/system'
 
 const statusBarHeight = getStatusBarHeight()
 const auth = useAuthStore()
+const system = useSystemStore()
 const serverUrl = ref(uni.getStorageSync('api_base_url') || 'http://localhost:9090')
-const connected = ref(false)
 const mqttBroker = ref('')
 const mqttStatus = ref('未知')
 const llmConfig = ref<any>({})
 
 onMounted(async () => {
-  checkConnection()
   loadConfig()
 })
-
-async function checkConnection() {
-  try {
-    await systemApi.getPerformance()
-    connected.value = true
-  } catch (_) {
-    connected.value = false
-  }
-}
 
 async function loadConfig() {
   try {
@@ -150,7 +141,7 @@ function editServer() {
       if (res.confirm && res.content) {
         serverUrl.value = res.content
         setBaseUrl(res.content)
-        checkConnection()
+        system.fetchAll()
         uni.showToast({ title: '已保存', icon: 'success' })
       }
     },

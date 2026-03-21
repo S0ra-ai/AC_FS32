@@ -1,11 +1,37 @@
 <script setup lang="ts">
 import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/store/auth'
+import { useSystemStore } from '@/store/system'
+
+// 不需要登录即可访问的页面
+const PUBLIC_PAGES = ['/pages/login/login']
 
 onLaunch(() => {
   console.log('[App] Launch')
   const auth = useAuthStore()
   auth.initFromStorage()
+
+  // 路由守卫：未登录重定向
+  const interceptor: UniApp.InterceptorOptions = {
+    invoke(args: any) {
+      const url: string = args.url || ''
+      const path = url.split('?')[0]
+      if (!PUBLIC_PAGES.includes(path) && !auth.token) {
+        uni.reLaunch({ url: '/pages/login/login' })
+        return false
+      }
+    },
+  }
+  uni.addInterceptor('navigateTo', interceptor)
+  uni.addInterceptor('redirectTo', interceptor)
+  uni.addInterceptor('reLaunch', interceptor)
+  uni.addInterceptor('switchTab', interceptor)
+
+  // 如果已登录，初始化系统状态
+  if (auth.token) {
+    const system = useSystemStore()
+    system.init()
+  }
 })
 
 onShow(() => {
@@ -14,6 +40,8 @@ onShow(() => {
 
 onHide(() => {
   console.log('[App] Hide')
+  const system = useSystemStore()
+  system.disconnect()
 })
 </script>
 

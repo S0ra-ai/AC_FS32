@@ -6,7 +6,7 @@
       </view>
     </view>
 
-    <scroll-view scroll-y class="content">
+    <scroll-view scroll-y class="content" @refresherrefresh="onRefresh" :refresher-triggered="refreshing" refresher-enabled>
       <!-- 运动选择 -->
       <view class="section">
         <view class="exercise-types">
@@ -104,6 +104,7 @@ const currentExercise = ref('situp')
 const count = ref(0)
 const exercising = ref(false)
 const wsConnected = ref(false)
+const refreshing = ref(false)
 const stats = ref<FitnessStats | null>(null)
 const sessions = ref<FitnessSession[]>([])
 const page = ref(1)
@@ -154,8 +155,14 @@ function startExercise() {
 function stopExercise() {
   exercising.value = false
   fitnessWs?.send({ command: 'stop_exercise' })
-  // 刷新数据
   setTimeout(() => { loadSessions(); loadStats() }, 1000)
+}
+
+async function onRefresh() {
+  refreshing.value = true
+  page.value = 1
+  await Promise.all([loadSessions(), loadStats()])
+  refreshing.value = false
 }
 
 async function loadSessions() {

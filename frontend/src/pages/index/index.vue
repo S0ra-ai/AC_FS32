@@ -2,8 +2,16 @@
   <view class="page">
     <view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="header-content">
-        <text class="page-title">AC_FS32</text>
-        <text class="page-subtitle">智能机器人控制系统</text>
+        <view class="header-top">
+          <view>
+            <text class="page-title">AC_FS32</text>
+            <text class="page-subtitle">智能机器人控制系统</text>
+          </view>
+          <view class="conn-badge" :class="systemStore.connected ? 'online' : 'offline'">
+            <view class="conn-dot" />
+            <text class="conn-text">{{ systemStore.connected ? '已连接' : '离线' }}</text>
+          </view>
+        </view>
       </view>
     </view>
 
@@ -20,8 +28,8 @@
             <text class="stat-label">总设备数</text>
           </view>
           <view class="stat-card">
-            <text class="stat-value" :class="systemOk ? 'text-success' : 'text-danger'">
-              {{ systemOk ? '正常' : '异常' }}
+            <text class="stat-value" :class="systemStore.connected ? 'text-success' : 'text-danger'">
+              {{ systemStore.connected ? '正常' : '异常' }}
             </text>
             <text class="stat-label">系统状态</text>
           </view>
@@ -56,7 +64,7 @@
       </view>
 
       <!-- 性能信息 -->
-      <view class="section" v-if="performance">
+      <view class="section" v-if="systemStore.connected">
         <text class="section-title">系统性能</text>
         <view class="card">
           <view class="perf-item">
@@ -80,24 +88,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { getStatusBarHeight } from '@/utils/platform'
-import { systemApi } from '@/api/modules/system'
 import { useDeviceStore } from '@/store/device'
-import { createMonitorWs, type WebSocketManager } from '@/utils/websocket'
+import { useSystemStore } from '@/store/system'
 
 const statusBarHeight = getStatusBarHeight()
 const deviceStore = useDeviceStore()
+const systemStore = useSystemStore()
 const refreshing = ref(false)
-const systemOk = ref(true)
-const cpuPercent = ref(0)
-const memPercent = ref(0)
-const uptimeSeconds = ref(0)
-const performance = ref<any>(null)
-let monitorWs: WebSocketManager | null = null
 
 const onlineCount = computed(() => deviceStore.devices.filter((d) => d.status === 'online').length)
 const totalCount = computed(() => deviceStore.devices.length)
+const cpuPercent = computed(() => Math.round(systemStore.performance.cpu_percent || 0))
+const memPercent = computed(() => Math.round(systemStore.performance.memory_percent || 0))
+const uptimeSeconds = computed(() => Math.round(systemStore.performance.uptime_seconds || 0))
 
 const uptimeText = computed(() => {
   const s = uptimeSeconds.value
@@ -108,32 +113,11 @@ const uptimeText = computed(() => {
 
 onMounted(async () => {
   await loadData()
-  monitorWs = createMonitorWs({
-    onMessage: (msg) => {
-      if (msg.type === 'system_data') {
-        if (msg.performance) {
-          cpuPercent.value = Math.round(msg.performance.cpu_percent || 0)
-          memPercent.value = Math.round(msg.performance.memory_percent || 0)
-          uptimeSeconds.value = Math.round(msg.performance.uptime_seconds || 0)
-          performance.value = msg.performance
-        }
-      }
-    },
-  })
-})
-
-onUnmounted(() => {
-  monitorWs?.close()
 })
 
 async function loadData() {
   try {
-    await deviceStore.fetchDevices()
-    const perf = await systemApi.getPerformance()
-    cpuPercent.value = Math.round(perf.cpu_percent || 0)
-    memPercent.value = Math.round(perf.memory_percent || 0)
-    uptimeSeconds.value = Math.round(perf.uptime_seconds || 0)
-    performance.value = perf
+    await Promise.all([deviceStore.fetchDevices(), systemStore.fetchAll()])
   } catch (_) {}
 }
 
@@ -151,10 +135,15 @@ function emergencyStop() {
   uni.showModal({
     title: '确认急停',
     content: '将立即停止所有电机运动',
-    success: (res) => {
+    success: async (res) => {
       if (res.confirm) {
-        systemApi.shutdown({ graceful: true })
-        uni.showToast({ title: '急停指令已发送', icon: 'success' })
+        try {
+          const { systemApi } = await import('@/api/modules/system')
+          await systemApi.shutdown({ graceful: true })
+          uni.showToast({ title: '急停指令已发送', icon: 'success' })
+        } catch (_) {
+          uni.showToast({ title: '发送失败', icon: 'none' })
+        }
       }
     },
   })
@@ -187,6 +176,48 @@ function emergencyStop() {
   color: rgba(255, 255, 255, 0.8);
   margin-top: 4rpx;
   display: block;
+}
+
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.conn-badge {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 8rpx 16rpx;
+  border-radius: 20rpx;
+  margin-top: 4rpx;
+}
+
+.conn-badge.online {
+  background: rgba(16, 185, 129, 0.2);
+}
+
+.conn-badge.offline {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.conn-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+}
+
+.conn-badge.online .conn-dot {
+  background: #10b981;
+}
+
+.conn-badge.offline .conn-dot {
+  background: #ef4444;
+}
+
+.conn-text {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .content {

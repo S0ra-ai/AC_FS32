@@ -2,11 +2,36 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.18.0
+:version 1.18.1
 :last_update 2026/03/21
 '''
 
 :history
+    1.18.1 - 2026/03/21
+        :brief 前端完善 - TypeScript/路由守卫/系统状态/图标
+
+        :update
+            frontend/tsconfig.json
+                - 升级 vue-tsc 5.9 + TypeScript 5.9, 移除已废弃选项
+                - 不再 extends @vue/tsconfig, 独立配置
+            frontend/src/App.vue
+                - 添加路由拦截守卫, 未登录自动跳转登录页
+                - 应用启动时初始化系统 WebSocket
+            frontend/src/store/system.ts
+                - 新增全局系统状态 store (连接/性能/模块/HAL)
+                - 共享 WebSocket 连接, 避免多页面重复建连
+            frontend/src/pages/index/index.vue
+                - 使用 systemStore 替代页面内 WebSocket
+                - 添加连接状态徽章 (在线/离线)
+            frontend/src/pages/settings/settings.vue
+                - 使用 systemStore 连接状态
+            frontend/src/pages/fitness/fitness.vue
+                - 添加下拉刷新
+            frontend/src/pages.json
+                - easycom 自动注册 control-pad, fitness-dashboard
+            frontend/src/static/tab/*.png
+                - 生成 81x81 正式图标替换 1x1 占位符
+
     1.18.0 - 2026/03/21
         :brief 前端迁移至 UniApp + TMUI, 适配移动端 (H5/App)
 
