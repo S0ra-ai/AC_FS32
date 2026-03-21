@@ -64,7 +64,7 @@ MQTT 遥测控制 · WebSocket 实时流 · 26+ 可插拔子模块
 |------|------|
 | **机器人端** | Python 3.11 · asyncio · EventBus · 26 SubModules |
 | **后端** | FastAPI · SQLAlchemy · JWT · Pydantic |
-| **前端** | Vue 3 · Vite · Element Plus · Pinia |
+| **前端** | UniApp · Vue 3 · TMUI 3.2 · Pinia |
 | **通信** | MQTT (paho) · WebSocket · msgpack · zlib |
 | **AI / ML** | Whisper · YOLOv5 · MoveNet · Piper-TTS · NanoTrack |
 | **LLM** | Ollama (本地) · OpenAI / Aliyun (在线) |
@@ -167,8 +167,11 @@ AC_FS32/
 | **v1.4 ~ v1.6** ✅ | 健身互动 + LLM 统一化 + CLI 工具链 |
 | **v1.7 ~ v1.10** ✅ | Monitor 系统 v5→v7 + WorkflowEngine |
 | **v1.11 ~ v1.14** ✅ | 文档补全 + 模型工具链 + COS 托管 |
-| **v1.15 ~ v1.17** ✅ | 文档重构 + 图表修复 + 模型容错 + 事件接入 + 预制动作 + 架构图 |
-| **v2.0** 📋 | 四足深度适配 · 实时视频流 · 移动端适配 |
+| **v1.15 ~ v1.17** ✅ | 模型容错 + 预制动作 + 子模块审计 + 架构图重绘 |
+| **v1.18 ~ v1.20** ✅ | UniApp + TMUI 跨平台迁移 + 注册/登录 + 桌面端适配 |
+| **v1.21 ~ v1.23** ✅ | 管理后台/教师端/成就系统 + 对话 DB 持久化 + 系统监控端点 |
+| **v1.24 ~ v1.25** ✅ | 全面安全审计 + 核心代码审计 (线程安全/资源泄漏) |
+| **v2.0** 📋 | 四足深度适配 · 实时视频流 |
 
 ---
 
