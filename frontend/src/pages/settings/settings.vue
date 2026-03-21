@@ -104,6 +104,29 @@
         </tm-cell>
       </tm-sheet>
 
+      <!-- 管理入口 -->
+      <template v-if="auth.currentUser?.role === 'admin' || auth.currentUser?.role === 'teacher'">
+        <view class="section-header">
+          <tm-text label="工作台" :fontSize="28" color="#999" />
+        </view>
+        <tm-sheet :round="16" :margin="[24, 0, 24, 0]" :padding="[0, 0, 0, 0]">
+          <tm-cell
+            v-if="auth.currentUser?.role === 'admin'"
+            title="管理后台"
+            desc="用户/班级/运动项目管理"
+            link
+            @click="uni.navigateTo({ url: '/pages/admin/dashboard' })"
+          />
+          <tm-cell
+            title="教师工作台"
+            desc="任务发布/成绩管理"
+            link
+            :showBottomBorder="false"
+            @click="uni.navigateTo({ url: '/pages/teacher/dashboard' })"
+          />
+        </tm-sheet>
+      </template>
+
       <!-- 关于 -->
       <view class="section-header">
         <tm-text label="关于" :fontSize="28" color="#999" />

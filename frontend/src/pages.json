@@ -65,6 +65,46 @@
       }
     },
     {
+      "path": "pages/admin/dashboard",
+      "style": { "navigationBarTitleText": "管理后台" }
+    },
+    {
+      "path": "pages/admin/teachers",
+      "style": { "navigationBarTitleText": "教师管理" }
+    },
+    {
+      "path": "pages/admin/students",
+      "style": { "navigationBarTitleText": "学生管理" }
+    },
+    {
+      "path": "pages/admin/classes",
+      "style": { "navigationBarTitleText": "班级管理" }
+    },
+    {
+      "path": "pages/admin/exercises",
+      "style": { "navigationBarTitleText": "运动项目" }
+    },
+    {
+      "path": "pages/admin/logs",
+      "style": { "navigationBarTitleText": "系统日志" }
+    },
+    {
+      "path": "pages/teacher/dashboard",
+      "style": { "navigationBarTitleText": "教师工作台" }
+    },
+    {
+      "path": "pages/teacher/tasks",
+      "style": { "navigationBarTitleText": "任务管理" }
+    },
+    {
+      "path": "pages/teacher/grades",
+      "style": { "navigationBarTitleText": "学生成绩" }
+    },
+    {
+      "path": "pages/teacher/profile",
+      "style": { "navigationBarTitleText": "教师资料" }
+    },
+    {
       "path": "pages/error/404",
       "style": {
         "navigationBarTitleText": "页面未找到"
