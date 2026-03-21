@@ -1,6 +1,12 @@
 /**
- * AC_FS32 Monitor — Frontend Application v2.0
- * Dark industrial dashboard with real-time event stream
+ * AC_FS32 Monitor — Frontend Application v3.0
+ * Premium glassmorphic dashboard with enhanced monitoring
+ *
+ * v3.0 Changes:
+ *   - Form-based event publisher (auto-generated fields, no manual JSON)
+ *   - Pipeline visualization (DataBuffer + StreamChannel details)
+ *   - Enhanced subscriber relationship view
+ *   - Fixed D-Pad: steering_angle → angular_speed
  */
 (function () {
     'use strict';
@@ -115,6 +121,8 @@
 
             // Refresh HAL data on hardware page
             if (item.dataset.page === 'hardware') fetchHalStatus();
+            // Refresh pipeline data
+            if (item.dataset.page === 'pipeline') refreshPipeline();
         });
     });
 
@@ -170,6 +178,12 @@
 
         // Modules
         renderModules(data);
+
+        // Pipeline (if visible)
+        if ($('#page-pipeline').classList.contains('active')) {
+            renderStreamDetails(data.streams || {});
+            renderDataBufferDetails(db);
+        }
     }
 
     function renderStreams(streams) {
@@ -183,7 +197,6 @@
                 <span class="stream-name">${esc(name)}</span>
                 <div class="stream-info">
                     <span>订阅: ${s.subscribers}</span>
-                    <span>队列: ${s.queue_size}/${s.max_size}</span>
                     <span class="${statusClass}">${statusText}</span>
                 </div>
             </div>`;
@@ -268,7 +281,6 @@
     });
 
     $('#event-filter').addEventListener('input', function () {
-        // Re-render filtered stream
         const container = $('#event-stream');
         container.innerHTML = '';
         const filter = this.value.toLowerCase();
@@ -282,17 +294,28 @@
         filtered.forEach(e => appendEventToStream(e));
     });
 
-    // ============ Subscribers ============
+    // ============ Enhanced Subscribers ============
 
     function renderSubscribers(subs) {
         const container = $('#event-subscribers');
+        const countBadge = $('#subscriber-count');
         const sorted = Object.keys(subs).sort();
+
+        if (countBadge) countBadge.textContent = sorted.length;
+
         let html = '';
         for (const key of sorted) {
+            const handlers = subs[key];
             html += `<div class="subscriber-item">
-                <div class="subscriber-event">${esc(key)}</div>
-                <div class="subscriber-handlers">${subs[key].map(esc).join(', ')}</div>
-            </div>`;
+                <div class="subscriber-event">
+                    <span class="event-badge">${esc(key)}</span>
+                    <span class="handler-count">${handlers.length} 个处理器</span>
+                </div>
+                <div class="subscriber-handlers">`;
+            for (const h of handlers) {
+                html += `<span class="handler-tag">${esc(h)}</span>`;
+            }
+            html += `</div></div>`;
         }
         container.innerHTML = html || '<div class="empty-state">无订阅</div>';
     }
@@ -320,10 +343,106 @@
         if (lastData) renderStates(lastData.states || {});
     });
 
+    // ============ Pipeline Visualization ============
+
+    function refreshPipeline() {
+        fetch('/api/streams').then(r => r.json()).then(renderStreamDetails).catch(() => {});
+        fetch('/api/databuffer').then(r => r.json()).then(renderDataBufferDetails).catch(() => {});
+    }
+
+    function renderStreamDetails(streams) {
+        const container = $('#stream-detail-grid');
+        let html = '';
+        for (const name in streams) {
+            const s = streams[name];
+            const statusClass = s.running ? 'stream-status-running' : 'stream-status-stopped';
+            const statusText = s.running ? '● 运行中' : '○ 停止';
+            const details = s.subscriber_details || [];
+
+            html += `<div class="panel stream-detail-card">
+                <div class="panel-header">
+                    <span>${esc(s.name || name)}</span>
+                    <span class="${statusClass}">${statusText}</span>
+                </div>
+                <div class="panel-body">
+                    <div class="stream-meta">
+                        <span>订阅者: <strong>${s.subscribers || 0}</strong></span>
+                    </div>`;
+
+            if (details.length > 0) {
+                html += `<div class="sub-queue-list">`;
+                for (const d of details) {
+                    const fill = d.max_size > 0 ? Math.round((d.queue_size / d.max_size) * 100) : 0;
+                    const fillClass = fill > 80 ? 'fill-danger' : fill > 50 ? 'fill-warning' : 'fill-ok';
+                    html += `<div class="sub-queue-item">
+                        <div class="sub-queue-header">
+                            <span class="handler-tag">${esc(d.name)}</span>
+                            <span class="queue-stat">${d.queue_size}/${d.max_size}</span>
+                        </div>
+                        <div class="queue-bar">
+                            <div class="queue-bar-fill ${fillClass}" style="width:${fill}%"></div>
+                        </div>
+                    </div>`;
+                }
+                html += `</div>`;
+            } else {
+                html += `<div class="empty-state" style="padding:12px">无订阅者</div>`;
+            }
+
+            html += `</div></div>`;
+        }
+        container.innerHTML = html || '<div class="empty-state">无流通道</div>';
+    }
+
+    function renderDataBufferDetails(db) {
+        const summary = $('#databuffer-summary');
+        const container = $('#databuffer-items');
+        const total = db.total_count || 0;
+        const items = db.items || [];
+
+        summary.innerHTML = `<div class="db-summary-bar">
+            <div class="db-summary-stat">
+                <span class="db-stat-label">总数据项</span>
+                <span class="db-stat-value">${total}</span>
+            </div>
+            <div class="db-summary-stat">
+                <span class="db-stat-label">可用项</span>
+                <span class="db-stat-value">${items.filter(i => i.status === 'available').length}</span>
+            </div>
+        </div>`;
+
+        if (items.length === 0) {
+            container.innerHTML = '<div class="empty-state">无数据项</div>';
+            return;
+        }
+
+        let html = '<div class="db-item-list">';
+        for (const item of items) {
+            const statusClass = item.status === 'available' ? 'status-available' : 'status-released';
+            const meta = item.metadata || {};
+            const metaKeys = Object.keys(meta);
+            html += `<div class="db-item">
+                <div class="db-item-header">
+                    <span class="db-item-id" title="${esc(item.id)}">${esc(item.id.substring(0, 8))}…</span>
+                    <span class="db-item-status ${statusClass}">${item.status}</span>
+                </div>`;
+            if (metaKeys.length > 0) {
+                html += '<div class="db-item-meta">';
+                for (const k of metaKeys) {
+                    const v = typeof meta[k] === 'object' ? JSON.stringify(meta[k]) : String(meta[k]);
+                    html += `<span class="meta-tag">${esc(k)}: ${esc(v)}</span>`;
+                }
+                html += '</div>';
+            }
+            html += `</div>`;
+        }
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
     // ============ Modules ============
 
     function renderModules(data) {
-        // Use modules data from system_data or fetch
         if (!data._modules_fetched) {
             fetch('/api/modules')
                 .then(r => r.json())
@@ -415,7 +534,7 @@
         container.innerHTML = html || '<div class="empty-state">无硬件数据</div>';
     }
 
-    // ============ Event Publish ============
+    // ============ Form-Based Event Publisher ============
 
     function renderEventTypeSelect() {
         const select = $('#event-type-select');
@@ -434,45 +553,93 @@
     $('#event-type-select').addEventListener('change', function () {
         const name = this.value;
         const container = $('#event-fields-container');
-        const textarea = $('#event-params');
 
         if (!name || !eventTypes) {
             container.innerHTML = '';
-            textarea.value = '{}';
             return;
         }
 
         const et = eventTypes.find(t => t.name === name);
         if (!et || et.fields.length === 0) {
-            container.innerHTML = '';
-            textarea.value = '{}';
+            container.innerHTML = '<div class="empty-state" style="padding:8px;font-size:12px">此事件无参数字段</div>';
             return;
         }
 
-        // Build default params from field definitions
-        const defaults = {};
+        // Build form fields
+        let html = '';
         for (const f of et.fields) {
-            if (f.default !== undefined) {
-                defaults[f.name] = f.default;
+            const id = `field-${f.name}`;
+            const defaultVal = f.default !== undefined ? f.default : getTypeDefault(f.type);
+
+            html += `<div class="form-group">
+                <label>${esc(f.name)} <span class="field-type">${esc(f.type)}</span></label>`;
+
+            if (f.type === 'bool') {
+                html += `<label class="toggle-label compact">
+                    <input type="checkbox" id="${id}" data-field="${esc(f.name)}" data-type="bool" ${defaultVal ? 'checked' : ''}>
+                    <span>${defaultVal ? '开启' : '关闭'}</span>
+                </label>`;
+            } else if (f.type === 'float' || f.type === 'int') {
+                const step = f.type === 'float' ? '0.01' : '1';
+                html += `<input type="number" id="${id}" class="form-input" step="${step}"
+                    data-field="${esc(f.name)}" data-type="${f.type}"
+                    value="${defaultVal}" placeholder="${f.type}">`;
+            } else if (f.type === 'list' || f.type === 'dict') {
+                const displayVal = typeof defaultVal === 'object' ? JSON.stringify(defaultVal, null, 2) : String(defaultVal);
+                html += `<textarea id="${id}" class="form-textarea" rows="2"
+                    data-field="${esc(f.name)}" data-type="${f.type}"
+                    placeholder="${f.type} (JSON)">${esc(displayVal)}</textarea>`;
             } else {
-                // Provide sensible defaults based on type
-                const typeDefaults = { float: 0.0, int: 0, bool: false, str: '', list: [], dict: {} };
-                defaults[f.name] = typeDefaults[f.type] !== undefined ? typeDefaults[f.type] : '';
+                html += `<input type="text" id="${id}" class="form-input"
+                    data-field="${esc(f.name)}" data-type="${f.type}"
+                    value="${esc(String(defaultVal))}" placeholder="${f.type}">`;
+            }
+
+            html += '</div>';
+        }
+        container.innerHTML = html;
+
+        // Wire up checkbox label toggling
+        container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            cb.addEventListener('change', function () {
+                const label = this.parentElement.querySelector('span');
+                if (label) label.textContent = this.checked ? '开启' : '关闭';
+            });
+        });
+    });
+
+    function getTypeDefault(type) {
+        const defaults = { float: 0.0, int: 0, bool: false, str: '', list: [], dict: {} };
+        return defaults[type] !== undefined ? defaults[type] : '';
+    }
+
+    function collectFormParams() {
+        const container = $('#event-fields-container');
+        const inputs = container.querySelectorAll('[data-field]');
+        const params = {};
+
+        for (const input of inputs) {
+            const name = input.dataset.field;
+            const type = input.dataset.type;
+
+            if (type === 'bool') {
+                params[name] = input.checked;
+            } else if (type === 'float') {
+                params[name] = parseFloat(input.value) || 0.0;
+            } else if (type === 'int') {
+                params[name] = parseInt(input.value) || 0;
+            } else if (type === 'list' || type === 'dict') {
+                try {
+                    params[name] = JSON.parse(input.value);
+                } catch (e) {
+                    params[name] = type === 'list' ? [] : {};
+                }
+            } else {
+                params[name] = input.value;
             }
         }
-        textarea.value = JSON.stringify(defaults, null, 2);
-
-        // Build field info display
-        let html = '<div style="margin-bottom:8px">';
-        for (const f of et.fields) {
-            html += `<div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">
-                ${esc(f.name)}: <span style="color:var(--secondary)">${esc(f.type)}</span>
-                ${f.default !== undefined ? ` = ${JSON.stringify(f.default)}` : ''}
-            </div>`;
-        }
-        html += '</div>';
-        container.innerHTML = html;
-    });
+        return params;
+    }
 
     $('#btn-publish').addEventListener('click', function () {
         const eventType = $('#event-type-select').value;
@@ -484,14 +651,7 @@
             return;
         }
 
-        let params;
-        try {
-            params = JSON.parse($('#event-params').value);
-        } catch (e) {
-            resultEl.textContent = 'JSON 解析错误: ' + e.message;
-            resultEl.className = 'publish-result error';
-            return;
-        }
+        const params = collectFormParams();
 
         publishEvent(eventType, params)
             .then(d => {
@@ -509,7 +669,7 @@
             });
     });
 
-    // ============ Chassis Control ============
+    // ============ Chassis Control (FIXED) ============
 
     const speedSlider = $('#speed-slider');
     const savedSpeed = localStorage.getItem('ac_fs32_speed');
@@ -525,14 +685,15 @@
 
     function getSpeed() { return parseFloat(speedSlider.value); }
 
+    // FIX: Use angular_speed (not steering_angle) to match ChassisMoveEvent definition
     $('#btn-forward').addEventListener('click', () =>
-        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed(), steering_angle: 0 }));
+        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed(), angular_speed: 0 }));
     $('#btn-backward').addEventListener('click', () =>
-        publishEvent('ChassisMoveEvent', { linear_speed: -getSpeed(), steering_angle: 0 }));
+        publishEvent('ChassisMoveEvent', { linear_speed: -getSpeed(), angular_speed: 0 }));
     $('#btn-left').addEventListener('click', () =>
-        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, steering_angle: 20 }));
+        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, angular_speed: 0.5 }));
     $('#btn-right').addEventListener('click', () =>
-        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, steering_angle: -20 }));
+        publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, angular_speed: -0.5 }));
     $('#btn-stop').addEventListener('click', () =>
         publishEvent('ChassisStopEvent', {}));
 
@@ -553,7 +714,7 @@
     // ============ Presets ============
 
     const PRESETS = {
-        emergency_stop: { event_type: 'ChassisStopEvent', params: {} },
+        emergency_stop: { event_type: 'ChassisStopEvent', params: { emergency: true } },
         follow_person: { event_type: 'FollowStartEvent', params: { target_type: 'person' } },
         stop_follow: { event_type: 'FollowStopEvent', params: { reason: 'manual' } },
         track_red: { event_type: 'TrackingStartEvent', params: { color: 'red' } },
@@ -566,7 +727,6 @@
     function moduleCtl(action, name) {
         moduleAction(action, name).then(d => {
             if (d.status === 'ok') {
-                // Refresh modules list after short delay
                 setTimeout(() => {
                     fetch('/api/modules').then(r => r.json()).then(renderModulesGrid).catch(() => {});
                 }, 500);
@@ -618,6 +778,7 @@
             if (preset) publishEvent(preset.event_type, preset.params);
         },
         moduleCtl: moduleCtl,
+        refreshPipeline: refreshPipeline,
     };
 
     // ============ Start ============
