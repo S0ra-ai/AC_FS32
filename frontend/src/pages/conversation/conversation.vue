@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <desktop-sidebar />
     <tm-navbar title="AI 对话" :showNavBack="false" />
 
     <view class="toolbar">
@@ -293,4 +294,11 @@ async function executeAction(action: any) {
 }
 .input-row { display: flex; align-items: center; gap: 16rpx; }
 .input-wrap { flex: 1; }
+
+@media screen and (min-width: 768px) {
+  .page {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+}
 </style>

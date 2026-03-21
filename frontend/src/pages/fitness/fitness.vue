@@ -1,4 +1,5 @@
 <template>
+  <desktop-sidebar />
   <tm-navbar title="健身追踪" :showNavBack="false" />
 
   <tm-tabs :list="[{title:'训练'},{title:'排行榜'}]" v-model="activeTab" @change="onTabChange" />

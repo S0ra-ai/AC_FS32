@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <desktop-sidebar />
     <tm-navbar title="设置" :showNavBack="false" />
 
     <scroll-view scroll-y class="content">
@@ -243,4 +244,11 @@ function handleLogout() {
 .content { height: calc(100vh - 100rpx); }
 .section-header { padding: 24rpx 32rpx 12rpx; }
 .logout-section { padding: 40rpx 24rpx 0; }
+
+@media screen and (min-width: 768px) {
+  .page {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+}
 </style>

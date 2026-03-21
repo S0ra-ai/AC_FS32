@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <desktop-sidebar />
     <!-- 渐变头部 -->
     <view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="header-content">
@@ -249,5 +250,16 @@ function emergencyStop() {
 .perf-bar {
   flex: 1;
   margin: 0 16rpx;
+}
+
+@media screen and (min-width: 768px) {
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .quick-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 </style>

@@ -4,7 +4,7 @@ import { useAuthStore } from '@/store/auth'
 import { useSystemStore } from '@/store/system'
 
 // 不需要登录即可访问的页面
-const PUBLIC_PAGES = ['/pages/login/login']
+const PUBLIC_PAGES = ['/pages/login/login', '/pages/register/register']
 
 onLaunch(() => {
   console.log('[App] Launch')
@@ -125,5 +125,31 @@ page {
 
 .gap-20 {
   gap: 20rpx;
+}
+
+/* Desktop responsive layout */
+@media screen and (min-width: 768px) {
+  /* Hide mobile tabBar on desktop */
+  uni-tabbar, .uni-tabbar {
+    display: none !important;
+  }
+
+  /* Add left padding for sidebar on all pages */
+  uni-page-body {
+    margin-left: 200px !important;
+  }
+
+  /* Limit content width for readability */
+  .desktop-content {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  /* Hide sidebar on mobile */
+  .desktop-sidebar {
+    display: none !important;
+  }
 }
 </style>

@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <desktop-sidebar />
     <!-- 顶部导航栏 -->
     <tm-navbar title="设备管理" :showNavBack="false">
       <template #right>
@@ -159,4 +160,12 @@ function formatTime(ts: string) {
 .modal-body { padding: 16rpx 0; }
 .field-label { margin-bottom: 8rpx; }
 .platform-row { display: flex; gap: 16rpx; margin-top: 8rpx; }
+
+@media screen and (min-width: 768px) {
+  .device-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+}
 </style>
