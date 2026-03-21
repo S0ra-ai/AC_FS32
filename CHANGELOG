@@ -4,18 +4,29 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.16.2 - 2026/03/22
+        :brief README 精简重构 + 版本徽章居中醒目
+
+        :docs
+            README.md
+                - 居中布局, 版本徽章 for-the-badge 独立行, 链接至 CHANGELOG
+                - 核心特性改为表格 + details 折叠, 8 主特性 + 5 扩展
+                - 移除通信协议详情/Docker 设备映射/树莓派部署重复段落
+                - 子模块从 26 行逐条列表精简为按领域分组表格
+                - 项目结构从 45 行深层树精简为 6 行顶层概览
+                - Roadmap 从 18 行逐版本合并为 7 行里程碑
+                - 整体从 367 行精简至 ~170 行
+
     1.16.1 - 2026/03/22
         :brief 修复人员跟随语音交互流程图文字重叠
 
         :fix
             doc/diagrams/person_follow_voice.drawio
-                - 重绘状态机图: 状态框增宽增距, 消除文字重叠
-                - 字体从 11px 提升至 12-13px, 提高可读性
-                - CONFIRMING_LOST 从三行缩为两行, 扩大框体
-                - 边标签精简, 避免与状态框重叠
-                - 语音确认机制下半区同步扩展布局
+                - 重绘状态机图: 边标签从事件类名改为中文短语
+                - 字体统一 13-14px, 虚线边加粗至 2px
+                - L 形布局: LOST 移至 FOLLOWING 下方减少顶部拥挤
             doc/diagrams/person_follow_voice.svg
-                - 重新导出 SVG (958x568)
+                - 换行符从 HTML br 改为 XML 实体, 修复 SVG 渲染
             CHANGELOG
                 - 格式统一: 移除分隔线, 使用 :brief 标签
 
