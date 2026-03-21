@@ -158,7 +158,9 @@ async function loadData() {
         check_in_trend: res.check_in_trend ?? [],
       }
     }
-  } catch (_) {}
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
+  }
 }
 
 async function onRefresh() {

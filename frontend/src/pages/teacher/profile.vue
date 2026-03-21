@@ -104,7 +104,8 @@ onMounted(async () => {
     profile.phone = res.phone || ''
     profile.school = res.school || ''
     profile.classes = res.class_names?.join('、') || res.class_name || ''
-  } catch (_) {
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
     profile.name = auth.currentUser?.username || ''
   }
 })

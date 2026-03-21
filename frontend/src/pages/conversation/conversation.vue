@@ -127,33 +127,30 @@ onUnmounted(() => {
 })
 
 async function loadHistory() {
-  const userId = authStore.user?.id
-  if (userId) {
-    try {
-      // 从 API 加载最近的会话
-      const listRes = await conversationApi.listConversations(userId, 1) as any
-      const data = listRes?.data || listRes
-      if (data?.conversations?.length > 0) {
-        const lastConv = data.conversations[0]
-        conversationId.value = lastConv.conversation_id
+  try {
+    // 从 API 加载最近的会话
+    const listRes = await conversationApi.listConversations(1) as any
+    const data = listRes?.data || listRes
+    if (data?.conversations?.length > 0) {
+      const lastConv = data.conversations[0]
+      conversationId.value = lastConv.conversation_id
 
-        // 加载该会话的历史消息
-        const histRes = await conversationApi.getHistory(
-          lastConv.conversation_id, userId, 1, 100
-        ) as any
-        const histData = histRes?.data || histRes
-        if (histData?.messages?.length > 0) {
-          messages.value = histData.messages.map((m: any) => ({
-            role: m.role === 'assistant' ? 'ai' : m.role,
-            content: m.content,
-          }))
-          scrollToBottom()
-          return
-        }
+      // 加载该会话的历史消息
+      const histRes = await conversationApi.getHistory(
+        lastConv.conversation_id, 1, 100
+      ) as any
+      const histData = histRes?.data || histRes
+      if (histData?.messages?.length > 0) {
+        messages.value = histData.messages.map((m: any) => ({
+          role: m.role === 'assistant' ? 'ai' : m.role,
+          content: m.content,
+        }))
+        scrollToBottom()
+        return
       }
-    } catch (e) {
-      console.warn('[Conversation] API 加载失败，使用默认欢迎消息')
     }
+  } catch (e) {
+    console.warn('[Conversation] API 加载失败，使用默认欢迎消息')
   }
 
   // 回退：默认欢迎消息
@@ -170,9 +167,9 @@ function clearHistory() {
       if (res.confirm) {
         // 删除 DB 中的会话
         const userId = authStore.user?.id
-        if (conversationId.value && userId) {
+        if (conversationId.value) {
           try {
-            await conversationApi.deleteConversation(conversationId.value, userId)
+            await conversationApi.deleteConversation(conversationId.value)
           } catch (_) {}
         }
         conversationId.value = null
@@ -203,7 +200,6 @@ async function sendText() {
   try {
     const res = await conversationApi.chat({
       message: text,
-      user_id: userId,
       conversation_id: conversationId.value || undefined,
     }) as any
     const data = res?.data || res
@@ -279,7 +275,6 @@ async function executeAction(action: any) {
       case 'command': {
         const cmdRes = await conversationApi.chat({
           message: action.command || action.label,
-          user_id: authStore.user?.id,
           conversation_id: conversationId.value || undefined,
         }) as any
         const cmdData = cmdRes?.data || cmdRes

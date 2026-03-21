@@ -165,10 +165,11 @@ docker compose up -d
 |------|------|------|------|
 | POST | `/chat` | 文字对话 | 无 |
 | POST | `/voice` | 语音对话 (Base64 音频) | 无 |
-| POST | `/voice/upload` | 语音对话 (文件上传) | 无 |
-| GET | `/history` | 对话历史 | 无 |
-| DELETE | `/history` | 清空对话历史 | 无 |
-| WS | `/ws/{device_id}` | 实时对话 WebSocket | 可选 |
+| POST | `/voice/upload` | 语音对话 (文件上传) | JWT |
+| GET | `/history` | 对话历史 (分页) | JWT |
+| GET | `/history/list` | 用户会话列表 | JWT |
+| DELETE | `/history/{conversation_id}` | 删除指定会话 | JWT |
+| WS | `/ws/{device_id}` | 实时对话 WebSocket | Token |
 
 ### 系统管理 (`/api/system`)
 
@@ -177,14 +178,31 @@ docker compose up -d
 | GET | `/status` | 系统状态 | JWT |
 | GET | `/config` | 系统配置 | JWT |
 | PUT | `/config` | 更新配置 (LLM) | JWT |
+| GET | `/performance` | CPU/内存/磁盘/运行时间 | JWT |
+| GET | `/modules` | 已加载路由模块列表 | JWT |
+| GET | `/hal` | 设备在线状态 + 遥测数据 | JWT |
+| POST | `/shutdown` | 优雅关机 | Admin |
+
+### 健身模块 (`/api/fitness`)
+
+| 方法 | 路径 | 说明 | 认证 |
+|------|------|------|------|
+| GET | `/exercise-types` | 可用运动类型列表 | JWT |
+| GET | `/sessions` | 查询训练会话 | JWT |
+| POST | `/sessions` | 创建训练会话 | JWT |
+| GET | `/stats` | 当前用户聚合统计 | JWT |
+| GET | `/stats/{device_id}` | 指定设备统计 | JWT |
+| GET | `/leaderboard` | 排行榜 | JWT |
 
 ### WebSocket 端点
 
 | 路径 | 说明 |
 |------|------|
+| `/ws` | 通用系统监控广播 |
+| `/ws/fitness` | 健身实时数据广播 |
 | `/ws/stream/{device_id}` | 机器人 LiDAR 流数据上报 (msgpack) |
 | `/ws/monitor/{device_id}` | 前端监控数据推送 |
-| `/api/conversation/ws/{device_id}` | 实时对话 |
+| `/api/conversation/ws/{device_id}` | 实时对话 (Token 认证) |
 
 ### 健康检查
 
