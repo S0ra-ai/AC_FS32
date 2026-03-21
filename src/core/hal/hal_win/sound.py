@@ -5,8 +5,11 @@
 
 :author k1d
 :date 2025/12/28
-:version 0.4.0
+:version 0.5.0
 :history
+    0.5.0 - 2026/03/21
+        :brief 修复 AudioOutput.close() 调用 pa.terminate() 导致 PortAudio 段错误;
+               close() 仅关闭流，新增 dispose() 用于最终释放
     0.4.0 - 2026/03/21
         :brief AudioOutput.open() 新增采样率自动降级与失败标记
     0.3.0 - 2026/03/20
@@ -164,16 +167,36 @@ class AudioInput(AudioInputDevice):
 
     def close(self) -> None:
         '''
-        :brief 关闭音频输入流
+        :brief 关闭音频输入流（可重新 open）
         '''
         self.stop_capture()
         with self._lock:
             if self.stream:
-                self.stream.stop_stream()
-                self.stream.close()
+                try:
+                    self.stream.stop_stream()
+                except Exception:
+                    pass
+                try:
+                    self.stream.close()
+                except Exception:
+                    pass
                 self.stream = None
             self._is_open = False
             logger.info(f"AudioInput {self._device_id} closed")
+
+    def dispose(self) -> None:
+        '''
+        :brief 释放所有资源（仅在系统关闭时调用）
+        :desc 关闭流并终止 PyAudio 实例，调用后不可再 open
+        '''
+        self.close()
+        with self._lock:
+            if self.pa:
+                try:
+                    self.pa.terminate()
+                except Exception:
+                    pass
+                self.pa = None
 
 class AudioOutput(AudioOutputDevice):
     '''
@@ -287,12 +310,35 @@ class AudioOutput(AudioOutputDevice):
 
     def close(self) -> None:
         '''
-        :brief 关闭音频输出流
+        :brief 关闭音频输出流（可重新 open）
+        :desc 仅关闭流，不终止 PyAudio 实例。
+              解决: 之前每次 close 都调用 pa.terminate() 导致 PortAudio
+              引用计数提前归零，AudioInput 再次 read 时触发段错误。
         '''
-        if self.stream:
-            self.stream.stop_stream()
-            self.stream.close()
-            self.stream = None
-        self.pa.terminate()
-        self._is_open = False
-        logger.info(f"AudioOutput {self._device_id} closed")
+        with self._open_lock:
+            if self.stream:
+                try:
+                    self.stream.stop_stream()
+                except Exception:
+                    pass
+                try:
+                    self.stream.close()
+                except Exception:
+                    pass
+                self.stream = None
+            self._is_open = False
+            logger.info(f"AudioOutput {self._device_id} closed")
+
+    def dispose(self) -> None:
+        '''
+        :brief 释放所有资源（仅在系统关闭时调用）
+        :desc 关闭流并终止 PyAudio 实例，调用后不可再 open
+        '''
+        self.close()
+        with self._open_lock:
+            if self.pa:
+                try:
+                    self.pa.terminate()
+                except Exception:
+                    pass
+                self.pa = None

@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.3.3
+:version 0.3.4
 :history
+    0.3.4 - 2026/03/21
+        :brief 关闭 HAL 设备时调用 dispose() 释放 PyAudio 实例
     0.3.3 - 2026/03/21
         :brief 添加主循环心跳日志、线程存活监控、修复 _restart_system 竞态条件
     0.3.2 - 2026/03/20
@@ -1410,7 +1412,11 @@ class MainController:
         for device_name, device in [("camera", self.camera), ("microphone", self.mic), ("speaker", self.speaker)]:
             if device:
                 try:
-                    device.close()
+                    # dispose() 释放底层资源 (如 PyAudio 实例)，仅在最终关闭时调用
+                    if hasattr(device, 'dispose'):
+                        device.dispose()
+                    else:
+                        device.close()
                 except Exception as e:
                     self.logger.warning(f"Failed to close {device_name}: {e}")
         

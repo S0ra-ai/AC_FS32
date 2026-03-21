@@ -4,6 +4,29 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.8.2 - 2026/03/21
+        v1.8.2 修复 AudioOutput.close() 导致 PortAudio 段错误
+
+        :fix
+            hal_win/sound.py - 修复 Windows 音频段错误 (根因)
+                - AudioOutput.close() 不再调用 pa.terminate()
+                  (之前每次 TTS 播放完关闭 speaker 都会终止 PyAudio 实例,
+                  导致 PortAudio 引用计数提前归零, AudioInput.read() 段错误)
+                - close() 改为仅关闭流, 可安全重复 open/close
+                - 新增 dispose() 方法: 系统关闭时才终止 PyAudio 实例
+                - AudioInput.close() 增加异常保护, 新增 dispose()
+                - AudioOutput.close() 增加 _open_lock 线程安全保护
+
+            voice_recognition/__init__.py - np.frombuffer 安全防护
+                - _on_audio_chunk 增加数据有效性验证:
+                  跳过空数据和非偶数长度字节 (int16 要求)
+
+            wakeup_word/__init__.py - np.frombuffer 安全防护
+                - _energy_vad_detect 和 _detect_wakeup_word 增加数据校验
+
+            MainController.py - HAL 设备安全释放
+                - 关闭 HAL 设备时优先调用 dispose() 释放底层资源
+
     1.8.1 - 2026/03/21
         v1.8.1 进程退出诊断与主循环健壮性增强
 

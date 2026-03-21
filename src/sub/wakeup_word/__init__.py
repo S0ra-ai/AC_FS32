@@ -9,8 +9,10 @@
     - wonderecho: WonderEchoPro 硬件串口唤醒
 :author s0ra
 :date 2026/01/06
-:version 0.3.2
+:version 0.3.3
 :history
+    0.3.3 - 2026/03/21
+        :brief np.frombuffer 前增加音频数据有效性校验
     0.3.2 - 2026/03/20
         :brief 修复 restart() 方法缺失定义
         :details 补充 restart() 方法签名，遵循 SubModule 基类要求的重启流程
@@ -601,6 +603,8 @@ class WakeupController(SubModule):
         :param audio_data: 音频数据 (bytes)
         :return: 是否为语音 (bool)
         '''
+        if not audio_data or len(audio_data) < 2 or len(audio_data) % 2 != 0:
+            return False
         audio_np = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32)
         energy = np.mean(np.abs(audio_np))
 
@@ -645,6 +649,8 @@ class WakeupController(SubModule):
         :param audio_data: 音频数据 (bytes)
         :return: 是否检测到唤醒词 (bool)
         '''
+        if not audio_data or len(audio_data) < 2 or len(audio_data) % 2 != 0:
+            return False
         audio_np = np.frombuffer(audio_data, dtype=np.int16)
         duration = len(audio_np) / self._sample_rate
         energy = np.mean(np.abs(audio_np))

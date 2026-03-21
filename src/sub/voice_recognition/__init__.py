@@ -4,8 +4,10 @@
 
 :author xwj
 :date 2026/01/04
-:version 1.2.0
+:version 1.2.1
 :history
+    1.2.1 - 2026/03/21
+        :brief _on_audio_chunk 增加数据有效性验证防止 numpy 段错误
     1.2.0 - 2026/03/20
         :brief 唤醒词检测后增加 TTS 语音反馈 ("我在听")
     1.1.0 - 2026/03/18
@@ -665,6 +667,12 @@ class VoiceRecognition(SubModule):
         if not self.is_recording:
             return
         try:
+            if not data or len(data) == 0:
+                return
+            if len(data) % 2 != 0:
+                logger.warning(f"[Audio] 跳过非法音频块: {len(data)} 字节 (int16 要求偶数长度)")
+                return
+
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
             # data 是 HAL mic 返回的 int16 PCM 原始字节
             audio_np = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
