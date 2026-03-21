@@ -4,6 +4,33 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.14.0 - 2026/05/19
+        v1.14.0 腾讯云 COS 模型托管
+
+        :feat
+            scripts/cos_manager.py - 新增
+                - COS 对象存储管理工具: 桶创建/模型上传/状态查询/下载
+                - 凭证从 .pri-tools/ 读取 (SecretKey.csv + cos_config.json)
+                - 上传支持 MD5 校验, 显示传输速度
+                - 下载使用公有读 URL, 无需 SDK
+
+            scripts/install_models.py - 增强 (v1.0.0 -> v1.1.0)
+                - 新增 COS 下载源支持, --prefer-cos 参数
+                - 嵌入式平台 (Linux/ARM) 自动优先使用 COS 源
+                - COS 不可用时自动回退到原始源 (GitHub/HuggingFace)
+
+            src/main.py - CLI 增强 (v1.6.0 -> v1.7.0)
+                - 新增 --upload 参数 (需配合 --init, 仅 Windows 平台)
+                - 调用 cos_manager.py 上传本地模型到 COS
+
+            pyproject.toml
+                - 新增 [cos] 可选依赖组: cos-python-sdk-v5>=1.9.0
+
+        :docs
+            doc/idea/v1_14_0_cos_storage.md - 新增
+                - COS 存储桶使用规划 (目录结构/平台策略/安全约束)
+                - 预留 firmware/ (OTA热更新) 和 configs/ (远程配置) 目录
+
     1.13.1 - 2026/05/19
         v1.13.1 文档同步 v1.11.0~v1.13.0 新功能
 

@@ -46,6 +46,9 @@ dev = [
     "pytest>=7.0.0",
     "ruff>=0.4.0",
 ]
+cos = [
+    "cos-python-sdk-v5>=1.9.0",
+]
 # 注意：Linux 平台特定包（picamera2, pyalsaaudio）通过系统包管理器安装：
 #   sudo apt install -y python3-picamera2 python3-pyalsaaudio
 

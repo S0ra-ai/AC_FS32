@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.13.0-green)
+![Version](https://img.shields.io/badge/Version-1.14.0-green)
 ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi%20%7C%20Windows-orange)
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
@@ -340,6 +340,7 @@ AC_FS32/
 | v1.11.0 | ✅ 完成 | 开发文档补全 (Backend README, MonitorAPI 文档) |
 | v1.12.0 | ✅ 完成 | 舵机复位功能 (HAL servo_reset_to_home) |
 | v1.13.0 | ✅ 完成 | 模型统一下载工具 (install_models.py) |
+| v1.14.0 | ✅ 完成 | 腾讯云 COS 模型托管 + --upload CLI |
 | v2.0 | 📋 计划 | 四足深度适配、实时视频流、前端移动端适配 |
 
 ---

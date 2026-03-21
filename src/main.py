@@ -1,11 +1,13 @@
 '''
 :brief 主程序入口
-:desc 实例化 MainController 并启动系统，支持 --init / --test 模式
+:desc 实例化 MainController 并启动系统，支持 --init / --test / --upload 模式
 
 :author k1d
 :date 2025/12/27
-:version 1.6.0
+:version 1.7.0
 :history
+    1.7.0 - 2026/05/19
+        :brief 添加 --upload 参数，配合 --init 上传模型到腾讯云 COS
     1.6.0 - 2026/03/21
         :brief 添加进程退出诊断: atexit/excepthook/threading.excepthook/日志flush
     1.5.0 - 2026/03/20
@@ -171,6 +173,11 @@ def _parse_args() -> argparse.Namespace:
         metavar="{tts,asr,controller,all}",
         help="硬件功能测试模式（tts=语音合成, asr=语音识别, controller=底盘, all=全部）",
     )
+    parser.add_argument(
+        "--upload",
+        action="store_true",
+        help="上传模型到腾讯云 COS（需配合 --init 使用，仅 Windows 平台）",
+    )
     return parser.parse_args()
 
 
@@ -252,6 +259,22 @@ def _install_exit_diagnostics(main_controller=None):
 
 if __name__ == "__main__":
     args = _parse_args()
+
+    if args.upload:
+        if not args.init:
+            print("错误: --upload 需要配合 --init 使用")
+            sys.exit(1)
+        if sys.platform != 'win32':
+            print("错误: --upload 仅在 Windows 平台可用")
+            sys.exit(1)
+        # 调用 COS 管理工具执行上传
+        import subprocess
+        cos_script = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'cos_manager.py')
+        result = subprocess.run(
+            [sys.executable, cos_script, '--upload'],
+            cwd=os.path.dirname(os.path.dirname(__file__))
+        )
+        sys.exit(result.returncode)
 
     if args.enable_reset_env:
         if not args.init:

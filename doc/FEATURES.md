@@ -1,6 +1,6 @@
 # AC_FS32 完整功能列表
 
-> **版本**: v1.13.0  
+> **版本**: v1.14.0  
 > **更新**: 2026/05/19  
 > **说明**: 本文档详尽列举系统全部功能模块、CLI 接口、监控 API、配置项
 
@@ -22,6 +22,7 @@ uv run python src/main.py [OPTIONS]
 | `--init` | 布尔标志 | `False` | 首次初始化模式：下载模型、检查依赖、验证环境 |
 | `--enable-reset-env` | 布尔标志 | `False` | 重置 `env_imported` 标记，从 `.env` 重新导入配置（需配合 `--init`） |
 | `--test {tts,asr,controller,all}` | 选择参数 | `None` | 硬件功能测试模式 |
+| `--upload` | 布尔标志 | `False` | 上传模型到腾讯云 COS（需配合 `--init`，仅 Windows）|
 
 ### 运行模式详情
 
@@ -87,8 +88,25 @@ python scripts/install_models.py [OPTIONS]
 | `--status` | 检查所有模型安装状态 |
 | `--only {whisper,piper,yolo,nanotrack}` | 仅下载指定模型 |
 | `--verify` | 下载后加载验证模型可用性 |
+| `--prefer-cos` | 强制优先使用腾讯云 COS 源下载 (v1.14.0) |
 
-**特性**: 绕过 HAL 导入链独立运行, 无需 pyaudio 等硬件依赖, 支持 Ctrl+C 中断
+**特性**: 绕过 HAL 导入链独立运行, 无需 pyaudio 等硬件依赖, 支持 Ctrl+C 中断, 嵌入式平台自动优先 COS 源
+
+### COS 存储管理工具 (v1.14.0)
+
+```bash
+python scripts/cos_manager.py [COMMAND] [OPTIONS]
+```
+
+| 命令 | 说明 |
+|------|------|
+| `--init` | 创建 COS 存储桶 (公有读私有写) |
+| `--upload` | 上传本地模型到 COS |
+| `--status` | 查询 COS 上的模型状态 |
+| `--download` | 从 COS 下载模型到本地 |
+| `--only {piper,yolo,nanotrack,whisper}` | 仅操作指定模型 |
+
+**配置**: `.pri-tools/SecretKey.csv` (凭证) + `.pri-tools/cos_config.json` (桶配置)
 
 ---
 

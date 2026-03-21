@@ -9,23 +9,34 @@
       - YOLOv5 (目标检测) — GitHub Release 下载 .pt
       - NanoTrack (目标跟踪) — GitHub 下载 backbone + head .onnx
 
+    下载源优先级 (Linux/ARM):
+      1. 腾讯云 COS 公有读 URL (如已配置)
+      2. 原始源 (GitHub/HuggingFace/OpenAI)
+
     使用方法:
       python scripts/install_models.py              # 下载全部
       python scripts/install_models.py --only whisper piper  # 仅下载指定模型
       python scripts/install_models.py --verify      # 下载后加载验证
       python scripts/install_models.py --status      # 仅检查状态
+      python scripts/install_models.py --prefer-cos  # 强制优先使用 COS 源
 
 :author AI
 :date 2026/03/22
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/05/19
+        :brief 新增 COS 下载源支持, 嵌入式平台自动优先 COS
+
     1.0.0 - 2026/03/22
         :brief 初始版本
 '''
 import sys
 import argparse
 import logging
+import json
 import time
+import platform
+import urllib.request
 from pathlib import Path
 
 # 设置项目路径
@@ -47,6 +58,85 @@ MODEL_REGISTRY = {
     "yolo": ("model.model_yolo", "ModelLoader"),
     "nanotrack": ("model.model_nanotrack", "ModelLoader"),
 }
+
+# COS 文件映射: model_name -> [(cos_key_suffix, local_relative_path)]
+COS_MODEL_FILES = {
+    "piper": [
+        ("piper/zh_CN-huayan-medium.onnx", "model/model_piper/zh_CN-huayan-medium.onnx"),
+        ("piper/zh_CN-huayan-medium.onnx.json", "model/model_piper/zh_CN-huayan-medium.onnx.json"),
+    ],
+    "yolo": [
+        ("yolo/yolov5s.pt", "model/model_yolo/yolov5s.pt"),
+    ],
+    "nanotrack": [
+        ("nanotrack/nanotrack_backbone_sim.onnx", "model/model_nanotrack/nanotrack_backbone_sim.onnx"),
+        ("nanotrack/nanotrack_head_sim.onnx", "model/model_nanotrack/nanotrack_head_sim.onnx"),
+    ],
+    "whisper": [
+        ("whisper/base.pt", "model/model_whisper/base.pt"),
+    ],
+}
+
+
+def is_embedded_platform() -> bool:
+    '''检测是否为嵌入式平台 (Linux/ARM)'''
+    return platform.system() == 'Linux' and platform.machine().startswith('aarch')
+
+
+def load_cos_config() -> dict | None:
+    '''尝试加载 COS 配置，不存在则返回 None'''
+    config_path = project_root / ".pri-tools" / "cos_config.json"
+    if not config_path.exists():
+        return None
+
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            config = json.load(f)
+        if not config.get("appid"):
+            return None
+        config["full_bucket"] = f"{config['bucket']}-{config['appid']}"
+        return config
+    except Exception:
+        return None
+
+
+def get_cos_url(config: dict, cos_key: str) -> str:
+    '''构建 COS 公有读 URL'''
+    prefix = config.get("model_prefix", "models/")
+    return (
+        f"https://{config['full_bucket']}.cos.{config['region']}"
+        f".myqcloud.com/{prefix}{cos_key}"
+    )
+
+
+def download_from_cos(config: dict, name: str) -> bool:
+    '''从 COS 下载模型文件 (公有读, 无需 SDK)'''
+    files = COS_MODEL_FILES.get(name, [])
+    if not files:
+        return False
+
+    all_ok = True
+    for cos_suffix, local_rel in files:
+        local_path = src_root / local_rel
+        if local_path.exists() and local_path.stat().st_size > 0:
+            logger.debug(f"COS 跳过 (已存在): {local_rel}")
+            continue
+
+        url = get_cos_url(config, cos_suffix)
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        logger.info(f"[COS] 下载 {cos_suffix}")
+
+        try:
+            urllib.request.urlretrieve(url, str(local_path))
+            size_mb = local_path.stat().st_size / (1024 * 1024)
+            logger.info(f"  COS 下载完成 ({size_mb:.1f} MB)")
+        except Exception as e:
+            logger.warning(f"  COS 下载失败: {e}")
+            if local_path.exists():
+                local_path.unlink()
+            all_ok = False
+
+    return all_ok
 
 
 def load_model_loader(name: str):
@@ -106,8 +196,8 @@ def check_status(names: list) -> dict:
     return results
 
 
-def install_model(name: str, verify: bool = False) -> bool:
-    '''安装单个模型'''
+def install_model(name: str, verify: bool = False, prefer_cos: bool = False) -> bool:
+    '''安装单个模型，支持 COS 优先下载'''
     loader = load_model_loader(name)
     if loader is None:
         return False
@@ -132,7 +222,29 @@ def install_model(name: str, verify: bool = False) -> bool:
     except Exception:
         pass
 
-    # 下载
+    # COS 优先下载 (嵌入式平台或显式指定)
+    cos_config = load_cos_config()
+    cos_attempted = False
+    if cos_config and (prefer_cos or is_embedded_platform()):
+        logger.info(f"{name}: 尝试从 COS 下载...")
+        cos_attempted = True
+        if download_from_cos(cos_config, name):
+            # COS 下载后验证
+            try:
+                _, ok = loader.verify(size=size, load=False)
+                if ok:
+                    logger.info(f"{name}: COS 下载成功")
+                    if verify:
+                        _, ok = loader.verify(size=size, load=True)
+                        if not ok:
+                            logger.warning(f"{name}: COS 文件加载验证失败")
+                            return False
+                    return True
+            except Exception:
+                pass
+        logger.info(f"{name}: COS 不可用, 回退到原始源")
+
+    # 原始源下载
     start = time.time()
     try:
         _, success = loader.install(size=size)
@@ -189,6 +301,10 @@ def main():
         "--status", action="store_true",
         help="仅检查模型安装状态，不下载"
     )
+    parser.add_argument(
+        "--prefer-cos", action="store_true",
+        help="强制优先使用腾讯云 COS 源下载 (默认仅嵌入式平台)"
+    )
 
     args = parser.parse_args()
     names = args.only or list(MODEL_REGISTRY.keys())
@@ -196,6 +312,13 @@ def main():
     print(f"\n{'=' * 50}")
     print(f"  AC_FS32 模型管理工具")
     print(f"  目标模型: {', '.join(names)}")
+    cos_config = load_cos_config()
+    if cos_config:
+        print(f"  COS 源: {cos_config['full_bucket']} ({cos_config['region']})")
+    if args.prefer_cos or is_embedded_platform():
+        print(f"  下载优先级: COS -> 原始源")
+    else:
+        print(f"  下载优先级: 原始源 (COS 未启用)")
     print(f"{'=' * 50}\n")
 
     if args.status:
@@ -217,7 +340,7 @@ def main():
 
     for name in names:
         try:
-            ok = install_model(name, verify=args.verify)
+            ok = install_model(name, verify=args.verify, prefer_cos=args.prefer_cos)
             if ok:
                 success_count += 1
             else:
