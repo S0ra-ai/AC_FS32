@@ -3,11 +3,12 @@
 **智能机器人云端控制服务**
 
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-red)
 ![MQTT](https://img.shields.io/badge/MQTT-Paho--2.0-660066)
+![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063)
 
-基于 FastAPI 的后端服务，提供设备管理、远程控制、SLAM 建图、智能对话、健身互动等功能。通过 MQTT 与机器人端通信，通过 WebSocket 向前端推送实时数据。
+基于 FastAPI 的后端服务，提供设备管理、远程控制、SLAM 建图、智能对话、健身互动、成就系统、教师管理、后台管理等功能。通过 MQTT 与机器人端通信，通过 WebSocket 向前端推送实时数据。
 
 ---
 
@@ -15,50 +16,85 @@
 
 ```
 backend/
-├── main.py                 # FastAPI 应用入口，生命周期管理，路由挂载
-├── config.py               # 全局配置 (pydantic-settings，.env 加载)
+├── main.py                    # FastAPI 应用入口，生命周期管理，路由挂载，WebSocket 端点
+├── config.py                  # 全局配置 (pydantic-settings，.env 加载)
 ├── __init__.py
-├── auth/                   # 认证模块
-│   ├── router.py           # 注册/登录/刷新/用户信息 路由
-│   ├── jwt_handler.py      # JWT 令牌签发与验证
-│   └── schemas.py          # 认证相关数据模型
-├── devices/                # 设备管理
-│   ├── router.py           # 设备 CRUD + 状态查询 路由
-│   └── schemas.py          # 设备数据模型
-├── control/                # 设备控制
-│   ├── router.py           # 发送指令/紧急停止 路由
-│   └── schemas.py          # 控制指令数据模型
-├── mapping/                # SLAM 地图
-│   ├── router.py           # 地图 CRUD + 启停建图 路由
-│   └── schemas.py          # 地图数据模型
-├── analytics/              # 遥测分析
-│   ├── router.py           # 遥测查询/统计/清理 路由
-│   └── schemas.py          # 遥测数据模型
-├── fitness/                # 健身互动
-│   ├── router.py           # 运动记录/统计/排行榜 路由
-│   └── schemas.py          # 运动数据模型
-├── conversation/           # 智能对话
-│   ├── router.py           # 文字/语音对话 + WebSocket 路由
-│   ├── engine.py           # 对话引擎 (LLM + 意图解析)
-│   ├── llm_client.py       # LLM 客户端 (OpenAI 兼容)
-│   ├── workflow_planner.py # 工作流规划器
-│   ├── command_builder.py  # 指令构建器
-│   ├── context_manager.py  # 上下文管理
-│   └── schemas.py          # 对话数据模型
-├── system/                 # 系统管理
-│   └── router.py           # 系统状态/配置 路由
-├── database/               # 数据层
-│   ├── init_db.py          # 数据库初始化 + 默认管理员创建
-│   ├── models.py           # SQLAlchemy ORM 模型
-│   └── session.py          # 数据库会话工厂
-├── mqtt_bridge/            # MQTT 桥接
-│   ├── client.py           # MQTT 客户端 (订阅/发布/自动重连)
-│   └── handlers.py         # 消息处理器 (遥测/状态/事件/健身)
-├── streaming/              # 流式数据
-│   ├── lidar_receiver.py   # LiDAR 数据接收 (msgpack)
-│   └── ws_server.py        # WebSocket 连接管理器
-└── schemas/                # 公共数据模型
-    └── common.py           # ApiResponse, PaginatedResponse
+├── auth/                      # 认证模块
+│   ├── router.py              # 注册/登录/刷新/用户信息 路由
+│   ├── jwt_handler.py         # JWT 令牌签发与验证
+│   ├── schemas.py             # 认证相关数据模型
+│   └── __init__.py
+├── devices/                   # 设备管理
+│   ├── router.py              # 设备 CRUD + 状态查询 路由
+│   ├── schemas.py             # 设备数据模型
+│   ├── manager.py             # 设备管理器（业务逻辑）
+│   └── __init__.py
+├── control/                   # 设备控制
+│   ├── router.py              # 发送指令/紧急停止 路由
+│   ├── schemas.py             # 控制指令数据模型
+│   ├── command_builder.py     # 标准命令构建器
+│   └── __init__.py
+├── mapping/                   # SLAM 地图
+│   ├── router.py              # 地图 CRUD + 启停建图 路由
+│   ├── schemas.py             # 地图数据模型
+│   ├── map_store.py           # 地图数据存储
+│   ├── slam_processor.py      # SLAM 处理器
+│   └── __init__.py
+├── analytics/                 # 遥测分析
+│   ├── router.py              # 遥测查询/统计/清理 路由
+│   ├── schemas.py             # 遥测数据模型
+│   ├── telemetry_store.py     # 遥测数据存储
+│   └── __init__.py
+├── fitness/                   # 健身互动
+│   ├── router.py              # 运动类型/记录/统计/排行榜 路由
+│   ├── schemas.py             # 运动数据模型
+│   └── __init__.py
+├── conversation/              # 智能对话
+│   ├── router.py              # 文字/语音对话 + WebSocket 路由
+│   ├── engine.py              # 对话引擎 (LLM + 意图解析)
+│   ├── llm_client.py          # LLM 客户端 (OpenAI 兼容)
+│   ├── workflow_planner.py    # 工作流规划器
+│   ├── command_builder.py     # 对话指令构建器
+│   ├── context_manager.py     # 上下文管理
+│   ├── schemas.py             # 对话数据模型
+│   └── __init__.py
+├── system/                    # 系统管理
+│   ├── router.py              # 系统状态/配置/性能/模块/HAL/关机 路由
+│   └── __init__.py
+├── admin/                     # 管理后台
+│   ├── router.py              # 用户/教师/班级/学生/运动类型/日志 管理路由
+│   ├── schemas.py             # 管理后台数据模型
+│   └── __init__.py
+├── achievements/              # 成就系统
+│   ├── router.py              # 成就查询/检查 路由
+│   ├── schemas.py             # 成就数据模型
+│   └── __init__.py
+├── teacher/                   # 教师端
+│   ├── router.py              # 学生/运动类型/任务/统计 路由
+│   ├── schemas.py             # 教师端数据模型
+│   └── __init__.py
+├── database/                  # 数据层
+│   ├── models.py              # SQLAlchemy ORM 模型 (13 个模型)
+│   ├── session.py             # 数据库会话工厂
+│   ├── init_db.py             # 数据库初始化 + 默认管理员创建
+│   └── __init__.py
+├── mqtt_bridge/               # MQTT 桥接
+│   ├── client.py              # MQTT 客户端 (订阅/发布/自动重连)
+│   ├── handlers/              # 消息处理器（按主题拆分）
+│   │   ├── telemetry.py       # 遥测数据处理
+│   │   ├── control.py         # 控制指令处理
+│   │   ├── events.py          # 设备事件处理
+│   │   ├── fitness.py         # 运动追踪事件处理
+│   │   └── __init__.py
+│   └── __init__.py
+├── streaming/                 # 流式数据
+│   ├── ws_server.py           # WebSocket 连接管理器
+│   ├── lidar_receiver.py      # LiDAR 数据接收 (msgpack)
+│   ├── map_broadcaster.py     # 地图数据广播
+│   └── __init__.py
+└── schemas/                   # 公共数据模型
+    ├── common.py              # ApiResponse, PaginatedResponse
+    └── __init__.py
 ```
 
 ---
@@ -68,7 +104,7 @@ backend/
 ### 本地开发
 
 ```bash
-# 1. 安装依赖 (需要 Python 3.11)
+# 1. 安装依赖 (需要 Python 3.11+)
 uv sync
 
 # 2. 配置环境变量 (可选，默认使用 SQLite)
@@ -101,6 +137,8 @@ docker compose up -d
 
 ## API 概览
 
+后端包含 **11 个路由模块**，所有 API 统一前缀 `/api/`。
+
 ### 认证 (`/api/auth`)
 
 | 方法 | 路径 | 说明 | 认证 |
@@ -116,9 +154,9 @@ docker compose up -d
 |------|------|------|------|
 | GET | `/` | 设备列表 | JWT |
 | GET | `/{device_id}` | 设备详情 | JWT |
-| POST | `/register` | 注册设备 | JWT |
+| POST | `/` | 注册新设备 | JWT |
 | PUT | `/{device_id}` | 更新设备 | JWT |
-| DELETE | `/{device_id}` | 删除设备 | JWT (admin) |
+| DELETE | `/{device_id}` | 删除设备 | JWT |
 | GET | `/{device_id}/status` | 设备遥测状态 | JWT |
 
 ### 远程控制 (`/api/control`)
@@ -129,7 +167,16 @@ docker compose up -d
 | POST | `/{device_id}/stop` | 紧急停止 | JWT |
 
 **支持的指令** (`action` 字段):
-`move`, `stop`, `set_led`, `play_sound`, `start_mapping`, `stop_mapping`, `calibrate`
+
+| action | 参数 (params) | 说明 |
+|--------|---------------|------|
+| `move` | `{linear_speed, angular_speed}` | 运动控制 |
+| `stop` | 无 | 停止运动 |
+| `set_led` | `{r, g, b}` | LED 控制 |
+| `play_sound` | `{text}` | 播放语音 |
+| `start_mapping` | 无 | 启动 SLAM 建图 |
+| `stop_mapping` | 无 | 停止 SLAM 建图 |
+| `calibrate` | `{type}` | 传感器校准 (默认 `imu`) |
 
 ### SLAM 地图 (`/api/maps`)
 
@@ -148,42 +195,9 @@ docker compose up -d
 |------|------|------|------|
 | GET | `/telemetry` | 查询遥测数据 | JWT |
 | GET | `/summary/{device_id}` | 设备遥测摘要 | JWT |
-| DELETE | `/cleanup` | 清理旧数据 | JWT (admin) |
+| DELETE | `/cleanup` | 清理旧数据 | Admin |
 
 ### 健身互动 (`/api/fitness`)
-
-| 方法 | 路径 | 说明 | 认证 |
-|------|------|------|------|
-| GET | `/sessions` | 运动记录列表 | JWT |
-| POST | `/sessions` | 创建运动记录 | JWT |
-| GET | `/stats/{device_id}` | 运动统计 | JWT |
-| GET | `/leaderboard` | 排行榜 | JWT |
-
-### 智能对话 (`/api/conversation`)
-
-| 方法 | 路径 | 说明 | 认证 |
-|------|------|------|------|
-| POST | `/chat` | 文字对话 | 无 |
-| POST | `/voice` | 语音对话 (Base64 音频) | 无 |
-| POST | `/voice/upload` | 语音对话 (文件上传) | JWT |
-| GET | `/history` | 对话历史 (分页) | JWT |
-| GET | `/history/list` | 用户会话列表 | JWT |
-| DELETE | `/history/{conversation_id}` | 删除指定会话 | JWT |
-| WS | `/ws/{device_id}` | 实时对话 WebSocket | Token |
-
-### 系统管理 (`/api/system`)
-
-| 方法 | 路径 | 说明 | 认证 |
-|------|------|------|------|
-| GET | `/status` | 系统状态 | JWT |
-| GET | `/config` | 系统配置 | JWT |
-| PUT | `/config` | 更新配置 (LLM) | JWT |
-| GET | `/performance` | CPU/内存/磁盘/运行时间 | JWT |
-| GET | `/modules` | 已加载路由模块列表 | JWT |
-| GET | `/hal` | 设备在线状态 + 遥测数据 | JWT |
-| POST | `/shutdown` | 优雅关机 | Admin |
-
-### 健身模块 (`/api/fitness`)
 
 | 方法 | 路径 | 说明 | 认证 |
 |------|------|------|------|
@@ -193,6 +207,87 @@ docker compose up -d
 | GET | `/stats` | 当前用户聚合统计 | JWT |
 | GET | `/stats/{device_id}` | 指定设备统计 | JWT |
 | GET | `/leaderboard` | 排行榜 | JWT |
+
+### 智能对话 (`/api/conversation`)
+
+| 方法 | 路径 | 说明 | 认证 |
+|------|------|------|------|
+| POST | `/chat` | 文字对话 | 无 |
+| POST | `/voice` | 语音对话 (Base64 音频) | 无 |
+| POST | `/voice/upload` | 语音对话 (文件上传) | JWT |
+| GET | `/history/list` | 用户会话列表 | JWT |
+| GET | `/history` | 指定会话的对话历史 | JWT |
+| DELETE | `/history/{conversation_id}` | 删除指定会话 | JWT |
+| DELETE | `/history` | 清空对话历史 | JWT |
+| WS | `/ws/{device_id}` | 实时对话 WebSocket | Token |
+
+### 系统管理 (`/api/system`)
+
+| 方法 | 路径 | 说明 | 认证 |
+|------|------|------|------|
+| GET | `/status` | 系统状态 (MQTT 连接、版本) | JWT |
+| GET | `/performance` | CPU/内存/磁盘/运行时间 | JWT |
+| GET | `/modules` | 已加载路由模块列表 | JWT |
+| GET | `/hal` | 设备在线状态 + 遥测数据 | JWT |
+| GET | `/config` | 系统配置 (MQTT、LLM、用户) | JWT |
+| PUT | `/config` | 更新配置 (LLM 设置) | JWT |
+| POST | `/shutdown` | 优雅关机 | Admin |
+
+### 管理后台 (`/api/admin`)
+
+> 所有端点均需 Admin 角色。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/dashboard` | 仪表盘统计 |
+| **用户管理** | | |
+| GET | `/users` | 用户列表 (搜索/角色过滤) |
+| GET | `/users/{user_id}` | 用户详情 |
+| PUT | `/users/{user_id}` | 更新用户角色/状态 |
+| DELETE | `/users/{user_id}` | 删除用户 |
+| POST | `/users/{user_id}/reset-password` | 重置用户密码 |
+| **教师管理** | | |
+| GET | `/teachers` | 教师列表 |
+| POST | `/teachers` | 创建教师 |
+| PUT | `/teachers/{teacher_id}` | 更新教师信息 |
+| POST | `/teachers/{teacher_id}/reset-password` | 重置教师密码 |
+| **班级管理** | | |
+| GET | `/classes` | 班级列表 |
+| POST | `/classes` | 创建班级 |
+| PUT | `/classes/{class_id}` | 更新班级信息 |
+| GET | `/classes/{class_id}/students` | 班级学生列表 |
+| PUT | `/classes/{class_id}/teacher` | 绑定班主任 |
+| **学生管理** | | |
+| GET | `/students` | 学生列表 (分页) |
+| POST | `/students` | 创建学生 |
+| POST | `/students/{sid}/transfer` | 转班 |
+| POST | `/students/{sid}/toggle-ban` | 禁用/启用学生 |
+| **运动类型** | | |
+| GET | `/exercise-types` | 运动类型列表 |
+| POST | `/exercise-types` | 创建运动类型 |
+| PUT | `/exercise-types/{et_id}` | 更新运动类型 |
+| **操作日志** | | |
+| GET | `/logs` | 管理操作日志 |
+
+### 成就系统 (`/api/achievements`)
+
+| 方法 | 路径 | 说明 | 认证 |
+|------|------|------|------|
+| GET | `/` | 当前用户已获得成就 | JWT |
+| GET | `/available` | 所有可用成就及解锁状态 | JWT |
+| POST | `/check` | 触发成就检查并解锁 | JWT |
+
+### 教师端 (`/api/teacher`)
+
+> 需要 Teacher 或 Admin 角色。
+
+| 方法 | 路径 | 说明 | 认证 |
+|------|------|------|------|
+| GET | `/students` | 教师所属班级的学生列表 | Teacher/Admin |
+| GET | `/exercise-types` | 可用运动类型 | Teacher/Admin |
+| POST | `/tasks` | 创建任务 | Teacher/Admin |
+| GET | `/tasks` | 教师任务列表 | Teacher/Admin |
+| GET | `/stats` | 班级统计数据 | Teacher/Admin |
 
 ### WebSocket 端点
 
@@ -208,22 +303,29 @@ docker compose up -d
 
 | 路径 | 说明 |
 |------|------|
-| `GET /api/health` | 返回 `{status: "ok", service, version}` |
+| `GET /api/health` | 返回 `{status: "ok", service: "AC_FS32 Control Server", version}` |
 
 ---
 
 ## 数据库模型
 
-使用 SQLAlchemy ORM，默认 SQLite (`data/ac_fs32.db`)。
+使用 SQLAlchemy 2.0 ORM + Pydantic v2，默认 SQLite (`data/ac_fs32.db`)，共 **13 个模型**。
 
-| 表名 | 说明 | 关键字段 |
-|------|------|---------|
-| `users` | 用户认证 | id, username (unique), password_hash, role, is_active |
-| `devices` | 注册设备 | device_id (unique), name, platform_type (1=小车, 2=小狗), is_online |
-| `telemetry_records` | 遥测数据 | device_id (FK), battery_mv, cpu_temp, imu_data (JSON) |
-| `maps` | SLAM 地图 | device_id (FK), name, resolution, width, height, grid_data (BLOB) |
-| `conversation_messages` | 对话记录 | user_id (FK), device_id, role, content |
-| `exercise_sessions` | 运动记录 | device_id (FK), exercise_type, rep_count, duration_sec |
+| 表名 | 模型类 | 说明 | 关键字段 |
+|------|--------|------|---------|
+| `users` | User | 用户认证 | id, username (unique), password_hash, role, is_active, created_at |
+| `devices` | Device | 注册设备 | id, device_id (unique), name, platform_type (1=小车, 2=小狗), is_online, last_heartbeat, config_json |
+| `telemetry_records` | TelemetryRecord | 遥测数据 | id, device_id (FK), timestamp, battery_mv, cpu_temp, imu_data (JSON), extras |
+| `maps` | Map | SLAM 地图 | id, device_id (FK), name, resolution, width, height, grid_data (BLOB), created_at, updated_at |
+| `conversation_messages` | ConversationMessage | 对话记录 | id, user_id (FK), device_id, conversation_id, role, content, created_at |
+| `exercise_sessions` | ExerciseSession | 运动记录 | id, device_id (FK), user_id (FK), class_name, task_name, exercise_type, duration_sec, rep_count, avg_interval, direction, created_at |
+| `teachers` | Teacher | 教师 | id, user_id (FK), name, employee_id, phone, status, created_at |
+| `classes` | Class | 班级 | id, name, grade, head_teacher_id (FK), student_count, created_at |
+| `students` | Student | 学生 | id, user_id (FK), name, student_id, class_id (FK), parent_name, parent_phone, status, last_active, created_at |
+| `exercise_types` | ExerciseType | 运动类型 | id, name, unit, description, status, created_at |
+| `admin_logs` | AdminLog | 管理操作日志 | id, operator_id (FK), operator_name, action_type, target, detail, created_at |
+| `achievements` | Achievement | 成就记录 | id, user_id (FK), type, title, description, icon, earned_at |
+| `tasks` | Task | 教师任务 | id, title, teacher_id (FK), student_id (FK), device_id, exercise_type, target_count, unit, weight, deadline, status, created_at |
 
 **首次启动**：自动创建所有表 + 默认管理员账号 (随机密码输出到日志)。
 
@@ -233,12 +335,12 @@ docker compose up -d
 
 ### 订阅主题
 
-| 主题模式 | QoS | 说明 |
-|---------|-----|------|
-| `ac_fs32/+/telemetry` | 0 | 传感器遥测 (电池/温度/IMU) |
-| `ac_fs32/+/status` | 1 | 设备心跳与状态 |
-| `ac_fs32/+/events` | 1 | 设备事件 (错误/状态变更) |
-| `ac_fs32/+/fitness` | 1 | 运动追踪事件 |
+| 主题模式 | QoS | Handler | 说明 |
+|---------|-----|---------|------|
+| `ac_fs32/+/telemetry` | 0 | `handlers/telemetry.py` | 传感器遥测 (电池/温度/IMU) |
+| `ac_fs32/+/status` | 1 | `handlers/control.py` | 设备心跳与状态 |
+| `ac_fs32/+/events` | 1 | `handlers/events.py` | 设备事件 (错误/状态变更) |
+| `ac_fs32/+/fitness` | 1 | `handlers/fitness.py` | 运动追踪事件 |
 
 ### 发布主题
 
@@ -273,7 +375,17 @@ docker compose up -d
 | `LLM_BASE_URL` | `http://localhost:11434/v1` | LLM API 地址 |
 | `LLM_MODEL` | `qwen2.5:7b` | LLM 模型名称 |
 | `LLM_API_KEY` | *(空)* | LLM API 密钥 |
-| `CORS_ORIGINS` | `localhost:3000,5173` | 允许的跨域来源 |
+| `CORS_ORIGINS` | `localhost:3000,5173,fs.k1d.tech` | 允许的跨域来源 |
+
+---
+
+## 认证与安全
+
+- **JWT 令牌认证**: 所有需认证接口通过 `Authorization: Bearer <token>` 验证
+- **角色权限**: `admin` (全部权限) / `teacher` (教师端) / `operator` (操作权限) / `viewer` (只读，默认)
+- **密码加密**: bcrypt 哈希
+- **CORS 策略**: 白名单模式
+- **安全警告**: 启动时检测默认 SECRET_KEY 并输出警告
 
 ---
 
@@ -304,16 +416,6 @@ Stage 2: backend (Python 3.11-slim)
 
 ---
 
-## 认证与安全
-
-- **JWT 令牌认证**: 所有需认证接口通过 `Authorization: Bearer <token>` 验证
-- **角色权限**: `admin` (全部权限) / `operator` (操作权限) / `viewer` (只读)
-- **密码加密**: bcrypt 哈希
-- **CORS 策略**: 白名单模式
-- **安全警告**: 启动时检测默认 SECRET_KEY 并输出警告
-
----
-
 ## 技术栈
 
 | 组件 | 技术 | 版本 |
@@ -321,8 +423,10 @@ Stage 2: backend (Python 3.11-slim)
 | Web 框架 | FastAPI | >= 0.115 |
 | ASGI 服务器 | Uvicorn | >= 0.34 |
 | ORM | SQLAlchemy | >= 2.0 |
-| 认证 | PyJWT + Passlib[bcrypt] | >= 2.8 / >= 1.7 |
+| 数据校验 | Pydantic | v2 |
+| 认证 | PyJWT + bcrypt | >= 2.8 |
 | MQTT | Paho-MQTT | >= 2.0 |
 | LLM | OpenAI SDK (兼容) | >= 1.0 |
 | 序列化 | msgpack | >= 1.0 |
 | 配置 | pydantic-settings | >= 2.0 |
+| 运行时 | Python | >= 3.11 |
