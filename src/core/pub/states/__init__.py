@@ -20,6 +20,7 @@ from .model import *
 from .infrastructure import *
 from .vision import *
 from .navigation import *
+from .workflow import *
 
 __all__ = [
     # Platform constants
@@ -80,6 +81,18 @@ __all__ = [
     'KEY_NAV_GOAL_X',
     'KEY_NAV_GOAL_Y',
     'KEY_NAV_GOAL_YAW',
+    
+    # Workflow states
+    'KEY_WORKFLOW_INITIALIZED',
+    'KEY_WORKFLOW_RUNNING',
+    'KEY_WORKFLOW_CURRENT_ID',
+    'KEY_WORKFLOW_CURRENT_NAME',
+    'KEY_WORKFLOW_CURRENT_STEP',
+    'KEY_WORKFLOW_STEPS_COMPLETED',
+    'KEY_WORKFLOW_STEPS_TOTAL',
+    'KEY_WORKFLOW_STATUS',
+    'KEY_WORKFLOW_REGISTERED_COUNT',
+    'KEY_WORKFLOW_EXECUTION_COUNT',
 ]
 
 

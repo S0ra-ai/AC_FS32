@@ -6,8 +6,12 @@
 
 :author AI
 :date 2026/03/19
-:version 1.0.0
+:version 1.0.2
 :history
+    1.0.2 - 2026/03/21
+        :brief 模型文件存在性验证 + TrackingStartEvent 发布 + 模型缺失安全拒绝
+    1.0.1 - 2026/03/21
+        :brief 修复模型路径: 默认 model_dir 补全 model_nanotrack 子目录
     1.0.0 - 2026/03/19
         :brief 初始版本
 '''
@@ -320,6 +324,19 @@ class NanoTracker(SubModule):
         :brief 启动追踪
         :param bbox: (x, y, w, h) 初始目标框（像素坐标）
         '''
+        # 模型不可用时拒绝启动追踪
+        if not getattr(self, '_model_available', False):
+            logger.error("[NanoTrack] 模型文件缺失，无法启动追踪")
+            from core.pub.event.lifecycle import SubmoduleErrorEvent
+            self.eventBus.publish(SubmoduleErrorEvent(
+                source=self.module_name,
+                module_name=self.module_name,
+                error_type="MODEL_MISSING",
+                error_message="NanoTrack 模型文件缺失，追踪功能不可用",
+                recoverable=False,
+            ))
+            return
+
         try:
             # 创建新的追踪器实例
             self._tracker = cv2.TrackerNano_create(self._tracker_params)
@@ -335,6 +352,12 @@ class NanoTracker(SubModule):
                 self._last_control_time = time.time()
 
             self._subscribe_video()
+
+            # 发布追踪启动事件
+            self.eventBus.publish(TrackingStartEvent(
+                source=self.module_name,
+                target_type="nano",
+            ))
 
             logger.info(f"[NanoTrack] 开始追踪，初始框: {bbox}")
             self._update_state_store()
@@ -571,7 +594,7 @@ class NanoTracker(SubModule):
         '''
         model_dir = config.get("model_dir", "")
         if not model_dir:
-            model_dir = MODEL_PATH
+            model_dir = os.path.join(MODEL_PATH, "model_nanotrack")
 
         backbone = config.get("backbone_model", "nanotrack_backbone_sim.onnx")
         neckhead = config.get("neckhead_model", "nanotrack_head_sim.onnx")
@@ -582,10 +605,26 @@ class NanoTracker(SubModule):
         logger.info(f"[NanoTrack] 模型路径 backbone: {self._backbone_path}")
         logger.info(f"[NanoTrack] 模型路径 neckhead: {self._neckhead_path}")
 
+        # 验证模型文件存在性
+        self._model_available = True
+        if not os.path.isfile(self._backbone_path):
+            logger.error(f"[NanoTrack] 模型文件缺失: {self._backbone_path}")
+            self._model_available = False
+        if not os.path.isfile(self._neckhead_path):
+            logger.error(f"[NanoTrack] 模型文件缺失: {self._neckhead_path}")
+            self._model_available = False
+
+        if not self._model_available:
+            logger.warning("[NanoTrack] 模型文件不完整，追踪功能将不可用")
+
     def _init_tracker_params(self) -> None:
         '''
         :brief 初始化 TrackerNano 参数对象
         '''
+        if not self._model_available:
+            logger.warning("[NanoTrack] 模型不可用，跳过 TrackerNano 参数初始化")
+            return
+
         self._tracker_params = cv2.TrackerNano_Params()
         self._tracker_params.backbone = self._backbone_path
         self._tracker_params.neckhead = self._neckhead_path

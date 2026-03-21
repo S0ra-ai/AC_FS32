@@ -6,10 +6,11 @@
     <title>AC_FS32 Monitor</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
+    <div id="offline-banner" class="offline-banner" style="display:none"><span>⚠ 连接中断</span><span id="offline-retry">重连中...</span></div>
     <div class="app">
         <!-- Sidebar -->
         <nav class="sidebar">
@@ -22,6 +23,7 @@
                     <span class="ws-dot"></span>
                     <span class="ws-label">未连接</span>
                 </div>
+                <button class="theme-toggle" id="theme-toggle" title="切换主题">🌓</button>
             </div>
             <div class="nav-links">
                 <a class="nav-item active" data-page="dashboard">
@@ -32,6 +34,18 @@
                     <span class="nav-icon">⚡</span>
                     <span>事件流</span>
                 </a>
+                <a class="nav-item" data-page="eventflow">
+                    <span class="nav-icon">⬡</span>
+                    <span>事件拓扑</span>
+                </a>
+                <a class="nav-item" data-page="pipeline">
+                    <span class="nav-icon">⇌</span>
+                    <span>数据管线</span>
+                </a>
+                <a class="nav-item" data-page="workflows">
+                    <span class="nav-icon">▷</span>
+                    <span>工作流</span>
+                </a>
                 <a class="nav-item" data-page="states">
                     <span class="nav-icon">◉</span>
                     <span>状态</span>
@@ -39,6 +53,10 @@
                 <a class="nav-item" data-page="modules">
                     <span class="nav-icon">⧉</span>
                     <span>模块</span>
+                </a>
+                <a class="nav-item" data-page="registry">
+                    <span class="nav-icon">☷</span>
+                    <span>注册表</span>
                 </a>
                 <a class="nav-item" data-page="control">
                     <span class="nav-icon">⊞</span>
@@ -79,6 +97,14 @@
                         <div class="metric-label">数据缓冲</div>
                         <div class="metric-value" id="m-databuffer">-</div>
                     </div>
+                    <div class="metric-card">
+                        <div class="metric-label">模块 (启用/总计)</div>
+                        <div class="metric-value" id="m-modules">-</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">AI 模型</div>
+                        <div class="metric-value" id="m-models">-</div>
+                    </div>
                 </div>
                 <div class="metrics-row">
                     <div class="metric-card accent-cpu">
@@ -94,11 +120,19 @@
                 </div>
                 <div class="panel-grid">
                     <div class="panel">
+                        <div class="panel-header">事件统计 <button class="btn btn-sm" onclick="AC.refreshEventStats()">刷新</button></div>
+                        <div class="panel-body" id="dash-event-stats">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                    <div class="panel">
                         <div class="panel-header">流通道</div>
                         <div class="panel-body" id="dash-streams">
                             <div class="empty-state">等待数据...</div>
                         </div>
                     </div>
+                </div>
+                <div class="panel-grid">
                     <div class="panel">
                         <div class="panel-header">最近事件</div>
                         <div class="panel-body scroll-y" id="dash-events">
@@ -113,8 +147,10 @@
                 <div class="page-header">
                     <h1>事件流</h1>
                     <div class="header-actions">
-                        <input type="text" class="filter-input" id="event-filter" placeholder="过滤事件类型...">
+                        <input type="text" class="filter-input" id="event-filter" placeholder="过滤事件(类型/来源)...">
                         <button class="btn btn-sm" id="btn-clear-events">清空</button>
+                        <button class="btn btn-sm" id="btn-pause-events">⏸ 暂停</button>
+                        <button class="btn btn-sm" onclick="AC.exportEvents()">📥 导出</button>
                         <label class="toggle-label">
                             <input type="checkbox" id="event-autoscroll" checked>
                             自动滚动
@@ -129,11 +165,34 @@
                         </div>
                     </div>
                     <div class="panel flex-1">
-                        <div class="panel-header">事件订阅关系</div>
+                        <div class="panel-header">模块订阅关系 <span class="badge" id="subscriber-count">0</span></div>
                         <div class="panel-body scroll-y" id="event-subscribers">
                             <div class="empty-state">等待数据...</div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <!-- Pipeline Page (NEW) -->
+            <section class="page" id="page-pipeline">
+                <div class="page-header">
+                    <h1>数据管线</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-sm" id="btn-refresh-pipeline" onclick="AC.refreshPipeline()">🔄 刷新</button>
+                    </div>
+                </div>
+                <div class="pipeline-section">
+                    <h2 class="section-title">StreamChannel 流通道</h2>
+                    <div class="stream-detail-grid" id="stream-detail-grid">
+                        <div class="empty-state">等待数据...</div>
+                    </div>
+                </div>
+                <div class="pipeline-section">
+                    <h2 class="section-title">DataBuffer 数据缓冲</h2>
+                    <div class="databuffer-summary" id="databuffer-summary">
+                        <div class="empty-state">等待数据...</div>
+                    </div>
+                    <div class="databuffer-items" id="databuffer-items"></div>
                 </div>
             </section>
 
@@ -143,6 +202,8 @@
                     <h1>系统状态</h1>
                     <div class="header-actions">
                         <input type="text" class="filter-input" id="state-filter" placeholder="搜索状态键...">
+                        <button class="btn btn-sm" onclick="AC.exportState()">📥 导出状态</button>
+                        <button class="btn btn-sm" onclick="AC.copyAllStates()">📋 复制全部</button>
                     </div>
                 </div>
                 <div class="panel">
@@ -156,9 +217,34 @@
             <section class="page" id="page-modules">
                 <div class="page-header">
                     <h1>子模块管理</h1>
+                    <span class="page-subtitle" id="modules-summary"></span>
                 </div>
                 <div class="modules-grid" id="modules-grid">
                     <div class="empty-state">等待数据...</div>
+                </div>
+            </section>
+
+            <!-- Registry (NEW) -->
+            <section class="page" id="page-registry">
+                <div class="page-header">
+                    <h1>注册表</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-sm" onclick="AC.refreshRegistry()">刷新</button>
+                    </div>
+                </div>
+                <div class="registry-tabs">
+                    <button class="tab-btn active" data-tab="tab-configs">配置管理</button>
+                    <button class="tab-btn" data-tab="tab-models">模型管理</button>
+                </div>
+                <div class="tab-content active" id="tab-configs">
+                    <div class="registry-grid" id="configs-grid">
+                        <div class="empty-state">加载配置信息...</div>
+                    </div>
+                </div>
+                <div class="tab-content" id="tab-models">
+                    <div class="registry-grid" id="models-grid">
+                        <div class="empty-state">加载模型信息...</div>
+                    </div>
                 </div>
             </section>
 
@@ -211,21 +297,88 @@
                         </div>
                     </div>
                     <div class="panel">
-                        <div class="panel-header">发布事件</div>
+                        <div class="panel-header">发布事件
+                            <span class="badge" id="event-type-count">0</span>
+                        </div>
                         <div class="panel-body">
+                            <div class="form-group">
+                                <label>搜索/过滤</label>
+                                <input type="text" class="form-input" id="event-type-search"
+                                    placeholder="输入事件名或分类过滤...">
+                            </div>
                             <div class="form-group">
                                 <label>事件类型</label>
                                 <select id="event-type-select" class="form-select">
                                     <option value="">加载中...</option>
                                 </select>
                             </div>
+                            <div id="event-type-info" class="event-type-info"></div>
                             <div id="event-fields-container"></div>
-                            <div class="form-group">
-                                <label>参数 (JSON)</label>
-                                <textarea id="event-params" class="form-textarea" rows="3">{}</textarea>
-                            </div>
                             <button class="btn btn-primary" id="btn-publish">发布事件</button>
                             <div class="publish-result" id="publish-result"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Event Flow Page -->
+            <section class="page" id="page-eventflow">
+                <div class="page-header">
+                    <h1>事件拓扑</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-sm" onclick="AC.refreshEventFlow()">刷新</button>
+                    </div>
+                </div>
+                <div class="panel" style="min-height:500px">
+                    <div class="panel-header">模块-事件流转图</div>
+                    <div class="panel-body" id="event-flow-container" style="position:relative;overflow:auto">
+                        <svg id="event-flow-svg" width="100%" height="500"></svg>
+                        <div class="empty-state" id="event-flow-empty">加载事件流图...</div>
+                    </div>
+                </div>
+                <div class="panel-grid" style="margin-top:16px">
+                    <div class="panel">
+                        <div class="panel-header">模块列表</div>
+                        <div class="panel-body scroll-y" id="flow-modules-list">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">事件统计</div>
+                        <div class="panel-body scroll-y" id="flow-events-stats">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Workflows Page -->
+            <section class="page" id="page-workflows">
+                <div class="page-header">
+                    <h1>工作流</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-sm" onclick="AC.refreshWorkflows()">刷新</button>
+                        <div class="workflow-running-status" id="wf-running-badge"></div>
+                    </div>
+                </div>
+                <div class="workflow-layout">
+                    <div class="workflow-list" id="workflow-list">
+                        <div class="empty-state">加载工作流...</div>
+                    </div>
+                    <div class="panel flex-2" id="workflow-detail-panel" style="display:none">
+                        <div class="panel-header">
+                            <span id="wf-detail-title">工作流详情</span>
+                            <div class="header-actions">
+                                <button class="btn btn-sm btn-primary" id="btn-wf-execute">执行</button>
+                                <button class="btn btn-sm btn-danger" id="btn-wf-abort" style="display:none">中止</button>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="wf-meta" id="wf-detail-meta"></div>
+                            <div class="wf-steps-graph" id="wf-steps-graph">
+                                <svg id="wf-dag-svg" width="100%" height="300"></svg>
+                            </div>
+                            <div class="wf-execution-log scroll-y" id="wf-execution-log"></div>
                         </div>
                     </div>
                 </div>
@@ -235,12 +388,30 @@
             <section class="page" id="page-hardware">
                 <div class="page-header">
                     <h1>硬件状态</h1>
+                    <div class="header-actions"><button class="btn btn-sm" onclick="AC.refreshHardware()">🔄 刷新</button></div>
                 </div>
                 <div class="hardware-grid" id="hardware-grid">
                     <div class="empty-state">等待数据...</div>
                 </div>
             </section>
         </main>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Event Detail Modal -->
+    <div class="modal-overlay" id="event-detail-modal" style="display:none">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <span class="modal-title" id="event-detail-title">事件详情</span>
+                <button class="modal-close" onclick="AC.closeEventDetail()">&times;</button>
+            </div>
+            <div class="modal-body" id="event-detail-body"></div>
+            <div class="modal-actions">
+                <button class="btn btn-sm" onclick="AC.copyEventData()">复制数据</button>
+                <button class="btn btn-sm btn-primary" onclick="AC.republishFromDetail()">以此为模板发布</button>
+            </div>
+        </div>
     </div>
 
     <script src="/static/js/app.js"></script>

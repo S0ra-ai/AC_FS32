@@ -21,8 +21,10 @@
 
 :author zzc
 :date 2026/01/04
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/21
+        :brief handle_error() 非致命错误发布 SubmoduleErrorEvent 事件
     1.1.0 - 2026/02/05
         :brief 添加配置管理模板方法，支持热重载
     1.0.0 - 2026/01/04
@@ -354,6 +356,8 @@ class SubModule(ABC):
                 f"[{error_code}] Error in {self.module_name}: {error}",
                 exc_info=True
             )
+            # 发布非致命子模块错误事件
+            self._publish_submodule_error(error, error_code)
     
     def _publish_fatal_error(self, error: Exception, error_code: str = "") -> None:
         '''
@@ -375,6 +379,27 @@ class SubModule(ABC):
             )
         except Exception as e:
             logger.exception(f"Failed to publish FatalSubsystemErrorEvent: {e}")
+    
+    def _publish_submodule_error(self, error: Exception, error_code: str = "") -> None:
+        '''
+        :brief 发布非致命子模块错误事件
+        :param error: 异常对象
+        :param error_code: 错误码
+        '''
+        try:
+            from core.pub.event.lifecycle import SubmoduleErrorEvent
+            
+            self.eventBus.publish(
+                SubmoduleErrorEvent(
+                    source=self.module_name,
+                    module_name=self.module_name,
+                    error_type=type(error).__name__,
+                    error_message=str(error),
+                    recoverable=True,
+                )
+            )
+        except Exception as e:
+            logger.exception(f"Failed to publish SubmoduleErrorEvent: {e}")
 
 
 __all__ = ["SubModule", "CONFIG_STATE_PREFIX"]

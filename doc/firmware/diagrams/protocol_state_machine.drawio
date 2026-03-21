@@ -57,28 +57,28 @@
     </mxCell>
 
     <!-- Edges: main flow -->
-    <mxCell id="e1" value="byte == 0xAA" style="endArrow=classic;strokeColor=#9575CD;strokeWidth=1.5;fontSize=10;fontColor=#4527A0;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_idle" target="s_sb1">
+    <mxCell id="e1" value="byte == 0xAA" style="endArrow=classic;strokeColor=#9575CD;strokeWidth=1.5;fontSize=11;fontColor=#4527A0;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_idle" target="s_sb1">
       <mxGeometry x="0.2" relative="1" as="geometry"/>
     </mxCell>
-    <mxCell id="e2" value="byte == 0x55" style="endArrow=classic;strokeColor=#9575CD;strokeWidth=1.5;fontSize=10;fontColor=#4527A0;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_sb1" target="s_sb2">
+    <mxCell id="e2" value="byte == 0x55" style="endArrow=classic;strokeColor=#9575CD;strokeWidth=1.5;fontSize=11;fontColor=#4527A0;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_sb1" target="s_sb2">
       <mxGeometry x="0.2" relative="1" as="geometry"/>
     </mxCell>
-    <mxCell id="e3" value="func_id 有效" style="endArrow=classic;strokeColor=#81C784;strokeWidth=1.5;fontSize=10;fontColor=#2E7D32;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_sb2" target="s_func">
+    <mxCell id="e3" value="func_id 有效" style="endArrow=classic;strokeColor=#81C784;strokeWidth=1.5;fontSize=11;fontColor=#2E7D32;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_sb2" target="s_func">
       <mxGeometry x="0.2" relative="1" as="geometry"/>
     </mxCell>
-    <mxCell id="e4" value="读取 data_len" style="endArrow=classic;strokeColor=#81C784;strokeWidth=1.5;fontSize=10;fontColor=#2E7D32;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_func" target="s_len">
+    <mxCell id="e4" value="读取 data_len" style="endArrow=classic;strokeColor=#81C784;strokeWidth=1.5;fontSize=11;fontColor=#2E7D32;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_func" target="s_len">
       <mxGeometry x="0.2" relative="1" as="geometry"/>
     </mxCell>
-    <mxCell id="e5" value="data 读取完毕" style="endArrow=classic;strokeColor=#FFB74D;strokeWidth=1.5;fontSize=10;fontColor=#E65100;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_len" target="s_crc">
+    <mxCell id="e5" value="data 读取完毕" style="endArrow=classic;strokeColor=#FFB74D;strokeWidth=1.5;fontSize=11;fontColor=#E65100;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1" source="s_len" target="s_crc">
       <mxGeometry x="0.2" relative="1" as="geometry"/>
     </mxCell>
 
     <!-- CRC OK -->
-    <mxCell id="e6" value="CRC ✓" style="endArrow=classic;strokeColor=#43A047;strokeWidth=2;fontSize=10;fontColor=#1B5E20;fontFamily=Helvetica;fontStyle=1;labelBackgroundColor=#FAFAFA;exitX=0;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s_crc" target="s_ok">
+    <mxCell id="e6" value="CRC ✓" style="endArrow=classic;strokeColor=#43A047;strokeWidth=2;fontSize=11;fontColor=#1B5E20;fontFamily=Helvetica;fontStyle=1;labelBackgroundColor=#FAFAFA;exitX=0;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s_crc" target="s_ok">
       <mxGeometry relative="1" as="geometry"/>
     </mxCell>
     <!-- CRC Fail -->
-    <mxCell id="e7" value="CRC ✗" style="endArrow=classic;strokeColor=#EF5350;strokeWidth=2;fontSize=10;fontColor=#B71C1C;fontFamily=Helvetica;fontStyle=1;labelBackgroundColor=#FAFAFA;exitX=1;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s_crc" target="s_fail">
+    <mxCell id="e7" value="CRC ✗" style="endArrow=classic;strokeColor=#EF5350;strokeWidth=2;fontSize=11;fontColor=#B71C1C;fontFamily=Helvetica;fontStyle=1;labelBackgroundColor=#FAFAFA;exitX=1;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s_crc" target="s_fail">
       <mxGeometry relative="1" as="geometry"/>
     </mxCell>
 
@@ -99,15 +99,15 @@
         </Array>
       </mxGeometry>
     </mxCell>
-    <mxCell id="reset_label" value="重置到 IDLE" style="text;html=1;fontSize=9;fontColor=#90A4AE;align=center;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
+    <mxCell id="reset_label" value="重置到 IDLE" style="text;html=1;fontSize=11;fontColor=#90A4AE;align=center;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
       <mxGeometry x="80" y="330" width="80" height="20" as="geometry"/>
     </mxCell>
-    <mxCell id="reset_label2" value="重置到 IDLE" style="text;html=1;fontSize=9;fontColor=#90A4AE;align=center;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
+    <mxCell id="reset_label2" value="重置到 IDLE" style="text;html=1;fontSize=11;fontColor=#90A4AE;align=center;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
       <mxGeometry x="630" y="330" width="80" height="20" as="geometry"/>
     </mxCell>
 
     <!-- Error path labels for invalid states -->
-    <mxCell id="err_sb1" value="byte ≠ 0x55" style="text;html=1;fontSize=9;fontColor=#EF5350;align=left;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
+    <mxCell id="err_sb1" value="byte ≠ 0x55" style="text;html=1;fontSize=11;fontColor=#EF5350;align=left;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
       <mxGeometry x="530" y="160" width="80" height="15" as="geometry"/>
     </mxCell>
     <mxCell id="e_err1" style="endArrow=classic;strokeColor=#EF5350;strokeWidth=1;dashed=1;exitX=1;exitY=0.5;curved=1;" edge="1" parent="1" source="s_sb1">

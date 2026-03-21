@@ -1,0 +1,247 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "description": "预设工作流定义"
+  },
+
+  "workflows": [
+    {
+      "id": "follow_person",
+      "name": "人员跟随",
+      "description": "启动摄像头和YOLO检测, 然后开始跟随人员",
+      "trigger": "跟着我",
+      "category": "behavior",
+      "steps": [
+        {
+          "id": "check_camera",
+          "type": "check_state",
+          "key": "hal.camera.available",
+          "expect": true,
+          "on_fail": "abort",
+          "fail_message": "摄像头不可用"
+        },
+        {
+          "id": "notify_start",
+          "type": "tts_notify",
+          "text": "好的, 我来跟着你",
+          "depends_on": ["check_camera"]
+        },
+        {
+          "id": "start_follow",
+          "type": "publish_event",
+          "event_type": "FollowStartEvent",
+          "params": {"target_type": "person"},
+          "depends_on": ["notify_start"]
+        }
+      ]
+    },
+    {
+      "id": "stop_follow",
+      "name": "停止跟随",
+      "description": "停止人员跟随",
+      "trigger": "别跟了",
+      "category": "behavior",
+      "steps": [
+        {
+          "id": "stop",
+          "type": "publish_event",
+          "event_type": "FollowStopEvent",
+          "params": {"reason": "workflow"}
+        },
+        {
+          "id": "notify",
+          "type": "tts_notify",
+          "text": "好的, 已停止跟随",
+          "depends_on": ["stop"]
+        }
+      ]
+    },
+    {
+      "id": "obstacle_avoid",
+      "name": "避障模式",
+      "description": "启动LiDAR扫描并开启避障",
+      "trigger": "打开避障",
+      "category": "navigation",
+      "steps": [
+        {
+          "id": "check_lidar",
+          "type": "check_state",
+          "key": "hal.lidar.available",
+          "expect": true,
+          "on_fail": "abort",
+          "fail_message": "LiDAR不可用"
+        },
+        {
+          "id": "enable_lidar",
+          "type": "publish_event",
+          "event_type": "LidarStreamControlEvent",
+          "params": {},
+          "depends_on": ["check_lidar"]
+        },
+        {
+          "id": "set_avoid_mode",
+          "type": "publish_event",
+          "event_type": "LidarModeChangeEvent",
+          "params": {"mode": 1},
+          "depends_on": ["enable_lidar"]
+        },
+        {
+          "id": "notify",
+          "type": "tts_notify",
+          "text": "避障模式已开启",
+          "depends_on": ["set_avoid_mode"]
+        }
+      ]
+    },
+    {
+      "id": "emergency_stop",
+      "name": "紧急停止",
+      "description": "停止所有运动并通知",
+      "trigger": "紧急停止",
+      "category": "safety",
+      "steps": [
+        {
+          "id": "stop_chassis",
+          "type": "publish_event",
+          "event_type": "ChassisStopEvent",
+          "params": {}
+        },
+        {
+          "id": "stop_follow",
+          "type": "publish_event",
+          "event_type": "FollowStopEvent",
+          "params": {"reason": "emergency"}
+        },
+        {
+          "id": "notify",
+          "type": "tts_notify",
+          "text": "紧急停止, 所有运动已停止",
+          "depends_on": ["stop_chassis", "stop_follow"]
+        }
+      ]
+    },
+    {
+      "id": "object_tracking",
+      "name": "目标追踪",
+      "description": "启动摄像头进行颜色追踪",
+      "trigger": "追踪红色",
+      "category": "vision",
+      "steps": [
+        {
+          "id": "check_camera",
+          "type": "check_state",
+          "key": "hal.camera.available",
+          "expect": true,
+          "on_fail": "abort",
+          "fail_message": "摄像头不可用"
+        },
+        {
+          "id": "start_tracking",
+          "type": "publish_event",
+          "event_type": "TrackingStartEvent",
+          "params": {"target_type": "color", "target_value": "red"},
+          "depends_on": ["check_camera"]
+        },
+        {
+          "id": "notify",
+          "type": "tts_notify",
+          "text": "开始追踪目标",
+          "depends_on": ["start_tracking"]
+        }
+      ]
+    },
+    {
+      "id": "line_following",
+      "name": "巡线模式",
+      "description": "启动摄像头进行巡线",
+      "trigger": "开始巡线",
+      "category": "navigation",
+      "steps": [
+        {
+          "id": "check_camera",
+          "type": "check_state",
+          "key": "hal.camera.available",
+          "expect": true,
+          "on_fail": "abort",
+          "fail_message": "摄像头不可用"
+        },
+        {
+          "id": "notify",
+          "type": "tts_notify",
+          "text": "开始巡线",
+          "depends_on": ["check_camera"]
+        }
+      ]
+    },
+    {
+      "id": "self_check",
+      "name": "系统自检",
+      "description": "检查所有硬件设备状态并语音报告",
+      "trigger": "系统自检",
+      "category": "system",
+      "steps": [
+        {
+          "id": "check_motor",
+          "type": "check_state",
+          "key": "hal.motor_driver.available",
+          "expect": true,
+          "on_fail": "skip",
+          "fail_message": "电机驱动不可用"
+        },
+        {
+          "id": "check_camera",
+          "type": "check_state",
+          "key": "hal.camera.available",
+          "expect": true,
+          "on_fail": "skip",
+          "fail_message": "摄像头不可用"
+        },
+        {
+          "id": "check_mic",
+          "type": "check_state",
+          "key": "hal.microphone.available",
+          "expect": true,
+          "on_fail": "skip",
+          "fail_message": "麦克风不可用"
+        },
+        {
+          "id": "check_speaker",
+          "type": "check_state",
+          "key": "hal.speaker.available",
+          "expect": true,
+          "on_fail": "skip",
+          "fail_message": "扬声器不可用"
+        },
+        {
+          "id": "report",
+          "type": "tts_notify",
+          "text": "自检完成",
+          "depends_on": ["check_motor", "check_camera", "check_mic", "check_speaker"]
+        }
+      ]
+    },
+    {
+      "id": "voice_interaction",
+      "name": "语音交互",
+      "description": "启动唤醒词检测, 等待语音输入",
+      "trigger": "开始对话",
+      "category": "interaction",
+      "steps": [
+        {
+          "id": "check_mic",
+          "type": "check_state",
+          "key": "hal.microphone.available",
+          "expect": true,
+          "on_fail": "abort",
+          "fail_message": "麦克风不可用"
+        },
+        {
+          "id": "notify",
+          "type": "tts_notify",
+          "text": "语音交互已准备好, 请说唤醒词",
+          "depends_on": ["check_mic"]
+        }
+      ]
+    }
+  ]
+}

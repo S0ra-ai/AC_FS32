@@ -1,0 +1,244 @@
+<mxGraphModel>
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    
+    <!-- Title -->
+    <mxCell id="title" value="MonitorAPI 架构与端点" style="text;fontSize=16;fontStyle=1;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="200" y="5" width="400" height="24" as="geometry"/>
+    </mxCell>
+    
+    <!-- Browser -->
+    <mxCell id="browser" value="Web 浏览器 (http://robot-ip:9090)" style="rounded=1;fillColor=#1a1a2e;fontColor=#ffffff;strokeColor=#16213e;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="200" y="35" width="400" height="30" as="geometry"/>
+    </mxCell>
+    
+    <!-- 7 Pages Row -->
+    <mxCell id="pages_bg" value="" style="rounded=1;fillColor=#f5f5f5;strokeColor=#cccccc;dashed=1;" vertex="1" parent="1">
+      <mxGeometry x="20" y="75" width="760" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="p1" value="Dashboard" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="28" y="80" width="90" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="p2" value="Events" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="126" y="80" width="90" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="p3" value="Pipeline" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="224" y="80" width="90" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="p4" value="States" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="322" y="80" width="90" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="p5" value="Modules" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="420" y="80" width="90" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="p6" value="Control" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="518" y="80" width="90" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="p7" value="Hardware" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="616" y="80" width="90" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="pages_label" value="src/web/ 7 页面控制面板 (HTML/JS/CSS)" style="text;fontSize=11;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
+      <mxGeometry x="28" y="63" width="260" height="14" as="geometry"/>
+    </mxCell>
+    
+    <!-- FastAPI Server -->
+    <mxCell id="fastapi" value="MonitorAPI (FastAPI + Uvicorn, port 9090)" style="rounded=1;fillColor=#e6d0de;strokeColor=#996185;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="170" y="115" width="460" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_top" style="endArrow=classic;startArrow=classic;strokeColor=#333;" edge="1" source="browser" target="fastapi" parent="1"/>
+    
+    <!-- ===== LEFT: REST API ===== -->
+    <mxCell id="rest_title" value="REST API (10 GET + 2 POST)" style="text;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#82b366;" vertex="1" parent="1">
+      <mxGeometry x="20" y="155" width="200" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="rest_box" value="" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+      <mxGeometry x="20" y="174" width="250" height="310" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="rh1" value="GET 查询" style="text;fontSize=11;fontStyle=5;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="28" y="178" width="60" height="12" as="geometry"/>
+    </mxCell>
+    <mxCell id="r1" value="/api/status" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="192" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r2" value="/api/states" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="212" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r3" value="/api/events (200 max, FIFO)" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="232" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r4" value="/api/subscribers" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="252" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r5" value="/api/databuffer (50 items + metadata)" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="272" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r6" value="/api/streams (queue_size/max_size)" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="292" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r7" value="/api/performance (psutil)" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="312" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r8" value="/api/modules (running + disabled)" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="332" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r9" value="/api/event_types (fields + types + defaults)" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="352" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r10" value="/api/hal (5 devices)" style="rounded=0;fillColor=#fff;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="372" width="234" height="18" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="rh2" value="POST 控制" style="text;fontSize=11;fontStyle=5;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="28" y="396" width="60" height="12" as="geometry"/>
+    </mxCell>
+    <mxCell id="r11" value="/api/event (publish custom event)" style="rounded=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="410" width="234" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="r12" value="/api/module/{start|stop|reload}/{name}" style="rounded=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1">
+      <mxGeometry x="28" y="430" width="234" height="18" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="introspect_note" value="event_types: Event.__subclasses__()&#xa;自动扫描 dataclass 字段" style="text;fontSize=11;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#82b366;" vertex="1" parent="1">
+      <mxGeometry x="28" y="454" width="200" height="24" as="geometry"/>
+    </mxCell>
+    
+    <!-- ===== CENTER: WebSocket ===== -->
+    <mxCell id="ws_title" value="WebSocket (2 通道)" style="text;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#b85450;" vertex="1" parent="1">
+      <mxGeometry x="290" y="155" width="140" height="16" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="ws_box" value="" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+      <mxGeometry x="290" y="174" width="230" height="176" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="ws_main_label" value="/ws 主通道" style="text;fontSize=11;fontStyle=5;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="298" y="178" width="80" height="12" as="geometry"/>
+    </mxCell>
+    <mxCell id="ws_push1" value="S->C: welcome (连接时)" style="rounded=0;fillColor=#fff;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
+      <mxGeometry x="298" y="192" width="214" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ws_push2" value="S->C: system_data (每 0.5s)" style="rounded=0;fillColor=#fff;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
+      <mxGeometry x="298" y="210" width="214" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ws_push3" value="S->C: event (EventBus 即时广播)" style="rounded=0;fillColor=#fff;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
+      <mxGeometry x="298" y="228" width="214" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ws_cmd1" value="C->S: publish_event / module_action" style="rounded=0;fillColor=#ffe6e6;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
+      <mxGeometry x="298" y="246" width="214" height="16" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="ws_fit_label" value="/ws/fitness 健身通道" style="text;fontSize=11;fontStyle=5;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+      <mxGeometry x="298" y="270" width="120" height="12" as="geometry"/>
+    </mxCell>
+    <mxCell id="ws_fit1" value="S->C: SitupCount/Start/Stop/End" style="rounded=0;fillColor=#fff;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
+      <mxGeometry x="298" y="284" width="214" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ws_fit2" value="C->S: start_exercise / stop_exercise" style="rounded=0;fillColor=#ffe6e6;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
+      <mxGeometry x="298" y="302" width="214" height="16" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="ws_note" value="非轮询: EventBus 触发即推送&#xa;asyncio.run_coroutine_threadsafe()" style="text;fontSize=11;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#b85450;" vertex="1" parent="1">
+      <mxGeometry x="298" y="324" width="214" height="24" as="geometry"/>
+    </mxCell>
+    
+    <!-- ===== RIGHT: Core Components ===== -->
+    <mxCell id="core_title" value="核心组件接入" style="text;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#6c8ebf;" vertex="1" parent="1">
+      <mxGeometry x="540" y="155" width="100" height="16" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="core_box" value="" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+      <mxGeometry x="540" y="174" width="240" height="176" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="c1" value="EventBus" style="rounded=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="548" y="182" width="108" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="c2" value="StateStore" style="rounded=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="664" y="182" width="108" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="c3" value="DataBuffer" style="rounded=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="548" y="212" width="108" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="c4" value="StreamChannel" style="rounded=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="664" y="212" width="108" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="c5" value="MainController" style="rounded=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="548" y="242" width="108" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="c6" value="HAL Devices" style="rounded=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="664" y="242" width="108" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="c7" value="SubModules[]" style="rounded=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="548" y="272" width="108" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="c8" value="ConfigManager" style="rounded=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="664" y="272" width="108" height="24" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="hal_detail" value="HAL: camera / mic / speaker&#xa;motor_driver / lidar" style="text;fontSize=11;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#6c8ebf;" vertex="1" parent="1">
+      <mxGeometry x="548" y="302" width="180" height="24" as="geometry"/>
+    </mxCell>
+    
+    <!-- ===== BOTTOM: Control Panel Detail ===== -->
+    <mxCell id="ctrl_title" value="Control 页面详情" style="text;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#d6b656;" vertex="1" parent="1">
+      <mxGeometry x="290" y="370" width="140" height="16" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="ctrl_box" value="" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+      <mxGeometry x="290" y="389" width="490" height="100" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="ctrl1" value="D-Pad 底盘控制&#xa;前/后/左/右/停&#xa;速度: 0.1~0.6 m/s" style="rounded=1;fillColor=#fff;strokeColor=#d6b656;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="298" y="396" width="108" height="46" as="geometry"/>
+    </mxCell>
+    <mxCell id="ctrl2" value="外设控制&#xa;蜂鸣器/LED/RGB&#xa;6 个操控按钮" style="rounded=1;fillColor=#fff;strokeColor=#d6b656;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="414" y="396" width="108" height="46" as="geometry"/>
+    </mxCell>
+    <mxCell id="ctrl3" value="快捷指令 (6 条)&#xa;紧急停止/跟随&#xa;颜色追踪" style="rounded=1;fillColor=#fff;strokeColor=#d6b656;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="530" y="396" width="108" height="46" as="geometry"/>
+    </mxCell>
+    <mxCell id="ctrl4" value="动态事件发布&#xa;自省->自动表单&#xa;bool/num/str/json" style="rounded=1;fillColor=#fff;strokeColor=#d6b656;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="646" y="396" width="120" height="46" as="geometry"/>
+    </mxCell>
+    
+    <mxCell id="ctrl_events" value="ChassisMoveEvent / ChassisStopEvent / BuzzerEvent / LEDEvent / RGBEvent / FollowStartEvent / TrackingStartEvent ..." style="text;fontSize=11;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#999;" vertex="1" parent="1">
+      <mxGeometry x="298" y="450" width="470" height="16" as="geometry"/>
+    </mxCell>
+    
+    <!-- ===== BOTTOM LEFT: Event Broadcast Flow ===== -->
+    <mxCell id="flow_title" value="实时广播机制" style="text;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="20" y="497" width="120" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="flow1" value="EventBus.publish()" style="rounded=1;fillColor=#e8e8e8;strokeColor=#999;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="20" y="516" width="120" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="flow2" value="_on_any_event()&#xa;+ handlers 归属" style="rounded=1;fillColor=#e8e8e8;strokeColor=#999;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="160" y="510" width="108" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="flow3" value="历史缓冲&#xa;(200 FIFO)" style="rounded=1;fillColor=#e8e8e8;strokeColor=#999;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="288" y="510" width="80" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="flow4" value="broadcast&#xa;/ws 客户端" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="388" y="510" width="80" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="flow5" value="broadcast&#xa;/ws/fitness" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="488" y="510" width="80" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="ef1" style="endArrow=classic;strokeColor=#666;fontSize=11;" edge="1" source="flow1" target="flow2" parent="1"/>
+    <mxCell id="ef2" style="endArrow=classic;strokeColor=#666;fontSize=11;" edge="1" source="flow2" target="flow3" parent="1"/>
+    <mxCell id="ef3" style="endArrow=classic;strokeColor=#666;fontSize=11;" edge="1" source="flow3" target="flow4" parent="1"/>
+    <mxCell id="ef4" value="fitness&#xa;events" style="endArrow=classic;strokeColor=#b85450;fontSize=11;" edge="1" source="flow3" target="flow5" parent="1"/>
+    
+    <!-- Arrows from fastapi to sections -->
+    <mxCell id="ea1" style="endArrow=classic;strokeColor=#82b366;exitX=0;exitY=1;entryX=0.5;entryY=0;" edge="1" source="fastapi" target="rest_box" parent="1"/>
+    <mxCell id="ea2" style="endArrow=classic;strokeColor=#b85450;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" source="fastapi" target="ws_box" parent="1"/>
+    <mxCell id="ea3" style="endArrow=classic;startArrow=classic;strokeColor=#6c8ebf;exitX=1;exitY=1;entryX=0.5;entryY=0;" edge="1" source="fastapi" target="core_box" parent="1"/>
+    
+    <!-- Config -->
+    <mxCell id="cfg" value="config/system.json: monitor.enabled / host / port / update_interval" style="text;fontSize=11;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#999;" vertex="1" parent="1">
+      <mxGeometry x="20" y="554" width="400" height="12" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>

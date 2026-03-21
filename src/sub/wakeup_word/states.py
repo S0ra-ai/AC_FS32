@@ -194,7 +194,7 @@ def _load_wakeup_config() -> dict:
         "sample_rate": 16000,
         "channels": 1,
         "chunk_size": 1024,
-        "vad_energy_threshold": 0.01,
+        "vad_energy_threshold": 0.05,
         "vad_silence_threshold": 10,
         "vad_speech_threshold": 3,
         "speech_timeout": 5.0,

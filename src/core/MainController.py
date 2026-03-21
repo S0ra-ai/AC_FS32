@@ -3,8 +3,14 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.3.2
+:version 0.3.5
 :history
+    0.3.5 - 2026/03/21
+        :brief 子模块生命周期事件: SubmoduleStartedEvent/StoppedEvent 发布
+    0.3.4 - 2026/03/21
+        :brief 关闭 HAL 设备时调用 dispose() 释放 PyAudio 实例
+    0.3.3 - 2026/03/21
+        :brief 添加主循环心跳日志、线程存活监控、修复 _restart_system 竞态条件
     0.3.2 - 2026/03/20
         :brief 修复 MotorDriver 未 open()、音频 DeviceInfo 属性访问、日志级别从 system.json 读取
     0.3.1 - 2026/03/20
@@ -39,6 +45,7 @@ from .ConfigManager import ConfigManager
 from .ModelManager import get_model_manager
 from .init import initialize_all
 from .MonitorAPI import MonitorAPI
+from .WorkflowEngine import WorkflowEngine
 
 # HAL (硬件抽象层) — 直接导入基础设施
 from .hal import (
@@ -112,6 +119,7 @@ from .pub.event import (
     SubmoduleReloadedEvent,
     SubmoduleStartedEvent,
     SubmoduleStoppedEvent,
+    SubmoduleErrorEvent,
 )
 
 # 私有状态键 - 仅主控使用
@@ -185,6 +193,9 @@ class MainController:
         self.config_manager = ConfigManager.get_instance()
         self.config_manager.initialize(CONFIG_PATH)
         
+        # 工作流引擎 (在 EventBus/StateStore 之后, 子模块之前)
+        self.workflow_engine: Optional[WorkflowEngine] = None
+        
         # .env 首次引导
         try:
             from .EnvBootstrap import run_env_bootstrap
@@ -254,6 +265,7 @@ class MainController:
         
         # 线程控制（使用 threading.Event 保证跨线程可见性）
         self._running_event = threading.Event()
+        self._restarting = threading.Event()  # 重启期间阻止主循环退出
         self.threads = []
         self._restart_lock = threading.Lock()
         self._fatal_queue: "Queue[FatalSubsystemErrorEvent]" = Queue()
@@ -268,6 +280,7 @@ class MainController:
         self._video_enabled = threading.Event()
         self._audio_in_enabled = threading.Event()
         self._audio_out_enabled = threading.Event()
+        self._speaker_open_failures = 0
         
         # 监控服务器
         self.monitor_server: Optional[Any] = None
@@ -351,7 +364,12 @@ class MainController:
                 host=host,
                 port=port,
                 update_interval=update_interval,
-                main_controller=self
+                main_controller=self,
+                api_key=monitor_config.get("api_key"),
+                cors_origins=monitor_config.get("cors_origins"),
+                rate_limit=monitor_config.get("rate_limit", 10.0),
+                ws_ping_interval=monitor_config.get("ws_ping_interval", 30.0),
+                ws_max_message_size=monitor_config.get("ws_max_message_size", 65536),
             )
             self.logger.info(f"Monitor API initialized: http://{host}:{port}")
             
@@ -515,6 +533,30 @@ class MainController:
                 self._publish_controller_error(f"initialize_submodule_{module_name}", e)
         
         self.logger.info(f"Initialized {len(self.submodules)} submodule(s)")
+        
+        # 初始化工作流引擎 (需要在子模块加载之后, 以便注入子模块注册表)
+        self._init_workflow_engine()
+    
+    def _init_workflow_engine(self):
+        '''
+        :brief 初始化工作流引擎
+        :desc 加载工作流定义, 注入 EventBus/StateStore/子模块注册表
+        '''
+        try:
+            from config import CONFIG_PATH
+            self.workflow_engine = WorkflowEngine(
+                event_bus=self.event_bus,
+                state_store=self.state_store,
+                submodule_registry=self.submodules,
+            )
+            self.workflow_engine.initialize()
+            
+            workflows_file = CONFIG_PATH / "workflows.json"
+            count = self.workflow_engine.load_from_file(str(workflows_file))
+            self.logger.info(f"WorkflowEngine ready: {count} workflow(s) loaded")
+        except Exception as e:
+            self.logger.warning(f"WorkflowEngine init failed (non-fatal): {e}")
+            self.workflow_engine = None
     
     def _resolve_submodule_class(self, module, module_name: str, module_cfg: Dict[str, Any]):
         '''
@@ -599,6 +641,12 @@ class MainController:
             
             self.logger.info(f"Module '{module_name}' initialized successfully")
             
+            # 发布子模块启动事件
+            self.event_bus.publish(SubmoduleStartedEvent(
+                source="MainController",
+                module_name=module_name,
+            ))
+            
             # 自动启动（如果配置）
             auto_start = module_cfg.get("auto_start", False)
             if auto_start and hasattr(instance, 'start'):
@@ -646,6 +694,13 @@ class MainController:
         :brief 关闭所有子模块
         :desc 按初始化的逆序关闭所有子模块
         '''
+        # 先关闭工作流引擎 (可能有正在运行的工作流)
+        if self.workflow_engine:
+            try:
+                self.workflow_engine.shutdown()
+            except Exception as e:
+                self.logger.error(f"Error shutting down WorkflowEngine: {e}")
+        
         self.logger.info("Shutting down submodules...")
         
         # 逆序关闭
@@ -656,6 +711,12 @@ class MainController:
                     instance.shutdown()
                     self.logger.info(f"Module '{module_name}' shut down")
                     self._update_submodule_status(module_name, "stopped")
+                    
+                    # 发布子模块停止事件
+                    self.event_bus.publish(SubmoduleStoppedEvent(
+                        source="MainController",
+                        module_name=module_name,
+                    ))
             except Exception as e:
                 self.logger.error(f"Error shutting down module '{module_name}': {e}")
         
@@ -1253,13 +1314,63 @@ class MainController:
     def run(self):
         '''
         :brief 主循环
-        :desc 维持系统运行，处理事件和监控状态
+        :desc 维持系统运行，周期性输出心跳日志和监控线程存活状态
         '''
+        heartbeat_interval = 60.0
+        last_heartbeat = time.time()
+        
         try:
-            while self.running:
+            while self.running or self._restarting.is_set():
                 time.sleep(0.1)
+                
+                now = time.time()
+                if now - last_heartbeat >= heartbeat_interval:
+                    last_heartbeat = now
+                    self._log_heartbeat(now)
+                    self._check_worker_threads()
         except KeyboardInterrupt:
             self.logger.info("Keyboard interrupt in main loop")
+    
+    def _log_heartbeat(self, now: float):
+        '''
+        :brief 输出周期性心跳日志
+        :param now: 当前时间戳
+        '''
+        uptime = now - self._start_time
+        hours, remainder = divmod(int(uptime), 3600)
+        minutes, seconds = divmod(remainder, 60)
+        
+        thread_count = threading.active_count()
+        
+        try:
+            import psutil
+            proc = psutil.Process()
+            mem_mb = proc.memory_info().rss / (1024 * 1024)
+            mem_str = f", mem={mem_mb:.1f}MB"
+        except Exception:
+            mem_str = ""
+        
+        self.logger.info(
+            f"[Heartbeat] uptime={hours:02d}:{minutes:02d}:{seconds:02d}, "
+            f"pid={os.getpid()}, threads={thread_count}{mem_str}"
+        )
+    
+    def _check_worker_threads(self):
+        '''
+        :brief 检测关键 worker 线程是否仍存活
+        :desc 遍历已注册的工作线程，对已死亡的线程记录警告
+        '''
+        dead_threads = []
+        for t in self.threads:
+            if not t.is_alive():
+                dead_threads.append(t.name)
+        
+        if dead_threads:
+            self.logger.warning(
+                f"[ThreadMonitor] Dead worker threads detected: {dead_threads}"
+            )
+            # 清理已死亡线程引用
+            self.threads = [t for t in self.threads if t.is_alive()]
 
     def stop(self, reason: str = "normal", detail: str = ""):
         '''
@@ -1316,7 +1427,11 @@ class MainController:
         for device_name, device in [("camera", self.camera), ("microphone", self.mic), ("speaker", self.speaker)]:
             if device:
                 try:
-                    device.close()
+                    # dispose() 释放底层资源 (如 PyAudio 实例)，仅在最终关闭时调用
+                    if hasattr(device, 'dispose'):
+                        device.dispose()
+                    else:
+                        device.close()
                 except Exception as e:
                     self.logger.warning(f"Failed to close {device_name}: {e}")
         
@@ -1599,12 +1714,16 @@ class MainController:
     def _restart_system(self):
         '''
         :brief 停止并重启系统
+        :desc 使用 _restarting 标志防止主循环在 stop/start 之间退出（竞态修复）
         '''
         if not self._restart_lock.acquire(blocking=False):
             self.logger.warning("Restart already in progress; skipping duplicate request.")
             return
 
         try:
+            # 设置重启标志，防止主循环在 stop() 设 running=False 后退出
+            self._restarting.set()
+            
             error_count = self.state_store.get(KEY_MAIN_FATAL_ERROR_COUNT, 0)
             restart_attempts = self.state_store.get(KEY_INTERNAL_RESTART_ATTEMPTS, {})
             total_restarts = sum(restart_attempts.values())
@@ -1649,6 +1768,8 @@ class MainController:
                 success=False
             ))
         finally:
+            # 无论成功失败，清除重启标志
+            self._restarting.clear()
             self._restart_lock.release()
 
     def _on_stream_subscriber_change(self, channel_name: str, count: int):
@@ -1799,7 +1920,10 @@ class MainController:
     def _audio_out_worker(self):
         '''
         :brief 音频播放工作线程
+        :desc 监听 audio_out_enabled 标志, 自动管理 speaker 开关。
+              speaker.open() 连续失败 3 次后停止重试, 避免日志刷屏。
         '''
+        MAX_OPEN_FAILURES = 3
         try:
             while self.running:
                 speaker = self.speaker  # Re-read each iteration (may become None during stop)
@@ -1808,7 +1932,17 @@ class MainController:
                     continue
                 if self._audio_out_enabled.wait(timeout=0.1):
                     if not speaker.is_open:
-                        speaker.open()
+                        if self._speaker_open_failures >= MAX_OPEN_FAILURES:
+                            time.sleep(1.0)
+                            continue
+                        if not speaker.open():
+                            self._speaker_open_failures += 1
+                            if self._speaker_open_failures >= MAX_OPEN_FAILURES:
+                                self.logger.error(
+                                    f"[HAL-Speaker] 连续 {MAX_OPEN_FAILURES} 次打开失败, "
+                                    "停止自动重试")
+                        else:
+                            self._speaker_open_failures = 0
                 else:
                     if speaker.is_open:
                         speaker.close()
@@ -1818,6 +1952,8 @@ class MainController:
     def _play_audio_callback(self, data):
         '''
         :brief 音频播放回调（从 audio_output StreamChannel 接收数据）
+        :desc 自动检测 TTS 采样率与 speaker 实际采样率的差异,
+              必要时通过线性插值重采样。
         '''
         try:
             if not self.audio_out_enabled:
@@ -1831,6 +1967,12 @@ class MainController:
                 if not self.speaker.open():
                     self.logger.error("[AudioCB] Speaker 打开失败")
                     return
+
+            src_rate = self.state_store.get("text_to_speech.sample_rate")
+            dst_rate = self.speaker.sample_rate
+            if src_rate and int(src_rate) != dst_rate:
+                data = self._resample_audio(data, int(src_rate), dst_rate)
+
             result = self.speaker.write(data)
             if not result:
                 self.logger.warning(f"[AudioCB] Speaker.write() 返回 False, 数据大小: {len(data)} bytes")
@@ -1838,3 +1980,21 @@ class MainController:
                 self.logger.debug(f"[AudioCB] 播放音频数据: {len(data)} bytes")
         except Exception as exc:
             self._publish_controller_error("play_audio_callback", exc)
+
+    @staticmethod
+    def _resample_audio(data: bytes, src_rate: int, dst_rate: int) -> bytes:
+        '''
+        :brief 线性插值重采样 (int16 mono)
+        :param data: 原始 PCM 字节 (int16)
+        :param src_rate: 原始采样率
+        :param dst_rate: 目标采样率
+        :return 重采样后的 PCM 字节
+        '''
+        import numpy as np
+        samples = np.frombuffer(data, dtype=np.int16).astype(np.float64)
+        new_length = int(len(samples) * dst_rate / src_rate)
+        if new_length == 0:
+            return data
+        indices = np.linspace(0, len(samples) - 1, new_length)
+        resampled = np.interp(indices, np.arange(len(samples)), samples)
+        return np.clip(resampled, -32768, 32767).astype(np.int16).tobytes()

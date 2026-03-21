@@ -5,8 +5,13 @@
 
 :author k1d
 :date 2025/12/28
-:version 0.3.0
+:version 0.5.0
 :history
+    0.5.0 - 2026/03/21
+        :brief 修复 AudioOutput.close() 调用 pa.terminate() 导致 PortAudio 段错误;
+               close() 仅关闭流，新增 dispose() 用于最终释放
+    0.4.0 - 2026/03/21
+        :brief AudioOutput.open() 新增采样率自动降级与失败标记
     0.3.0 - 2026/03/20
         :brief AudioDeviceManager 继承基类，返回 DeviceInfo 统一接口
     0.2.0 - 2026/03/20
@@ -162,21 +167,48 @@ class AudioInput(AudioInputDevice):
 
     def close(self) -> None:
         '''
-        :brief 关闭音频输入流
+        :brief 关闭音频输入流（可重新 open）
         '''
         self.stop_capture()
         with self._lock:
             if self.stream:
-                self.stream.stop_stream()
-                self.stream.close()
+                try:
+                    self.stream.stop_stream()
+                except Exception:
+                    pass
+                try:
+                    self.stream.close()
+                except Exception:
+                    pass
                 self.stream = None
             self._is_open = False
             logger.info(f"AudioInput {self._device_id} closed")
 
+    def dispose(self) -> None:
+        '''
+        :brief 释放所有资源（仅在系统关闭时调用）
+        :desc 关闭流并终止 PyAudio 实例，调用后不可再 open
+        '''
+        self.close()
+        with self._lock:
+            if self.pa:
+                try:
+                    self.pa.terminate()
+                except Exception:
+                    pass
+                self.pa = None
+
 class AudioOutput(AudioOutputDevice):
     '''
     :brief Windows PyAudio 音频输出设备
+    :desc
+        支持采样率自动降级: 如果请求的采样率不被设备支持,
+        会依次尝试常见采样率 (44100/48000/22050/16000/8000/96000)。
+        降级成功后调用方可通过 sample_rate 属性获取实际采样率,
+        与 requested_sample_rate 对比判断是否需要重采样。
     '''
+
+    _FALLBACK_RATES = [44100, 48000, 22050, 16000, 8000, 96000]
 
     def __init__(
         self,
@@ -195,25 +227,70 @@ class AudioOutput(AudioOutputDevice):
         super().__init__(device_id, sample_rate, channels, chunk_size)
         self.pa = pyaudio.PyAudio()
         self.stream = None
+        self._requested_sample_rate = sample_rate
+        self._last_working_rate: Optional[int] = None
+        self._open_failed = False
+        self._open_lock = threading.Lock()
+
+    @property
+    def requested_sample_rate(self) -> int:
+        '''
+        :brief 返回构造时请求的采样率 (可能与实际不同)
+        '''
+        return self._requested_sample_rate
+
+    @property
+    def open_failed(self) -> bool:
+        '''
+        :brief 所有采样率均尝试失败后为 True, 避免反复重试
+        '''
+        return self._open_failed
 
     def open(self) -> bool:
         '''
-        :brief 打开音频输出流
+        :brief 打开音频输出流, 支持采样率自动降级
+        :desc 线程安全; 首次降级后缓存成功的采样率, 后续 open 直接使用
         '''
-        if self._is_open:
-            return True
-        try:
-            self.stream = self.pa.open(format=pyaudio.paInt16,
-                                       channels=self._channels,
-                                       rate=self._sample_rate,
-                                       output=True,
-                                       output_device_index=self._device_id,
-                                       frames_per_buffer=self._chunk_size)
-            self._is_open = True
-            logger.info(f"AudioOutput {self._device_id} opened, rate={self._sample_rate}")
-            return True
-        except Exception as e:
-            logger.error(f"Error opening audio output: {e}")
+        with self._open_lock:
+            if self._is_open:
+                return True
+            if self._open_failed:
+                return False
+
+            # 优先使用上次成功的采样率
+            rates_to_try = []
+            if self._last_working_rate:
+                rates_to_try.append(self._last_working_rate)
+            if self._requested_sample_rate not in rates_to_try:
+                rates_to_try.append(self._requested_sample_rate)
+            for r in self._FALLBACK_RATES:
+                if r not in rates_to_try:
+                    rates_to_try.append(r)
+
+            for rate in rates_to_try:
+                try:
+                    self.stream = self.pa.open(format=pyaudio.paInt16,
+                                               channels=self._channels,
+                                               rate=rate,
+                                               output=True,
+                                               output_device_index=self._device_id,
+                                               frames_per_buffer=self._chunk_size)
+                    if rate != self._requested_sample_rate and rate != self._last_working_rate:
+                        logger.warning(
+                            f"AudioOutput: 请求采样率 {self._requested_sample_rate} 不被支持, "
+                            f"降级到 {rate}")
+                    self._last_working_rate = rate
+                    self._sample_rate = rate
+                    self._is_open = True
+                    logger.info(f"AudioOutput {self._device_id} opened, rate={rate}")
+                    return True
+                except Exception:
+                    continue
+
+            self._open_failed = True
+            logger.error(
+                f"AudioOutput {self._device_id}: 所有采样率均不被支持 "
+                f"(尝试: {rates_to_try}), 放弃打开")
             return False
 
     def write(self, data: bytes) -> bool:
@@ -233,12 +310,35 @@ class AudioOutput(AudioOutputDevice):
 
     def close(self) -> None:
         '''
-        :brief 关闭音频输出流
+        :brief 关闭音频输出流（可重新 open）
+        :desc 仅关闭流，不终止 PyAudio 实例。
+              解决: 之前每次 close 都调用 pa.terminate() 导致 PortAudio
+              引用计数提前归零，AudioInput 再次 read 时触发段错误。
         '''
-        if self.stream:
-            self.stream.stop_stream()
-            self.stream.close()
-            self.stream = None
-        self.pa.terminate()
-        self._is_open = False
-        logger.info(f"AudioOutput {self._device_id} closed")
+        with self._open_lock:
+            if self.stream:
+                try:
+                    self.stream.stop_stream()
+                except Exception:
+                    pass
+                try:
+                    self.stream.close()
+                except Exception:
+                    pass
+                self.stream = None
+            self._is_open = False
+            logger.info(f"AudioOutput {self._device_id} closed")
+
+    def dispose(self) -> None:
+        '''
+        :brief 释放所有资源（仅在系统关闭时调用）
+        :desc 关闭流并终止 PyAudio 实例，调用后不可再 open
+        '''
+        self.close()
+        with self._open_lock:
+            if self.pa:
+                try:
+                    self.pa.terminate()
+                except Exception:
+                    pass
+                self.pa = None

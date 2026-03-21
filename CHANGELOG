@@ -4,8 +4,632 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.16.2 - 2026/03/22
+        :brief README 精简重构 + 版本徽章居中醒目
+
+        :docs
+            README.md
+                - 居中布局, 版本徽章 for-the-badge 独立行, 链接至 CHANGELOG
+                - 核心特性改为表格 + details 折叠, 8 主特性 + 5 扩展
+                - 移除通信协议详情/Docker 设备映射/树莓派部署重复段落
+                - 子模块从 26 行逐条列表精简为按领域分组表格
+                - 项目结构从 45 行深层树精简为 6 行顶层概览
+                - Roadmap 从 18 行逐版本合并为 7 行里程碑
+                - 整体从 367 行精简至 ~170 行
+
+    1.16.1 - 2026/03/22
+        :brief 修复人员跟随语音交互流程图文字重叠
+
+        :fix
+            doc/diagrams/person_follow_voice.drawio
+                - 重绘状态机图: 边标签从事件类名改为中文短语
+                - 字体统一 13-14px, 虚线边加粗至 2px
+                - L 形布局: LOST 移至 FOLLOWING 下方减少顶部拥挤
+            doc/diagrams/person_follow_voice.svg
+                - 换行符从 HTML br 改为 XML 实体, 修复 SVG 渲染
+            CHANGELOG
+                - 格式统一: 移除分隔线, 使用 :brief 标签
+
+    1.16.0 - 2026/03/22
+        :brief 模型容错 + 核心事件接入
+
+        :feat
+            src/core/init/model.py (v1.1.0)
+                - 新增 _verify_and_autoinstall_models(): 启动时自动检测缺失模型并尝试下载安装
+                - 模型预检失败不阻塞系统启动，降级运行
+            src/core/MainController.py (v0.3.5)
+                - 子模块初始化后发布 SubmoduleStartedEvent
+                - 子模块关闭后发布 SubmoduleStoppedEvent
+            src/core/init/submod.py (v1.2.0)
+                - handle_error(fatal=False) 时发布 SubmoduleErrorEvent 事件
+            src/core/MonitorAPI.py (v6.1.0)
+                - 新增 POST /api/system/shutdown 端点
+                - 发布 SystemShutdownRequestEvent 实现事件驱动优雅关闭
+
+        :fix
+            src/sub/nano_tracker/__init__.py (v1.0.2)
+                - 新增模型文件存在性提前验证 (_model_available 标志)
+                - 模型缺失时安全拒绝启动追踪，发布 SubmoduleErrorEvent
+                - 追踪启动时发布 TrackingStartEvent (补全视觉事件链)
+                - 修复 lazy-load 崩溃: 模型缺失不再导致首帧处理时系统崩溃
+
+        :docs
+            README.md - 版本徽章独立行 + for-the-badge 大号样式
+
+    1.15.5 - 2026/03/21
+        :brief 修复 YOLO/NanoTrack 模型路径
+
+        :fix
+            src/sub/nano_tracker/__init__.py (v1.0.1)
+                - 默认 model_dir 从 src/model 修正为 src/model/model_nanotrack
+                - 修复模型文件无法定位的路径错误
+            config/yolo_detector.json
+                - model.path 从 model/yolov5s.pt 修正为 model/model_yolo/yolov5s.pt
+                - 修复 ModelManager 不可用时回退路径错误
+
+    1.15.4 - 2026/03/21
+        :brief 全量图表字体修复 + 文档导航 + 监视器集成文档
+
+        :fix
+            doc/diagrams/ (23 个主图 + 4 个固件图)
+                - 全量 fontSize < 11 提升至 11px (drawio 595 处 + SVG 1156 处)
+                - 修复 event_pipeline 文字重叠问题, 关闭 Issue #14
+            doc/diagrams/*.svg (25 个 SVG)
+                - 修复 CSS font-size 和 SVG attr font-size 两种格式的小字体
+
+        :docs
+            doc/INDEX.md - 新增
+                - 按角色分类的文档导航页 (普通用户/子模块开发者/架构师/固件开发者)
+                - 图表索引, 归档文档索引
+            doc/ARCHITECTURE.md
+                - 新增 MonitorAPI 自动捕获机制说明 (零侵入监控原理)
+            doc/SubmoduleDevelopment.md
+                - 新增 "与监控系统集成" 章节 (事件自动捕获/状态可视化/自定义监控)
+            doc/archive/releases/
+                - 归档 error_codes.md, frontend_conversation.md, preset_commands.md
+                - 新增 N+2 版本留存策略说明
+            CHANGELOG
+                - 修正 v1.10.0~v1.15.3 日期 (2026/05/19 -> 2026/03/21)
+                - 修正 v1.5.0~v1.5.1 日期 (2025/07/15 -> 2026/03/20)
+                - 版本间新增分隔线, 提升可扫描性
+            README.md
+                - 版本徽章同步至 1.15.4
+                - 文档表新增 INDEX.md 链接
+                - Roadmap 新增 v1.15.4 条目
+
+
+    1.15.3 - 2026/03/21
+        :brief 文档大范围重构与归档整理
+
+        :docs
+            doc/archive/releases/
+                - 将 8 个已完成版本规划文档从 idea/ 归档至 archive/releases/
+                - 新增 README.md 索引
+            doc/diagrams/
+                - 导出 event_flow.svg, workflow_engine.svg (补全缺失 SVG)
+                - 两张 SVG 宽度缩放至 860px
+            doc/GitWorkflow.md
+                - 新增 "项目分支规划" 章节, 合并 git_flow_development.md 内容后删除原文件
+            CONTRIBUTING.md
+                - 移除已弃用 src/script/monitor.py 引用, 改为 MonitorAPI 文档链接
+            doc/ARCHITECTURE.md
+                - 新增章节目录导航 (19 个主要章节)
+            doc/CONFIGURATION.md
+                - 新增章节目录导航 (26 个配置文件)
+            doc/SubmoduleDevelopment.md
+                - 更新目录导航, 补充 8 个新增章节 (附录/LLM/MQTT/WS/SLAM/后端 API)
+            doc/idea/v1_14_0_cos_storage.md
+                - 状态更新为 "Phase 1 已完成", 标注实现版本 v1.15.2
+
+
+    1.15.2 - 2026/03/21
+        :brief 上传去重
+
+        :feat
+            scripts/cos_manager.py (v1.3.0)
+                - 上传前 HEAD 检查远端文件大小, 一致则跳过
+                - 大小不一致时标记为覆盖上传
+                - 上传结果统计新增 "跳过" 计数
+
+
+    1.15.1 - 2026/03/21
+        :brief COS APPID 自动检测修复 + 上传流程优化
+
+        :fix
+            scripts/cos_manager.py (v1.2.0)
+                - APPID 自动检测改为从桶名后缀提取 (之前误用 UIN)
+                - 桶初始化先 HEAD 检查是否存在, 避免无权创建时报错
+                - AccessDenied 错误提示用户手动创建桶
+
+            src/main.py (v1.8.0)
+                - --upload 自动先执行桶初始化 (--init), 再执行上传
+                - 修复 upload_cmd 变量名引用错误
+
+
+    1.15.0 - 2026/03/21
+        :brief COS 默认下载源 + 认证增强 + 用户场景图
+
+        :feat
+            scripts/install_models.py (v1.2.0)
+                - COS 改为默认下载源 (国内加速), 原始源作为回退方案
+                - 移除 --prefer-cos 参数, 新增 --prefer-original 参数跳过 COS
+                - 更新下载优先级显示逻辑
+
+            scripts/cos_manager.py (v1.1.0)
+                - 新增 --secret-id / --secret-key CLI 参数 (协作者认证)
+                - CLI 凭证优先于 .pri-tools/SecretKey.csv 文件
+                - 两个参数必须同时提供, 增加校验提示
+
+            src/main.py (v1.8.0)
+                - --upload 支持 --secret-id / --secret-key 透传到 cos_manager
+                - 新增 --secret-id 和 --secret-key 命令行参数定义
+
+        :docs
+            doc/diagrams/user_scenario.svg - 新增
+                - 视障辅助机器人应用场景图 (居家环境, 端云协同)
+                - 包含: 开发板, 摄像头, 蓝牙, 麦克风, 音箱, 机器人底盘
+                - 互联网连接家属端远程辅助 APP, AI 能力列表
+
+            doc/diagrams/ - 5 张 SVG 图表宽度修复
+                - submodule_lifecycle.svg: 513px -> 860px
+                - startup_sequence.svg: 692px -> 860px
+                - voice_confirm_sequence.svg: 701px -> 860px
+                - person_follow_voice.svg: 725px -> 860px
+                - follower_state_machine.svg: 773px -> 860px
+
+            doc/FEATURES.md
+                - 更新 install_models.py 参数表: --prefer-cos -> --prefer-original
+                - 更新特性说明: COS 为默认下载源
+                - 新增 --secret-id / --secret-key 参数文档
+                - 新增配置方案说明 (所有者 vs 协作者)
+
+            doc/ARCHITECTURE.md
+                - 新增用户交互场景图章节
+                - 新增模型下载源策略说明
+                - 新增 COS 认证方式说明
+
+            README.md
+                - 文档表格新增用户场景图链接
+
+
+    1.14.1 - 2026/03/21
+        :brief 依赖修正 + SVG 图表修复
+
+        :fix
+            pyproject.toml
+                - cos-python-sdk-v5 从 [cos] 可选依赖组移入主依赖 (不再可选)
+                - 移除空的 [cos] 依赖组
+
+            doc/diagrams/cli_modes_flow.svg
+                - 修复 viewBox 与显示尺寸严重不匹配 (27.6 倍偏移)
+                - draw.io 导出坐标偏移问题, 裁剪 viewBox 到内容区域
+
+            doc/diagrams/monitor_api.svg
+                - 修复 viewBox 与显示尺寸严重不匹配 (20.6 倍偏移)
+                - 同上裁剪处理, 图表现在清晰可读
+
+
+    1.14.0 - 2026/03/21
+        :brief 腾讯云 COS 模型托管
+
+        :feat
+            scripts/cos_manager.py - 新增
+                - COS 对象存储管理工具: 桶创建/模型上传/状态查询/下载
+                - 凭证从 .pri-tools/ 读取 (SecretKey.csv + cos_config.json)
+                - 上传支持 MD5 校验, 显示传输速度
+                - 下载使用公有读 URL, 无需 SDK
+
+            scripts/install_models.py - 增强 (v1.0.0 -> v1.1.0)
+                - 新增 COS 下载源支持, --prefer-cos 参数
+                - 嵌入式平台 (Linux/ARM) 自动优先使用 COS 源
+                - COS 不可用时自动回退到原始源 (GitHub/HuggingFace)
+
+            src/main.py - CLI 增强 (v1.6.0 -> v1.7.0)
+                - 新增 --upload 参数 (需配合 --init, 仅 Windows 平台)
+                - 调用 cos_manager.py 上传本地模型到 COS
+
+            pyproject.toml
+                - 新增 [cos] 可选依赖组: cos-python-sdk-v5>=1.9.0
+
+        :docs
+            doc/idea/v1_14_0_cos_storage.md - 新增
+                - COS 存储桶使用规划 (目录结构/平台策略/安全约束)
+                - 预留 firmware/ (OTA热更新) 和 configs/ (远程配置) 目录
+
+
+    1.13.1 - 2026/03/21
+        :brief 文档同步 v1.11.0~v1.13.0 新功能
+
+        :docs
+            README.md
+                - 更新版本徽章 v1.7.2 -> v1.13.0
+                - Roadmap 补充 v1.8.0~v1.13.0 已完成条目
+                - 新增模型工具链和舵机校准功能特性描述
+
+            doc/FEATURES.md
+                - 版本更新 v1.7.2 -> v1.13.0
+                - 新增模型下载工具 install_models.py 章节 (CLI参数/特性)
+                - 校准表新增舵机一键复位功能 (v1.12.0)
+
+            doc/ARCHITECTURE.md
+                - 新增 6.5 舵机复位章节 (servo_reset_to_home API + 配置说明)
+                - 初始化模式补充 install_models.py 独立工具说明
+
+            doc/SubmoduleDevelopment.md
+                - 新增舵机复位使用示例 (MotorDriver 章节)
+
+
+    1.13.0 - 2026/03/21
+        :brief 模型统一下载工具 (Closes #6, #7, #8, Ref #2)
+
+        :feat
+            scripts/install_models.py - 新增
+                - 统一下载/验证所有 AI 模型 (Whisper/Piper/YOLOv5/NanoTrack)
+                - --status 检查安装状态, --only 选择性下载, --verify 加载验证
+                - 绕过 HAL 导入链, 独立运行无需 pyaudio 等硬件依赖
+                - 支持 Ctrl+C 中断, 下载进度日志, 汇总报告
+
+
+    1.12.0 - 2026/03/21
+        :brief 舵机复位功能 (Closes #9, #10, Ref #3)
+
+        :feat
+            core/hal/base.py - MotorDriverBase
+                - 新增 servo_reset_to_home(duration, home_positions) 方法
+                - 支持 PWM 舵机和总线舵机同时复位
+                - home_positions 从 hal.json 配置读取, 无配置时使用默认中位
+
+            config/hal.json
+                - motor 段新增 home_positions 配置项
+                - 预设 PWM 1-4 中位 1500, 总线 1-8 中位 500
+
+        :test
+            sub/test/test_servo_reset.py - 新增
+                - 舵机复位功能测试脚本
+                - atexit 钩子: 脚本退出时自动复位舵机
+                - Windows 模拟模式支持
+                - 包含移动-复位-再复位三步测试
+
+
+    1.11.0 - 2026/03/21
+        :brief 开发文档补全 (Closes #11, Ref #12, #4)
+
+        :docs
+            backend/README.md - 新增
+                - 后端 Backend README: 目录结构, 快速启动, API 概览 (8模块 30+端点)
+                - 数据库模型 (6表), MQTT 通信 (4订阅+1发布), 配置参考
+                - Docker 部署说明, 认证与安全, 技术栈一览
+
+            doc/MONITOR_API.md - 新增
+                - MonitorAPI 接口完整文档: 20+ GET 端点, 4 POST 端点, 2 WebSocket 通道
+                - 每个端点含请求/响应示例, 参数说明, 认证要求
+                - 配置参考, 错误码, 速率限制说明
+
+
+    1.10.0 - 2026/03/21
+        :brief 语音Bug修复 + 监视器 v7.0 (稳定性 + UX全面优化)
+
+        :fix
+            wakeup_word/__init__.py - 假唤醒修复 (v0.3.3 -> v0.4.0)
+                - 新增3秒启动冷静期,防止TTS播放"系统启动成功"泄漏到麦克风触发唤醒
+                - 订阅TTSSpeakStart/EndEvent,TTS播放期间暂停VAD检测
+                - TTS结束后延迟0.5秒恢复检测,避免残余音频触发
+                - 默认VAD能量阈值从0.01提升至0.05
+
+            whisper_provider.py - Whisper幻觉修复 (v1.0.0 -> v1.1.0)
+                - 新增RMS静音检测(阈值0.01),静音段直接跳过不送入模型
+                - 修改temperature参数: 0.0 -> (0.0, 0.2, 0.4) 避免确定性重复
+                - 修改best_of参数: 5 -> 1 减少无意义重试
+                - 新增_is_hallucination()方法: 检测重复短语(>=3次)和超长文本(>200字)
+                - 修复OpenCC路径: t2s.json -> t2s (库自动添加.json后缀)
+
+            voice_recognition/__init__.py - ASR结果验证增强 (v1.2.1 -> v1.3.0)
+                - 新增纯标点文本过滤(标点/空白清除后为空则丢弃)
+                - 新增异常长文本检测(>200字则丢弃)
+
+        :feat
+            MonitorAPI.py - 后端API增强 (v5.0 -> v6.0)
+                - 新增 GET /api/event_statistics: 事件统计(总数/按类型/错误数/Top10)
+                - 新增 GET /api/export/events: 事件历史JSON导出下载
+                - 新增 GET /api/export/state: 全量状态键值对JSON导出下载
+                - 新增内存事件计数器(_event_type_counts/Counter),线程安全
+
+            app.js - 前端全面优化 (v6.0 -> v7.0)
+                - 事件流: 过滤器防抖300ms + 类型+来源双匹配 + event_id去重 + 暂停/恢复
+                - 事件统计仪表盘: 总事件/错误数/Top5事件 + CSS迷你柱状图
+                - 拓扑图增强: SVG viewBox自适应 + hover高亮连接边 + tooltip + 图例
+                - 状态页增强: 键+值双搜索 + 按模块分组折叠 + 复制全部 + 导出
+                - 键盘快捷键: Escape关闭模态/Alt+1~9页面切换/斜杠聚焦过滤/Space暂停
+                - URL hash路由: 浏览器前进后退 + 刷新保持页面
+                - 深色/浅色主题切换: CSS变量覆盖 + localStorage持久化
+                - 离线横幅: 断连状态+重连次数显示 + 重连自动隐藏
+                - 硬件页刷新按钮 + 不可用设备显示错误原因
+                - 工作流DAG: viewBox自适应 + 节点hover tooltip
+
+            style.css - CSS增强
+                - 新增深色主题([data-theme="dark"])完整变量覆盖
+                - 新增离线横幅/主题切换/统计柱状图/状态分组/拓扑tooltip样式
+                - 新增768px/480px响应式断点 + 自定义滚动条
+
+            index.html - 结构增强
+                - 新增离线横幅/主题切换按钮/事件暂停按钮/导出按钮
+                - 新增事件统计面板(仪表盘)
+                - 状态页新增导出和复制按钮
+                - 硬件页新增刷新按钮
+
+
+    1.9.0 - 2026/03/21
+        :brief 监视器 v6.0 - 全面重构 (现代化UI + 完整系统可见性)
+
+        :feat
+            MonitorAPI.py - 后端 API 增强 (v4.0 -> v5.0)
+                - 新增 GET /api/configs: 列出所有 ConfigManager 配置文件
+                  (名称/版本/字段数/文件大小)
+                - 新增 GET /api/models: 列出所有 ModelManager 注册模型
+                  (名称/默认大小/支持大小/目录/验证状态)
+                - 新增 GET /api/subscribers_by_module: 按模块分组的事件订阅关系
+                  (反向索引 EventBus, 推断处理器所属模块)
+                - 增强 GET /api/modules: 返回全部26个模块 (启用+禁用),
+                  含事件订阅列表/类名/auto_start 标志
+                - 修复事件流图 bug: self._event_records -> self._event_history
+
+            style.css - 前端主题全面重构
+                - 明亮现代主题替换暗黑玻璃态 (glassmorphic)
+                - 白色底(#f0f2f5) + 蓝色主调(#4361ee) + 轻阴影卡片
+                - 移除 ambient-bg 动画球和 noise-overlay
+                - 新增注册表/模块卡片/订阅分组等样式
+                - 保持响应式布局, 1024px 断点
+
+            app.js - 前端逻辑增强 (v5.0 -> v6.0)
+                - 模块页展示全部26个模块 (启用+禁用), 含订阅事件标签
+                - 订阅关系改为按模块分组 (非按事件分组)
+                - 事件流错误事件红色高亮, 生命周期事件蓝色标记
+                - 新增注册表页: 配置管理+模型管理 (Tab 切换)
+                - 仪表盘新增模块统计和模型数量指标
+                - SVG 拓扑图和 DAG 颜色适配明亮主题
+
+            index.html - 前端结构增强
+                - 新增注册表页 (配置/模型 Tab 布局)
+                - 新增仪表盘模块和模型指标卡片
+                - 订阅关系标题改为 "模块订阅关系"
+                - 移除暗黑主题 ambient-bg 元素
+
+
+    1.8.2 - 2026/03/21
+        :brief 修复 AudioOutput.close() 导致 PortAudio 段错误
+
+        :fix
+            hal_win/sound.py - 修复 Windows 音频段错误 (根因)
+                - AudioOutput.close() 不再调用 pa.terminate()
+                  (之前每次 TTS 播放完关闭 speaker 都会终止 PyAudio 实例,
+                  导致 PortAudio 引用计数提前归零, AudioInput.read() 段错误)
+                - close() 改为仅关闭流, 可安全重复 open/close
+                - 新增 dispose() 方法: 系统关闭时才终止 PyAudio 实例
+                - AudioInput.close() 增加异常保护, 新增 dispose()
+                - AudioOutput.close() 增加 _open_lock 线程安全保护
+
+            voice_recognition/__init__.py - np.frombuffer 安全防护
+                - _on_audio_chunk 增加数据有效性验证:
+                  跳过空数据和非偶数长度字节 (int16 要求)
+
+            wakeup_word/__init__.py - np.frombuffer 安全防护
+                - _energy_vad_detect 和 _detect_wakeup_word 增加数据校验
+
+            MainController.py - HAL 设备安全释放
+                - 关闭 HAL 设备时优先调用 dispose() 释放底层资源
+
+
+    1.8.1 - 2026/03/21
+        :brief 进程退出诊断与主循环健壮性增强
+
+        :fix
+            main.py - 进程退出诊断增强
+                - 添加 atexit 处理器: 记录进程退出时间和活跃线程
+                - 添加 sys.excepthook: 捕获主线程未处理异常
+                - 添加 threading.excepthook: 捕获后台线程未处理异常
+                - finally 块强制 flush 所有 logger handler, 防止日志丢失
+                - 捕获 BaseException (不仅 Exception), 覆盖 SystemExit 等
+                - 捕获 SystemExit 并记录退出码
+
+            MainController.py - 主循环健壮性增强
+                - 主循环添加 60s 周期心跳日志 (PID, 线程数, 内存, 运行时长)
+                - 添加 worker 线程存活检测, 线程死亡时输出警告
+                - 修复 _restart_system() 竞态条件:
+                  stop() 设 running=False 后主循环可能提前退出,
+                  新增 _restarting 标志阻止主循环在重启期间退出
+
+
+    1.8.0 - 2026/03/21
+        :brief 工作流引擎 + 监视器全面增强
+
+        :feat
+            core/WorkflowEngine.py - 新增工作流引擎
+                - DAG 工作流定义: 步骤间依赖关系自动拓扑排序, 环检测
+                - 6 种步骤类型: publish_event, wait_event, check_state,
+                  module_action, delay, tts_notify
+                - 执行状态机: idle -> running -> completed/failed/aborted
+                - 线程安全: 同一时间只运行一个工作流 (机器人安全)
+                - 支持语音触发词 (如 "跟着我" 触发人员跟随工作流)
+
+            core/pub/event/workflow.py - 7 个工作流事件类
+                - WorkflowStartedEvent, WorkflowStepEvent, WorkflowCompletedEvent
+                - WorkflowErrorEvent, WorkflowAbortedEvent
+                - WorkflowExecuteRequestEvent, WorkflowAbortRequestEvent
+
+            core/pub/states/workflow.py - 10 个工作流状态键
+
+            config/workflows.json - 8 个预设工作流
+                - follow_person (人员跟随), stop_follow (停止跟随)
+                - obstacle_avoid (避障), emergency_stop (紧急停止)
+                - object_tracking (目标追踪), line_following (巡线)
+                - self_check (自检), voice_interaction (语音交互)
+
+            MainController.py - WorkflowEngine 集成
+                - 子模块加载完成后初始化 WorkflowEngine
+                - 关闭时先停止工作流引擎再停止子模块
+
+            MonitorAPI.py v4.0 - 后端增强
+                - GET /api/event_flow: 模块-事件订阅拓扑图数据
+                - GET /api/workflows: 列出所有工作流
+                - GET /api/workflows/{id}: 工作流详情 (含步骤)
+                - GET /api/workflows/running: 当前运行状态
+                - POST /api/workflows/{id}/execute: 执行工作流
+                - POST /api/workflows/abort: 中止工作流
+                - 增强 /api/event_types: 分类/描述/字段元数据/继承链/订阅者数
+                - WS 新增: workflow_execute, workflow_abort 命令
+
+            web/js/app.js v5.0 - 前端增强
+                - 事件拓扑页: SVG 模块-事件流转图, 模块列表, 事件统计
+                - 工作流页: 卡片列表, DAG 可视化, 执行/中止按钮
+                - 增强事件发布: 分类分组下拉, 搜索过滤, 字段描述/范围/必填标记
+                - 事件详情检查器: 点击事件弹出详情, 复制数据, 以模板重新发布
+                - 事件信息卡: 显示描述/分类/继承链/订阅者数
+
+            web/css/style.css - 新增组件样式
+                - 事件拓扑图, 工作流卡片, DAG 图, 事件详情模态框
+                - 分类标签配色, 运行状态动画
+
+
+    1.7.6 - 2026/03/21
+        :brief 修复音频输出采样率不匹配导致日志刷屏
+
+        :fix
+            hal_win/sound.py - AudioOutput
+                - open() 新增采样率自动降级: 请求的采样率不被设备支持时, 依次尝试
+                  44100/48000/22050/16000/8000/96000, 首个成功的生效
+                - 所有采样率均失败后设置 open_failed 标记, 不再反复重试
+                - 新增 requested_sample_rate 属性, 供调用方判断是否需要重采样
+
+            MainController.py - _audio_out_worker
+                - 新增断路器: speaker.open() 连续失败 3 次后停止自动重试, 仅记录一条错误日志
+                - 避免 0.1s 循环反复调用 open() 导致数百条重复错误日志
+
+            MainController.py - _play_audio_callback
+                - 新增自动重采样: 检测 TTS 采样率与 speaker 实际采样率差异,
+                  通过 numpy 线性插值转换 (如 22050 Hz -> 44100 Hz)
+                - 新增 _resample_audio() 静态方法
+
+            text_to_speech/__init__.py - _speak_async
+                - 修复: 播放完成后发布 AudioOutputStreamControlEvent(action="stop"),
+                  防止 audio_out_worker 在音频播放完成后仍持续尝试打开 speaker
+
+
+    1.7.5 - 2026/03/21
+        :brief Monitor 文档勘误与接口校准
+
+        :fix
+            ARCHITECTURE.md
+                - 修正 REST API 端点计数 10 GET -> 11 GET (补充 GET / 根端点)
+                - 修正 /api/events 返回条数 200 -> 50 (代码实际返回最近 50 条)
+                - 修正 HAL microphone/speaker 返回字段 channels -> running
+                - 修正 HAL motor_driver 返回字段 running -> connected
+                - 补充 WebSocket 消息类型: ping, command_result, error (含 5 种错误码), ack, nak, fitness_update
+                - 补充 WebSocket 客户端命令: pong (心跳响应)
+                - 补充 /ws/fitness 通道服务端消息类型表
+
+            FEATURES.md
+                - 同步修正 REST 端点计数 12 -> 13, 事件历史 200 -> 50
+                - 补充 GET / 根端点行
+                - 更新 WebSocket 端点描述, 补充 ping/pong/fitness_update/ack/nak
+
+            src/web/README.md
+                - 修正 Bearer Token 说明 (前端当前未自动附加 Token, 需通过 URL 参数)
+
+
+    1.7.4 - 2026/03/21
+        :brief Monitor 安全加固与 UX 增强
+
+        :feat
+            MonitorAPI 后端 (v3.0)
+                - 新增 CORS 中间件, 支持配置 cors_origins
+                - 新增 API Key 认证 (Bearer token), POST 端点鉴权, GET 端点只读不鉴权
+                - 新增输入校验: event_type (max 100), params (max 10KB), JSON body 校验
+                - 新增内置令牌桶速率限制 (10 次/秒/IP, 不依赖外部库)
+                - 新增 WebSocket 消息大小限制 (64KB), 超限返回 error 消息
+                - 新增 WebSocket 心跳机制 (30s ping/pong)
+                - 新增 error 消息类型 {"type":"error","code":...,"message":...}
+                - 新增 fitness WS 命令 ACK/NAK 响应
+                - 新增事件类型自省结果缓存 (30s TTL)
+                - 新增事件历史内存上限估算 (~1MB 自动裁剪)
+                - 关键操作结构化日志 (event publish/module action 含客户端 IP)
+
+            前端 (v4.0)
+                - 新增 Toast 通知系统, 替代 console.warn 和 alert
+                - 新增 WebSocket 指数退避重连 (3s -> 30s max), 显示重连次数
+                - 新增 WebSocket 心跳 pong 响应
+                - 新增 Loading 状态 (按钮 spinner)
+                - 新增破坏性操作确认对话框 (模块 stop/reload, 紧急停止)
+                - 新增事件发布表单前端校验 (JSON 格式, 数字类型)
+                - 新增 disabled 按钮样式 (opacity + grayscale)
+                - 修复速度滑块页面加载时显示值
+
+        :config
+            config/system.json
+                - monitor 段新增: api_key, cors_origins, rate_limit, ws_ping_interval, ws_max_message_size
+
+        :docs
+            ARCHITECTURE.md
+                - 新增 8.10 安全配置章节 (CORS/Auth/Rate Limit/WS 安全/输入校验)
+            FEATURES.md
+                - Monitor 章节新增故障排查表 (8 个常见问题)
+            src/web/README.md
+                - 新增前端架构文档 (模块结构/数据流/变量说明)
+
+
+    1.7.3 - 2026/03/21
+        :brief 文档全面同步至 v1.7.2
+
+        :docs
+            FEATURES.md
+                - 全面重写至 v1.7.2, 新增 CLI 命令行参考章节
+                - 新增 MonitorAPI 章节, 含 12 REST + 2 WebSocket 端点详细文档
+                - MonitorAPI 补充: 7 页前端功能详情、关键技术特性 (实时广播/事件自省/动态表单/队列可视化)
+                - 更新子模块清单至 26+ 个, 补充 TTS 音频修复、唤醒词反馈等变更
+                - 新增版本路线图, 涵盖 v1.3.0 到 v1.7.2 全部变更
+
+            README.md
+                - 版本徽章 v1.3.0 -> v1.7.2
+                - 子模块表新增 nano_tracker、fall_detection、qr_detector
+                - 路线图更新至 v1.7.2
+
+            DEPLOYMENT.md
+                - 新增 CLI 命令行参考 (三模式详解、首次部署流程、平台类型配置、监控服务启用)
+                - 章节重编号 4->5->6->7
+
+            ARCHITECTURE.md
+                - 新增 CLI 启动模式架构, 含流程图
+                - MonitorAPI 章节全面扩展: 配置参考、REST 端点返回值、WebSocket 消息格式
+                - MonitorAPI 新增: 实时广播机制、事件自省引擎、HAL 设备自省、连接管理
+                - MonitorAPI 新增: Control 页面详情 (D-Pad/外设/快捷指令/动态表单)
+                - MonitorAPI 新增: fitness WS 命令 (start_exercise/stop_exercise)
+                - 新增音频子系统修复 (v1.7.1) - float32 到 int16 转换、ALSA 分块写入、通道路由
+                - 新增唤醒词反馈机制 (v1.7.2) - TTS 反馈流程
+
+            CONTRIBUTING.md
+                - 新增 CLI 测试模式开发指南 (添加测试项方法)
+                - 新增监控 API 扩展开发 (REST 端点、Web 页面、WebSocket 事件)
+
+            INTRODUCTION.md
+                - 子模块数量 24 -> 26+
+                - 新增嵌入式监控、CLI 三模式、配置数量 26+ -> 28+ 等技术亮点
+                - 快速开始示例新增 --init 和 --test 命令
+
+            图表
+                - 新增 cli_modes_flow.drawio/.svg - CLI 三模式启动流程图
+                - 新增 monitor_api.drawio/.svg - MonitorAPI 架构与端点图
+
+
+    1.7.2 - 2026/03/20
+        :brief 唤醒词语音反馈
+
+        :added
+            语音识别
+                - 检测到唤醒词后播放 TTS 语音反馈 ("我在听")
+                - 等待反馈播放完成后再启动 ASR 录音，避免麦克风录到反馈音
+
+
     1.7.1 - 2026/03/20
-        v1.7.1 修复音频输出通道错误 & 小狗平台串口探测
+        :brief 修复音频输出通道错误 & 小狗平台串口探测
 
         :fixed
             音频输出
@@ -20,8 +644,9 @@
                 - 小狗平台 (platform.type=2) 自动探测 /dev/ttyUSB0~2 串口设备
                 - 候选设备依次尝试，支持开发阶段接口不固定的场景
 
+
     1.7.0 - 2026/03/20
-        v1.7.0 监控系统扩展与前端重设计
+        :brief 监控系统扩展与前端重设计
 
         :added
             监控后端 (MonitorAPI)
@@ -46,16 +671,18 @@
             配置
                 - config/system.json: monitor.host 默认改为 0.0.0.0（允许局域网访问）
 
+
     1.6.2 - 2026/03/20
-        v1.6.2 提高底盘测试驱动速度
+        :brief 提高底盘测试驱动速度
 
         :changed
             测试
                 - 前进/后退线速度 0.15 → 0.35 m/s，持续 1.0 → 1.5s
                 - 左转/右转线速度 0.10 → 0.25 m/s，角速度 0.5 → 0.8 rad/s
 
+
     1.6.1 - 2026/03/20
-        v1.6.1 修复 --test 模式多项竞争与启动问题
+        :brief 修复 --test 模式多项竞争与启动问题
 
         :fixed
             测试
@@ -65,8 +692,9 @@
                 - 测试模式 skip_startup_notify=True，跳过"系统启动成功"播报
                 - 去除 test_runner 中冗余的 tts.start() / ctrl.start() 调用
 
+
     1.6.0 - 2026/03/20
-        v1.6.0 添加 --test 硬件功能测试模式
+        :brief 添加 --test 硬件功能测试模式
 
         :added
             CLI
@@ -81,8 +709,9 @@
             配置
                 - controller 模块默认启用 (enabled=true, auto_start=true)
 
+
     1.5.9 - 2026/03/20
-        v1.5.9 修复 TTS 合成成功但无声音输出
+        :brief 修复 TTS 合成成功但无声音输出
 
         :fixed
             音频
@@ -91,16 +720,18 @@
                 - _play_audio_callback 仅在 Speaker 已打开时写入，增加自动打开逻辑
                 - Speaker 采样率 44100Hz 与 TTS 输出 22050Hz 不匹配，新增 output_sample_rate 配置
 
+
     1.5.8 - 2026/03/20
-        v1.5.8 添加 --enable-reset-env 参数
+        :brief 添加 --enable-reset-env 参数
 
         :added
             CLI
                 - --enable-reset-env 参数（配合 --init），重置 env_imported 标记
                 - 使 EnvBootstrap 从 .env 重新导入配置到 system.json
 
+
     1.5.7 - 2026/03/20
-        v1.5.7 修复 MotorDriver、音频设备、日志级别三项部署问题
+        :brief 修复 MotorDriver、音频设备、日志级别三项部署问题
 
         :fixed
             硬件
@@ -111,16 +742,18 @@
                 - Logger 初始化硬编码 INFO 级别，未读取 system.json 中 logging.default_level 配置
                 - .env 中设置的 AC_FS32_LOG_LEVEL 经 EnvBootstrap 写入 JSON 后被忽略
 
+
     1.5.6 - 2026/03/20
-        v1.5.6 修复启动提示 TTS 未触发
+        :brief 修复启动提示 TTS 未触发
 
         :fixed
             启动提示
                 - TTS 模块 auto_start=false 导致 TTSRequestEvent 被忽略
                 - 改为直接获取 TTS 实例调用 start() + speak()
 
+
     1.5.5 - 2026/03/20
-        v1.5.5 系统启动提示音
+        :brief 系统启动提示音
 
         :added
             启动提示
@@ -128,16 +761,18 @@
                 - TTS 播报"系统启动成功"
                 - 测试平台无电机驱动时自动跳过蜂鸣器
 
+
     1.5.4 - 2026/03/20
-        v1.5.4 YOLOv5 模型下载修复
+        :brief YOLOv5 模型下载修复
 
         :fixed
             模型
                 - YOLOv5 install() 改用 GitHub Release 直接下载 .pt 文件
                 - 旧方式 torch.hub.load + model.save() 无法正确保存权重到项目目录
 
+
     1.5.3 - 2026/03/20
-        v1.5.3 --init 模式验证修复 + YOLOv5 依赖补充
+        :brief --init 模式验证修复 + YOLOv5 依赖补充
 
         :added
             依赖
@@ -148,8 +783,9 @@
             模型
                 - Whisper verify() 误检全部 size，改为仅检查 default_size
 
+
     1.5.2 - 2026/03/20
-        v1.5.2 --init 首次初始化模式 + 启动 Bug 修复
+        :brief --init 首次初始化模式 + 启动 Bug 修复
 
         :added
             CLI 参数
@@ -169,8 +805,9 @@
         :removed
             - 删除 sync_models.ps1 模型同步脚本（不再需要）
 
-    1.5.1 - 2025/07/15
-        v1.5.1 服务器域名统一 + 硬件初始化容错
+
+    1.5.1 - 2026/03/20
+        :brief 服务器域名统一 + 硬件初始化容错
 
         :changed
             - 默认服务器地址改为 fs.k1d.tech（MQTT/WS/API 统一域名）
@@ -182,8 +819,9 @@
             - MainController.setup_hardware() 每个设备独立异常捕获，单设备故障不影响其他设备初始化
             - InteractionManager 新增 PROCESSING 超时保护（30s），防止 LLM 离线时状态机卡死
 
-    1.5.0 - 2025/07/15
-        v1.5.0 LLM 服务通用化重构 + 离线管道默认化
+
+    1.5.0 - 2026/03/20
+        :brief LLM 服务通用化重构 + 离线管道默认化
 
         :changed
             LLM 服务重构
@@ -198,8 +836,9 @@
         :removed
             - 删除 aliyun_provider.py、openai_provider.py、ollama_provider.py（功能已合并）
 
+
     1.4.1 - 2026/03/19
-        v1.4.1 Issue #1 补完 — 舵机定位 + WebSocket 实时推送 + 数据模型增强
+        :brief Issue #1 补完 — 舵机定位 + WebSocket 实时推送 + 数据模型增强
 
         :added
             舵机定位
@@ -223,8 +862,9 @@
         :fixed
             - Issue #1: 小狗仰卧起坐系统功能补完 (Closes #1)
 
+
     1.4.0 - 2026/03/19
-        v1.4.0 健身互动系统 — 仰卧起坐计数 + 运动框架 + 前后端集成
+        :brief 健身互动系统 — 仰卧起坐计数 + 运动框架 + 前后端集成
 
         :added
             核心功能
@@ -255,8 +895,9 @@
 
 
 
+
     1.3.0 - 2026/03/19
-        v1.3.0 安全加固 + 代码质量 + 新模块 (跌倒检测/目标追踪/QR码)
+        :brief 安全加固 + 代码质量 + 新模块 (跌倒检测/目标追踪/QR码)
 
         :added
             新子模块
@@ -281,8 +922,9 @@
                 - FEATURES.md: 新增 3 个子模块描述和配置索引
                 - v1_3_0_improvement.md: 标记已完成
 
+
     1.2.1 - 2026/03/19
-        v1.2.1 系统收尾 — 前后端对接修复 + 依赖适配 + 系统 API
+        :brief 系统收尾 — 前后端对接修复 + 依赖适配 + 系统 API
 
         :added
             后端
@@ -313,8 +955,9 @@
                 - backend_api.md 补充 System 端点文档 (status/config)
                 - doc/idea/ 状态字段更新
 
+
     1.2.0 - 2026/03/19
-        v1.2.0 功能补全 — 预制指令 + 错误推送 + 语音对话 + 校准系统
+        :brief 功能补全 — 预制指令 + 错误推送 + 语音对话 + 校准系统
 
         :added
             预制指令补全
@@ -344,6 +987,7 @@
             代码清理
                 - 移除 wakeup_word HAL 迁移 TODO（WonderEcho 为专用串口设备）
 
+
     1.1.1 - 2026/03/19
         运行时错误修复
 
@@ -357,6 +1001,7 @@
             YOLOv5 pandas 依赖
                 - pyproject.toml 新增 pandas>=2.0.0
                 - model_yolo 新增 ImportError 特定处理，提示缺失依赖名称
+
 
     1.1.0 - 2026/03/19
         系统升级 Phase 1+2: 通信模块 + 后端服务
@@ -399,6 +1044,7 @@
             依赖更新
                 - 新增 sqlalchemy, pydantic-settings, passlib, pyjwt, python-multipart
 
+
     1.0.2 - 2026/03/19
         混合语义理解 + Ollama 本地 LLM
 
@@ -429,6 +1075,7 @@
                 - pyproject.toml 新增 httpx>=0.27.0（Ollama HTTP 客户端）
                 - pyproject.toml 新增 paho-mqtt>=2.0.0（MQTT 客户端预备）
 
+
     1.0.1 - 2026/03/19
         事件驱动架构合规修复
 
@@ -451,6 +1098,7 @@
             代码质量
                 - 12 处静默 ImportError 补充 logger.debug 日志
                 - 更新 doc/idea/code_standards.md 四大组件使用规范
+
 
     1.0.0 - 2026/03/19
         双平台集成 & 语义升级 & 文档全面改版
@@ -488,6 +1136,7 @@
             文档
                 - 新增语音交互与人员跟随文档
                 - 新增四足平台集成文档
+
 
     0.9.5 - 2026/03/19
         文档全面改版 — draw.io SVG 图表替代 ASCII
@@ -530,6 +1179,7 @@
             - 移除 Roadmap 中 ROS 2 和多机协同条目
             - 修正文档不一致问题
 
+
     0.9.2 - 2026/03/18
         最终完善 — 依赖清理、文档补全、监控改进
 
@@ -552,6 +1202,7 @@
         :removed
             - 移除 src/script/monitor.py（已弃用，迁移至 bak/deprecated/）
             - 删除 5 个冗余 requirements.txt 文件
+
 
     0.9.1 - 2026/03/18
         代码质量修复（48 项审计问题）
@@ -584,6 +1235,7 @@
                 - text_to_speech: 引擎锁死锁修复 + 并发 speak 中断机制
                 - voice_recognition: 录音线程 Event 信号 + 音频缓冲区上限
                 - wakeup_word: 串口泄漏修复 + 双重订阅防护 + 队列初始化
+
 
     0.9.0 - 2026/03/18
         LLM 智能交互架构重构
@@ -620,6 +1272,7 @@
                 - submodules.json: 新增 llm_service（优先于 llm_agent 加载）
                 - 新增 config/llm_service.json（Provider 管理配置）
 
+
     0.8.0 - 2026/03/18
         多模态交互系统
         
@@ -645,6 +1298,7 @@
                 - text_to_speech.json / wakeup_word.json 键名 UPPERCASE → snake_case
                 - chassis.json → controller.json（匹配子模块名）
 
+
     0.7.6 - 2026/03/18
         文档整理与规范化
         
@@ -655,6 +1309,7 @@
                 - 竞赛申报材料移至 doc/archive/competitions/
                 - 删除废弃的 run_monitor.py
                 - 更新 README.md 文档引用路径
+
 
     0.7.5 - 2026/03/18
         ROS2 硬件挂载配置平移
@@ -675,6 +1330,7 @@
                 - _setup_audio() 支持从 hal.json 指定输入/输出设备和采样参数
                 - _setup_lidar() 传递 scan_frequency 配置
 
+
     0.7.4 - 2026/03/18
         架构升级 & 线程安全修复
         
@@ -694,6 +1350,7 @@
             清理
                 - 删除 legacy MonitorServer.py
                 - 更新文档（单文件子模块、StreamChannel 使用指南）
+
 
     0.7.3 - 2026/03/18
         主控优化 & 结构整理
@@ -718,6 +1375,7 @@
                 - stop() 异常处理: 统一所有硬件设备 close() 的 try/except 保护
                 - HAL Windows Camera: 添加缺失的 is_open 公共属性
 
+
     0.7.2 - 2026/03/18
         :fixed
             深度审计修复
@@ -734,6 +1392,7 @@
                 - 6 个配置文件补充 _meta 版本元数据
                 - SubmoduleDevelopment.md 补充 Provider/Engine 和共享 PID 文档
                 - CONTRIBUTING.md 补充 Docker 开发工作流
+
 
     0.7.1 - 2026/03/19
         :fixed
@@ -764,6 +1423,7 @@
                 - docker-compose.yml（设备映射、卷挂载、健康检查）
                 - .dockerignore
                 - README Docker 部署文档
+
 
     0.7.0 - 2026/03/18
         :added
@@ -843,6 +1503,7 @@
                 - 新增依赖: mediapipe, ultralytics, dashscope, openai
                 - 版本升级 0.3.0 → 0.7.0
 
+
     0.6.0 - 2026/03/15
         :added
             平台类型配置系统
@@ -858,6 +1519,7 @@
                 - 测试平台(type=0)跳过 MotorDriver 初始化
                 - 串口配置改为从 hal.json 读取（原从 chassis.json 读取）
                 - 日志输出平台名称
+
 
     0.5.0 - 2026/02/05
         :added
@@ -906,6 +1568,7 @@
             - MonitorServer.py (WebSocket): 保留作为回退方案
             - script/monitor.py (Streamlit): 被内置 Web 前端替代
             - run_monitor.py: 不再需要，系统自带 Web 界面
+
 
     0.4.0 - 2026/01/07
         :added
@@ -960,6 +1623,7 @@
                 - doc/dev/ModelDevelopment.md: 模型开发专项指南
                 - doc/dev/CommentStyle.txt: 代码注释规范
     
+
     0.3.0 - 2026/01/05
         :added
             核心架构优化
@@ -1003,6 +1667,7 @@
                 - 修复 setup_hardware() 方法中的异常处理
                 - 修复 Logger 初始化的类型问题
     
+
     0.2.0 - 2026/01/04
         :added
             目录重组
@@ -1047,6 +1712,7 @@
             - 保留 core/states.py 和 core/pub_event/__init__.py 作为向后兼容重定向
             - 旧的导入路径仍然有效
     
+
     0.1.0 - 2025/12/14
         :added
             初始版本发布

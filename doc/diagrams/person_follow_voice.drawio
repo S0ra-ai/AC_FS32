@@ -1,212 +1,181 @@
 <mxGraphModel>
   <root>
-    <mxCell id="0"/>
-    <mxCell id="1" parent="0"/>
-    
-    <!-- Title -->
-    <mxCell id="title" value="人员跟随语音交互流程" style="text;html=1;fontSize=18;fontStyle=1;align=center;fillColor=none;strokeColor=none;fontColor=#1a1a2e;" vertex="1" parent="1">
-      <mxGeometry x="200" y="10" width="400" height="30" as="geometry"/>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+
+    <mxCell id="title" value="人员跟随语音交互流程" style="text;fontSize=22;fontStyle=1;align=center;fillColor=none;strokeColor=none;fontColor=#1a1a2e;" vertex="1" parent="1">
+      <mxGeometry x="250" y="15" width="450" height="35" as="geometry" />
     </mxCell>
 
-    <!-- State Machine Row -->
-    <!-- IDLE -->
-    <mxCell id="idle" value="IDLE&#xa;空闲" style="rounded=1;whiteSpace=wrap;fillColor=#e8eaf6;strokeColor=#5c6bc0;fontStyle=1;fontSize=11;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
-      <mxGeometry x="40" y="60" width="90" height="45" as="geometry"/>
+    <!-- State boxes - generous spacing -->
+    <mxCell id="idle" value="IDLE
+空闲" style="rounded=1;whiteSpace=wrap;fillColor=#e8eaf6;strokeColor=#5c6bc0;fontStyle=1;fontSize=14;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="30" y="90" width="110" height="55" as="geometry" />
     </mxCell>
 
-    <!-- SEARCHING -->
-    <mxCell id="searching" value="SEARCHING&#xa;搜索目标" style="rounded=1;whiteSpace=wrap;fillColor=#e3f2fd;strokeColor=#42a5f5;fontStyle=1;fontSize=11;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
-      <mxGeometry x="180" y="60" width="100" height="45" as="geometry"/>
+    <mxCell id="searching" value="SEARCHING
+搜索目标" style="rounded=1;whiteSpace=wrap;fillColor=#e3f2fd;strokeColor=#42a5f5;fontStyle=1;fontSize=14;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="240" y="90" width="130" height="55" as="geometry" />
     </mxCell>
 
-    <!-- CONFIRMING -->
-    <mxCell id="confirming" value="CONFIRMING&#xa;语音确认" style="rounded=1;whiteSpace=wrap;fillColor=#fff3e0;strokeColor=#ff9800;fontStyle=1;fontSize=11;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
-      <mxGeometry x="330" y="60" width="110" height="45" as="geometry"/>
+    <mxCell id="confirming" value="CONFIRMING
+语音确认" style="rounded=1;whiteSpace=wrap;fillColor=#fff3e0;strokeColor=#ff9800;fontStyle=1;fontSize=14;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="470" y="90" width="130" height="55" as="geometry" />
     </mxCell>
 
-    <!-- FOLLOWING -->
-    <mxCell id="following" value="FOLLOWING&#xa;跟随中" style="rounded=1;whiteSpace=wrap;fillColor=#e8f5e9;strokeColor=#66bb6a;fontStyle=1;fontSize=11;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
-      <mxGeometry x="490" y="60" width="100" height="45" as="geometry"/>
+    <mxCell id="following" value="FOLLOWING
+跟随中" style="rounded=1;whiteSpace=wrap;fillColor=#e8f5e9;strokeColor=#66bb6a;fontStyle=1;fontSize=14;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="700" y="90" width="120" height="55" as="geometry" />
     </mxCell>
 
-    <!-- LOST -->
-    <mxCell id="lost" value="LOST&#xa;目标丢失" style="rounded=1;whiteSpace=wrap;fillColor=#fce4ec;strokeColor=#ef5350;fontStyle=1;fontSize=11;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
-      <mxGeometry x="640" y="60" width="100" height="45" as="geometry"/>
+    <mxCell id="lost" value="LOST
+目标丢失" style="rounded=1;whiteSpace=wrap;fillColor=#fce4ec;strokeColor=#ef5350;fontStyle=1;fontSize=14;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="700" y="210" width="120" height="55" as="geometry" />
     </mxCell>
 
-    <!-- CONFIRMING_LOST -->
-    <mxCell id="confirming_lost" value="CONFIRMING&#xa;_LOST&#xa;丢失确认" style="rounded=1;whiteSpace=wrap;fillColor=#fff3e0;strokeColor=#ff9800;fontStyle=1;fontSize=10;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
-      <mxGeometry x="640" y="160" width="100" height="50" as="geometry"/>
+    <mxCell id="confirming_lost" value="CONFIRMING_LOST
+丢失确认" style="rounded=1;whiteSpace=wrap;fillColor=#fff3e0;strokeColor=#ff9800;fontStyle=1;fontSize=14;fontColor=#1a1a2e;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="450" y="210" width="160" height="55" as="geometry" />
     </mxCell>
 
-    <!-- Edges: state transitions -->
-    <!-- IDLE → SEARCHING -->
-    <mxCell id="e1" value="FollowStartEvent&#xa;用户: &quot;跟随我&quot;" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#5c6bc0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="idle" target="searching">
-      <mxGeometry relative="1" as="geometry"/>
+    <!-- Edges - short Chinese labels only -->
+    <mxCell id="e1" value="开始跟随" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#333;strokeColor=#5c6bc0;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="idle" target="searching">
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- SEARCHING → CONFIRMING -->
-    <mxCell id="e2" value="检测到人" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#42a5f5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="searching" target="confirming">
-      <mxGeometry relative="1" as="geometry"/>
+    <mxCell id="e2" value="检测到人" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#333;strokeColor=#42a5f5;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="searching" target="confirming">
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- CONFIRMING → FOLLOWING -->
-    <mxCell id="e3" value="用户确认: &quot;好的&quot;" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#66bb6a;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="confirming" target="following">
-      <mxGeometry relative="1" as="geometry"/>
+    <mxCell id="e3" value="用户确认" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#333;strokeColor=#66bb6a;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="confirming" target="following">
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- FOLLOWING → LOST -->
-    <mxCell id="e4" value="目标消失" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#ef5350;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="following" target="lost">
-      <mxGeometry relative="1" as="geometry"/>
+    <mxCell id="e4" value="目标消失" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#333;strokeColor=#ef5350;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="following" target="lost">
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- LOST → FOLLOWING (reacquired) -->
-    <mxCell id="e5" value="目标重新出现" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#66bb6a;exitX=0.5;exitY=0;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="lost" target="following">
+    <mxCell id="e5" value="重新发现" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#333;strokeColor=#66bb6a;strokeWidth=2;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="lost" target="following">
       <mxGeometry relative="1" as="geometry">
         <Array as="points">
-          <mxPoint x="690" y="40"/>
-          <mxPoint x="540" y="40"/>
+          <mxPoint x="870" y="237" />
+          <mxPoint x="870" y="117" />
         </Array>
       </mxGeometry>
     </mxCell>
 
-    <!-- LOST → CONFIRMING_LOST -->
-    <mxCell id="e6" value="丢失超时" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#ff9800;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="lost" target="confirming_lost">
-      <mxGeometry relative="1" as="geometry"/>
+    <mxCell id="e6" value="丢失超时" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#333;strokeColor=#ff9800;strokeWidth=2;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="lost" target="confirming_lost">
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <!-- CONFIRMING_LOST → SEARCHING (confirmed) -->
-    <mxCell id="e7" value="确认继续搜索" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#42a5f5;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="confirming_lost" target="searching">
+    <mxCell id="e7" value="继续搜索" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#333;strokeColor=#42a5f5;strokeWidth=2;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="confirming_lost" target="searching">
       <mxGeometry relative="1" as="geometry">
         <Array as="points">
-          <mxPoint x="230" y="185"/>
+          <mxPoint x="305" y="237" />
         </Array>
       </mxGeometry>
     </mxCell>
 
-    <!-- CONFIRMING → IDLE (rejected) -->
-    <mxCell id="e8" value="拒绝/超时" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#9e9e9e;exitX=0.5;exitY=1;entryX=0.5;entryY=1;dashed=1;" edge="1" parent="1" source="confirming" target="idle">
-      <mxGeometry relative="1" as="geometry">
-        <Array as="points">
-          <mxPoint x="385" y="135"/>
-          <mxPoint x="85" y="135"/>
-        </Array>
-      </mxGeometry>
-    </mxCell>
+    <mxCell id="e8" value="拒绝 / 超时" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#555;strokeColor=#bdbdbd;strokeWidth=2;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="confirming" target="idle"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="535" y="175" /><mxPoint x="85" y="175" /></Array></mxGeometry></mxCell>
 
-    <!-- CONFIRMING_LOST → IDLE (rejected) -->
-    <mxCell id="e9" value="拒绝/超时" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#9e9e9e;exitX=0;exitY=1;entryX=0;entryY=1;dashed=1;" edge="1" parent="1" source="confirming_lost" target="idle">
-      <mxGeometry relative="1" as="geometry">
-        <Array as="points">
-          <mxPoint x="640" y="230"/>
-          <mxPoint x="40" y="230"/>
-          <mxPoint x="40" y="135"/>
-        </Array>
-      </mxGeometry>
-    </mxCell>
+    <mxCell id="e9" value="拒绝 / 超时" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#555;strokeColor=#bdbdbd;strokeWidth=2;dashed=1;exitX=0.5;exitY=1;entryX=0;entryY=1;" edge="1" parent="1" source="confirming_lost" target="idle"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="530" y="290" /><mxPoint x="15" y="290" /><mxPoint x="15" y="175" /></Array></mxGeometry></mxCell>
 
-    <!-- FollowStopEvent → IDLE -->
-    <mxCell id="e10" value="FollowStopEvent&#xa;(任意状态)" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#999;strokeColor=#bdbdbd;dashed=1;exitX=0;exitY=0;entryX=1;entryY=1;" edge="1" parent="1" source="following" target="idle">
-      <mxGeometry relative="1" as="geometry">
-        <Array as="points">
-          <mxPoint x="490" y="30"/>
-          <mxPoint x="130" y="30"/>
-          <mxPoint x="130" y="105"/>
-        </Array>
-      </mxGeometry>
-    </mxCell>
+    <mxCell id="e10" value="停止跟随" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontStyle=0;fontColor=#555;strokeColor=#bdbdbd;strokeWidth=2;dashed=1;exitX=0;exitY=0;entryX=1;entryY=0;" edge="1" parent="1" source="following" target="idle"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="700" y="65" /><mxPoint x="140" y="65" /></Array></mxGeometry></mxCell>
 
-    <!-- Voice Interaction Detail Section -->
+    <!-- Separator -->
     <mxCell id="sep" value="" style="line;strokeColor=#e0e0e0;strokeWidth=1;" vertex="1" parent="1">
-      <mxGeometry x="40" y="250" width="720" height="1" as="geometry"/>
+      <mxGeometry x="30" y="320" width="860" height="1" as="geometry" />
     </mxCell>
 
-    <mxCell id="title2" value="语音确认机制 (VoiceConfirmation)" style="text;html=1;fontSize=14;fontStyle=1;align=left;fillColor=none;strokeColor=none;fontColor=#1a1a2e;" vertex="1" parent="1">
-      <mxGeometry x="40" y="260" width="350" height="25" as="geometry"/>
+    <mxCell id="title2" value="语音确认机制" style="text;fontSize=18;fontStyle=1;align=left;fillColor=none;strokeColor=none;fontColor=#1a1a2e;" vertex="1" parent="1">
+      <mxGeometry x="30" y="335" width="250" height="30" as="geometry" />
     </mxCell>
 
-    <!-- Module boxes -->
-    <mxCell id="requester" value="请求方子模块&#xa;(PersonFollower)" style="rounded=1;whiteSpace=wrap;fillColor=#e3f2fd;strokeColor=#42a5f5;fontStyle=1;fontSize=10;fontColor=#1a1a2e;" vertex="1" parent="1">
-      <mxGeometry x="40" y="300" width="130" height="45" as="geometry"/>
+    <!-- Module boxes - wider spacing -->
+    <mxCell id="requester" value="请求方子模块
+PersonFollower" style="rounded=1;whiteSpace=wrap;fillColor=#e3f2fd;strokeColor=#42a5f5;fontStyle=1;fontSize=14;fontColor=#1a1a2e;" vertex="1" parent="1">
+      <mxGeometry x="30" y="390" width="155" height="55" as="geometry" />
     </mxCell>
 
-    <mxCell id="im" value="InteractionManager&#xa;(CONFIRMING 状态)" style="rounded=1;whiteSpace=wrap;fillColor=#fff3e0;strokeColor=#ff9800;fontStyle=1;fontSize=10;fontColor=#1a1a2e;" vertex="1" parent="1">
-      <mxGeometry x="280" y="300" width="140" height="45" as="geometry"/>
+    <mxCell id="im" value="交互管理器
+InteractionManager" style="rounded=1;whiteSpace=wrap;fillColor=#fff3e0;strokeColor=#ff9800;fontStyle=1;fontSize=14;fontColor=#1a1a2e;" vertex="1" parent="1">
+      <mxGeometry x="310" y="390" width="175" height="55" as="geometry" />
     </mxCell>
 
-    <mxCell id="tts_box" value="TTS&#xa;语音合成" style="rounded=1;whiteSpace=wrap;fillColor=#f3e5f5;strokeColor=#ab47bc;fontStyle=1;fontSize=10;fontColor=#1a1a2e;" vertex="1" parent="1">
-      <mxGeometry x="510" y="300" width="90" height="45" as="geometry"/>
+    <mxCell id="tts_box" value="TTS
+语音合成" style="rounded=1;whiteSpace=wrap;fillColor=#f3e5f5;strokeColor=#ab47bc;fontStyle=1;fontSize=14;fontColor=#1a1a2e;" vertex="1" parent="1">
+      <mxGeometry x="610" y="390" width="110" height="55" as="geometry" />
     </mxCell>
 
-    <mxCell id="asr_box" value="ASR&#xa;语音识别" style="rounded=1;whiteSpace=wrap;fillColor=#e8f5e9;strokeColor=#66bb6a;fontStyle=1;fontSize=10;fontColor=#1a1a2e;" vertex="1" parent="1">
-      <mxGeometry x="660" y="300" width="90" height="45" as="geometry"/>
+    <mxCell id="asr_box" value="ASR
+语音识别" style="rounded=1;whiteSpace=wrap;fillColor=#e8f5e9;strokeColor=#66bb6a;fontStyle=1;fontSize=14;fontColor=#1a1a2e;" vertex="1" parent="1">
+      <mxGeometry x="810" y="390" width="110" height="55" as="geometry" />
     </mxCell>
 
-    <!-- Flow arrows -->
-    <mxCell id="f1" value="① VoiceConfirmRequestEvent&#xa;(prompt, id, timeout)" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#42a5f5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="requester" target="im">
-      <mxGeometry relative="1" as="geometry"/>
+    <!-- Flow arrows - short labels -->
+    <mxCell id="f1" value="① 请求确认" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontColor=#333;strokeColor=#42a5f5;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="requester" target="im">
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <mxCell id="f2" value="② TTSRequestEvent" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#ab47bc;exitX=1;exitY=0.3;entryX=0;entryY=0.3;" edge="1" parent="1" source="im" target="tts_box">
-      <mxGeometry relative="1" as="geometry"/>
+    <mxCell id="f2" value="② 语音播报" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontColor=#333;strokeColor=#ab47bc;strokeWidth=2;exitX=1;exitY=0.3;entryX=0;entryY=0.3;" edge="1" parent="1" source="im" target="tts_box">
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <mxCell id="f3" value="③ 播报完成" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#ab47bc;exitX=0;exitY=0.7;entryX=1;entryY=0.7;dashed=1;" edge="1" parent="1" source="tts_box" target="im">
-      <mxGeometry relative="1" as="geometry"/>
+    <mxCell id="f3" value="③ 播报完成" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontColor=#333;strokeColor=#ab47bc;strokeWidth=2;dashed=1;exitX=0;exitY=0.7;entryX=1;entryY=0.7;" edge="1" parent="1" source="tts_box" target="im"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+    <mxCell id="f4" value="④ 等待语音" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontColor=#333;strokeColor=#66bb6a;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="tts_box" target="asr_box">
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <mxCell id="f4" value="④ 等待语音" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#66bb6a;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="tts_box" target="asr_box">
-      <mxGeometry relative="1" as="geometry"/>
+    <mxCell id="kw" value="⑤ 关键词匹配
+是 / 好 / 对 → 确认
+不 / 算了 → 拒绝" style="rounded=1;whiteSpace=wrap;fillColor=#fffde7;strokeColor=#fdd835;strokeWidth=2;fontSize=14;fontColor=#1a1a2e;align=center;" vertex="1" parent="1">
+      <mxGeometry x="420" y="490" width="190" height="70" as="geometry" />
     </mxCell>
 
-    <!-- Keyword matching box -->
-    <mxCell id="kw" value="⑤ 关键词匹配&#xa;是/好/对 → ✓&#xa;不/算了 → ✗" style="rounded=1;whiteSpace=wrap;fillColor=#fffde7;strokeColor=#fdd835;fontSize=9;fontColor=#1a1a2e;align=center;" vertex="1" parent="1">
-      <mxGeometry x="370" y="380" width="120" height="50" as="geometry"/>
-    </mxCell>
-
-    <mxCell id="f5" value="ASR 结果" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#66bb6a;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="asr_box" target="kw">
+    <mxCell id="f5" value="⑤ 识别结果" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontColor=#333;strokeColor=#66bb6a;strokeWidth=2;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="asr_box" target="kw">
       <mxGeometry relative="1" as="geometry">
         <Array as="points">
-          <mxPoint x="705" y="405"/>
+          <mxPoint x="865" y="525" />
         </Array>
       </mxGeometry>
     </mxCell>
 
-    <mxCell id="f6" value="⑥ VoiceConfirmResponseEvent&#xa;(id, confirmed, text)" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=8;fontColor=#555;strokeColor=#ff9800;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="kw" target="requester">
+    <mxCell id="f6" value="⑥ 返回结果" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=classic;fontSize=13;fontColor=#333;strokeColor=#ff9800;strokeWidth=2;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="kw" target="requester">
       <mxGeometry relative="1" as="geometry">
         <Array as="points">
-          <mxPoint x="105" y="405"/>
+          <mxPoint x="107" y="525" />
         </Array>
       </mxGeometry>
     </mxCell>
 
     <!-- Legend -->
-    <mxCell id="legend_title" value="图例" style="text;html=1;fontSize=10;fontStyle=1;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
-      <mxGeometry x="40" y="450" width="40" height="20" as="geometry"/>
+    <mxCell id="legend_title" value="图例" style="text;fontSize=13;fontStyle=1;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
+      <mxGeometry x="30" y="580" width="50" height="22" as="geometry" />
     </mxCell>
     <mxCell id="leg1" value="" style="rounded=1;fillColor=#fff3e0;strokeColor=#ff9800;" vertex="1" parent="1">
-      <mxGeometry x="40" y="470" width="15" height="12" as="geometry"/>
+      <mxGeometry x="90" y="583" width="18" height="14" as="geometry" />
     </mxCell>
-    <mxCell id="leg1t" value="语音确认状态" style="text;fontSize=9;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
-      <mxGeometry x="60" y="467" width="80" height="18" as="geometry"/>
+    <mxCell id="leg1t" value="确认状态" style="text;fontSize=12;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
+      <mxGeometry x="114" y="580" width="70" height="20" as="geometry" />
     </mxCell>
     <mxCell id="leg2" value="" style="rounded=1;fillColor=#e8f5e9;strokeColor=#66bb6a;" vertex="1" parent="1">
-      <mxGeometry x="150" y="470" width="15" height="12" as="geometry"/>
+      <mxGeometry x="200" y="583" width="18" height="14" as="geometry" />
     </mxCell>
-    <mxCell id="leg2t" value="正常运行状态" style="text;fontSize=9;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
-      <mxGeometry x="170" y="467" width="80" height="18" as="geometry"/>
+    <mxCell id="leg2t" value="正常状态" style="text;fontSize=12;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
+      <mxGeometry x="224" y="580" width="70" height="20" as="geometry" />
     </mxCell>
     <mxCell id="leg3" value="" style="rounded=1;fillColor=#fce4ec;strokeColor=#ef5350;" vertex="1" parent="1">
-      <mxGeometry x="260" y="470" width="15" height="12" as="geometry"/>
+      <mxGeometry x="310" y="583" width="18" height="14" as="geometry" />
     </mxCell>
-    <mxCell id="leg3t" value="异常状态" style="text;fontSize=9;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
-      <mxGeometry x="280" y="467" width="60" height="18" as="geometry"/>
+    <mxCell id="leg3t" value="异常状态" style="text;fontSize=12;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
+      <mxGeometry x="334" y="580" width="70" height="20" as="geometry" />
     </mxCell>
-    <mxCell id="leg4" value="" style="line;strokeColor=#9e9e9e;dashed=1;" vertex="1" parent="1">
-      <mxGeometry x="350" y="475" width="20" height="1" as="geometry"/>
+    <mxCell id="leg4" value="" style="line;strokeColor=#bdbdbd;dashed=1;strokeWidth=1.5;" vertex="1" parent="1">
+      <mxGeometry x="420" y="589" width="25" height="1" as="geometry" />
     </mxCell>
-    <mxCell id="leg4t" value="回退/取消路径" style="text;fontSize=9;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
-      <mxGeometry x="375" y="467" width="80" height="18" as="geometry"/>
+    <mxCell id="leg4t" value="回退 / 取消" style="text;fontSize=12;align=left;fillColor=none;strokeColor=none;fontColor=#666;" vertex="1" parent="1">
+      <mxGeometry x="450" y="580" width="80" height="20" as="geometry" />
     </mxCell>
   </root>
 </mxGraphModel>

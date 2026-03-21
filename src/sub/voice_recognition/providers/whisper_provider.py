@@ -5,8 +5,11 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/05/19
+        :brief 修复Whisper幻觉和OpenCC路径Bug
+        :details 新增RMS静音检测、幻觉过滤、修改temperature参数、修正OpenCC路径t2s.json->t2s
     1.0.0 - 2026/03/18
         :brief 初始版本，从 voice_recognition/__init__.py 提取 Whisper 相关逻辑
 '''
@@ -283,17 +286,30 @@ class WhisperASRProvider(ASRProvider):
 
         try:
             language = self._language
+
+            # 静音检测: RMS 能量过低则直接返回,避免 Whisper 幻觉
+            rms = float(np.sqrt(np.mean(audio_data ** 2)))
+            if rms < 0.01:
+                logger.debug(f"[Whisper] 跳过静音段 (RMS={rms:.4f})")
+                return None
+
             result = self._model.transcribe(
                 audio_data,
                 language=language if language != "auto" else None,
                 fp16=(self._device == "cuda"),
-                temperature=0.0,
-                best_of=5,
+                temperature=(0.0, 0.2, 0.4),
+                best_of=1,
                 beam_size=5,
                 condition_on_previous_text=False
             )
 
             text = str(result["text"]).strip()
+
+            # 幻觉检测
+            if self._is_hallucination(text):
+                logger.warning(f"[Whisper] 检测到幻觉输出,已丢弃: '{text[:60]}...'")
+                return None
+
             simplified_text = self._convert_to_simplified(text)
 
             if not simplified_text:
@@ -316,6 +332,33 @@ class WhisperASRProvider(ASRProvider):
             logger.error(f"[Whisper] 转录错误: {e}")
             return None
 
+    def _is_hallucination(self, text: str) -> bool:
+        '''
+        :brief 检测 Whisper 幻觉输出
+        :desc 通过重复模式和异常长度判断是否为幻觉
+        :param text: 转录文本
+        :return True 表示是幻觉
+        '''
+        if not text:
+            return False
+        # 超长文本(正常单句不超过200字)
+        if len(text) > 200:
+            return True
+        # 检测重复短语: 将文本按标点分段,相同段出现3次以上视为幻觉
+        import re
+        segments = [s.strip() for s in re.split(r'[，。！？,\.!\?]', text) if s.strip()]
+        if len(segments) >= 3:
+            from collections import Counter
+            counts = Counter(segments)
+            for seg, cnt in counts.items():
+                if cnt >= 3 and len(seg) >= 2:
+                    return True
+        # 纯标点/特殊字符
+        cleaned = re.sub(r'[\s，。！？,\.!\?\-—…\u3000]', '', text)
+        if not cleaned:
+            return True
+        return False
+
     def _convert_to_simplified(self, text: str) -> str:
         '''
         :brief 繁体转简体
@@ -323,7 +366,7 @@ class WhisperASRProvider(ASRProvider):
         :return 简体中文文本
         '''
         try:
-            converter = opencc.OpenCC('t2s.json')
+            converter = opencc.OpenCC('t2s')
             return converter.convert(text)
         except Exception as e:
             logger.warning(f"[Whisper] OpenCC 转换失败: {e}")

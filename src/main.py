@@ -1,11 +1,17 @@
 '''
 :brief 主程序入口
-:desc 实例化 MainController 并启动系统，支持 --init / --test 模式
+:desc 实例化 MainController 并启动系统，支持 --init / --test / --upload 模式
 
 :author k1d
 :date 2025/12/27
-:version 1.5.0
+:version 1.8.0
 :history
+    1.8.0 - 2026/05/19
+        :brief --upload 支持 --secret-id/--secret-key 传递凭证
+    1.7.0 - 2026/05/19
+        :brief 添加 --upload 参数，配合 --init 上传模型到腾讯云 COS
+    1.6.0 - 2026/03/21
+        :brief 添加进程退出诊断: atexit/excepthook/threading.excepthook/日志flush
     1.5.0 - 2026/03/20
         :brief 添加 --test 参数，支持 TTS/ASR/Controller 硬件功能测试
     1.4.0 - 2026/03/20
@@ -22,11 +28,15 @@
         :brief 初始版本
 '''
 import argparse
+import atexit
 import importlib
 import json
+import logging
 import os
 import signal
 import sys
+import threading
+import traceback
 from pathlib import Path
 
 # 确保工作目录和模块搜索路径为 src/
@@ -165,11 +175,129 @@ def _parse_args() -> argparse.Namespace:
         metavar="{tts,asr,controller,all}",
         help="硬件功能测试模式（tts=语音合成, asr=语音识别, controller=底盘, all=全部）",
     )
+    parser.add_argument(
+        "--upload",
+        action="store_true",
+        help="上传模型到腾讯云 COS（需配合 --init 使用，仅 Windows 平台）",
+    )
+    parser.add_argument(
+        "--secret-id", type=str, default=None,
+        help="腾讯云 SecretId（配合 --upload 使用，项目所有者可省略）",
+    )
+    parser.add_argument(
+        "--secret-key", type=str, default=None,
+        help="腾讯云 SecretKey（配合 --upload 使用，项目所有者可省略）",
+    )
     return parser.parse_args()
+
+
+def _flush_all_loggers():
+    '''
+    :brief 强制 flush 所有 logger handler，防止退出时日志丢失
+    '''
+    for handler in logging.root.handlers:
+        try:
+            handler.flush()
+        except Exception:
+            pass
+    # 遍历所有已注册的 logger
+    for name in logging.Logger.manager.loggerDict:
+        lg = logging.getLogger(name)
+        for handler in lg.handlers:
+            try:
+                handler.flush()
+            except Exception:
+                pass
+
+
+def _install_exit_diagnostics(main_controller=None):
+    '''
+    :brief 安装进程退出诊断钩子
+    :desc 注册 atexit、sys.excepthook、threading.excepthook，
+          确保进程异常退出时有完整的诊断日志
+    :param main_controller: MainController 实例（可选，用于获取 logger）
+    '''
+    _logger = main_controller.logger if main_controller else logging.getLogger("main")
+
+    # ── atexit: 记录进程正常退出 ──
+    def _on_exit():
+        _logger.info("[Exit] atexit handler: Python interpreter is shutting down")
+        _logger.info(f"[Exit] Active threads at exit: {threading.active_count()}")
+        for t in threading.enumerate():
+            _logger.debug(f"[Exit]   Thread: {t.name} (daemon={t.daemon}, alive={t.is_alive()})")
+        _flush_all_loggers()
+
+    atexit.register(_on_exit)
+
+    # ── sys.excepthook: 捕获主线程未处理异常 ──
+    _original_excepthook = sys.excepthook
+
+    def _global_excepthook(exc_type, exc_value, exc_tb):
+        if exc_type is KeyboardInterrupt:
+            _logger.info("[Exit] KeyboardInterrupt (Ctrl+C)")
+        elif exc_type is SystemExit:
+            _logger.info(f"[Exit] SystemExit(code={exc_value.code})")
+        else:
+            tb_str = ''.join(traceback.format_exception(exc_type, exc_value, exc_tb))
+            _logger.critical(f"[Exit] Unhandled exception in main thread:\n{tb_str}")
+        _flush_all_loggers()
+        _original_excepthook(exc_type, exc_value, exc_tb)
+
+    sys.excepthook = _global_excepthook
+
+    # ── threading.excepthook: 捕获后台线程未处理异常 (Python 3.8+) ──
+    if hasattr(threading, 'excepthook'):
+        def _thread_excepthook(args):
+            if args.exc_type is SystemExit:
+                _logger.warning(
+                    f"[Exit] SystemExit in thread '{args.thread.name if args.thread else '?'}'"
+                )
+            else:
+                tb_str = ''.join(traceback.format_exception(
+                    args.exc_type, args.exc_value, args.exc_traceback
+                ))
+                _logger.critical(
+                    f"[Exit] Unhandled exception in thread "
+                    f"'{args.thread.name if args.thread else '?'}':\n{tb_str}"
+                )
+            _flush_all_loggers()
+
+        threading.excepthook = _thread_excepthook
+
+    _logger.debug("[Exit] Exit diagnostics installed (atexit + excepthook + threading.excepthook)")
 
 
 if __name__ == "__main__":
     args = _parse_args()
+
+    if args.upload:
+        if not args.init:
+            print("错误: --upload 需要配合 --init 使用")
+            sys.exit(1)
+        if sys.platform != 'win32':
+            print("错误: --upload 仅在 Windows 平台可用")
+            sys.exit(1)
+        # 构建 cos_manager.py 命令: 先 init 创建桶, 再 upload
+        import subprocess
+        cos_script = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'cos_manager.py')
+        auth_args = []
+        if args.secret_id and args.secret_key:
+            auth_args = ['--secret-id', args.secret_id, '--secret-key', args.secret_key]
+
+        # 确保桶存在
+        init_cmd = [sys.executable, cos_script, '--init'] + auth_args
+        result = subprocess.run(init_cmd, cwd=os.path.dirname(os.path.dirname(__file__)))
+        if result.returncode != 0:
+            print("错误: COS 桶初始化失败")
+            sys.exit(result.returncode)
+
+        # 上传模型
+        upload_cmd = [sys.executable, cos_script, '--upload'] + auth_args
+        result = subprocess.run(
+            upload_cmd,
+            cwd=os.path.dirname(os.path.dirname(__file__))
+        )
+        sys.exit(result.returncode)
 
     if args.enable_reset_env:
         if not args.init:
@@ -181,6 +309,9 @@ if __name__ == "__main__":
         sys.exit(_run_init_mode())
 
     main = MainController()
+
+    # 安装退出诊断 (atexit + excepthook + threading.excepthook)
+    _install_exit_diagnostics(main)
 
     def _handle_signal(signum, frame):
         sig_name = signal.Signals(signum).name
@@ -209,6 +340,7 @@ if __name__ == "__main__":
         finally:
             main.shutdown_submodules()
             main.stop(reason="test_complete", detail=f"Test mode: {args.test}")
+            _flush_all_loggers()
         sys.exit(exit_code)
 
     try:
@@ -222,13 +354,17 @@ if __name__ == "__main__":
 
     except KeyboardInterrupt:
         main.logger.info("Keyboard interrupt received")
-    except Exception as exc:
-        main.logger.exception("Fatal startup error")
+    except SystemExit as e:
+        main.logger.info(f"SystemExit received (code={e.code})")
+    except BaseException as exc:
+        # 捕获 BaseException 而非仅 Exception，覆盖所有异常类型
+        main.logger.exception(f"Fatal error (type={type(exc).__name__})")
         main._publish_controller_error("main_startup", exc)
     finally:
         main.logger.info("Shutting down...")
         main.shutdown_submodules()
         main.stop(reason="shutdown", detail="Normal shutdown")
         main.logger.info("Stopped")
+        _flush_all_loggers()
 
 

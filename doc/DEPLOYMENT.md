@@ -155,9 +155,84 @@ python src/main.py
 
 ---
 
-## 4. 硬件配置
+## 4. CLI 命令行参考
 
-### 4.1 udev 规则安装
+### 4.1 运行模式
+
+| 命令 | 说明 |
+|------|------|
+| `uv run python src/main.py` | 正常运行模式 — 完整启动硬件、子模块、事件循环 |
+| `uv run python src/main.py --init` | 首次初始化 — 下载 AI 模型、检查 11 个依赖包、验证模型完整性 |
+| `uv run python src/main.py --init --enable-reset-env` | 初始化 + 重置 `.env` 导入 — 强制从 `.env` 重新读取配置 |
+| `uv run python src/main.py --test tts` | 测试语音合成 — 播放测试短语，验证 TTS 链路 |
+| `uv run python src/main.py --test asr` | 测试语音识别 — 录音并识别，验证 ASR 链路 |
+| `uv run python src/main.py --test controller` | 测试底盘控制 — 前进/后退/左转/右转各 1.5s |
+| `uv run python src/main.py --test all` | 全部测试 — 依次执行 tts → asr → controller |
+
+### 4.2 首次部署流程
+
+```bash
+# 1. 安装依赖
+uv sync
+
+# 2. 配置环境
+cp .env.example .env && vim .env
+
+# 3. 配置平台类型
+vim config/system.json          # platform.type: 0=测试, 1=小车, 2=小狗
+
+# 4. 首次初始化（下载模型、验证依赖）
+uv run python src/main.py --init
+
+# 5. 硬件功能测试
+uv run python src/main.py --test all
+
+# 6. 正式启动
+uv run python src/main.py
+```
+
+### 4.3 平台类型配置
+
+通过 `config/system.json` 的 `platform.type` 字段或环境变量 `AC_FS32_PLATFORM` 设置：
+
+| 值 | 环境变量值 | 平台 | 说明 |
+|----|-----------|------|------|
+| 0 | `test` | 测试平台 | Windows 开发环境，跳过电机初始化 |
+| 1 | `car` | 小车 | Ackermann 四轮底盘 |
+| 2 | `dog` | 小狗 | 四足机器人，自动探测 /dev/ttyUSB0~2 串口 |
+
+### 4.4 监控服务
+
+嵌入式 MonitorAPI 提供实时系统监控，需在 `config/system.json` 中启用：
+
+```json
+{
+  "monitor": {
+    "enabled": true,
+    "host": "0.0.0.0",
+    "port": 9090,
+    "update_interval": 0.5
+  }
+}
+```
+
+启用后访问 `http://<robot-ip>:9090` 即可打开 7 页 Web 控制面板：
+
+| 页面 | 功能 |
+|------|------|
+| 仪表盘 | 事件统计、CPU/内存/运行时长 |
+| 事件流 | 实时事件推送 + 订阅关系 |
+| 数据管线 | StreamChannel + DataBuffer 状态 |
+| 状态 | StateStore 键值对浏览 |
+| 模块 | 子模块启停控制 |
+| 控制 | 方向控制、外设、预制指令、事件发布 |
+| 硬件 | HAL 设备状态面板 |
+
+---
+
+## 5. 硬件配置
+
+### 5.1 udev 规则安装
 
 udev 规则为硬件设备创建固定的符号链接，避免设备路径变化。
 
@@ -178,7 +253,7 @@ sudo udevadm trigger
 | `/dev/ldlidar` | MS200/LD19 | LiDAR（CH340 USB 转串口） |
 | `/dev/wonderecho` | WonderEcho Pro | 语音模块（CH341 USB 转串口） |
 
-### 4.2 串口权限
+### 5.2 串口权限
 
 将用户加入 `dialout` 组以获取串口访问权限：
 
@@ -188,7 +263,7 @@ sudo usermod -aG dialout $USER
 # 注销并重新登录以生效
 ```
 
-### 4.3 摄像头
+### 5.3 摄像头
 
 检测 V4L2 设备：
 
@@ -205,7 +280,7 @@ ffplay /dev/video0
 
 默认配置：640×480 @ 30fps, YUYV 格式（见 `config/hal.json`）。
 
-### 4.4 音频
+### 5.4 音频
 
 ALSA 音频设备配置：
 
@@ -227,9 +302,9 @@ aplay test.wav
 
 ---
 
-## 5. 生产环境配置
+## 6. 生产环境配置
 
-### 5.1 配置文件调整
+### 6.1 配置文件调整
 
 #### config/system.json
 
@@ -268,13 +343,13 @@ aplay test.wav
 }
 ```
 
-### 5.2 日志配置
+### 6.2 日志配置
 
 - 生产环境日志级别设为 `INFO`
 - 日志文件保存在 `logs/` 目录
 - 建议配置 logrotate 定期清理日志
 
-### 5.3 自动重启
+### 6.3 自动重启
 
 #### 方式一：Docker（推荐）
 
@@ -318,9 +393,9 @@ journalctl -u ac_fs32 -f
 
 ---
 
-## 6. 故障排查
+## 7. 故障排查
 
-### 6.1 串口无权限
+### 7.1 串口无权限
 
 **症状**：`Permission denied: '/dev/rrc'` 或 `/dev/ttyAMA0`
 
@@ -338,7 +413,7 @@ ls -la /dev/rrc
 # 如不存在，重新安装 udev 规则
 ```
 
-### 6.2 摄像头未检测到
+### 7.2 摄像头未检测到
 
 **症状**：`No video device found` 或 `/dev/video0 not found`
 
@@ -357,7 +432,7 @@ sudo modprobe uvcvideo
 lsusb
 ```
 
-### 6.3 模块加载失败
+### 7.3 模块加载失败
 
 **症状**：`Failed to load submodule: xxx`
 
@@ -373,7 +448,7 @@ cat logs/ac_fs32.log | grep ERROR
 # 将模块的 "enabled" 设为 false
 ```
 
-### 6.4 LiDAR 连接异常
+### 7.4 LiDAR 连接异常
 
 **症状**：`LiDAR device not found` 或 `Serial timeout`
 
@@ -394,7 +469,7 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-### 6.5 音频设备问题
+### 7.5 音频设备问题
 
 **症状**：`No audio input/output device found`
 
@@ -412,7 +487,7 @@ pulseaudio --start
 # 编辑 config/hal.json 的 audio.input_device / output_device
 ```
 
-### 6.6 Docker 容器无法访问硬件
+### 7.6 Docker 容器无法访问硬件
 
 **症状**：容器内设备文件不存在
 

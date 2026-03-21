@@ -11,7 +11,7 @@
         </mxCell>
 
         <!-- Subtitle -->
-        <mxCell id="4" value="用户语音指令 → 事件总线 → 模块协作 → 硬件执行" style="text;html=1;align=center;verticalAlign=middle;fontSize=9;fontColor=#78909C;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+        <mxCell id="4" value="用户语音指令 → 事件总线 → 模块协作 → 硬件执行" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#78909C;strokeColor=none;fillColor=none;" vertex="1" parent="1">
           <mxGeometry x="210" y="48" width="400" height="20" as="geometry"/>
         </mxCell>
 
@@ -23,37 +23,37 @@
         </mxCell>
 
         <!-- wakeup_word (green) -->
-        <mxCell id="11" value="wakeup_word" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontColor=#1B5E20;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="11" value="wakeup_word" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E8F5E9;strokeColor=#81C784;fontColor=#1B5E20;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="104" y="97" width="78" height="46" as="geometry"/>
         </mxCell>
 
         <!-- interaction_manager (grey, bold as hub) -->
-        <mxCell id="12" value="interaction&lt;br&gt;manager" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="12" value="interaction&lt;br&gt;manager" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=11;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="212" y="95" width="86" height="50" as="geometry"/>
         </mxCell>
 
         <!-- voice_recognition (blue) -->
-        <mxCell id="13" value="voice&lt;br&gt;recognition" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="13" value="voice&lt;br&gt;recognition" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="328" y="97" width="82" height="46" as="geometry"/>
         </mxCell>
 
         <!-- llm_agent (purple) -->
-        <mxCell id="14" value="llm_agent" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="14" value="llm_agent" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="440" y="97" width="66" height="46" as="geometry"/>
         </mxCell>
 
         <!-- ActionDispatcher (orange, bold) -->
-        <mxCell id="15" value="Action&lt;br&gt;Dispatcher" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="15" value="Action&lt;br&gt;Dispatcher" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=11;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="536" y="97" width="82" height="46" as="geometry"/>
         </mxCell>
 
         <!-- controller (orange) -->
-        <mxCell id="16" value="controller" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="16" value="controller" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="648" y="97" width="66" height="46" as="geometry"/>
         </mxCell>
 
         <!-- MotorDriver / HAL (hardware red, bold) -->
-        <mxCell id="17" value="MotorDriver&lt;br&gt;(HAL)" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFCCBC;strokeColor=#FFAB91;fontColor=#BF360C;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="17" value="MotorDriver&lt;br&gt;(HAL)" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFCCBC;strokeColor=#FFAB91;fontColor=#BF360C;fontSize=11;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="744" y="97" width="72" height="46" as="geometry"/>
         </mxCell>
 
@@ -63,7 +63,7 @@
         <mxCell id="20" style="endArrow=classic;curved=1;strokeColor=#81C784;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="10" target="11">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="20L" value="语音唤醒" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#1B5E20;labelBackgroundColor=none;" vertex="1" connectable="0" parent="20">
+        <mxCell id="20L" value="语音唤醒" style="edgeLabel;html=1;fontSize=11;fontStyle=2;fontColor=#1B5E20;labelBackgroundColor=none;" vertex="1" connectable="0" parent="20">
           <mxGeometry x="0" y="0" relative="1" as="geometry">
             <mxPoint x="0" y="-10" as="offset"/>
           </mxGeometry>
@@ -73,7 +73,7 @@
         <mxCell id="22" style="endArrow=classic;curved=1;strokeColor=#81C784;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="11" target="12">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="22L" value="WakeupEvent" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#1B5E20;labelBackgroundColor=none;" vertex="1" connectable="0" parent="22">
+        <mxCell id="22L" value="WakeupEvent" style="edgeLabel;html=1;fontSize=11;fontStyle=2;fontColor=#1B5E20;labelBackgroundColor=none;" vertex="1" connectable="0" parent="22">
           <mxGeometry x="0" y="0" relative="1" as="geometry">
             <mxPoint x="0" y="-10" as="offset"/>
           </mxGeometry>
@@ -83,7 +83,7 @@
         <mxCell id="24" style="endArrow=classic;curved=1;strokeColor=#B0BEC5;strokeWidth=1.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="12" target="13">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="24L" value="启动识别" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#37474F;labelBackgroundColor=none;" vertex="1" connectable="0" parent="24">
+        <mxCell id="24L" value="启动识别" style="edgeLabel;html=1;fontSize=11;fontStyle=2;fontColor=#37474F;labelBackgroundColor=none;" vertex="1" connectable="0" parent="24">
           <mxGeometry x="0" y="0" relative="1" as="geometry">
             <mxPoint x="0" y="-10" as="offset"/>
           </mxGeometry>
@@ -93,14 +93,14 @@
         <mxCell id="26" style="endArrow=classic;curved=1;strokeColor=#90CAF9;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="13" target="14">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="26L" value="Recognition&lt;br&gt;CompletedEvent" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#0D47A1;labelBackgroundColor=none;" vertex="1" connectable="0" parent="26">
+        <mxCell id="26L" value="Recognition&lt;br&gt;CompletedEvent" style="edgeLabel;html=1;fontSize=11;fontStyle=2;fontColor=#0D47A1;labelBackgroundColor=none;" vertex="1" connectable="0" parent="26">
           <mxGeometry x="0" y="0" relative="1" as="geometry">
             <mxPoint x="0" y="-10" as="offset"/>
           </mxGeometry>
         </mxCell>
 
         <!-- annotation: via interaction_manager -->
-        <mxCell id="26N" value="(via interaction_manager)" style="text;html=1;fontSize=6;fontStyle=2;fontColor=#78909C;align=center;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+        <mxCell id="26N" value="(via interaction_manager)" style="text;html=1;fontSize=11;fontStyle=2;fontColor=#78909C;align=center;strokeColor=none;fillColor=none;" vertex="1" parent="1">
           <mxGeometry x="350" y="148" width="120" height="14" as="geometry"/>
         </mxCell>
 
@@ -108,7 +108,7 @@
         <mxCell id="28" style="endArrow=classic;curved=1;strokeColor=#CE93D8;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="14" target="15">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="28L" value="解析动作" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#4A148C;labelBackgroundColor=none;" vertex="1" connectable="0" parent="28">
+        <mxCell id="28L" value="解析动作" style="edgeLabel;html=1;fontSize=11;fontStyle=2;fontColor=#4A148C;labelBackgroundColor=none;" vertex="1" connectable="0" parent="28">
           <mxGeometry x="0" y="0" relative="1" as="geometry">
             <mxPoint x="0" y="-10" as="offset"/>
           </mxGeometry>
@@ -118,7 +118,7 @@
         <mxCell id="30" style="endArrow=classic;curved=1;strokeColor=#FFB74D;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="15" target="16">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="30L" value="ChassisMoveEvent" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#E65100;labelBackgroundColor=none;" vertex="1" connectable="0" parent="30">
+        <mxCell id="30L" value="ChassisMoveEvent" style="edgeLabel;html=1;fontSize=11;fontStyle=2;fontColor=#E65100;labelBackgroundColor=none;" vertex="1" connectable="0" parent="30">
           <mxGeometry x="0" y="0" relative="1" as="geometry">
             <mxPoint x="0" y="-10" as="offset"/>
           </mxGeometry>
@@ -128,19 +128,19 @@
         <mxCell id="32" style="endArrow=classic;curved=1;strokeColor=#FFAB91;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="16" target="17">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="32L" value="电机指令" style="edgeLabel;html=1;fontSize=7;fontStyle=2;fontColor=#BF360C;labelBackgroundColor=none;" vertex="1" connectable="0" parent="32">
+        <mxCell id="32L" value="电机指令" style="edgeLabel;html=1;fontSize=11;fontStyle=2;fontColor=#BF360C;labelBackgroundColor=none;" vertex="1" connectable="0" parent="32">
           <mxGeometry x="0" y="0" relative="1" as="geometry">
             <mxPoint x="0" y="-10" as="offset"/>
           </mxGeometry>
         </mxCell>
 
         <!-- Result indicator -->
-        <mxCell id="34" value="✓ 电机执行前进" style="text;html=1;align=center;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#BF360C;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+        <mxCell id="34" value="✓ 电机执行前进" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#BF360C;fillColor=none;strokeColor=none;" vertex="1" parent="1">
           <mxGeometry x="730" y="150" width="85" height="18" as="geometry"/>
         </mxCell>
 
         <!-- EventBus backbone bar -->
-        <mxCell id="35" value="EventBus（事件总线）" style="rounded=1;arcSize=4;html=1;fillColor=#E8EAF6;strokeColor=#7986CB;fontColor=#283593;fontSize=9;fontStyle=2;strokeWidth=1;dashed=1;shadow=0;" vertex="1" parent="1">
+        <mxCell id="35" value="EventBus（事件总线）" style="rounded=1;arcSize=4;html=1;fillColor=#E8EAF6;strokeColor=#7986CB;fontColor=#283593;fontSize=11;fontStyle=2;strokeWidth=1;dashed=1;shadow=0;" vertex="1" parent="1">
           <mxGeometry x="90" y="175" width="660" height="22" as="geometry"/>
         </mxCell>
 
@@ -157,27 +157,27 @@
         </mxCell>
 
         <!-- AR1: LLM 输出 (purple) -->
-        <mxCell id="50" value="LLM 输出" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=9;" vertex="1" parent="1">
+        <mxCell id="50" value="LLM 输出" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#F3E5F5;strokeColor=#CE93D8;fontColor=#4A148C;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="80" y="272" width="78" height="34" as="geometry"/>
         </mxCell>
 
         <!-- AR2: ActionDispatcher 解析 (orange) -->
-        <mxCell id="51" value="ActionDispatcher&lt;br&gt;解析" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=9;" vertex="1" parent="1">
+        <mxCell id="51" value="ActionDispatcher&lt;br&gt;解析" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="218" y="272" width="104" height="34" as="geometry"/>
         </mxCell>
 
         <!-- AR3: ActionRegistry 查找 (orange) -->
-        <mxCell id="52" value="ActionRegistry&lt;br&gt;查找" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=9;" vertex="1" parent="1">
+        <mxCell id="52" value="ActionRegistry&lt;br&gt;查找" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#FFF3E0;strokeColor=#FFB74D;fontColor=#E65100;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="382" y="272" width="100" height="34" as="geometry"/>
         </mxCell>
 
         <!-- AR4: 动态导入事件类 (blue) -->
-        <mxCell id="53" value="动态导入&lt;br&gt;事件类" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=9;" vertex="1" parent="1">
+        <mxCell id="53" value="动态导入&lt;br&gt;事件类" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#E3F2FD;strokeColor=#90CAF9;fontColor=#0D47A1;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="542" y="272" width="80" height="34" as="geometry"/>
         </mxCell>
 
         <!-- AR5: EventBus 发布 (grey/system) -->
-        <mxCell id="54" value="EventBus&lt;br&gt;发布" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=9;" vertex="1" parent="1">
+        <mxCell id="54" value="EventBus&lt;br&gt;发布" style="rounded=1;arcSize=8;shadow=1;html=1;fillColor=#ECEFF1;strokeColor=#B0BEC5;fontColor=#37474F;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="682" y="272" width="76" height="34" as="geometry"/>
         </mxCell>
 
@@ -199,7 +199,7 @@
         </mxCell>
 
         <!-- ===== LEGEND ===== -->
-        <mxCell id="70" value="&lt;font color=&quot;#81C784&quot;&gt;■&lt;/font&gt; 输入/唤醒 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#B0BEC5&quot;&gt;■&lt;/font&gt; 系统编排 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#90CAF9&quot;&gt;■&lt;/font&gt; 语音识别 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#CE93D8&quot;&gt;■&lt;/font&gt; LLM/AI &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#FFB74D&quot;&gt;■&lt;/font&gt; 动作/控制 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#FFAB91&quot;&gt;■&lt;/font&gt; 硬件(HAL)" style="text;html=1;fontSize=9;fontColor=#546E7A;align=center;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+        <mxCell id="70" value="&lt;font color=&quot;#81C784&quot;&gt;■&lt;/font&gt; 输入/唤醒 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#B0BEC5&quot;&gt;■&lt;/font&gt; 系统编排 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#90CAF9&quot;&gt;■&lt;/font&gt; 语音识别 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#CE93D8&quot;&gt;■&lt;/font&gt; LLM/AI &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#FFB74D&quot;&gt;■&lt;/font&gt; 动作/控制 &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#FFAB91&quot;&gt;■&lt;/font&gt; 硬件(HAL)" style="text;html=1;fontSize=11;fontColor=#546E7A;align=center;strokeColor=none;fillColor=none;" vertex="1" parent="1">
           <mxGeometry x="80" y="360" width="660" height="22" as="geometry"/>
         </mxCell>
 

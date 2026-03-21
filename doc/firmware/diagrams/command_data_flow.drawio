@@ -45,7 +45,7 @@
     </mxCell>
 
     <!-- Host sends command -->
-    <mxCell id="cmd1" value="AA 55 03 05 ...&#xa;(电机速度命令)" style="text;html=1;fontSize=9;fontColor=#006064;align=center;fontFamily=Helvetica;fontStyle=0;" vertex="1" parent="1">
+    <mxCell id="cmd1" value="AA 55 03 05 ...&#xa;(电机速度命令)" style="text;html=1;fontSize=11;fontColor=#006064;align=center;fontFamily=Helvetica;fontStyle=0;" vertex="1" parent="1">
       <mxGeometry x="120" y="100" width="110" height="28" as="geometry"/>
     </mxCell>
     <mxCell id="e_cmd1" style="endArrow=classic;strokeColor=#4DD0E1;strokeWidth=2;" edge="1" parent="1">
@@ -56,23 +56,23 @@
     </mxCell>
 
     <!-- STM32 processing -->
-    <mxCell id="proc1" value="UART ISR → DMA → 状态机解析&#xa;CRC8 → packet_motor_handle()" style="rounded=1;whiteSpace=wrap;fillColor=#EDE7F6;strokeColor=#9575CD;strokeWidth=1;fontSize=9;fontFamily=Helvetica;fontColor=#4527A0;align=center;" vertex="1" parent="1">
+    <mxCell id="proc1" value="UART ISR → DMA → 状态机解析&#xa;CRC8 → packet_motor_handle()" style="rounded=1;whiteSpace=wrap;fillColor=#EDE7F6;strokeColor=#9575CD;strokeWidth=1;fontSize=11;fontFamily=Helvetica;fontColor=#4527A0;align=center;" vertex="1" parent="1">
       <mxGeometry x="260" y="140" width="180" height="35" as="geometry"/>
     </mxCell>
 
     <!-- STM32 to HW -->
-    <mxCell id="e_hw1" value="PID → PWM" style="endArrow=classic;strokeColor=#CE93D8;strokeWidth=1.5;fontSize=9;fontColor=#6A1B9A;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1">
+    <mxCell id="e_hw1" value="PID → PWM" style="endArrow=classic;strokeColor=#CE93D8;strokeWidth=1.5;fontSize=11;fontColor=#6A1B9A;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry">
         <mxPoint x="355" y="185" as="sourcePoint"/>
         <mxPoint x="625" y="185" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="hw_motor" value="⚙️ 电机转动" style="rounded=1;whiteSpace=wrap;fillColor=#F3E5F5;strokeColor=#CE93D8;strokeWidth=1;fontSize=9;fontFamily=Helvetica;fontColor=#6A1B9A;align=center;" vertex="1" parent="1">
+    <mxCell id="hw_motor" value="⚙️ 电机转动" style="rounded=1;whiteSpace=wrap;fillColor=#F3E5F5;strokeColor=#CE93D8;strokeWidth=1;fontSize=11;fontFamily=Helvetica;fontColor=#6A1B9A;align=center;" vertex="1" parent="1">
       <mxGeometry x="575" y="192" width="110" height="25" as="geometry"/>
     </mxCell>
 
     <!-- No response -->
-    <mxCell id="no_resp" value="(无返回响应)" style="text;html=1;fontSize=9;fontColor=#90A4AE;align=center;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
+    <mxCell id="no_resp" value="(无返回响应)" style="text;html=1;fontSize=11;fontColor=#90A4AE;align=center;fontFamily=Helvetica;fontStyle=2;" vertex="1" parent="1">
       <mxGeometry x="170" y="195" width="80" height="15" as="geometry"/>
     </mxCell>
 
@@ -90,23 +90,23 @@
     </mxCell>
 
     <!-- IMU reads from sensor -->
-    <mxCell id="e_imu_read" value="I2C 读取" style="endArrow=classic;strokeColor=#CE93D8;strokeWidth=1.5;fontSize=9;fontColor=#6A1B9A;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1">
+    <mxCell id="e_imu_read" value="I2C 读取" style="endArrow=classic;strokeColor=#CE93D8;strokeWidth=1.5;fontSize=11;fontColor=#6A1B9A;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry">
         <mxPoint x="355" y="270" as="sourcePoint"/>
         <mxPoint x="625" y="270" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="imu_sensor" value="📐 QMI8658&#xa;(加速度+陀螺仪)" style="rounded=1;whiteSpace=wrap;fillColor=#F3E5F5;strokeColor=#CE93D8;strokeWidth=1;fontSize=9;fontFamily=Helvetica;fontColor=#6A1B9A;align=center;" vertex="1" parent="1">
+    <mxCell id="imu_sensor" value="📐 QMI8658&#xa;(加速度+陀螺仪)" style="rounded=1;whiteSpace=wrap;fillColor=#F3E5F5;strokeColor=#CE93D8;strokeWidth=1;fontSize=11;fontFamily=Helvetica;fontColor=#6A1B9A;align=center;" vertex="1" parent="1">
       <mxGeometry x="570" y="278" width="120" height="30" as="geometry"/>
     </mxCell>
 
     <!-- STM32 processing -->
-    <mxCell id="proc2" value="IMU Task (10ms)&#xa;raw → float 转换 → 打包" style="rounded=1;whiteSpace=wrap;fillColor=#EDE7F6;strokeColor=#9575CD;strokeWidth=1;fontSize=9;fontFamily=Helvetica;fontColor=#4527A0;align=center;" vertex="1" parent="1">
+    <mxCell id="proc2" value="IMU Task (10ms)&#xa;raw → float 转换 → 打包" style="rounded=1;whiteSpace=wrap;fillColor=#EDE7F6;strokeColor=#9575CD;strokeWidth=1;fontSize=11;fontFamily=Helvetica;fontColor=#4527A0;align=center;" vertex="1" parent="1">
       <mxGeometry x="270" y="315" width="160" height="30" as="geometry"/>
     </mxCell>
 
     <!-- STM32 sends to host -->
-    <mxCell id="imu_pkt" value="AA 55 07 18 [accel×3 gyro×3] CRC8&#xa;(24 字节传感器数据)" style="text;html=1;fontSize=9;fontColor=#4527A0;align=center;fontFamily=Helvetica;" vertex="1" parent="1">
+    <mxCell id="imu_pkt" value="AA 55 07 18 [accel×3 gyro×3] CRC8&#xa;(24 字节传感器数据)" style="text;html=1;fontSize=11;fontColor=#4527A0;align=center;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="130" y="350" width="210" height="25" as="geometry"/>
     </mxCell>
     <mxCell id="e_imu_send" style="endArrow=classic;strokeColor=#9575CD;strokeWidth=2;" edge="1" parent="1">
@@ -130,23 +130,23 @@
     </mxCell>
 
     <!-- Battery reads -->
-    <mxCell id="e_bat_read" value="ADC 采样" style="endArrow=classic;strokeColor=#CE93D8;strokeWidth=1.5;fontSize=9;fontColor=#6A1B9A;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1">
+    <mxCell id="e_bat_read" value="ADC 采样" style="endArrow=classic;strokeColor=#CE93D8;strokeWidth=1.5;fontSize=11;fontColor=#6A1B9A;fontFamily=Helvetica;labelBackgroundColor=#FAFAFA;" edge="1" parent="1">
       <mxGeometry relative="1" as="geometry">
         <mxPoint x="355" y="445" as="sourcePoint"/>
         <mxPoint x="625" y="445" as="targetPoint"/>
       </mxGeometry>
     </mxCell>
-    <mxCell id="bat_hw" value="🔋 电池 (7.4V)&#xa;分压: 100k+10k" style="rounded=1;whiteSpace=wrap;fillColor=#FFEBEE;strokeColor=#EF9A9A;strokeWidth=1;fontSize=9;fontFamily=Helvetica;fontColor=#B71C1C;align=center;" vertex="1" parent="1">
+    <mxCell id="bat_hw" value="🔋 电池 (7.4V)&#xa;分压: 100k+10k" style="rounded=1;whiteSpace=wrap;fillColor=#FFEBEE;strokeColor=#EF9A9A;strokeWidth=1;fontSize=11;fontFamily=Helvetica;fontColor=#B71C1C;align=center;" vertex="1" parent="1">
       <mxGeometry x="575" y="453" width="110" height="30" as="geometry"/>
     </mxCell>
 
     <!-- STM32 processing -->
-    <mxCell id="proc3" value="battery_check (100ms)&#xa;低通滤波 → 电压计算 → 低压报警" style="rounded=1;whiteSpace=wrap;fillColor=#EDE7F6;strokeColor=#9575CD;strokeWidth=1;fontSize=9;fontFamily=Helvetica;fontColor=#4527A0;align=center;" vertex="1" parent="1">
+    <mxCell id="proc3" value="battery_check (100ms)&#xa;低通滤波 → 电压计算 → 低压报警" style="rounded=1;whiteSpace=wrap;fillColor=#EDE7F6;strokeColor=#9575CD;strokeWidth=1;fontSize=11;fontFamily=Helvetica;fontColor=#4527A0;align=center;" vertex="1" parent="1">
       <mxGeometry x="255" y="490" width="190" height="30" as="geometry"/>
     </mxCell>
 
     <!-- Periodic report -->
-    <mxCell id="bat_pkt" value="每 1000ms 上报电压&#xa;AA 55 00 [voltage_u16] CRC8" style="text;html=1;fontSize=9;fontColor=#4527A0;align=center;fontFamily=Helvetica;" vertex="1" parent="1">
+    <mxCell id="bat_pkt" value="每 1000ms 上报电压&#xa;AA 55 00 [voltage_u16] CRC8" style="text;html=1;fontSize=11;fontColor=#4527A0;align=center;fontFamily=Helvetica;" vertex="1" parent="1">
       <mxGeometry x="130" y="525" width="200" height="25" as="geometry"/>
     </mxCell>
     <mxCell id="e_bat_send" style="endArrow=classic;strokeColor=#9575CD;strokeWidth=2;" edge="1" parent="1">
@@ -157,7 +157,7 @@
     </mxCell>
 
     <!-- Alert annotation -->
-    <mxCell id="alert" value="⚠️ &lt; 6.3V 持续 10s → 蜂鸣器报警" style="text;html=1;fontSize=9;fontColor=#EF5350;align=center;fontFamily=Helvetica;fontStyle=1;" vertex="1" parent="1">
+    <mxCell id="alert" value="⚠️ &lt; 6.3V 持续 10s → 蜂鸣器报警" style="text;html=1;fontSize=11;fontColor=#EF5350;align=center;fontFamily=Helvetica;fontStyle=1;" vertex="1" parent="1">
       <mxGeometry x="375" y="530" width="220" height="15" as="geometry"/>
     </mxCell>
 

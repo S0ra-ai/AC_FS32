@@ -4,8 +4,15 @@
 
 :author xwj
 :date 2026/01/04
-:version 1.1.0
+:version 1.3.0
 :history
+    1.3.0 - 2026/05/19
+        :brief ASR结果验证增强
+        :details 添加纯标点过滤和异常长文本检测,防止无效识别结果发布
+    1.2.1 - 2026/03/21
+        :brief _on_audio_chunk 增加数据有效性验证防止 numpy 段错误
+    1.2.0 - 2026/03/20
+        :brief 唤醒词检测后增加 TTS 语音反馈 ("我在听")
     1.1.0 - 2026/03/18
         :brief 重构为 ASR 提供者模式，支持 Whisper/Aliyun 动态切换
     1.0.0 - 2026/01/04
@@ -610,7 +617,7 @@ class VoiceRecognition(SubModule):
     def _on_wakeup_detected(self, event):
         '''
         :brief 处理唤醒词检测事件
-        :desc 当检测到唤醒词时，启动或重置语音识别
+        :desc 当检测到唤醒词时，播放语音反馈，然后启动语音识别
         :param event: 唤醒词检测事件对象
         '''
         logger.info(f"[Wakeup] 检测到唤醒词: '{event.wakeup_word}'")
@@ -629,7 +636,20 @@ class VoiceRecognition(SubModule):
             # 停止当前录音
             self.stop_recording()
         
-        # 首次启动语音识别
+        # 语音反馈：告知用户系统已唤醒
+        try:
+            from sub.text_to_speech.events import TTSRequestEvent
+            self.eventBus.publish(TTSRequestEvent(
+                text="我在听",
+                source="voice_recognition",
+            ))
+            logger.debug("[Wakeup] 已发布 TTS 反馈: '我在听'")
+            # 等待 TTS 播放完成，避免麦克风录到反馈音
+            time.sleep(1.5)
+        except Exception as e:
+            logger.warning(f"[Wakeup] TTS 反馈失败: {e}")
+        
+        # 启动语音识别
         logger.debug(f"[ASR] 准备介入: 启动语音识别会话")
         
         # 更新状态
@@ -650,6 +670,12 @@ class VoiceRecognition(SubModule):
         if not self.is_recording:
             return
         try:
+            if not data or len(data) == 0:
+                return
+            if len(data) % 2 != 0:
+                logger.warning(f"[Audio] 跳过非法音频块: {len(data)} 字节 (int16 要求偶数长度)")
+                return
+
             sample_rate = self.stateStore.get(KEY_VR_SAMPLE_RATE, 16000)
             # data 是 HAL mic 返回的 int16 PCM 原始字节
             audio_np = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
@@ -792,9 +818,17 @@ class VoiceRecognition(SubModule):
             
             if asr_result and asr_result.text.strip():
                 text = asr_result.text.strip()
-                logger.info(f"识别到文本：{text}")
-                logger.debug(f"ASR识别成功: text='{text}', language={asr_result.language}")
-                self._publish_result(asr_result)
+                # 结果验证: 过短、纯标点或异常重复的文本视为无效
+                import re
+                cleaned = re.sub(r'[\s，。！？,\.!\?\-—…\u3000]', '', text)
+                if len(cleaned) < 1:
+                    logger.debug(f"[ASR] 丢弃无效结果(纯标点): '{text}'")
+                elif len(text) > 200:
+                    logger.warning(f"[ASR] 丢弃异常长文本({len(text)}字): '{text[:50]}...'")
+                else:
+                    logger.info(f"识别到文本：{text}")
+                    logger.debug(f"ASR识别成功: text='{text}', language={asr_result.language}")
+                    self._publish_result(asr_result)
             else:
                 logger.debug("未识别到文本或文本为空")
                     

@@ -4,6 +4,37 @@
 
 ---
 
+## 目录
+
+- [通用说明](#通用说明)
+- [system.json — 系统级配置](#systemjson--系统级配置)
+- [submodules.json — 子模块注册与启用](#submodulesjson--子模块注册与启用)
+- [hal.json — 硬件抽象层配置](#haljson--硬件抽象层配置)
+- [controller.json — 底盘控制器配置](#controllerjson--底盘控制器配置)
+- [controller_quadruped.json](#controller_quadrupedjson)
+- [voice_recognition.json — 语音识别配置](#voice_recognitionjson--语音识别配置)
+- [wakeup_word.json — 唤醒词检测配置](#wakeup_wordjson--唤醒词检测配置)
+- [text_to_speech.json — 语音合成配置](#text_to_speechjson--语音合成配置)
+- [interaction_manager.json — 交互管理器配置](#interaction_managerjson--交互管理器配置)
+- [person_follower.json — 人员跟随配置](#person_followerjson--人员跟随配置)
+- [perception_fusion.json — 感知融合配置](#perception_fusionjson--感知融合配置)
+- [object_tracking.json — 颜色追踪配置](#object_trackingjson--颜色追踪配置)
+- [line_following.json — 巡线配置](#line_followingjson--巡线配置)
+- [yolo_detector.json — YOLO 目标检测配置](#yolo_detectorjson--yolo-目标检测配置)
+- [hand_gesture.json — 手势识别配置](#hand_gesturejson--手势识别配置)
+- [lidar_controller.json — LiDAR 控制器配置](#lidar_controllerjson--lidar-控制器配置)
+- [calibration.json — 校准工具配置](#calibrationjson--校准工具配置)
+- [models.json — 模型管理配置](#modelsjson--模型管理配置)
+- [llm_agent.json — LLM Agent 配置](#llm_agentjson--llm-agent-配置v20-升级)
+- [prompts/robot_assistant.md — 系统提示词](#promptsrobot_assistantmd--系统提示词)
+- [slam.json — SLAM 建图配置](#slamjson--slam-建图配置)
+- [navigation.json — 自主导航配置](#navigationjson--自主导航配置)
+- [llm_service.json — LLM 接口管理配置](#llm_servicejson--llm-接口管理配置)
+- [teleop.json — 遥控控制配置](#teleopjson--遥控控制配置)
+- [cloud_api.json — 云端 API 配置](#cloud_apijson--云端-api-配置)
+
+---
+
 ## 通用说明
 
 - 所有配置文件为 JSON 格式，存放在 `config/` 目录
