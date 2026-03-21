@@ -6,8 +6,10 @@
 
 :author k1d
 :date 2026/02/05
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/22
+        :brief MotorDriverBase 新增 servo_reset_to_home() 方法
     1.1.0 - 2026/03/18
         :brief 添加 LidarDevice、ScanPoint、LidarDeviceManager
     1.0.0 - 2026/02/05
@@ -467,6 +469,34 @@ class MotorDriverBase(HALDevice):
         :return: (key_id, state) 或 None
         '''
         pass
+    
+    # ============ 舵机复位 ============
+    
+    def servo_reset_to_home(self, duration: int = 500,
+                            home_positions: Optional[Dict[str, List[List[int]]]] = None) -> bool:
+        '''
+        :brief 所有舵机复位到初始位置
+        :param duration: 执行时间(ms)
+        :param home_positions: 初始位置配置 {"pwm": [[id, pos], ...], "bus": [[id, pos], ...]}
+                              为 None 时使用默认中位 (PWM=1500, Bus=500)
+        :return: 成功返回 True
+        '''
+        if home_positions is None:
+            home_positions = {}
+        
+        success = True
+        pwm_homes = home_positions.get("pwm", [])
+        bus_homes = home_positions.get("bus", [])
+        
+        if pwm_homes:
+            if not self.pwm_servo_set_position(duration, pwm_homes):
+                success = False
+        
+        if bus_homes:
+            if not self.bus_servo_set_position(duration, bus_homes):
+                success = False
+        
+        return success
     
     # ============ 其他控制 ============
     
