@@ -2,11 +2,34 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.17.4
+:version 1.18.0
 :last_update 2026/03/21
 '''
 
 :history
+    1.18.0 - 2026/03/21
+        :brief 前端迁移至 UniApp + TMUI, 适配移动端 (H5/App)
+
+        :remove
+            frontend/ (旧 Vue3 + Element Plus 桌面端)
+                - 移除 Vite6 + Vue Router + Axios + Element Plus 全套
+                - 移除 NavSidebar 侧边栏导航
+
+        :add
+            frontend/ (UniApp + Vue3 + TypeScript)
+                - 基于 dcloudio/uni-preset-vue vite-ts 模板
+                - 8 页面: 首页/登录/设备列表/设备详情/地图/对话/健身/设置
+                - 5 TabBar 标签: 首页/设备/对话/健身/我的
+                - uni.request 封装 (Token 注入/401 跳转/429 限流)
+                - WebSocketManager 封装 (自动重连/ping-pong/多通道)
+                - Pinia 状态管理 (auth + device store)
+                - 触摸摇杆 ControlPad 组件 (替代桌面 D-pad)
+                - 健身仪表盘 FitnessDashboard 组件
+                - 6 API 模块: auth/device/conversation/fitness/map/system
+                - 语音输入 (uni.getRecorderManager)
+                - H5 代理到 MonitorAPI :9090
+                - Android 权限配置 (网络/录音/相机/震动)
+
     1.17.4 - 2026/03/21
         :brief 清理过时文件和旧版遗留代码
 

@@ -1,87 +1,98 @@
-<template>
-  <el-container v-if="isLoggedIn" class="app-container">
-    <el-aside width="200px" class="app-aside">
-      <div class="logo">AC_FS32</div>
-      <el-menu
-        :default-active="route.path"
-        router
-        background-color="#001529"
-        text-color="#ffffffa6"
-        active-text-color="#409eff"
-      >
-        <el-menu-item index="/dashboard">
-          <el-icon><Odometer /></el-icon>
-          <span>仪表盘</span>
-        </el-menu-item>
-        <el-menu-item index="/devices">
-          <el-icon><Monitor /></el-icon>
-          <span>设备管理</span>
-        </el-menu-item>
-        <el-menu-item index="/map">
-          <el-icon><MapLocation /></el-icon>
-          <span>地图</span>
-        </el-menu-item>
-        <el-menu-item index="/conversation">
-          <el-icon><ChatDotRound /></el-icon>
-          <span>对话</span>
-        </el-menu-item>
-        <el-menu-item index="/fitness">
-          <el-icon><TrendCharts /></el-icon>
-          <span>健身</span>
-        </el-menu-item>
-        <el-menu-item index="/settings">
-          <el-icon><Setting /></el-icon>
-          <span>设置</span>
-        </el-menu-item>
-      </el-menu>
-    </el-aside>
-    <el-main class="app-main">
-      <router-view />
-    </el-main>
-  </el-container>
-  <router-view v-else />
-</template>
+<script setup lang="ts">
+import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
+import { useAuthStore } from '@/store/auth'
 
-<script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import {
-  Odometer,
-  Monitor,
-  MapLocation,
-  ChatDotRound,
-  TrendCharts,
-  Setting,
-} from '@element-plus/icons-vue'
+onLaunch(() => {
+  console.log('[App] Launch')
+  const auth = useAuthStore()
+  auth.initFromStorage()
+})
 
-const route = useRoute()
-const authStore = useAuthStore()
-const isLoggedIn = computed(() => authStore.isLoggedIn)
+onShow(() => {
+  console.log('[App] Show')
+})
+
+onHide(() => {
+  console.log('[App] Hide')
+})
 </script>
 
-<style scoped>
-.app-container {
-  height: 100vh;
+<style>
+page {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  font-size: 28rpx;
+  color: #333333;
+  background-color: #f5f5f5;
 }
 
-.app-aside {
-  background-color: #001529;
-  overflow-y: auto;
+.container {
+  padding: 24rpx;
 }
 
-.logo {
-  height: 60px;
-  line-height: 60px;
-  text-align: center;
-  color: #fff;
-  font-size: 20px;
+.page-title {
+  font-size: 40rpx;
   font-weight: bold;
-  border-bottom: 1px solid #ffffff1a;
+  color: #1a1d23;
+  margin-bottom: 24rpx;
 }
 
-.app-main {
-  background-color: #f0f2f5;
-  overflow-y: auto;
+.card {
+  background-color: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+.flex-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.flex-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.flex-1 {
+  flex: 1;
+}
+
+.text-primary {
+  color: #4361ee;
+}
+
+.text-success {
+  color: #10b981;
+}
+
+.text-warning {
+  color: #f59e0b;
+}
+
+.text-danger {
+  color: #ef4444;
+}
+
+.text-muted {
+  color: #999999;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.mt-20 {
+  margin-top: 20rpx;
+}
+
+.mb-20 {
+  margin-bottom: 20rpx;
+}
+
+.gap-20 {
+  gap: 20rpx;
 }
 </style>
