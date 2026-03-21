@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2025/12/27
-:version 1.7.0
+:version 1.8.0
 :history
+    1.8.0 - 2026/05/19
+        :brief --upload 支持 --secret-id/--secret-key 传递凭证
     1.7.0 - 2026/05/19
         :brief 添加 --upload 参数，配合 --init 上传模型到腾讯云 COS
     1.6.0 - 2026/03/21
@@ -178,6 +180,14 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="上传模型到腾讯云 COS（需配合 --init 使用，仅 Windows 平台）",
     )
+    parser.add_argument(
+        "--secret-id", type=str, default=None,
+        help="腾讯云 SecretId（配合 --upload 使用，项目所有者可省略）",
+    )
+    parser.add_argument(
+        "--secret-key", type=str, default=None,
+        help="腾讯云 SecretKey（配合 --upload 使用，项目所有者可省略）",
+    )
     return parser.parse_args()
 
 
@@ -267,11 +277,14 @@ if __name__ == "__main__":
         if sys.platform != 'win32':
             print("错误: --upload 仅在 Windows 平台可用")
             sys.exit(1)
-        # 调用 COS 管理工具执行上传
+        # 构建 cos_manager.py 命令
         import subprocess
         cos_script = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'cos_manager.py')
+        cmd = [sys.executable, cos_script, '--upload']
+        if args.secret_id and args.secret_key:
+            cmd.extend(['--secret-id', args.secret_id, '--secret-key', args.secret_key])
         result = subprocess.run(
-            [sys.executable, cos_script, '--upload'],
+            cmd,
             cwd=os.path.dirname(os.path.dirname(__file__))
         )
         sys.exit(result.returncode)

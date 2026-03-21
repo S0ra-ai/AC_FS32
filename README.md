@@ -264,6 +264,7 @@ docker compose up -d
 | [后端 API](doc/idea/backend_api.md) | 后端全部 REST / WebSocket API 端点文档 |
 | [Git 工作流](doc/GitWorkflow.md) | Git Flow 分支模型、Conventional Commits |
 | [固件文档](doc/firmware/) | STM32 串口协议、固件架构 |
+| [用户场景图](doc/diagrams/user_scenario.svg) | 视障辅助机器人应用场景示意 (端云协同) |
 | [架构图 (.drawio)](doc/diagrams/) | 系统架构图、多模态交互流程图 |
 | [贡献指南](CONTRIBUTING.md) | 参与贡献流程 |
 | [变更日志](CHANGELOG) | 版本历史 |

@@ -9,21 +9,24 @@
       - YOLOv5 (目标检测) — GitHub Release 下载 .pt
       - NanoTrack (目标跟踪) — GitHub 下载 backbone + head .onnx
 
-    下载源优先级 (Linux/ARM):
+    下载源优先级 (默认):
       1. 腾讯云 COS 公有读 URL (如已配置)
-      2. 原始源 (GitHub/HuggingFace/OpenAI)
+      2. 原始源 (GitHub/HuggingFace/OpenAI) — 回退
 
     使用方法:
-      python scripts/install_models.py              # 下载全部
+      python scripts/install_models.py              # 下载全部 (COS 优先)
       python scripts/install_models.py --only whisper piper  # 仅下载指定模型
       python scripts/install_models.py --verify      # 下载后加载验证
       python scripts/install_models.py --status      # 仅检查状态
-      python scripts/install_models.py --prefer-cos  # 强制优先使用 COS 源
+      python scripts/install_models.py --prefer-original  # 跳过 COS, 使用原始源
 
 :author AI
 :date 2026/03/22
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/05/19
+        :brief COS 改为默认下载源, 新增 --prefer-original 跳过 COS
+
     1.1.0 - 2026/05/19
         :brief 新增 COS 下载源支持, 嵌入式平台自动优先 COS
 
@@ -196,8 +199,8 @@ def check_status(names: list) -> dict:
     return results
 
 
-def install_model(name: str, verify: bool = False, prefer_cos: bool = False) -> bool:
-    '''安装单个模型，支持 COS 优先下载'''
+def install_model(name: str, verify: bool = False, prefer_original: bool = False) -> bool:
+    '''安装单个模型，默认优先 COS 源'''
     loader = load_model_loader(name)
     if loader is None:
         return False
@@ -222,12 +225,10 @@ def install_model(name: str, verify: bool = False, prefer_cos: bool = False) -> 
     except Exception:
         pass
 
-    # COS 优先下载 (嵌入式平台或显式指定)
+    # COS 优先下载 (默认行为, 除非指定 --prefer-original)
     cos_config = load_cos_config()
-    cos_attempted = False
-    if cos_config and (prefer_cos or is_embedded_platform()):
+    if cos_config and not prefer_original:
         logger.info(f"{name}: 尝试从 COS 下载...")
-        cos_attempted = True
         if download_from_cos(cos_config, name):
             # COS 下载后验证
             try:
@@ -302,8 +303,8 @@ def main():
         help="仅检查模型安装状态，不下载"
     )
     parser.add_argument(
-        "--prefer-cos", action="store_true",
-        help="强制优先使用腾讯云 COS 源下载 (默认仅嵌入式平台)"
+        "--prefer-original", action="store_true",
+        help="跳过 COS 源, 直接使用原始下载源 (GitHub/HuggingFace)"
     )
 
     args = parser.parse_args()
@@ -315,10 +316,12 @@ def main():
     cos_config = load_cos_config()
     if cos_config:
         print(f"  COS 源: {cos_config['full_bucket']} ({cos_config['region']})")
-    if args.prefer_cos or is_embedded_platform():
+    if args.prefer_original:
+        print(f"  下载优先级: 原始源 (COS 已跳过)")
+    elif cos_config:
         print(f"  下载优先级: COS -> 原始源")
     else:
-        print(f"  下载优先级: 原始源 (COS 未启用)")
+        print(f"  下载优先级: 原始源 (COS 未配置)")
     print(f"{'=' * 50}\n")
 
     if args.status:
@@ -340,7 +343,7 @@ def main():
 
     for name in names:
         try:
-            ok = install_model(name, verify=args.verify, prefer_cos=args.prefer_cos)
+            ok = install_model(name, verify=args.verify, prefer_original=args.prefer_original)
             if ok:
                 success_count += 1
             else:

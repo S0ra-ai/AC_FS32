@@ -4,6 +4,51 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.15.0 - 2026/05/19
+        v1.15.0 COS 默认下载源 + 认证增强 + 用户场景图
+
+        :feat
+            scripts/install_models.py (v1.2.0)
+                - COS 改为默认下载源 (国内加速), 原始源作为回退方案
+                - 移除 --prefer-cos 参数, 新增 --prefer-original 参数跳过 COS
+                - 更新下载优先级显示逻辑
+
+            scripts/cos_manager.py (v1.1.0)
+                - 新增 --secret-id / --secret-key CLI 参数 (协作者认证)
+                - CLI 凭证优先于 .pri-tools/SecretKey.csv 文件
+                - 两个参数必须同时提供, 增加校验提示
+
+            src/main.py (v1.8.0)
+                - --upload 支持 --secret-id / --secret-key 透传到 cos_manager
+                - 新增 --secret-id 和 --secret-key 命令行参数定义
+
+        :docs
+            doc/diagrams/user_scenario.svg - 新增
+                - 视障辅助机器人应用场景图 (居家环境, 端云协同)
+                - 包含: 开发板, 摄像头, 蓝牙, 麦克风, 音箱, 机器人底盘
+                - 互联网连接家属端远程辅助 APP, AI 能力列表
+
+            doc/diagrams/ - 5 张 SVG 图表宽度修复
+                - submodule_lifecycle.svg: 513px -> 860px
+                - startup_sequence.svg: 692px -> 860px
+                - voice_confirm_sequence.svg: 701px -> 860px
+                - person_follow_voice.svg: 725px -> 860px
+                - follower_state_machine.svg: 773px -> 860px
+
+            doc/FEATURES.md
+                - 更新 install_models.py 参数表: --prefer-cos -> --prefer-original
+                - 更新特性说明: COS 为默认下载源
+                - 新增 --secret-id / --secret-key 参数文档
+                - 新增配置方案说明 (所有者 vs 协作者)
+
+            doc/ARCHITECTURE.md
+                - 新增用户交互场景图章节
+                - 新增模型下载源策略说明
+                - 新增 COS 认证方式说明
+
+            README.md
+                - 文档表格新增用户场景图链接
+
     1.14.1 - 2026/05/19
         v1.14.1 依赖修正 + SVG 图表修复
 

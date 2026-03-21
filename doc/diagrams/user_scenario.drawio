@@ -1,0 +1,145 @@
+<mxGraphModel>
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+
+    <!-- Title -->
+    <mxCell id="title" value="AC_FS32 视障辅助机器人 - 应用场景" style="text;fontSize=18;fontStyle=1;align=center;fillColor=none;strokeColor=none;fontColor=#1B3A65;" vertex="1" parent="1">
+      <mxGeometry x="120" y="0" width="500" height="28" as="geometry"/>
+    </mxCell>
+
+    <!-- Home Environment dashed box -->
+    <mxCell id="home_box" value="" style="rounded=1;fillColor=#f0f4f8;strokeColor=#5B9BD5;strokeWidth=2;dashed=1;dashPattern=8 4;" vertex="1" parent="1">
+      <mxGeometry x="20" y="30" width="380" height="440" as="geometry"/>
+    </mxCell>
+    <mxCell id="home_label" value="居家环境" style="text;fontSize=16;fontStyle=1;align=left;fillColor=none;strokeColor=none;fontColor=#333333;" vertex="1" parent="1">
+      <mxGeometry x="35" y="38" width="120" height="24" as="geometry"/>
+    </mxCell>
+
+    <!-- Embedded Dev Board -->
+    <mxCell id="board" value="嵌入式开发板&#xa;(Raspberry Pi)" style="rounded=1;fillColor=#2B579A;fontColor=#ffffff;strokeColor=#1B3A65;fontSize=13;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="140" y="80" width="160" height="50" as="geometry"/>
+    </mxCell>
+
+    <!-- Camera -->
+    <mxCell id="camera_label" value="监控摄像头" style="rounded=1;fillColor=#DAEEF3;strokeColor=#5B9BD5;fontSize=11;align=center;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="30" y="80" width="80" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_cam" style="endArrow=classic;startArrow=classic;strokeColor=#5B9BD5;strokeWidth=1.5;" edge="1" parent="1" source="camera_label" target="board">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Bluetooth -->
+    <mxCell id="bt_label" value="蓝牙 BLE" style="rounded=1;fillColor=#DAEEF3;strokeColor=#5B9BD5;fontSize=11;align=center;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="40" y="150" width="70" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_bt" style="endArrow=classic;startArrow=classic;strokeColor=#5B9BD5;strokeWidth=1.5;dashed=1;" edge="1" parent="1" source="bt_label" target="board">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Visually impaired person -->
+    <mxCell id="person_label" value="视障人士" style="shape=ellipse;fillColor=#E2F0D9;strokeColor=#82B366;fontSize=12;fontStyle=1;align=center;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="30" y="290" width="80" height="40" as="geometry"/>
+    </mxCell>
+
+    <!-- Microphone -->
+    <mxCell id="mic_label" value="麦克风" style="rounded=1;fillColor=#DAEEF3;strokeColor=#82B366;fontSize=11;align=center;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="145" y="390" width="70" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_mic" style="endArrow=classic;strokeColor=#82B366;strokeWidth=1.5;" edge="1" parent="1" source="mic_label" target="board">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Speaker -->
+    <mxCell id="spk_label" value="音箱" style="rounded=1;fillColor=#DAEEF3;strokeColor=#B85450;fontSize=11;align=center;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="240" y="390" width="70" height="30" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_spk" style="endArrow=classic;strokeColor=#B85450;strokeWidth=1.5;" edge="1" parent="1" source="board" target="spk_label">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Person to mic/speaker -->
+    <mxCell id="e_p_mic" style="endArrow=none;strokeColor=#999;strokeWidth=1;dashed=1;" edge="1" parent="1" source="person_label" target="mic_label">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_p_spk" style="endArrow=none;strokeColor=#999;strokeWidth=1;dashed=1;" edge="1" parent="1" source="person_label" target="spk_label">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Motor/Robot chassis -->
+    <mxCell id="motor_label" value="机器人底盘&#xa;电机/舵机" style="rounded=1;fillColor=#DAEEF3;strokeColor=#5B9BD5;fontSize=11;align=center;fontColor=#333;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="310" y="155" width="80" height="40" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_motor" style="endArrow=classic;startArrow=classic;strokeColor=#5B9BD5;strokeWidth=1.5;" edge="1" parent="1" source="board" target="motor_label">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- AI capabilities box -->
+    <mxCell id="ai_box" value="" style="rounded=1;fillColor=#FFF2CC;strokeColor=#D6B656;dashed=1;" vertex="1" parent="1">
+      <mxGeometry x="115" y="155" width="185" height="195" as="geometry"/>
+    </mxCell>
+    <mxCell id="ai_label" value="AI 能力" style="text;fontSize=11;fontStyle=1;align=left;fillColor=none;strokeColor=none;fontColor=#996600;" vertex="1" parent="1">
+      <mxGeometry x="125" y="158" width="60" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ai1" value="语音识别 (Whisper)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+      <mxGeometry x="125" y="180" width="160" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ai2" value="语音合成 (Piper TTS)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+      <mxGeometry x="125" y="200" width="160" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ai3" value="目标检测 (YOLOv5)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+      <mxGeometry x="125" y="220" width="160" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ai4" value="目标跟踪 (NanoTrack)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+      <mxGeometry x="125" y="240" width="160" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ai5" value="人体跟随 (自主导航)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+      <mxGeometry x="125" y="260" width="160" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ai6" value="健身辅助 (仰卧起坐)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+      <mxGeometry x="125" y="280" width="160" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="ai7" value="LLM 语义理解 (规划中)" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#555;" vertex="1" parent="1">
+      <mxGeometry x="125" y="300" width="160" height="16" as="geometry"/>
+    </mxCell>
+
+    <!-- Internet Cloud -->
+    <mxCell id="cloud" value="互联网" style="shape=cloud;fillColor=#E2F0D9;strokeColor=#82B366;fontSize=14;fontStyle=1;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="430" y="140" width="140" height="80" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_board_cloud" style="endArrow=classic;startArrow=classic;strokeColor=#333;strokeWidth=2;" edge="1" parent="1" source="board" target="cloud">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Family member -->
+    <mxCell id="family_label" value="家属" style="shape=ellipse;fillColor=#FCE4D6;strokeColor=#ED7D31;fontSize=12;fontStyle=1;align=center;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="460" y="310" width="80" height="40" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_cloud_family" style="endArrow=classic;startArrow=classic;strokeColor=#82B366;strokeWidth=1.5;" edge="1" parent="1" source="cloud" target="family_label">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Mobile phone / Remote App -->
+    <mxCell id="phone" value="远程辅助 APP" style="rounded=1;fillColor=#F4B183;strokeColor=#ED7D31;fontSize=12;fontStyle=1;fontColor=#333;" vertex="1" parent="1">
+      <mxGeometry x="600" y="155" width="120" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="e_cloud_phone" style="endArrow=classic;startArrow=classic;strokeColor=#333;strokeWidth=2;" edge="1" parent="1" source="cloud" target="phone">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- App features -->
+    <mxCell id="app_feat" value="- 实时视频监控&#xa;- 远程语音对话&#xa;- 一键紧急呼叫&#xa;- 运动轨迹查看" style="text;fontSize=10;align=left;fillColor=none;strokeColor=none;fontColor=#666;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="600" y="215" width="120" height="60" as="geometry"/>
+    </mxCell>
+
+    <!-- Family to phone -->
+    <mxCell id="e_fam_phone" style="endArrow=classic;startArrow=classic;strokeColor=#ED7D31;strokeWidth=1.5;dashed=1;" edge="1" parent="1" source="family_label" target="phone">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <!-- Footer note -->
+    <mxCell id="footer" value="通信: Wi-Fi / BLE  |  控制: UART 1Mbps (STM32)  |  平台: Raspberry Pi 4/5" style="text;fontSize=9;fontStyle=2;align=center;fillColor=none;strokeColor=none;fontColor=#999;" vertex="1" parent="1">
+      <mxGeometry x="80" y="460" width="580" height="14" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>

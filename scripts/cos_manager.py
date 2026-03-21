@@ -8,9 +8,9 @@
       - 查询 COS 上的模型状态 (--status)
       - 从 COS 下载模型 (--download)
 
-    凭证配置:
-      - .pri-tools/SecretKey.csv  — SecretId, SecretKey
-      - .pri-tools/cos_config.json — APPID, Region, Bucket
+    凭证配置 (二选一):
+      方式A: .pri-tools/SecretKey.csv  — SecretId, SecretKey (项目所有者)
+      方式B: --secret-id / --secret-key 命令行参数 (协作者)
 
     使用方法:
       python scripts/cos_manager.py --init             # 创建桶
@@ -22,8 +22,11 @@
 
 :author AI
 :date 2026/05/19
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/05/19
+        :brief 支持 --secret-id / --secret-key CLI 参数传入凭证
+
     1.0.0 - 2026/05/19
         :brief 初始版本 — COS 桶管理/上传/下载/状态查询
 '''
@@ -65,8 +68,12 @@ MODEL_FILES = {
 }
 
 
-def load_cos_config() -> dict:
-    '''加载 COS 配置和凭证'''
+def load_cos_config(secret_id: str = None, secret_key: str = None) -> dict:
+    '''
+    :brief 加载 COS 配置和凭证
+    :param secret_id: 命令行传入的 SecretId (优先于文件)
+    :param secret_key: 命令行传入的 SecretKey (优先于文件)
+    '''
     pri_dir = project_root / ".pri-tools"
 
     config_path = pri_dir / "cos_config.json"
@@ -82,16 +89,22 @@ def load_cos_config() -> dict:
         logger.error("cos_config.json 中 appid 为空，请填写腾讯云 APPID")
         sys.exit(1)
 
-    csv_path = pri_dir / "SecretKey.csv"
-    if not csv_path.exists():
-        logger.error(f"凭证文件不存在: {csv_path}")
-        sys.exit(1)
+    # CLI 参数优先，否则从 SecretKey.csv 读取
+    if secret_id and secret_key:
+        config["secret_id"] = secret_id
+        config["secret_key"] = secret_key
+    else:
+        csv_path = pri_dir / "SecretKey.csv"
+        if not csv_path.exists():
+            logger.error(f"凭证文件不存在: {csv_path}")
+            logger.error("请通过 --secret-id 和 --secret-key 参数传入凭证")
+            sys.exit(1)
 
-    with open(csv_path, 'r', encoding='utf-8-sig') as f:
-        reader = csv.DictReader(f)
-        row = next(reader)
-        config["secret_id"] = row["SecretId"]
-        config["secret_key"] = row["SecretKey"]
+        with open(csv_path, 'r', encoding='utf-8-sig') as f:
+            reader = csv.DictReader(f)
+            row = next(reader)
+            config["secret_id"] = row["SecretId"]
+            config["secret_key"] = row["SecretKey"]
 
     config["full_bucket"] = f"{config['bucket']}-{config['appid']}"
     return config
@@ -279,11 +292,23 @@ def main():
         "--only", nargs="+", choices=list(MODEL_FILES.keys()),
         help="仅操作指定模型"
     )
+    parser.add_argument(
+        "--secret-id", type=str, default=None,
+        help="腾讯云 SecretId (未配置 .pri-tools/SecretKey.csv 时使用)"
+    )
+    parser.add_argument(
+        "--secret-key", type=str, default=None,
+        help="腾讯云 SecretKey (未配置 .pri-tools/SecretKey.csv 时使用)"
+    )
 
     args = parser.parse_args()
     names = args.only or list(MODEL_FILES.keys())
 
-    config = load_cos_config()
+    # 校验 --secret-id 和 --secret-key 需成对使用
+    if bool(args.secret_id) != bool(args.secret_key):
+        parser.error("--secret-id 和 --secret-key 必须同时提供")
+
+    config = load_cos_config(secret_id=args.secret_id, secret_key=args.secret_key)
 
     print(f"\n{'=' * 55}")
     print(f"  AC_FS32 COS 管理工具")

@@ -88,9 +88,9 @@ python scripts/install_models.py [OPTIONS]
 | `--status` | 检查所有模型安装状态 |
 | `--only {whisper,piper,yolo,nanotrack}` | 仅下载指定模型 |
 | `--verify` | 下载后加载验证模型可用性 |
-| `--prefer-cos` | 强制优先使用腾讯云 COS 源下载 (v1.14.0) |
+| `--prefer-original` | 跳过 COS, 仅使用原始源下载 (GitHub/HuggingFace/OpenAI) |
 
-**特性**: 绕过 HAL 导入链独立运行, 无需 pyaudio 等硬件依赖, 支持 Ctrl+C 中断, 嵌入式平台自动优先 COS 源
+**特性**: COS 为默认下载源 (国内加速), 原始源作为回退方案。绕过 HAL 导入链独立运行, 无需 pyaudio 等硬件依赖, 支持 Ctrl+C 中断。使用 `--prefer-original` 跳过 COS 直接用原始源
 
 ### COS 存储管理工具 (v1.14.0)
 
@@ -105,8 +105,12 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 | `--status` | 查询 COS 上的模型状态 |
 | `--download` | 从 COS 下载模型到本地 |
 | `--only {piper,yolo,nanotrack,whisper}` | 仅操作指定模型 |
+| `--secret-id <value>` | CLI 传入 SecretId (协作者使用, 优先于 CSV 文件) |
+| `--secret-key <value>` | CLI 传入 SecretKey (协作者使用, 优先于 CSV 文件) |
 
-**配置**: `.pri-tools/SecretKey.csv` (凭证) + `.pri-tools/cos_config.json` (桶配置)
+**配置方案**:
+- **项目所有者**: `.pri-tools/SecretKey.csv` + `.pri-tools/cos_config.json` (自动读取)
+- **协作者**: 使用 `--secret-id` 和 `--secret-key` 参数传入凭证
 
 ---
 

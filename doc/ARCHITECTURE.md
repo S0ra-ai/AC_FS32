@@ -4,6 +4,18 @@
 
 ---
 
+## 用户交互场景
+
+<p align="center">
+  <img src="diagrams/user_scenario.svg" alt="用户交互场景" width="100%"/>
+</p>
+
+> [在 draw.io 中编辑](diagrams/user_scenario.drawio)
+
+展示居家环境下视障辅助机器人的端云协同交互场景, 包括语音对话、摄像头监控、远程辅助 APP 等。
+
+---
+
 ## 1. 系统概述
 
 AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，运行于树莓派 (Raspberry Pi 4B+) 或 Windows 开发机上。
@@ -88,6 +100,10 @@ main.py
 3. 完成后直接退出，不启动事件循环
 
 > **独立模型工具** (v1.13.0)：`scripts/install_models.py` 提供统一的模型下载/验证 CLI，支持 `--status`、`--only`、`--verify` 参数，绕过 HAL 导入链独立运行。
+
+> **模型下载源策略** (v1.15.0)：COS 为默认下载源 (国内加速), 使用 `--prefer-original` 跳过 COS, 可用性不足时自动回退到原始源 (GitHub/HuggingFace)。
+
+> **COS 认证方式**：项目所有者使用 `.pri-tools/SecretKey.csv`; 协作者通过 `--secret-id` / `--secret-key` 参数传入凭证。
 
 **测试模式 (`--test`)**：
 1. 启动最小核心组件（EventBus, StateStore, DataBuffer, StreamChannel）
