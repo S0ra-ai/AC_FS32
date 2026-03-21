@@ -4,7 +4,8 @@
     "custom": {
       "^tm-(.*)": "@/uni_modules/tm-ui/components/tm-$1/tm-$1.vue",
       "^control-pad$": "@/components/control-pad/control-pad.vue",
-      "^fitness-dashboard$": "@/components/fitness-dashboard/fitness-dashboard.vue"
+      "^fitness-dashboard$": "@/components/fitness-dashboard/fitness-dashboard.vue",
+      "^error-state$": "@/components/error-state/error-state.vue"
     }
   },
   "pages": [
@@ -54,6 +55,12 @@
       "path": "pages/settings/settings",
       "style": {
         "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/error/404",
+      "style": {
+        "navigationBarTitleText": "页面未找到"
       }
     }
   ],

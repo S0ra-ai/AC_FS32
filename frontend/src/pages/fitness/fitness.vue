@@ -1,7 +1,9 @@
 <template>
   <tm-navbar title="健身追踪" :showNavBack="false" />
 
-  <scroll-view scroll-y class="content" @refresherrefresh="onRefresh" :refresher-triggered="refreshing" refresher-enabled>
+  <tm-tabs :list="[{title:'训练'},{title:'排行榜'}]" v-model="activeTab" @change="onTabChange" />
+
+  <scroll-view v-show="activeTab===0" scroll-y class="content" @refresherrefresh="onRefresh" :refresher-triggered="refreshing" refresher-enabled>
     <!-- 运动选择 -->
     <view class="section">
       <view class="exercise-types">
@@ -93,6 +95,54 @@
 
     <view style="height: 40rpx;" />
   </scroll-view>
+
+  <!-- 排行榜 -->
+  <scroll-view v-show="activeTab===1" scroll-y class="content">
+    <view class="section">
+      <view class="exercise-types">
+        <tm-button
+          v-for="ex in exerciseTypes"
+          :key="ex.type"
+          :label="`${ex.icon} ${ex.name}`"
+          :skin="currentExercise === ex.type ? '' : 'outlined'"
+          size="normal"
+          @click="switchLeaderboardType(ex.type)"
+        />
+      </view>
+    </view>
+    <view class="section">
+      <view v-if="leaderboard.length > 0" class="leaderboard-list">
+        <tm-cell
+          v-for="(item, idx) in leaderboard"
+          :key="idx"
+          :title="'#' + (idx + 1) + ' ' + item.username"
+          :desc="item.count + ' 次'"
+          :link="false"
+          :showBottomBorder="true"
+          card
+        >
+          <template v-if="idx < 3" #avatar>
+            <view class="medal">
+              <tm-text :label="['🥇','🥈','🥉'][idx]" fontSize="36" />
+            </view>
+          </template>
+          <template #right>
+            <view class="leaderboard-score">
+              <tm-text
+                :label="String(item.count)"
+                fontSize="32"
+                :color="idx === 0 ? '#FFD700' : idx === 1 ? '#C0C0C0' : idx === 2 ? '#CD7F32' : '#666'"
+              />
+            </view>
+          </template>
+        </tm-cell>
+      </view>
+      <view v-else class="empty-small">
+        <tm-text label="暂无排行数据" color="#999" />
+      </view>
+    </view>
+    <view style="height: 40rpx;" />
+  </scroll-view>
 </template>
 
 <script setup lang="ts">
@@ -111,6 +161,15 @@ const stats = ref<FitnessStats | null>(null)
 const sessions = ref<FitnessSession[]>([])
 const page = ref(1)
 const hasMore = ref(true)
+const activeTab = ref(0)
+
+interface LeaderboardEntry {
+  username: string
+  count: number
+  score?: number
+}
+const leaderboard = ref<LeaderboardEntry[]>([])
+
 let fitnessWs: WebSocketManager | null = null
 
 const exerciseTypes = [
@@ -196,6 +255,26 @@ function formatDate(ts: string) {
   const d = new Date(ts)
   return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`
 }
+
+async function onTabChange(index: number) {
+  if (index === 1) {
+    await loadLeaderboard()
+  }
+}
+
+async function loadLeaderboard() {
+  try {
+    const res = await fitnessApi.getLeaderboard(currentExercise.value)
+    leaderboard.value = Array.isArray(res) ? res : (res as any)?.items ?? []
+  } catch (_) {
+    leaderboard.value = []
+  }
+}
+
+function switchLeaderboardType(type: string) {
+  currentExercise.value = type
+  loadLeaderboard()
+}
 </script>
 
 <style scoped>
@@ -212,4 +291,7 @@ function formatDate(ts: string) {
 .history-right { display: flex; flex-direction: column; align-items: flex-end; }
 .empty-small { padding: 40rpx 0; text-align: center; }
 .section-bottom { margin-top: 16rpx; }
+.leaderboard-list { margin-top: 16rpx; }
+.leaderboard-score { display: flex; align-items: center; }
+.medal { display: flex; align-items: center; margin-right: 8rpx; }
 </style>

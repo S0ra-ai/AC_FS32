@@ -83,6 +83,27 @@
         </view>
       </view>
 
+      <!-- 遥测历史 -->
+      <view class="section" v-if="telemetryHistory.length > 0">
+        <tm-text label="遥测历史" :fontSize="30" _style="font-weight: bold; margin-bottom: 16rpx;" />
+        <tm-sheet :round="16" :padding="[0,0,0,0]">
+          <tm-cell
+            v-for="(item, idx) in telemetryHistory"
+            :key="idx"
+            :title="item.time"
+            :link="false"
+            :showBottomBorder="idx < telemetryHistory.length - 1"
+          >
+            <template #right>
+              <view style="display: flex; gap: 24rpx;">
+                <tm-text v-if="item.battery !== null" :label="'🔋' + item.battery + '%'" :fontSize="24" color="#666" />
+                <tm-text v-if="item.cpuTemp !== null" :label="'🌡️' + item.cpuTemp + '°C'" :fontSize="24" color="#666" />
+              </view>
+            </template>
+          </tm-cell>
+        </tm-sheet>
+      </view>
+
       <view style="height: 40rpx;" />
     </scroll-view>
   </view>
@@ -103,6 +124,8 @@ const telemetry = ref<any>({
   cpuTemp: null,
   imu: null,
 })
+
+const telemetryHistory = ref<Array<{time: string, battery: number|null, cpuTemp: number|null}>>([])
 
 const ledColors = [
   { name: '红', hex: '#ef4444', r: 255, g: 0, b: 0 },
@@ -140,6 +163,18 @@ function connectWs() {
         const d = msg.data
         if (d?.battery !== undefined) telemetry.value.battery = d.battery
         if (d?.imu) telemetry.value.imu = d.imu
+      }
+
+      // Add to history
+      const now = new Date()
+      const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`
+      telemetryHistory.value.unshift({
+        time: timeStr,
+        battery: telemetry.value.battery,
+        cpuTemp: telemetry.value.cpuTemp
+      })
+      if (telemetryHistory.value.length > 20) {
+        telemetryHistory.value.pop()
       }
     },
   })

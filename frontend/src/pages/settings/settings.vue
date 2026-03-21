@@ -48,6 +48,63 @@
         <tm-cell title="角色" :desc="auth.currentUser?.role || '-'" :showBottomBorder="false" />
       </tm-sheet>
 
+      <!-- 系统管理 -->
+      <view class="section-header" v-if="system.connected">
+        <view style="display: flex; align-items: center; justify-content: space-between;">
+          <tm-text label="系统管理" :fontSize="28" color="#999" />
+          <tm-button label="刷新" size="xs" skin="outlined" @click="handleRefresh" />
+        </view>
+      </view>
+      <tm-sheet v-if="system.connected" :round="16" :margin="[24,0,24,0]" :padding="[0,0,0,0]">
+        <!-- 系统性能 -->
+        <tm-cell title="CPU" :link="false">
+          <template #right>
+            <view style="width: 200rpx;">
+              <tm-progress :modelValue="cpuPercent" :color="cpuPercent > 80 ? 'error' : 'primary'" />
+            </view>
+          </template>
+        </tm-cell>
+        <tm-cell title="内存" :link="false">
+          <template #right>
+            <view style="width: 200rpx;">
+              <tm-progress :modelValue="memPercent" :color="memPercent > 80 ? 'error' : 'primary'" />
+            </view>
+          </template>
+        </tm-cell>
+        <tm-cell title="运行时间" :desc="uptimeText" :link="false" />
+        <!-- 子模块列表 -->
+        <tm-cell
+          v-for="mod in system.modules"
+          :key="mod.name"
+          :title="mod.name"
+          :link="false"
+        >
+          <template #right>
+            <tm-tag
+              :label="mod.status || 'running'"
+              size="xs"
+              :bgColor="mod.status === 'running' ? 'success' : 'error'"
+            />
+          </template>
+        </tm-cell>
+        <!-- HAL 设备 -->
+        <tm-cell
+          v-for="dev in halDeviceList"
+          :key="dev.type"
+          :title="dev.type"
+          :link="false"
+          :showBottomBorder="false"
+        >
+          <template #right>
+            <tm-tag
+              :label="dev.status || 'active'"
+              size="xs"
+              :bgColor="dev.status === 'active' ? 'success' : 'warning'"
+            />
+          </template>
+        </tm-cell>
+      </tm-sheet>
+
       <!-- 关于 -->
       <view class="section-header">
         <tm-text label="关于" :fontSize="28" color="#999" />
@@ -68,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { getStatusBarHeight } from '@/utils/platform'
 import { useAuthStore } from '@/store/auth'
 import { useSystemStore } from '@/store/system'
@@ -82,6 +139,42 @@ const serverUrl = ref(uni.getStorageSync('api_base_url') || 'http://localhost:90
 const mqttBroker = ref('')
 const mqttStatus = ref('未知')
 const llmConfig = ref<any>({})
+
+const cpuPercent = computed(() => {
+  return Math.round(system.performance?.cpu_percent ?? system.performance?.cpu ?? 0)
+})
+
+const memPercent = computed(() => {
+  return Math.round(system.performance?.memory_percent ?? system.performance?.memory ?? 0)
+})
+
+const uptimeText = computed(() => {
+  const sec = system.performance?.uptime ?? 0
+  if (sec <= 0) return '未知'
+  const d = Math.floor(sec / 86400)
+  const h = Math.floor((sec % 86400) / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  if (d > 0) return `${d}天 ${h}小时 ${m}分钟`
+  if (h > 0) return `${h}小时 ${m}分钟`
+  return `${m}分钟`
+})
+
+const halDeviceList = computed(() => {
+  const raw = system.halDevices
+  if (Array.isArray(raw)) return raw
+  if (raw && typeof raw === 'object') {
+    return Object.entries(raw).map(([type, info]: [string, any]) => ({
+      type,
+      status: typeof info === 'string' ? info : info?.status ?? 'active',
+    }))
+  }
+  return []
+})
+
+function handleRefresh() {
+  system.fetchAll()
+  uni.showToast({ title: '已刷新', icon: 'success' })
+}
 
 onMounted(async () => {
   loadConfig()
