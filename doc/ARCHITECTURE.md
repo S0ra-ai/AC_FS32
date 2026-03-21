@@ -1,5 +1,7 @@
 # AC_FS32 系统架构文档
 
+> **版本**: v1.25.0  
+> **更新**: 2026/03/21  
 > 本文档描述 AC_FS32 智能机器人控制系统的整体架构、核心组件和数据流。
 
 ---
@@ -26,6 +28,7 @@
 - [17. 仰卧起坐计数 (situp_counter)](#17-仰卧起坐计数-situp_counter)
 - [18. 音频子系统修复 (v1.7.1)](#18-音频子系统修复-v171)
 - [19. 唤醒词反馈机制 (v1.7.2)](#19-唤醒词反馈机制-v172)
+- [20. 核心代码审计修复 (v1.25.0)](#20-核心代码审计修复-v1250)
 
 ---
 
@@ -1338,3 +1341,46 @@ MainController
 - 唤醒确认使用 TTS 而非音效文件（`PlaySoundEvent`），保持语音一致性
 - TTS 播放完成后才开始 ASR 录音，避免 TTS 输出被麦克风采集（回声消除）
 - 超时保护：若 TTS 播放超过 5 秒未完成，强制进入 ASR 阶段
+
+---
+
+## 20. 核心代码审计修复 (v1.25.0)
+
+> 2026/03/21 完成的全面安全审计，修复 7 项线程安全/资源泄漏/异常处理问题。
+
+### 20.1 ConfigManager 单例线程安全
+
+**问题**: `__init__` 中 `_initialized` 检查未在锁保护内，两线程可同时通过检查导致重复初始化。
+
+**修复**: 将 `__init__` 全部逻辑移入 `with cls._lock:` 块，确保只有一个线程执行初始化。
+
+```python
+def __init__(self):
+    with self._lock:          # 锁保护
+        if self._initialized:  # 双重检查
+            return
+        # ... 初始化 ...
+        self._initialized = True
+```
+
+### 20.2 串口协议健壮性 (motor_driver)
+
+**帧长度上限**: `_parse_byte` 在 LENGTH 阶段增加 200 字节上限检查，畸形包（长度字段被噪声篡改）不再导致无限 append 耗尽内存。
+
+**写入异常处理**: `_buf_write` 中 `self._port.write()` 增加 try/except，串口断开时记录错误而非崩溃。
+
+### 20.3 音频子系统异常可见性 (hal_win/sound.py)
+
+**问题**: AudioInput/AudioOutput 的 close()/dispose() 中 6 处 `except Exception: pass` 静默吞掉错误，硬件问题无法排查。
+
+**修复**: 全部改为 `except Exception as e: logger.warning(...)` 记录异常。
+
+### 20.4 子模块视频通道清理
+
+**问题**: `hand_gesture._stop_recognizing()` 和 `fall_detection._stop_detection()` 仅在 `_recognizing`/`_detecting` 标志为 True 时才尝试取消视频订阅。若标志因异常未正确设置，会导致订阅泄漏。
+
+**修复**: 移除标志前置条件，始终尝试 `video_channel.unsubscribe()`，并包裹 try/except 防止异常传播。同样修复 `llm_agent.shutdown()` 的 unsubscribe。
+
+### 20.5 融合线程优雅关闭 (perception_fusion)
+
+**增强**: `_stop_fusion_loop()` 在 `join(timeout=2.0)` 后检查线程是否仍存活，记录警告日志辅助排查。

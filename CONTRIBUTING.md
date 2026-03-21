@@ -34,10 +34,11 @@ uv run python src/main.py
 
 | 目录 | 职责 |
 |------|------|
-| `src/core/` | 核心框架（EventBus、StateStore、HAL 等） |
+| `src/core/` | 核心框架（EventBus、StateStore、HAL、MonitorAPI 等） |
 | `src/sub/` | 子模块（所有业务逻辑） |
-| `src/web/` | 监控前端（纯静态 HTML/JS） |
 | `config/` | 运行时配置（JSON） |
+| `backend/` | Web 后端（FastAPI + SQLite） |
+| `frontend/` | 用户前端（UniApp + Vue3） |
 | `doc/` | 开发文档 |
 
 详见 [doc/SubmoduleDevelopment.md](doc/SubmoduleDevelopment.md) 了解完整架构。
@@ -184,13 +185,11 @@ async def your_endpoint():
     return {"data": self._collect_your_data()}
 ```
 
-### 6.2 添加新的 Web 前端页面
+### 6.2 监控前端
 
-Web 前端为纯静态 HTML/JS/CSS，位于 `src/web/`：
+监控 Web 前端已内嵌于 `MonitorAPI`，通过 `http://localhost:9090` 直接访问。
 
-1. 在 `src/web/index.html` 中添加导航链接和页面容器
-2. 在 `src/web/app.js` 中添加页面渲染逻辑
-3. 调用 `/api/your_endpoint` 获取数据
+用户端前端位于 `frontend/`（UniApp + Vue3），详见 [frontend/README.md](frontend/README.md)。
 
 ### 6.3 WebSocket 事件扩展
 

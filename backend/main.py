@@ -6,7 +6,7 @@
 :date 2026/03/19
 :version 2.0.0
 :history
-    2.0.0 - 2026/07/22
+    2.0.0 - 2026/03/21
         :brief 新增 /ws 和 /ws/fitness 广播端点; WebSocketDisconnect 处理
     1.0.0 - 2026/03/19
         :brief Initial creation
