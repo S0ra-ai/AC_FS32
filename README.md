@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.14.0-green)
+![Version](https://img.shields.io/badge/Version-1.15.1-green)
 ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi%20%7C%20Windows-orange)
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
@@ -29,7 +29,8 @@ AC_FS32 是一个**端云协同、事件驱动、模块化**的智能机器人�
 - 🐳 **Docker 部署** — docker compose 一键启动后端 + MQTT Broker + Nginx
 - 🏋️ **健身互动** — 仰卧起坐计数（MoveNet 姿态检测 + 角度状态机），可扩展运动引擎
 - 🛠️ **CLI 工具链** — `--init` 首次初始化 / `--test` 硬件测试模式，开箱即用
-- 🔧 **模型工具链** — `install_models.py` 统一下载/验证 AI 模型 (Whisper/Piper/YOLO/NanoTrack)
+- 🔧 **模型工具链** — `install_models.py` 统一下载/验证 AI 模型, COS 默认加速源 + 原始源回退
+- ☁️ **COS 模型托管** — 腾讯云 COS 托管模型, APPID 自动检测, `--upload` 一键上传
 - 🎯 **舵机校准** — 一键复位所有舵机到初始位置，atexit 安全保护
 
 ---
@@ -132,8 +133,17 @@ cp .env.example .env && vim .env
 # 启动机器人控制系统
 uv run python src/main.py
 
-# 首次初始化（检查依赖、下载模型）
+# 首次初始化（检查依赖、下载模型，COS 加速）
 uv run python src/main.py --init
+
+# 上传模型到 COS（仅 Windows，项目所有者）
+uv run python src/main.py --init --upload
+
+# 上传模型到 COS（协作者，需提供凭证）
+uv run python src/main.py --init --upload --secret-id <ID> --secret-key <KEY>
+
+# 使用原始源下载模型（跳过 COS）
+uv run python scripts/install_models.py --prefer-original
 
 # 硬件功能测试
 uv run python src/main.py --test tts          # 语音合成测试
@@ -342,6 +352,7 @@ AC_FS32/
 | v1.12.0 | ✅ 完成 | 舵机复位功能 (HAL servo_reset_to_home) |
 | v1.13.0 | ✅ 完成 | 模型统一下载工具 (install_models.py) |
 | v1.14.0 | ✅ 完成 | 腾讯云 COS 模型托管 + --upload CLI |
+| v1.15.1 | ✅ 完成 | COS 默认下载源 + APPID 自动检测 + 认证增强 + 用户场景图 |
 | v2.0 | 📋 计划 | 四足深度适配、实时视频流、前端移动端适配 |
 
 ---
