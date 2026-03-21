@@ -4,6 +4,22 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.14.1 - 2026/05/19
+        v1.14.1 依赖修正 + SVG 图表修复
+
+        :fix
+            pyproject.toml
+                - cos-python-sdk-v5 从 [cos] 可选依赖组移入主依赖 (不再可选)
+                - 移除空的 [cos] 依赖组
+
+            doc/diagrams/cli_modes_flow.svg
+                - 修复 viewBox 与显示尺寸严重不匹配 (27.6 倍偏移)
+                - draw.io 导出坐标偏移问题, 裁剪 viewBox 到内容区域
+
+            doc/diagrams/monitor_api.svg
+                - 修复 viewBox 与显示尺寸严重不匹配 (20.6 倍偏移)
+                - 同上裁剪处理, 图表现在清晰可读
+
     1.14.0 - 2026/05/19
         v1.14.0 腾讯云 COS 模型托管
 

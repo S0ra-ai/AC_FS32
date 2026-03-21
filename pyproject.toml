@@ -39,15 +39,13 @@ dependencies = [
     "pyjwt>=2.8.0",
     "python-multipart>=0.0.6",
     "tflite-runtime>=2.14.0; platform_machine == 'aarch64'",
+    "cos-python-sdk-v5>=1.9.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
     "ruff>=0.4.0",
-]
-cos = [
-    "cos-python-sdk-v5>=1.9.0",
 ]
 # 注意：Linux 平台特定包（picamera2, pyalsaaudio）通过系统包管理器安装：
 #   sudo apt install -y python3-picamera2 python3-pyalsaaudio
