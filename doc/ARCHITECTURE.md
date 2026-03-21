@@ -376,7 +376,7 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 
 | 特性 | 说明 |
 |------|------|
-| REST API | 19 个端点 (15 GET + 4 POST) |
+| REST API | 26 个端点 (20 GET + 5 POST + 1 静态) |
 | WebSocket | 2 个通道 (主通道 + 健身通道) |
 | 静态前端 | `src/web/` 纯 HTML/JS/CSS，9 页面 Web 控制面板 |
 | 事件缓冲 | 最多保留 200 条历史事件 (FIFO 淘汰) |
@@ -410,16 +410,22 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 | `/api/states` | `{states: {key: value}}` | StateStore 全部键值对 |
 | `/api/events` | `{events: [...]}` | 最近 50 条事件历史 (含 handlers 归属) |
 | `/api/subscribers` | `{event_type: [handler_name, ...]}` | EventBus 订阅关系图 |
+| `/api/subscribers_by_module` | `{module_name: {publishes: [...], subscribes: [...]}}` | 按模块分组的订阅关系 |
 | `/api/event_flow` | `{modules: [...], events: [...], links: [...]}` | 模块-事件订阅拓扑图数据 |
+| `/api/event_statistics` | `{total_events, error_count, event_type_counts, top_events}` | 事件统计数据 (计数、类型分布、错误率) |
 | `/api/databuffer` | `{total_count, items: [{id, metadata, status}]}` | DataBuffer 条目 (前 50 项)，status 为 available/released |
 | `/api/streams` | `{name: {running, subscribers, subscriber_details: [{name, queue_size, max_size}]}}` | StreamChannel 统计，含每个订阅者的队列填充率 |
 | `/api/performance` | `{cpu_percent, memory_percent, uptime_seconds, memory: {total_mb, used_mb, percent}}` | 性能指标 (需 psutil) |
 | `/api/modules` | `{modules: {name: {running, class}}, disabled: [names]}` | 子模块列表 + 已禁用模块 |
 | `/api/event_types` | `{event_types: [{name, module, category, description, fields: [{name, type, default, description, range, required, raw_type}], docstring, inheritance, subscriber_count}]}` | 事件类型自省 (增强版)：含分类、描述、字段元数据、继承链、订阅者计数 |
 | `/api/hal` | `{devices: {device_name: {available, ...props}}}` | HAL 设备状态 (camera/microphone/speaker/motor_driver/lidar) |
+| `/api/configs` | `{configs: {name: {version, ...}}}` | 已加载的配置文件列表 |
+| `/api/models` | `{models: {name: {size, path, loaded}}}` | 已注册的模型信息 |
 | `/api/workflows` | `{workflows: [{id, name, description, trigger, steps_count}]}` | 已注册工作流列表 |
 | `/api/workflows/{id}` | `{id, name, description, trigger, steps: [...], dependencies}` | 工作流详情与步骤定义 |
 | `/api/workflows/running` | `{running, workflow_id, workflow_name, status, current_step, steps_completed, steps_total}` | 当前运行中的工作流状态 |
+| `/api/export/events` | JSON 文件下载 | 导出事件历史 (Content-Disposition: attachment) |
+| `/api/export/state` | JSON 文件下载 | 导出状态键值对 (Content-Disposition: attachment) |
 | `/` | HTML 页面 | Web 控制面板入口，自动加载 `src/web/index.html` |
 
 #### POST 控制端点
@@ -430,6 +436,7 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 | `/api/module/{action}/{name}` | 无 | 子模块控制。action: `start` (直接调用 .start())、`stop` (直接调用 .stop())、`reload` (发布 SubmoduleReloadRequestEvent) |
 | `/api/workflows/{id}/execute` | `{"params": {...}}` (可选) | 执行指定工作流 |
 | `/api/workflows/abort` | 无 | 中止当前运行的工作流 |
+| `/api/system/shutdown` | 无 | 系统优雅关闭（需 API Key 认证） |
 
 ### 8.4 WebSocket 通道
 
