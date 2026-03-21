@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2025/12/27
-:version 1.5.0
+:version 1.6.0
 :history
+    1.6.0 - 2026/03/21
+        :brief 添加进程退出诊断: atexit/excepthook/threading.excepthook/日志flush
     1.5.0 - 2026/03/20
         :brief 添加 --test 参数，支持 TTS/ASR/Controller 硬件功能测试
     1.4.0 - 2026/03/20
@@ -22,11 +24,15 @@
         :brief 初始版本
 '''
 import argparse
+import atexit
 import importlib
 import json
+import logging
 import os
 import signal
 import sys
+import threading
+import traceback
 from pathlib import Path
 
 # 确保工作目录和模块搜索路径为 src/
@@ -168,6 +174,82 @@ def _parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _flush_all_loggers():
+    '''
+    :brief 强制 flush 所有 logger handler，防止退出时日志丢失
+    '''
+    for handler in logging.root.handlers:
+        try:
+            handler.flush()
+        except Exception:
+            pass
+    # 遍历所有已注册的 logger
+    for name in logging.Logger.manager.loggerDict:
+        lg = logging.getLogger(name)
+        for handler in lg.handlers:
+            try:
+                handler.flush()
+            except Exception:
+                pass
+
+
+def _install_exit_diagnostics(main_controller=None):
+    '''
+    :brief 安装进程退出诊断钩子
+    :desc 注册 atexit、sys.excepthook、threading.excepthook，
+          确保进程异常退出时有完整的诊断日志
+    :param main_controller: MainController 实例（可选，用于获取 logger）
+    '''
+    _logger = main_controller.logger if main_controller else logging.getLogger("main")
+
+    # ── atexit: 记录进程正常退出 ──
+    def _on_exit():
+        _logger.info("[Exit] atexit handler: Python interpreter is shutting down")
+        _logger.info(f"[Exit] Active threads at exit: {threading.active_count()}")
+        for t in threading.enumerate():
+            _logger.debug(f"[Exit]   Thread: {t.name} (daemon={t.daemon}, alive={t.is_alive()})")
+        _flush_all_loggers()
+
+    atexit.register(_on_exit)
+
+    # ── sys.excepthook: 捕获主线程未处理异常 ──
+    _original_excepthook = sys.excepthook
+
+    def _global_excepthook(exc_type, exc_value, exc_tb):
+        if exc_type is KeyboardInterrupt:
+            _logger.info("[Exit] KeyboardInterrupt (Ctrl+C)")
+        elif exc_type is SystemExit:
+            _logger.info(f"[Exit] SystemExit(code={exc_value.code})")
+        else:
+            tb_str = ''.join(traceback.format_exception(exc_type, exc_value, exc_tb))
+            _logger.critical(f"[Exit] Unhandled exception in main thread:\n{tb_str}")
+        _flush_all_loggers()
+        _original_excepthook(exc_type, exc_value, exc_tb)
+
+    sys.excepthook = _global_excepthook
+
+    # ── threading.excepthook: 捕获后台线程未处理异常 (Python 3.8+) ──
+    if hasattr(threading, 'excepthook'):
+        def _thread_excepthook(args):
+            if args.exc_type is SystemExit:
+                _logger.warning(
+                    f"[Exit] SystemExit in thread '{args.thread.name if args.thread else '?'}'"
+                )
+            else:
+                tb_str = ''.join(traceback.format_exception(
+                    args.exc_type, args.exc_value, args.exc_traceback
+                ))
+                _logger.critical(
+                    f"[Exit] Unhandled exception in thread "
+                    f"'{args.thread.name if args.thread else '?'}':\n{tb_str}"
+                )
+            _flush_all_loggers()
+
+        threading.excepthook = _thread_excepthook
+
+    _logger.debug("[Exit] Exit diagnostics installed (atexit + excepthook + threading.excepthook)")
+
+
 if __name__ == "__main__":
     args = _parse_args()
 
@@ -181,6 +263,9 @@ if __name__ == "__main__":
         sys.exit(_run_init_mode())
 
     main = MainController()
+
+    # 安装退出诊断 (atexit + excepthook + threading.excepthook)
+    _install_exit_diagnostics(main)
 
     def _handle_signal(signum, frame):
         sig_name = signal.Signals(signum).name
@@ -209,6 +294,7 @@ if __name__ == "__main__":
         finally:
             main.shutdown_submodules()
             main.stop(reason="test_complete", detail=f"Test mode: {args.test}")
+            _flush_all_loggers()
         sys.exit(exit_code)
 
     try:
@@ -222,13 +308,17 @@ if __name__ == "__main__":
 
     except KeyboardInterrupt:
         main.logger.info("Keyboard interrupt received")
-    except Exception as exc:
-        main.logger.exception("Fatal startup error")
+    except SystemExit as e:
+        main.logger.info(f"SystemExit received (code={e.code})")
+    except BaseException as exc:
+        # 捕获 BaseException 而非仅 Exception，覆盖所有异常类型
+        main.logger.exception(f"Fatal error (type={type(exc).__name__})")
         main._publish_controller_error("main_startup", exc)
     finally:
         main.logger.info("Shutting down...")
         main.shutdown_submodules()
         main.stop(reason="shutdown", detail="Normal shutdown")
         main.logger.info("Stopped")
+        _flush_all_loggers()
 
 

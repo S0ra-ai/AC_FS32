@@ -4,6 +4,25 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.8.1 - 2026/03/21
+        v1.8.1 进程退出诊断与主循环健壮性增强
+
+        :fix
+            main.py - 进程退出诊断增强
+                - 添加 atexit 处理器: 记录进程退出时间和活跃线程
+                - 添加 sys.excepthook: 捕获主线程未处理异常
+                - 添加 threading.excepthook: 捕获后台线程未处理异常
+                - finally 块强制 flush 所有 logger handler, 防止日志丢失
+                - 捕获 BaseException (不仅 Exception), 覆盖 SystemExit 等
+                - 捕获 SystemExit 并记录退出码
+
+            MainController.py - 主循环健壮性增强
+                - 主循环添加 60s 周期心跳日志 (PID, 线程数, 内存, 运行时长)
+                - 添加 worker 线程存活检测, 线程死亡时输出警告
+                - 修复 _restart_system() 竞态条件:
+                  stop() 设 running=False 后主循环可能提前退出,
+                  新增 _restarting 标志阻止主循环在重启期间退出
+
     1.8.0 - 2026/03/21
         v1.8.0 工作流引擎 + 监视器全面增强
 

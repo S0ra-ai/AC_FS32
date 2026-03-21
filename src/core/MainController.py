@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.3.2
+:version 0.3.3
 :history
+    0.3.3 - 2026/03/21
+        :brief 添加主循环心跳日志、线程存活监控、修复 _restart_system 竞态条件
     0.3.2 - 2026/03/20
         :brief 修复 MotorDriver 未 open()、音频 DeviceInfo 属性访问、日志级别从 system.json 读取
     0.3.1 - 2026/03/20
@@ -258,6 +260,7 @@ class MainController:
         
         # 线程控制（使用 threading.Event 保证跨线程可见性）
         self._running_event = threading.Event()
+        self._restarting = threading.Event()  # 重启期间阻止主循环退出
         self.threads = []
         self._restart_lock = threading.Lock()
         self._fatal_queue: "Queue[FatalSubsystemErrorEvent]" = Queue()
@@ -1294,13 +1297,63 @@ class MainController:
     def run(self):
         '''
         :brief 主循环
-        :desc 维持系统运行，处理事件和监控状态
+        :desc 维持系统运行，周期性输出心跳日志和监控线程存活状态
         '''
+        heartbeat_interval = 60.0
+        last_heartbeat = time.time()
+        
         try:
-            while self.running:
+            while self.running or self._restarting.is_set():
                 time.sleep(0.1)
+                
+                now = time.time()
+                if now - last_heartbeat >= heartbeat_interval:
+                    last_heartbeat = now
+                    self._log_heartbeat(now)
+                    self._check_worker_threads()
         except KeyboardInterrupt:
             self.logger.info("Keyboard interrupt in main loop")
+    
+    def _log_heartbeat(self, now: float):
+        '''
+        :brief 输出周期性心跳日志
+        :param now: 当前时间戳
+        '''
+        uptime = now - self._start_time
+        hours, remainder = divmod(int(uptime), 3600)
+        minutes, seconds = divmod(remainder, 60)
+        
+        thread_count = threading.active_count()
+        
+        try:
+            import psutil
+            proc = psutil.Process()
+            mem_mb = proc.memory_info().rss / (1024 * 1024)
+            mem_str = f", mem={mem_mb:.1f}MB"
+        except Exception:
+            mem_str = ""
+        
+        self.logger.info(
+            f"[Heartbeat] uptime={hours:02d}:{minutes:02d}:{seconds:02d}, "
+            f"pid={os.getpid()}, threads={thread_count}{mem_str}"
+        )
+    
+    def _check_worker_threads(self):
+        '''
+        :brief 检测关键 worker 线程是否仍存活
+        :desc 遍历已注册的工作线程，对已死亡的线程记录警告
+        '''
+        dead_threads = []
+        for t in self.threads:
+            if not t.is_alive():
+                dead_threads.append(t.name)
+        
+        if dead_threads:
+            self.logger.warning(
+                f"[ThreadMonitor] Dead worker threads detected: {dead_threads}"
+            )
+            # 清理已死亡线程引用
+            self.threads = [t for t in self.threads if t.is_alive()]
 
     def stop(self, reason: str = "normal", detail: str = ""):
         '''
@@ -1640,12 +1693,16 @@ class MainController:
     def _restart_system(self):
         '''
         :brief 停止并重启系统
+        :desc 使用 _restarting 标志防止主循环在 stop/start 之间退出（竞态修复）
         '''
         if not self._restart_lock.acquire(blocking=False):
             self.logger.warning("Restart already in progress; skipping duplicate request.")
             return
 
         try:
+            # 设置重启标志，防止主循环在 stop() 设 running=False 后退出
+            self._restarting.set()
+            
             error_count = self.state_store.get(KEY_MAIN_FATAL_ERROR_COUNT, 0)
             restart_attempts = self.state_store.get(KEY_INTERNAL_RESTART_ATTEMPTS, {})
             total_restarts = sum(restart_attempts.values())
@@ -1690,6 +1747,8 @@ class MainController:
                 success=False
             ))
         finally:
+            # 无论成功失败，清除重启标志
+            self._restarting.clear()
             self._restart_lock.release()
 
     def _on_stream_subscriber_change(self, channel_name: str, count: int):
