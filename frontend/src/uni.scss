@@ -1,0 +1,35 @@
+/* 全局 SCSS 变量 */
+
+/* 主题色 */
+$color-primary: #4361ee;
+$color-primary-light: #6b83f2;
+$color-primary-dark: #2a44cc;
+
+/* 功能色 */
+$color-success: #10b981;
+$color-warning: #f59e0b;
+$color-danger: #ef4444;
+$color-info: #6b7280;
+
+/* 文字色 */
+$color-text: #1a1d23;
+$color-text-secondary: #666666;
+$color-text-muted: #999999;
+
+/* 背景色 */
+$color-bg: #f5f5f5;
+$color-bg-white: #ffffff;
+$color-bg-card: #ffffff;
+
+/* 圆角 */
+$radius-sm: 8rpx;
+$radius-md: 16rpx;
+$radius-lg: 24rpx;
+$radius-full: 999rpx;
+
+/* 间距 */
+$spacing-xs: 8rpx;
+$spacing-sm: 16rpx;
+$spacing-md: 24rpx;
+$spacing-lg: 32rpx;
+$spacing-xl: 48rpx;
