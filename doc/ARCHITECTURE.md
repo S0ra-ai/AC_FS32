@@ -34,6 +34,7 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 | **ConfigManager** | `core/ConfigManager.py` | JSON 配置加载/缓存/版本迁移 |
 | **ModelManager** | `core/ModelManager.py` | AI 模型注册/路径解析/加载管理 |
 | **MonitorAPI** | `core/MonitorAPI.py` | FastAPI + WebSocket 监控服务 |
+| **WorkflowEngine** | `core/WorkflowEngine.py` | 任务编排引擎，DAG 工作流执行 |
 
 ### 2.2 组件交互图
 
@@ -279,9 +280,9 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 
 | 特性 | 说明 |
 |------|------|
-| REST API | 13 个端点 (11 GET + 2 POST) |
+| REST API | 19 个端点 (15 GET + 4 POST) |
 | WebSocket | 2 个通道 (主通道 + 健身通道) |
-| 静态前端 | `src/web/` 纯 HTML/JS/CSS，7 页面 Web 控制面板 |
+| 静态前端 | `src/web/` 纯 HTML/JS/CSS，9 页面 Web 控制面板 |
 | 事件缓冲 | 最多保留 200 条历史事件 (FIFO 淘汰) |
 | 推送频率 | 默认 0.5s，可通过 `monitor.update_interval` 配置 |
 | 端口 | 默认 9090，绑定 `0.0.0.0` 支持局域网访问 |
@@ -313,12 +314,16 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 | `/api/states` | `{states: {key: value}}` | StateStore 全部键值对 |
 | `/api/events` | `{events: [...]}` | 最近 50 条事件历史 (含 handlers 归属) |
 | `/api/subscribers` | `{event_type: [handler_name, ...]}` | EventBus 订阅关系图 |
+| `/api/event_flow` | `{modules: [...], events: [...], links: [...]}` | 模块-事件订阅拓扑图数据 |
 | `/api/databuffer` | `{total_count, items: [{id, metadata, status}]}` | DataBuffer 条目 (前 50 项)，status 为 available/released |
 | `/api/streams` | `{name: {running, subscribers, subscriber_details: [{name, queue_size, max_size}]}}` | StreamChannel 统计，含每个订阅者的队列填充率 |
 | `/api/performance` | `{cpu_percent, memory_percent, uptime_seconds, memory: {total_mb, used_mb, percent}}` | 性能指标 (需 psutil) |
 | `/api/modules` | `{modules: {name: {running, class}}, disabled: [names]}` | 子模块列表 + 已禁用模块 |
-| `/api/event_types` | `{event_types: [{name, module, fields: [{name, type, default}], has_subscribers}]}` | 事件类型自省：自动扫描所有 Event dataclass 子类，提取字段定义与类型 |
+| `/api/event_types` | `{event_types: [{name, module, category, description, fields: [{name, type, default, description, range, required, raw_type}], docstring, inheritance, subscriber_count}]}` | 事件类型自省 (增强版)：含分类、描述、字段元数据、继承链、订阅者计数 |
 | `/api/hal` | `{devices: {device_name: {available, ...props}}}` | HAL 设备状态 (camera/microphone/speaker/motor_driver/lidar) |
+| `/api/workflows` | `{workflows: [{id, name, description, trigger, steps_count}]}` | 已注册工作流列表 |
+| `/api/workflows/{id}` | `{id, name, description, trigger, steps: [...], dependencies}` | 工作流详情与步骤定义 |
+| `/api/workflows/running` | `{running, workflow_id, workflow_name, status, current_step, steps_completed, steps_total}` | 当前运行中的工作流状态 |
 | `/` | HTML 页面 | Web 控制面板入口，自动加载 `src/web/index.html` |
 
 #### POST 控制端点
@@ -327,6 +332,8 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 |------|--------|------|
 | `/api/event` | `{"event_type": "EventName", "params": {...}}` | 向 EventBus 发布自定义事件 |
 | `/api/module/{action}/{name}` | 无 | 子模块控制。action: `start` (直接调用 .start())、`stop` (直接调用 .stop())、`reload` (发布 SubmoduleReloadRequestEvent) |
+| `/api/workflows/{id}/execute` | `{"params": {...}}` (可选) | 执行指定工作流 |
+| `/api/workflows/abort` | 无 | 中止当前运行的工作流 |
 
 ### 8.4 WebSocket 通道
 
@@ -364,6 +371,8 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 | `pong` | `{command: "pong"}` | 心跳响应 (收到 ping 后回复) |
 | `publish_event` | `{command: "publish_event", event_type: str, params: {}}` | 发布事件 (同 POST /api/event) |
 | `module_action` | `{command: "module_action", action: str, module_name: str}` | 模块控制 (同 POST /api/module) |
+| `workflow_execute` | `{command: "workflow_execute", workflow_id: str}` | 触发工作流执行 (同 POST /api/workflows/{id}/execute) |
+| `workflow_abort` | `{command: "workflow_abort"}` | 中止当前工作流 (同 POST /api/workflows/abort) |
 
 #### `/ws/fitness` — 健身专用通道
 
@@ -407,16 +416,19 @@ MonitorAPI._on_any_event()          # EventBus 线程
 
 线程安全通过锁 + `asyncio.run_coroutine_threadsafe()` 保证 EventBus 线程与 asyncio 事件循环线程间的安全通信。
 
-### 8.6 事件类型自省引擎
+### 8.6 事件类型自省引擎 (v4.0 增强)
 
 `/api/event_types` 端点自动扫描所有 Event dataclass 子类：
 
 1. 遍历 Event.__subclasses__() 递归查找所有事件类
-2. 提取 dataclass 字段定义 (name, type, default)
+2. 提取 dataclass 字段定义 (name, type, default, description, range, required, raw_type)
 3. 将 Python 类型简化为前端友好字符串 (int/float/bool/str/list/dict)
-4. 检查该事件类型是否有 EventBus 订阅者
+4. 检查该事件类型是否有 EventBus 订阅者，返回 subscriber_count
+5. 提取事件 category (按模块分组: lifecycle/hardware/workflow 等)
+6. 提取事件 description 和 docstring
+7. 构建 inheritance 继承链 (如 WorkflowStartedEvent -> Event)
 
-前端利用此自省数据**自动生成事件发布表单**，根据字段类型渲染不同控件 (布尔->复选框, 数值->数字输入, 列表/字典->JSON 文本框)。
+前端利用此自省数据**自动生成事件发布表单**，根据字段类型渲染不同控件 (布尔->复选框, 数值->数字输入, 列表/字典->JSON 文本框)。v4.0 增强后，表单字段额外显示描述文本、取值范围和必填标记。
 
 ### 8.7 HAL 设备自省
 
@@ -432,7 +444,7 @@ MonitorAPI._on_any_event()          # EventBus 线程
 
 设备不存在时返回 `{available: false}`。
 
-### 8.8 Web 控制面板 (7 页)
+### 8.8 Web 控制面板 (9 页)
 
 #### Dashboard (仪表盘) — 默认页
 
@@ -446,10 +458,11 @@ MonitorAPI._on_any_event()          # EventBus 线程
 #### Events (事件流)
 
 - 实时事件流 (最多保留 500 条前端内存)
-- 过滤输入框 (按事件类型名称实时过滤)
+- 增强事件类型选择器：按 category 分组、搜索过滤
 - 自动滚动开关
 - 右侧面板：事件订阅关系可视化 (事件类型 -> 处理器列表)
 - 每条事件显示：时间戳、事件类型、来源、详细字段、处理器链
+- 事件详情检视器 (点击事件弹出模态框，显示完整数据、支持复制和作为模板重新发布)
 
 #### Data Pipeline (数据管线)
 
@@ -474,13 +487,25 @@ MonitorAPI._on_any_event()          # EventBus 线程
 - **底盘控制**：D-Pad 五键方向盘 (前/后/左/右/停)，速度滑杆 (0.1~0.6 m/s，步长 0.05，默认 0.3，持久化到 localStorage)
 - **外设控制**：蜂鸣器 (1000Hz, 0.5s)、LED 开/关、RGB 红/绿/关
 - **快捷指令**：紧急停止、人员跟随启停、颜色追踪 (红/绿) 启停
-- **事件发布**：下拉选择事件类型 -> 自动生成字段表单 -> 发布 (无订阅者的事件类型会标注警告)
+- **事件发布**：下拉选择事件类型 (按分类分组、搜索过滤) -> 自动生成字段表单 (含描述、取值范围、必填标记) -> 发布 (无订阅者的事件类型会标注警告)
 
 #### Hardware (硬件状态)
 
 - 5 个设备卡片 (摄像头/麦克风/扬声器/电机驱动/LiDAR)
 - 设备图标 + 在线/离线状态指示
 - 在线设备显示全部属性 (device, resolution, fps, baudrate, type 等)
+
+#### Event Topology (事件拓扑)
+
+- SVG 模块-事件流向图：可视化模块之间的事件订阅与发布关系
+- 数据来源：`/api/event_flow` 端点
+
+#### Workflows (工作流面板)
+
+- 工作流卡片列表：显示所有已注册工作流 (名称、描述、触发方式、步骤数)
+- DAG 步骤可视化：展示工作流内各步骤的依赖关系图
+- 操作按钮：执行 (execute) / 中止 (abort)
+- 实时状态：当前运行工作流的进度、当前步骤、完成/总步骤数
 
 ### 8.9 连接管理
 
@@ -532,9 +557,122 @@ Monitor v3.0 新增多层安全机制，通过 `config/system.json` 的 `monitor
 
 ---
 
-## 9. 语音交互与人员跟随
+## 9. 工作流引擎 (WorkflowEngine)
 
-### 9.1 语音交互概述
+WorkflowEngine 是**核心组件** (非子模块)，提供 DAG 任务编排能力，由 MainController 在子模块加载完成后实例化。
+
+### 9.1 架构概览
+
+| 特性 | 说明 |
+|------|------|
+| 位置 | `src/core/WorkflowEngine.py` (~530 行) |
+| 实例化 | MainController 子模块加载后创建 |
+| 依赖 | 直接访问 EventBus, StateStore, 子模块注册表 |
+| 并发模式 | 单工作流模式 (同一时间仅运行一个工作流，确保机器人安全) |
+| 配置文件 | `config/workflows.json` |
+
+### 9.2 工作流定义格式
+
+工作流定义在 `config/workflows.json` 中，采用 DAG (有向无环图) 描述步骤间依赖关系：
+
+```json
+{
+  "workflows": {
+    "follow_person": {
+      "name": "人员跟随",
+      "description": "启动人员跟随模式",
+      "trigger": {"type": "voice", "keyword": "跟着我"},
+      "steps": [
+        {"id": "s1", "type": "check_state", "key": "...", "expected": "..."},
+        {"id": "s2", "type": "publish_event", "event": "...", "depends_on": ["s1"]},
+        {"id": "s3", "type": "tts_notify", "text": "开始跟随", "depends_on": ["s2"]}
+      ]
+    }
+  }
+}
+```
+
+### 9.3 步骤类型
+
+| 类型 | 说明 |
+|------|------|
+| `publish_event` | 向 EventBus 发布指定事件 |
+| `wait_event` | 等待指定事件到达 (带超时) |
+| `check_state` | 检查 StateStore 中的状态键是否满足预期值 |
+| `module_action` | 调用子模块的指定方法 |
+| `delay` | 延时等待指定毫秒数 |
+| `tts_notify` | 通过 TTS 播报语音通知 |
+
+### 9.4 状态机
+
+```
+IDLE  --execute-->  RUNNING  --完成-->  COMPLETED
+                      |
+                      +--失败-->  FAILED
+                      |
+                      +--中止-->  ABORTED
+```
+
+工作流启动后，引擎按 DAG 拓扑顺序依次执行步骤。所有前置依赖完成后才执行当前步骤。任一步骤失败则整个工作流进入 FAILED 状态。
+
+### 9.5 事件定义
+
+事件类定义在 `core/pub/event/workflow.py`：
+
+| 事件 | 说明 |
+|------|------|
+| `WorkflowStartedEvent` | 工作流开始执行 |
+| `WorkflowStepEvent` | 单个步骤执行完成 |
+| `WorkflowCompletedEvent` | 工作流全部步骤完成 |
+| `WorkflowErrorEvent` | 工作流执行出错 |
+| `WorkflowAbortedEvent` | 工作流被中止 |
+| `WorkflowExecuteRequestEvent` | 请求执行工作流 (外部触发) |
+| `WorkflowAbortRequestEvent` | 请求中止工作流 (外部触发) |
+
+### 9.6 状态键
+
+状态键定义在 `core/pub/states/workflow.py`：
+
+| 键 | 类型 | 说明 |
+|----|------|------|
+| `workflow.initialized` | bool | 引擎是否已初始化 |
+| `workflow.running` | bool | 是否有工作流正在运行 |
+| `workflow.current_id` | str | 当前运行的工作流 ID |
+| `workflow.current_name` | str | 当前运行的工作流名称 |
+| `workflow.current_step` | str | 当前正在执行的步骤 ID |
+| `workflow.steps_completed` | int | 已完成步骤数 |
+| `workflow.steps_total` | int | 总步骤数 |
+| `workflow.status` | str | 当前状态 (IDLE/RUNNING/COMPLETED/FAILED/ABORTED) |
+| `workflow.registered_count` | int | 已注册工作流数量 |
+| `workflow.execution_count` | int | 累计执行次数 |
+
+### 9.7 预设工作流
+
+| ID | 名称 | 说明 |
+|----|------|------|
+| `follow_person` | 人员跟随 | 启动人员跟随模式 |
+| `stop_follow` | 停止跟随 | 停止人员跟随 |
+| `obstacle_avoid` | 避障 | 启动避障模式 |
+| `emergency_stop` | 紧急停止 | 紧急停止所有运动 |
+| `object_tracking` | 目标追踪 | 启动目标追踪模式 |
+| `line_following` | 巡线 | 启动巡线模式 |
+| `self_check` | 自检 | 系统自检流程 |
+| `voice_interaction` | 语音交互 | 启动语音交互会话 |
+
+### 9.8 触发方式
+
+工作流可通过以下方式触发：
+
+- **语音触发**：配置 `trigger.keyword`，用户说出关键词后由 InteractionManager 触发 (如 "跟着我" -> follow_person)
+- **REST API**：`POST /api/workflows/{id}/execute`
+- **WebSocket**：发送 `{command: "workflow_execute", workflow_id: "..."}`
+- **事件触发**：发布 `WorkflowExecuteRequestEvent`
+
+---
+
+## 10. 语音交互与人员跟随
+
+### 10.1 语音交互概述
 
 AC_FS32 以**语音作为唯一的用户交互方式**。整个语音交互流水线由 InteractionManager 编排：
 
@@ -546,7 +684,7 @@ AC_FS32 以**语音作为唯一的用户交互方式**。整个语音交互流�
 
 在此基础上，系统提供了**通用语音确认机制**（VoiceConfirmation），使任意子模块能在关键决策点请求用户确认，无需每个模块自行实现 TTS+ASR 流程。
 
-### 9.2 通用语音确认机制
+### 10.2 通用语音确认机制
 
 #### 架构
 
@@ -574,7 +712,7 @@ AC_FS32 以**语音作为唯一的用户交互方式**。整个语音交互流�
 
 匹配规则：**否定词优先检查**（避免"好的不要"误判为肯定），都不匹配时默认否定。
 
-### 9.3 人员跟随状态机
+### 10.3 人员跟随状态机
 
 PersonFollower 在检测到人和目标丢失超时两个关键节点接入语音确认：
 
@@ -616,7 +754,7 @@ PersonFollower 在检测到人和目标丢失超时两个关键节点接入语�
 
 > [📐 在 draw.io 中编辑](diagrams/person_follow_voice.drawio)
 
-### 9.4 InteractionManager 状态扩展
+### 10.4 InteractionManager 状态扩展
 
 InteractionManager 在原有语音交互流水线基础上新增了 `CONFIRMING` 状态：
 
@@ -635,13 +773,13 @@ InteractionManager 在原有语音交互流水线基础上新增了 `CONFIRMING`
 
 ---
 
-## 10. 语义处理流水线
+## 11. 语义处理流水线
 
-### 10.1 概述
+### 11.1 概述
 
 AC_FS32 的语义处理系统在 v2.0 中进行了重大升级，引入了**意图分类**、**前置条件检查**和**执行反馈闭环**，使语音指令处理更加智能和可靠。
 
-### 10.2 流水线架构
+### 11.2 流水线架构
 
 <p align="center">
   <img src="diagrams/semantic_pipeline.svg" alt="语义处理流水线" width="100%"/>
@@ -649,7 +787,7 @@ AC_FS32 的语义处理系统在 v2.0 中进行了重大升级，引入了**意�
 
 > [📐 在 draw.io 中编辑](diagrams/semantic_pipeline.drawio)
 
-### 10.3 意图分类
+### 11.3 意图分类
 
 LLM 根据系统提示词将用户输入分为 4 种意图：
 
@@ -660,7 +798,7 @@ LLM 根据系统提示词将用户输入分为 4 种意图：
 | `calibration` | 硬件校准操作 | 触发 HardwareCalibrationStartEvent，进入校准流程 |
 | `config` | 系统配置修改 | 修改唤醒词、切换模式等运行时配置变更 |
 
-### 10.4 前置条件检查
+### 11.4 前置条件检查
 
 每个注册动作可配置 `preconditions` 字段，在执行前自动检查系统状态：
 
@@ -686,7 +824,7 @@ LLM 根据系统提示词将用户输入分为 4 种意图：
 4. 任一检查失败 → TTS 播报 `message` 并中止执行
 5. 全部通过 → 动态导入事件类并发布到 EventBus
 
-### 10.5 执行反馈闭环 (ActionResultEvent)
+### 11.5 执行反馈闭环 (ActionResultEvent)
 
 动作执行后，子模块通过 `ActionResultEvent` 报告结果：
 
@@ -706,9 +844,9 @@ ActionDispatcher → 发布动作事件 → 目标子模块执行
 
 ---
 
-## 11. 音效系统
+## 12. 音效系统
 
-### 11.1 架构
+### 12.1 架构
 
 AC_FS32 提供独立的音效播放系统，与 TTS 语音合成分离，用于播放系统提示音。
 
@@ -721,7 +859,7 @@ PlaySoundEvent → AudioPlayer → PyAudio 播放
                 └── ...
 ```
 
-### 11.2 使用方式
+### 12.2 使用方式
 
 ```python
 # 发布音效播放事件
@@ -732,13 +870,13 @@ event_bus.publish(PlaySoundEvent(sound_name="wakeup"))
 
 ---
 
-## 12. 校准系统
+## 13. 校准系统
 
-### 12.1 概述
+### 13.1 概述
 
 校准系统支持 IMU、摄像头和 LiDAR 三种硬件设备的校准，通过语音指令触发，TTS 全程语音引导。
 
-### 12.2 校准流程
+### 13.2 校准流程
 
 <p align="center">
   <img src="diagrams/calibration_flow.svg" alt="校准系统流程" width="100%"/>
@@ -746,7 +884,7 @@ event_bus.publish(PlaySoundEvent(sound_name="wakeup"))
 
 > [📐 在 draw.io 中编辑](diagrams/calibration_flow.drawio)
 
-### 12.3 支持的校准类型
+### 13.3 支持的校准类型
 
 | 设备 | 语音指令 | 说明 | 校准结果 |
 |------|----------|------|----------|
@@ -755,7 +893,7 @@ event_bus.publish(PlaySoundEvent(sound_name="wakeup"))
 | LiDAR | "校准雷达" | 自动配置滤波参数 | `filters` → `calibration.json` |
 | 状态查询 | "校准状态" | 查询各设备校准情况 | 通过 TTS 报告 |
 
-### 12.4 事件流
+### 13.4 事件流
 
 | 事件 | 说明 |
 |------|------|
@@ -765,13 +903,13 @@ event_bus.publish(PlaySoundEvent(sound_name="wakeup"))
 
 ---
 
-## 13. 视觉算法库
+## 14. 视觉算法库
 
-### 13.1 概述
+### 14.1 概述
 
 AC_FS32 提供多种视觉算法子模块，覆盖颜色追踪、巡线、目标跟踪和手势识别等场景。
 
-### 13.2 算法一览
+### 14.2 算法一览
 
 <p align="center">
   <img src="diagrams/vision_algorithms.svg" alt="视觉算法库" width="100%"/>
@@ -786,7 +924,7 @@ AC_FS32 提供多种视觉算法子模块，覆盖颜色追踪、巡线、目标
 | `lidar_controller` | `LidarController` | 三模式 LiDAR 控制 | 支持避障（mode=1）、跟随（mode=2）、守卫（mode=3）三种行为模式 |
 | `hand_gesture` | `GestureClassifier` | fitLine 方向分类 | 基于 MediaPipe 手部关键点，使用 `cv2.fitLine` 拟合手指方向进行手势分类 |
 
-### 13.3 NanoTrack 目标跟踪
+### 14.3 NanoTrack 目标跟踪
 
 系统通过 ModelManager 注册了 NanoTrack 轻量化跟踪模型：
 
@@ -798,13 +936,13 @@ NanoTrack 用于单目标实时跟踪，在用户通过颜色追踪锁定目标�
 
 ---
 
-## 14. 部署工具
+## 15. 部署工具
 
-### 14.1 概述
+### 15.1 概述
 
 `scripts/` 目录提供树莓派一键部署工具，包括 udev 规则、systemd 服务和自动安装脚本。
 
-### 14.2 目录结构
+### 15.2 目录结构
 
 ```
 scripts/
@@ -818,7 +956,7 @@ scripts/
     └── 99-rrc.rules        # STM32 电机驱动 → /dev/rrc
 ```
 
-### 14.3 部署流程
+### 15.3 部署流程
 
 ```
 sudo bash scripts/install.sh
@@ -828,7 +966,7 @@ sudo bash scripts/install.sh
   └── [4/4] 安装 systemd 服务
 ```
 
-### 14.4 systemd 服务
+### 15.4 systemd 服务
 
 ```ini
 [Unit]
@@ -857,9 +995,9 @@ journalctl -u ac_fs32 -f         # 查看日志
 
 ---
 
-## 15. 四足平台（小狗）
+## 16. 四足平台（小狗）
 
-### 15.1 架构总览
+### 16.1 架构总览
 
 四足平台（PLATFORM_DOG）复用核心框架（EventBus + StateStore + HAL），通过运动学策略模式实现与小车平台的解耦。
 
@@ -873,7 +1011,7 @@ ChassisController (kinematics_type=quadruped)
               └─ ActionGroupPlayer (30+ 预录动作)
 ```
 
-### 15.2 硬件映射
+### 16.2 硬件映射
 
 | 组件 | 数量 | ID 范围 | 说明 |
 |------|------|---------|------|
@@ -881,7 +1019,7 @@ ChassisController (kinematics_type=quadruped)
 | 机械臂舵机 | 3 | 9-11 | 舵机 9 底座 + 10/11 夹爪 |
 | IMU | 1 | — | MPU6050 六轴（加速度 + 陀螺仪） |
 
-### 15.3 运动学策略
+### 16.3 运动学策略
 
 `QuadrupedKinematics` 继承 `KinematicsBase`，但与阿克曼策略不同：
 
@@ -889,7 +1027,7 @@ ChassisController (kinematics_type=quadruped)
 - **compute_odometry()**: 返回零值（无编码器，后续可融合 IMU）
 - **init_engine()**: ChassisController 初始化时注入 `motor_driver`，创建引擎实例
 
-### 15.4 PuppyMotionEngine
+### 16.4 PuppyMotionEngine
 
 封装闭源 `puppy_kinematics.so` 库（仅 Linux/ARM 可用），提供：
 
@@ -905,7 +1043,7 @@ ChassisController (kinematics_type=quadruped)
 
 **Windows 降级**：库不可用时所有方法安全降级为空操作，支持 Windows 开发调试。
 
-### 15.5 动作组系统
+### 16.5 动作组系统
 
 `ActionGroupPlayer` 从 SQLite 数据库文件（`.d6ac` / `.d6a`）中回放预录动作序列。
 
@@ -919,7 +1057,7 @@ ChassisController (kinematics_type=quadruped)
 - 播放完成发布 `PuppyActionCompleteEvent`
 - 30+ 预录动作（sit, wave, bow, push_up, twist 等）
 
-### 15.6 四足专有事件
+### 16.6 四足专有事件
 
 | 事件 | 说明 |
 |------|------|
@@ -931,7 +1069,7 @@ ChassisController (kinematics_type=quadruped)
 | `PuppyArmEvent` | 机械臂控制 |
 | `PuppySelfBalanceEvent` | IMU 自平衡开关 |
 
-### 15.7 配置文件
+### 16.7 配置文件
 
 四足平台使用 `config/controller_quadruped.json`，包含：
 - `gaits`: 8 种步态参数（overlap_time, swing_time, clearance_time, z_clearance）
@@ -941,7 +1079,7 @@ ChassisController (kinematics_type=quadruped)
 - `self_balancing`: IMU 自平衡参数（update_rate, filter_k2）
 - `action_groups_dir`: 动作组文件目录路径
 
-### 15.8 LLM 语音指令
+### 16.8 LLM 语音指令
 
 通过 `config/llm_agent.json` 注册四足专属动作：
 
@@ -956,13 +1094,13 @@ ChassisController (kinematics_type=quadruped)
 
 ---
 
-## 16. 仰卧起坐计数 (situp_counter)
+## 17. 仰卧起坐计数 (situp_counter)
 
-### 16.1 概述
+### 17.1 概述
 
 `situp_counter` 子模块为小狗平台提供面向青少年的仰卧起坐自动计数功能，基于 MoveNet Lightning TFLite 姿态检测，通过角度阈值状态机实现计数。
 
-### 16.2 核心架构
+### 17.2 核心架构
 
 ```
 SitupStartEvent → SitupCounter
@@ -973,7 +1111,7 @@ SitupStartEvent → SitupCounter
                     └─ SitupSessionEndEvent → MQTT 上报
 ```
 
-### 16.3 计数算法
+### 17.3 计数算法
 
 | 组件 | 说明 |
 |------|------|
@@ -983,7 +1121,7 @@ SitupStartEvent → SitupCounter
 | 去抖 | 3帧连续判定，降低误报 |
 | 朝向检测 | 初始化阶段自动检测人体朝向（左/右） |
 
-### 16.4 事件流
+### 17.4 事件流
 
 | 事件 | 说明 |
 |------|------|
@@ -991,7 +1129,7 @@ SitupStartEvent → SitupCounter
 | `ExerciseStopEvent` | 手动停止运动 |
 | `SitupSessionEndEvent` | 计数结束（含 count、duration 数据） |
 
-### 16.5 运动引擎基类
+### 17.5 运动引擎基类
 
 `ExerciseEngine` 抽象基类为未来运动类型预留扩展接口：
 
@@ -1007,9 +1145,9 @@ class ExerciseEngine(ABC):
 
 ---
 
-## 17. 音频子系统修复 (v1.7.1)
+## 18. 音频子系统修复 (v1.7.1)
 
-### 17.1 问题描述
+### 18.1 问题描述
 
 TTS 模块输出的音频数据无法正常播放，涉及三个问题：
 
@@ -1017,7 +1155,7 @@ TTS 模块输出的音频数据无法正常播放，涉及三个问题：
 2. **数据包过大**：整段音频一次性写入 ALSA 缓冲区导致 `overrun`
 3. **通道路由错误**：TTS 音频被发布到 `audio_input` StreamChannel（麦克风输入通道），而非 `audio_output`
 
-### 17.2 修复方案
+### 18.2 修复方案
 
 | 问题 | 修复 | 文件 |
 |------|------|------|
@@ -1025,7 +1163,7 @@ TTS 模块输出的音频数据无法正常播放，涉及三个问题：
 | ALSA overrun | 将音频切割为 4096 字节块逐块写入 | `text_to_speech/__init__.py` |
 | 通道错误 | `initialize()` 中通过 `self._main_controller.get_channel("audio_output")` 获取正确通道 | `text_to_speech/__init__.py` |
 
-### 17.3 通道路由架构
+### 18.3 通道路由架构
 
 ```
 MainController
@@ -1039,13 +1177,13 @@ MainController
 
 ---
 
-## 18. 唤醒词反馈机制 (v1.7.2)
+## 19. 唤醒词反馈机制 (v1.7.2)
 
-### 18.1 概述
+### 19.1 概述
 
 唤醒词检测成功后，系统通过 TTS 播放"我在听"确认反馈，提升用户体验。
 
-### 18.2 实现流程
+### 19.2 实现流程
 
 ```
 用户说唤醒词 → WakeupWord 检测到 → 发布 WakeupWordDetectedEvent
@@ -1057,7 +1195,7 @@ MainController
                                └── 3. 开始 ASR 录音
 ```
 
-### 18.3 设计要点
+### 19.3 设计要点
 
 - 唤醒确认使用 TTS 而非音效文件（`PlaySoundEvent`），保持语音一致性
 - TTS 播放完成后才开始 ASR 录音，避免 TTS 输出被麦克风采集（回声消除）
