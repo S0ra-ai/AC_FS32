@@ -277,14 +277,24 @@ if __name__ == "__main__":
         if sys.platform != 'win32':
             print("错误: --upload 仅在 Windows 平台可用")
             sys.exit(1)
-        # 构建 cos_manager.py 命令
+        # 构建 cos_manager.py 命令: 先 init 创建桶, 再 upload
         import subprocess
         cos_script = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'cos_manager.py')
-        cmd = [sys.executable, cos_script, '--upload']
+        auth_args = []
         if args.secret_id and args.secret_key:
-            cmd.extend(['--secret-id', args.secret_id, '--secret-key', args.secret_key])
+            auth_args = ['--secret-id', args.secret_id, '--secret-key', args.secret_key]
+
+        # 确保桶存在
+        init_cmd = [sys.executable, cos_script, '--init'] + auth_args
+        result = subprocess.run(init_cmd, cwd=os.path.dirname(os.path.dirname(__file__)))
+        if result.returncode != 0:
+            print("错误: COS 桶初始化失败")
+            sys.exit(result.returncode)
+
+        # 上传模型
+        upload_cmd = [sys.executable, cos_script, '--upload'] + auth_args
         result = subprocess.run(
-            cmd,
+            upload_cmd,
             cwd=os.path.dirname(os.path.dirname(__file__))
         )
         sys.exit(result.returncode)

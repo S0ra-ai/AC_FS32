@@ -4,6 +4,19 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.15.1 - 2026/05/19
+        v1.15.1 COS APPID 自动检测修复 + 上传流程优化
+
+        :fix
+            scripts/cos_manager.py (v1.2.0)
+                - APPID 自动检测改为从桶名后缀提取 (之前误用 UIN)
+                - 桶初始化先 HEAD 检查是否存在, 避免无权创建时报错
+                - AccessDenied 错误提示用户手动创建桶
+
+            src/main.py (v1.8.0)
+                - --upload 自动先执行桶初始化 (--init), 再执行上传
+                - 修复 upload_cmd 变量名引用错误
+
     1.15.0 - 2026/05/19
         v1.15.0 COS 默认下载源 + 认证增强 + 用户场景图
 

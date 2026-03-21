@@ -22,8 +22,11 @@
 
 :author AI
 :date 2026/05/19
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/05/19
+        :brief APPID 为空时自动从 COS API 检测并回写
+
     1.1.0 - 2026/05/19
         :brief 支持 --secret-id / --secret-key CLI 参数传入凭证
 
@@ -85,10 +88,7 @@ def load_cos_config(secret_id: str = None, secret_key: str = None) -> dict:
     with open(config_path, 'r', encoding='utf-8') as f:
         config = json.load(f)
 
-    if not config.get("appid"):
-        logger.error("cos_config.json 中 appid 为空，请填写腾讯云 APPID")
-        sys.exit(1)
-
+    # 先加载凭证 (APPID 自动检测需要凭证)
     # CLI 参数优先，否则从 SecretKey.csv 读取
     if secret_id and secret_key:
         config["secret_id"] = secret_id
@@ -105,6 +105,55 @@ def load_cos_config(secret_id: str = None, secret_key: str = None) -> dict:
             row = next(reader)
             config["secret_id"] = row["SecretId"]
             config["secret_key"] = row["SecretKey"]
+
+    # APPID 为空时自动从 COS API 检测 (从已有桶名后缀提取)
+    if not config.get("appid"):
+        logger.info("appid 为空, 尝试从 COS API 自动检测...")
+        try:
+            from qcloud_cos import CosConfig, CosS3Client
+            tmp_cfg = CosConfig(
+                Region=config.get("region", "ap-guangzhou"),
+                SecretId=config["secret_id"],
+                SecretKey=config["secret_key"],
+            )
+            tmp_client = CosS3Client(tmp_cfg)
+            resp = tmp_client.list_buckets()
+            # 从桶列表提取 APPID (桶名格式: {name}-{appid})
+            appid = None
+            bucket_prefix = config.get("bucket", "ac-fs32-resource")
+            buckets = resp.get("Buckets", {}).get("Bucket", [])
+            if isinstance(buckets, dict):
+                buckets = [buckets]
+            # 优先匹配本项目桶
+            for b in buckets:
+                bname = b.get("Name", "")
+                if bname.startswith(bucket_prefix + "-"):
+                    appid = bname[len(bucket_prefix) + 1:]
+                    break
+            # 回退: 从任意桶名提取数字后缀
+            if not appid:
+                for b in buckets:
+                    bname = b.get("Name", "")
+                    idx = bname.rfind("-")
+                    if idx > 0 and bname[idx + 1:].isdigit():
+                        appid = bname[idx + 1:]
+                        break
+            if appid:
+                config["appid"] = appid
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    raw = json.load(f)
+                raw["appid"] = appid
+                with open(config_path, 'w', encoding='utf-8') as f:
+                    json.dump(raw, f, ensure_ascii=False, indent=4)
+                logger.info(f"自动检测到 APPID: {appid}, 已写入 cos_config.json")
+            else:
+                logger.error("账号下无存储桶, 无法自动检测 APPID")
+                logger.error("请手动填写 cos_config.json 中的 appid 字段")
+                sys.exit(1)
+        except Exception as e:
+            logger.error(f"自动检测 APPID 失败: {e}")
+            logger.error("请手动填写 cos_config.json 中的 appid 字段")
+            sys.exit(1)
 
     config["full_bucket"] = f"{config['bucket']}-{config['appid']}"
     return config
@@ -136,9 +185,17 @@ def get_public_url(config: dict, cos_key: str) -> str:
 
 
 def cmd_init(config: dict):
-    '''创建 COS 存储桶'''
+    '''创建 COS 存储桶 (如果不存在)'''
     client = get_cos_client(config)
     bucket = config["full_bucket"]
+
+    # 先检查桶是否已存在
+    try:
+        client.head_bucket(Bucket=bucket)
+        logger.info(f"存储桶已存在: {bucket}")
+        return
+    except Exception:
+        pass  # 桶不存在, 尝试创建
 
     logger.info(f"正在创建存储桶: {bucket} ({config['region']})")
 
@@ -152,6 +209,10 @@ def cmd_init(config: dict):
         err_msg = str(e)
         if 'BucketAlreadyOwnedByYou' in err_msg or 'BucketAlreadyExists' in err_msg:
             logger.info(f"存储桶已存在: {bucket}")
+        elif 'AccessDenied' in err_msg:
+            logger.error(f"无权创建存储桶, 请在腾讯云控制台手动创建: {bucket}")
+            logger.error("桶配置: 区域={}, ACL=public-read".format(config['region']))
+            sys.exit(1)
         else:
             logger.error(f"创建存储桶失败: {e}")
             sys.exit(1)
