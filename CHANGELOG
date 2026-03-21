@@ -4,6 +4,29 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.7.6 - 2026/03/21
+        v1.7.6 修复音频输出采样率不匹配导致日志刷屏
+
+        :fix
+            hal_win/sound.py - AudioOutput
+                - open() 新增采样率自动降级: 请求的采样率不被设备支持时, 依次尝试
+                  44100/48000/22050/16000/8000/96000, 首个成功的生效
+                - 所有采样率均失败后设置 open_failed 标记, 不再反复重试
+                - 新增 requested_sample_rate 属性, 供调用方判断是否需要重采样
+
+            MainController.py - _audio_out_worker
+                - 新增断路器: speaker.open() 连续失败 3 次后停止自动重试, 仅记录一条错误日志
+                - 避免 0.1s 循环反复调用 open() 导致数百条重复错误日志
+
+            MainController.py - _play_audio_callback
+                - 新增自动重采样: 检测 TTS 采样率与 speaker 实际采样率差异,
+                  通过 numpy 线性插值转换 (如 22050 Hz -> 44100 Hz)
+                - 新增 _resample_audio() 静态方法
+
+            text_to_speech/__init__.py - _speak_async
+                - 修复: 播放完成后发布 AudioOutputStreamControlEvent(action="stop"),
+                  防止 audio_out_worker 在音频播放完成后仍持续尝试打开 speaker
+
     1.7.2 - 2026/03/20
         v1.7.2 唤醒词语音反馈
 

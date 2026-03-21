@@ -11,6 +11,7 @@ frontend/node_modules/
 
 # 云端 API 配置（含密钥，禁止提交）
 config/cloud_api.json
+.pri-tools/
 
 ### Python ###
 # Byte-compiled / optimized / DLL files
