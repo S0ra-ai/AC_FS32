@@ -22,8 +22,11 @@
 
 :author AI
 :date 2026/05/19
-:version 1.2.0
+:version 1.3.0
 :history
+    1.3.0 - 2026/05/19
+        :brief 上传前检测远端文件, 大小一致则跳过避免重复上传
+
     1.2.0 - 2026/05/19
         :brief APPID 为空时自动从 COS API 检测并回写
 
@@ -219,12 +222,12 @@ def cmd_init(config: dict):
 
 
 def cmd_upload(config: dict, names: list):
-    '''上传模型文件到 COS'''
+    '''上传模型文件到 COS (自动跳过已存在且大小一致的文件)'''
     client = get_cos_client(config)
     bucket = config["full_bucket"]
     prefix = config.get("model_prefix", "models/")
 
-    success, failed = 0, 0
+    success, skipped, failed = 0, 0, 0
 
     for name in names:
         files = MODEL_FILES.get(name, [])
@@ -239,6 +242,20 @@ def cmd_upload(config: dict, names: list):
 
             file_size = local_path.stat().st_size
             size_mb = file_size / (1024 * 1024)
+
+            # 检查远端是否已存在且大小一致
+            try:
+                resp = client.head_object(Bucket=bucket, Key=cos_key)
+                remote_size = int(resp.get("Content-Length", -1))
+                if remote_size == file_size:
+                    logger.info(f"[跳过] {cos_key} ({size_mb:.1f} MB) — 远端已存在且大小一致")
+                    skipped += 1
+                    continue
+                else:
+                    logger.info(f"[覆盖] {cos_key} (本地 {file_size}B vs 远端 {remote_size}B)")
+            except Exception:
+                pass  # 远端不存在, 正常上传
+
             logger.info(f"[上传] {cos_key} ({size_mb:.1f} MB)")
 
             start = time.time()
@@ -257,7 +274,7 @@ def cmd_upload(config: dict, names: list):
                 logger.error(f"  上传失败: {e}")
                 failed += 1
 
-    print(f"\n上传结果: {success} 成功, {failed} 失败")
+    print(f"\n上传结果: {success} 上传, {skipped} 跳过, {failed} 失败")
     return failed == 0
 
 
