@@ -29,12 +29,13 @@
 19. [常见问题](#常见问题)
 20. [最佳实践](#最佳实践)
 21. [API参考](#api参考)
-22. [附录](#附录)
-23. [LLM 语音指令扩展](#llm-语音指令扩展)
-24. [MQTT 客户端集成](#mqtt-客户端集成)
-25. [WebSocket 流数据传输](#websocket-流数据传输)
-26. [SLAM 工作模式](#slam-工作模式)
-27. [后端 API 集成模式](#后端-api-集成模式)
+22. [与监控系统集成](#与监控系统集成)
+23. [附录](#附录)
+24. [LLM 语音指令扩展](#llm-语音指令扩展)
+25. [MQTT 客户端集成](#mqtt-客户端集成)
+26. [WebSocket 流数据传输](#websocket-流数据传输)
+27. [SLAM 工作模式](#slam-工作模式)
+28. [后端 API 集成模式](#后端-api-集成模式)
 
 ---
 
@@ -2310,6 +2311,129 @@ model_manager = get_model_manager()
 from sub.logger import Logger
 logger = Logger.get_logger("ModuleName")
 ```
+
+---
+
+## 与监控系统集成
+
+子模块与监控系统 (MonitorAPI) 的集成是**完全自动**的——开发者不需要编写任何监控相关代码。本节说明这一机制的原理及高级用法。
+
+### 零代码自动监控
+
+MonitorAPI 采用**观察者模式**，通过 EventBus 的基类订阅机制自动捕获系统中发布的所有事件。当 `config/system.json` 中 `monitor.enabled=true` 时，以下数据会被自动采集并推送到 Web 监控面板：
+
+| 数据类型 | 采集方式 | 子模块需要做什么 |
+|----------|----------|------------------|
+| EventBus 事件 | 自动捕获（基类订阅 `Event`） | 正常使用 `event_bus.publish()` 即可 |
+| StateStore 状态 | 周期性轮询 | 正常使用 `state_store.set()` 即可 |
+| DataBuffer 条目 | 周期性轮询 | 正常使用 `data_buffer.put()` 即可 |
+| StreamChannel 统计 | 周期性轮询 | 正常使用流通道即可 |
+
+**关键点**：子模块代码中**无需导入**任何 MonitorAPI 相关模块，也**无需发布特殊的监控事件**。
+
+### 事件自动捕获原理
+
+MonitorAPI 利用 EventBus 的事件继承特性——订阅 `Event` 基类即可接收所有子类事件：
+
+```python
+# 这是 MonitorAPI 内部的实现，子模块开发者无需关心
+event_bus.subscribe(Event, self._on_any_event)
+```
+
+因此，只要你的子模块通过 EventBus 发布事件，MonitorAPI 就会：
+1. 将事件记录到历史缓冲区（最多 200 条）
+2. 通过 WebSocket (`/ws`) 实时推送给所有已连接的前端客户端
+3. 在 REST API (`/api/events`) 中提供查询
+
+```python
+# 你的子模块代码 — 正常发布事件即可
+@dataclass
+class MyModuleProcessedEvent(Event):
+    """处理完成事件"""
+    result_count: int = 0
+    duration_ms: float = 0.0
+
+# 发布事件 → MonitorAPI 自动捕获 → 前端实时显示
+self.event_bus.publish(MyModuleProcessedEvent(
+    result_count=42,
+    duration_ms=150.3
+))
+```
+
+### 状态变更的可视化
+
+通过 StateStore 设置的状态会自动出现在监控面板的 **States** 页面中：
+
+```python
+# 设置状态 → 监控面板自动可见
+self.state_store.set("my_module.processing.active", True)
+self.state_store.set("my_module.processing.count", 42)
+self.state_store.set("my_module.last_error", "")
+```
+
+建议使用有意义的状态键命名（`module.feature.property` 格式），以便在监控面板中快速定位。
+
+### 自定义监控数据
+
+如果需要向监控面板发送额外的调试或诊断信息，最佳方式是**定义并发布自定义事件**：
+
+```python
+# your_module/events.py
+@dataclass
+class MyModuleDiagnosticsEvent(Event):
+    """诊断信息事件，用于监控面板展示"""
+    queue_depth: int = 0
+    avg_latency_ms: float = 0.0
+    error_rate: float = 0.0
+
+# 周期性发布诊断事件
+def _report_diagnostics(self):
+    self.event_bus.publish(MyModuleDiagnosticsEvent(
+        queue_depth=len(self._queue),
+        avg_latency_ms=self._calc_avg_latency(),
+        error_rate=self._error_count / max(self._total_count, 1)
+    ))
+```
+
+这些自定义事件会：
+- 出现在监控面板的 **Events** 页实时事件流中
+- 通过 WebSocket 实时推送
+- 在 **Event Topology** 页展示订阅关系
+- 在 **Control** 页的事件发布表单中自动生成（可用于调试触发）
+
+### 监控配置
+
+监控服务通过 `config/system.json` 的 `monitor` 段配置，子模块无需关心：
+
+```json
+{
+  "monitor": {
+    "enabled": true,
+    "host": "0.0.0.0",
+    "port": 9090,
+    "update_interval": 0.5
+  }
+}
+```
+
+- `enabled`：设为 `false` 时 MonitorAPI 不启动，对系统行为零影响
+- `update_interval`：WebSocket 周期性推送间隔（秒），影响 States/DataBuffer 等轮询数据的刷新频率
+- 事件推送是**即时**的，不受 `update_interval` 控制
+
+### WebSocket 实时事件流
+
+前端或外部工具可通过 WebSocket 接收实时事件流：
+
+```
+ws://<host>:9090/ws
+```
+
+连接后会收到：
+- `welcome` 消息（连接确认）
+- `system_data` 消息（周期性系统状态快照）
+- `event` 消息（每当 EventBus 上有事件发布时即时推送）
+
+> **提示**：子模块开发者通常不需要直接与 WebSocket 交互。监控面板已提供完整的可视化界面。如需程序化访问监控数据，可使用 REST API (`/api/status`, `/api/events`, `/api/states` 等)。
 
 ---
 

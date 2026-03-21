@@ -613,6 +613,51 @@ Monitor v3.0 新增多层安全机制，通过 `config/system.json` 的 `monitor
 - `params`: 字典, 序列化后最大 10KB
 - 无效输入返回 HTTP 400 和具体错误信息
 
+### 8.11 自动捕获机制 — 零侵入监控
+
+MonitorAPI 的核心架构优势在于其**完全解耦的自动捕获机制**，子模块开发者无需编写任何监控相关代码即可获得全面的运行时可观测性。
+
+**工作原理**：
+
+MonitorAPI 启动时通过 EventBus 的**基类订阅**机制，订阅 `Event` 基类，从而自动接收所有事件：
+
+```python
+# MonitorAPI 内部实现（子模块开发者无需关心）
+event_bus.subscribe(Event, self._on_any_event)   # 订阅 Event 基类 = 捕获所有事件
+```
+
+由于 EventBus 支持事件继承（订阅父类会收到所有子类事件），这一行订阅即可捕获系统中发布的**全部事件**，无需逐一注册。
+
+**自动捕获范围**：
+
+| 数据源 | 捕获方式 | 前端展示 |
+|--------|----------|----------|
+| EventBus 事件 | 基类订阅 `Event`，所有事件自动捕获 | Events 页实时流 + WebSocket 即时推送 |
+| StateStore 状态 | 周期性轮询 (`/api/states`) | States 页表格 + Dashboard 概览 |
+| DataBuffer 条目 | 周期性轮询 (`/api/databuffer`) | Data Pipeline 页可视化 |
+| StreamChannel 统计 | 周期性轮询 (`/api/streams`) | Data Pipeline 页队列填充率 |
+| HAL 设备状态 | 按需查询 (`/api/hal`) | Hardware 页设备卡片 |
+
+**对子模块开发者的意义**：
+
+- ✅ **零代码集成**：只要通过 `event_bus.publish()` 发布事件，MonitorAPI 自动捕获并转发给前端
+- ✅ **零导入依赖**：子模块代码中无需 `import` 任何 MonitorAPI 相关模块
+- ✅ **零配置负担**：监控功能由 `config/system.json` 的 `monitor.enabled` 统一控制，子模块无感知
+- ✅ **完全解耦**：MonitorAPI 作为纯粹的观察者，不影响任何业务逻辑的执行
+
+```
+子模块代码                          MonitorAPI (自动)
+─────────                          ─────────────────
+event_bus.publish(MyEvent())  ──→  _on_any_event() 捕获
+                                       │
+state_store.set("key", val)        周期性轮询读取
+                                       │
+                                       ▼
+                                  WebSocket 广播 → 前端仪表盘
+```
+
+> **设计理念**：MonitorAPI 遵循**观察者模式**，是系统中唯一的"全局事件侦听器"。这保证了业务模块与监控模块之间的单向依赖——监控依赖业务事件，但业务永远不依赖监控。即使 `monitor.enabled=false`，系统行为完全不受影响。
+
 ---
 
 ## 9. 工作流引擎 (WorkflowEngine)
