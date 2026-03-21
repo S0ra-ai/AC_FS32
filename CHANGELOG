@@ -4,6 +4,27 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.7.5 - 2026/03/21
+        v1.7.5 Monitor 文档勘误与接口校准
+
+        :fix
+            ARCHITECTURE.md
+                - 修正 REST API 端点计数 10 GET -> 11 GET (补充 GET / 根端点)
+                - 修正 /api/events 返回条数 200 -> 50 (代码实际返回最近 50 条)
+                - 修正 HAL microphone/speaker 返回字段 channels -> running
+                - 修正 HAL motor_driver 返回字段 running -> connected
+                - 补充 WebSocket 消息类型: ping, command_result, error (含 5 种错误码), ack, nak, fitness_update
+                - 补充 WebSocket 客户端命令: pong (心跳响应)
+                - 补充 /ws/fitness 通道服务端消息类型表
+
+            FEATURES.md
+                - 同步修正 REST 端点计数 12 -> 13, 事件历史 200 -> 50
+                - 补充 GET / 根端点行
+                - 更新 WebSocket 端点描述, 补充 ping/pong/fitness_update/ack/nak
+
+            src/web/README.md
+                - 修正 Bearer Token 说明 (前端当前未自动附加 Token, 需通过 URL 参数)
+
     1.7.4 - 2026/03/21
         v1.7.4 Monitor 安全加固与 UX 增强
 

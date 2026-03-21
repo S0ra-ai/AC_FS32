@@ -279,7 +279,7 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 
 | 特性 | 说明 |
 |------|------|
-| REST API | 12 个端点 (10 GET + 2 POST) |
+| REST API | 13 个端点 (11 GET + 2 POST) |
 | WebSocket | 2 个通道 (主通道 + 健身通道) |
 | 静态前端 | `src/web/` 纯 HTML/JS/CSS，7 页面 Web 控制面板 |
 | 事件缓冲 | 最多保留 200 条历史事件 (FIFO 淘汰) |
@@ -311,7 +311,7 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 |------|----------|------|
 | `/api/status` | `{type, timestamp, event_subscribers, states, databuffer, streams, event_history, performance}` | 系统概览，WebSocket push_loop 周期性调用 |
 | `/api/states` | `{states: {key: value}}` | StateStore 全部键值对 |
-| `/api/events` | `{events: [...]}` | 最近 200 条事件历史 (含 handlers 归属) |
+| `/api/events` | `{events: [...]}` | 最近 50 条事件历史 (含 handlers 归属) |
 | `/api/subscribers` | `{event_type: [handler_name, ...]}` | EventBus 订阅关系图 |
 | `/api/databuffer` | `{total_count, items: [{id, metadata, status}]}` | DataBuffer 条目 (前 50 项)，status 为 available/released |
 | `/api/streams` | `{name: {running, subscribers, subscriber_details: [{name, queue_size, max_size}]}}` | StreamChannel 统计，含每个订阅者的队列填充率 |
@@ -319,6 +319,7 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 | `/api/modules` | `{modules: {name: {running, class}}, disabled: [names]}` | 子模块列表 + 已禁用模块 |
 | `/api/event_types` | `{event_types: [{name, module, fields: [{name, type, default}], has_subscribers}]}` | 事件类型自省：自动扫描所有 Event dataclass 子类，提取字段定义与类型 |
 | `/api/hal` | `{devices: {device_name: {available, ...props}}}` | HAL 设备状态 (camera/microphone/speaker/motor_driver/lidar) |
+| `/` | HTML 页面 | Web 控制面板入口，自动加载 `src/web/index.html` |
 
 #### POST 控制端点
 
@@ -340,11 +341,27 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 | `welcome` | 欢迎消息，含 timestamp | 连接时一次 |
 | `system_data` | 完整系统状态 (同 /api/status) | 每 update_interval |
 | `event` | 实时事件，含 timestamp/type/source/event_id/handlers/字段 | EventBus 触发时即时推送 |
+| `ping` | 心跳探测，客户端应回复 pong | 每 ws_ping_interval (默认 30s) |
+| `command_result` | 命令执行成功结果，含 result 字段 | 客户端命令成功时 |
+| `error` | 错误消息，含 code + message 字段 | 命令失败时 |
+| `ack` | 健身命令确认 (仅 /ws/fitness) | 命令接受时 |
+| `nak` | 健身命令拒绝，含 reason (仅 /ws/fitness) | 命令拒绝时 |
+
+**error 错误码**：
+
+| code | 触发场景 |
+|------|----------|
+| `INVALID_JSON` | 客户端发送的消息非合法 JSON |
+| `UNKNOWN_COMMAND` | 未知的 command 字段值 |
+| `PUBLISH_FAILED` | 事件发布失败 (事件类型不存在或参数错误) |
+| `ACTION_FAILED` | 模块控制操作失败 |
+| `MESSAGE_TOO_LARGE` | 消息超过 ws_max_message_size (默认 64KB) |
 
 **客户端命令**：
 
 | 命令 | 格式 | 说明 |
 |------|------|------|
+| `pong` | `{command: "pong"}` | 心跳响应 (收到 ping 后回复) |
 | `publish_event` | `{command: "publish_event", event_type: str, params: {}}` | 发布事件 (同 POST /api/event) |
 | `module_action` | `{command: "module_action", action: str, module_name: str}` | 模块控制 (同 POST /api/module) |
 
@@ -352,7 +369,15 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 
 独立 WebSocket 通道，仅推送健身相关事件。
 
-**推送事件**：SitupCountUpdateEvent、SitupSessionEndEvent、SitupStartEvent、SitupStopEvent
+**服务端推送消息**：
+
+| 消息类型 | 说明 |
+|----------|------|
+| `welcome` | 连接欢迎消息 |
+| `fitness_update` | 健身事件广播 (SitupCountUpdateEvent/SitupSessionEndEvent/SitupStartEvent/SitupStopEvent) |
+| `ack` | 命令确认 (start_exercise/stop_exercise 成功) |
+| `nak` | 命令拒绝，含 reason |
+| `error` | 错误消息，格式同主通道 |
 
 **客户端命令**：
 
@@ -400,9 +425,9 @@ MonitorAPI._on_any_event()          # EventBus 线程
 | 设备 | 探测属性 | 返回字段 |
 |------|----------|----------|
 | camera | `mc.camera` | available, device, resolution, fps, running |
-| microphone | `mc.microphone` | available, device, sample_rate, channels |
-| speaker | `mc.speaker` | available, device, sample_rate, channels |
-| motor_driver | `mc.motor_driver` | available, device, baudrate, running |
+| microphone | `mc.microphone` | available, device, sample_rate, running |
+| speaker | `mc.speaker` | available, device, sample_rate, running |
+| motor_driver | `mc.motor_driver` | available, device, baudrate, connected |
 | lidar | `mc.lidar` | available, type, device, baudrate |
 
 设备不存在时返回 `{available: false}`。

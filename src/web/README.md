@@ -88,6 +88,6 @@ app.js (IIFE)
 ## 安全注意事项
 
 - 所有用户输入通过 `esc()` 函数转义 (XSS 防护)
-- POST 请求支持 Bearer Token 认证 (如后端启用 api_key)
+- POST 请求需 Bearer Token 认证 (如后端启用 api_key, 当前前端未实现自动附加 Token, 需通过 URL 参数 `?key=` 或 API 工具携带)
 - 表单校验: JSON 格式/数字类型在前端校验
 - 破坏性操作 (模块 stop/reload, 紧急停止) 需确认对话框

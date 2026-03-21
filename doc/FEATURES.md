@@ -370,13 +370,13 @@ uv run python src/main.py --test all          # 全部测试
 > 内嵌于机器人端的实时监控服务，通过 FastAPI + WebSocket 提供。  
 > 配置: `config/system.json` → `monitor.enabled = true`, 默认端口 `9090`
 
-### REST 端点 (12 个)
+### REST 端点 (13 个)
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/status` | 系统综合状态快照（事件/状态/缓冲/流/性能） |
 | GET | `/api/states` | StateStore 全部键值对 |
-| GET | `/api/events` | 事件历史（最近 200 条） |
+| GET | `/api/events` | 事件历史（最近 50 条） |
 | GET | `/api/subscribers` | 事件订阅关系映射（事件类型 → 处理器列表） |
 | GET | `/api/databuffer` | DataBuffer 状态（前 50 项 + 元数据） |
 | GET | `/api/streams` | StreamChannel 统计（运行状态、订阅者数） |
@@ -384,6 +384,7 @@ uv run python src/main.py --test all          # 全部测试
 | GET | `/api/modules` | 子模块列表（运行状态、类名、已禁用模块） |
 | GET | `/api/event_types` | 事件类型自省（字段名/类型/默认值、是否有订阅者） |
 | GET | `/api/hal` | HAL 设备状态（摄像头/麦克风/扬声器/电机/LiDAR） |
+| GET | `/` | Web 控制面板入口 (index.html) |
 | POST | `/api/event` | 发布事件到 EventBus（`{event_type, params}`） |
 | POST | `/api/module/{action}/{name}` | 子模块控制（action: `start` / `stop` / `reload`） |
 
@@ -391,8 +392,8 @@ uv run python src/main.py --test all          # 全部测试
 
 | 路径 | 方向 | 说明 |
 |------|------|------|
-| `/ws` | 双向 | 主监控通道：服务端推送 `system_data`（周期）+ `event`（实时）；客户端发送 `publish_event` / `module_action` 命令 |
-| `/ws/fitness` | 双向 | 健身通道：推送 `SitupStartEvent` / `SitupCountUpdateEvent` / `SitupSessionEndEvent`；客户端发送 `start_exercise` / `stop_exercise` |
+| `/ws` | 双向 | 主监控通道：服务端推送 `system_data`（周期）+ `event`（实时）+ `ping`（心跳）；客户端发送 `pong` / `publish_event` / `module_action` 命令 |
+| `/ws/fitness` | 双向 | 健身通道：推送 `fitness_update` / `ack` / `nak`；客户端发送 `start_exercise` / `stop_exercise` |
 
 ### 嵌入式 Web 控制面板 (7 页)
 
