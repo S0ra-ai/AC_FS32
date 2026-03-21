@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.3.0-green)
+![Version](https://img.shields.io/badge/Version-1.7.2-green)
 ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi%20%7C%20Windows-orange)
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
@@ -15,7 +15,7 @@ AC_FS32 是一个**端云协同、事件驱动、模块化**的智能机器人�
 
 ## ✨ 核心特性
 
-- 🧩 **模块化架构** — 25 个可插拔子模块，JSON 配置驱动启停与热重载
+- 🧩 **模块化架构** — 26+ 可插拔子模块，JSON 配置驱动启停与热重载
 - 📡 **事件驱动** — EventBus 发布-订阅模式，松耦合，支持事件继承与多态分发
 - 🤖 **双平台支持** — 小车 (Ackermann) / 四足机器人 (Quadruped)，配置切换
 - 🧠 **混合 AI** — 三级语义理解：关键词匹配 (零延迟) → Ollama 本地 LLM → 在线 LLM
@@ -24,10 +24,11 @@ AC_FS32 是一个**端云协同、事件驱动、模块化**的智能机器人�
 - 📡 **MQTT 通信** — 设备遥测、状态上报、远程控制、配置推送 (QoS 0/1)
 - 🌐 **WebSocket 流** — LiDAR 点云实时传输 (msgpack)、地图增量广播 (zlib)
 - 🔐 **JWT 认证** — 用户注册/登录/角色权限 (admin / operator / viewer)
-- 📊 **数据分析** — 遥测时序存储、电池/CPU/IMU 统计、设备在线时长
+- 📊 **实时监控** — 嵌入式 MonitorAPI：REST + WebSocket 实时事件推送 + 7 页 Web 控制面板
 - 🎛️ **统一控制台** — Vue 3 前端：仪表盘、设备管理、地图、对话、设置
 - 🐳 **Docker 部署** — docker compose 一键启动后端 + MQTT Broker + Nginx
 - 🏋️ **健身互动** — 仰卧起坐计数（MoveNet 姿态检测 + 角度状态机），可扩展运动引擎
+- 🛠️ **CLI 工具链** — `--init` 首次初始化 / `--test` 硬件测试模式，开箱即用
 
 ---
 
@@ -204,6 +205,9 @@ docker compose up -d
 | `yolo_detector` | YOLOv5 目标检测 | 单文件模块 |
 | `hand_gesture` | MediaPipe 手势识别 | 目录模块 |
 | `person_follower` | 人员跟随 — YOLO + LiDAR 避障 + 双 PID | 目录模块 |
+| `nano_tracker` | NanoTrack 目标追踪 — ONNX 轻量级追踪 + PID 跟随 | 目录模块 |
+| `fall_detection` | 跌倒检测 — MoveNet 姿态估计 + 3帧时序判定 | 目录模块 |
+| `qr_detector` | QR 码检测 — OpenCV 解码 + 去重冷却 | 目录模块 |
 | **导航与建图** | | |
 | `lidar_controller` | LiDAR 避障 / 跟随 / 巡逻 | 目录模块 |
 | `slam` | 2D 栅格 SLAM (本地/远程/混合模式) | 目录模块 |
@@ -320,13 +324,15 @@ AC_FS32/
 | 版本 | 状态 | 主要内容 |
 |------|------|----------|
 | v1.0.0 | ✅ 完成 | 核心框架迁移 (ROS2 → EventBus) |
-| v1.0.1 | ✅ 完成 | 事件驱动合规性修复、错误码体系 |
 | v1.1.0 | ✅ 完成 | 通信层 (MQTT/WS)、后端 API、前端控制台 |
-| v1.2.0 | ✅ 完成 | 预制指令集、语音对话、代码质量清理 |
-| v1.2.1 | ✅ 完成 | aarch64 适配、前后端对接修复、系统 API |
-| v1.3.0 | ✅ 完成 | 安全加固、代码质量、跌倒检测/目标追踪/QR码 |
-| v1.4.0 | 🔧 开发中 | 健身互动系统（仰卧起坐计数、运动引擎、健身数据） |
-| v1.3.0 | 📋 计划 | 四足适配、实时视频流、前端移动端适配 |
+| v1.2.0 | ✅ 完成 | 预制指令集、语音对话、校准系统、代码质量 |
+| v1.3.0 | ✅ 完成 | 安全加固、跌倒检测 / 目标追踪 / QR码 迁移 |
+| v1.4.0 | ✅ 完成 | 健身互动系统（仰卧起坐计数、运动引擎） |
+| v1.5.0 | ✅ 完成 | LLM 服务统一化、离线管线默认、`--init` 初始化模式 |
+| v1.6.0 | ✅ 完成 | `--test` 硬件功能测试模式 |
+| v1.7.0 | ✅ 完成 | Monitor 系统扩展 + 7 页 Web 控制面板重设计 |
+| v1.7.2 | ✅ 完成 | TTS 音频通道修复、唤醒词 TTS 反馈 |
+| v2.0 | 📋 计划 | 四足深度适配、实时视频流、前端移动端适配 |
 
 ---
 

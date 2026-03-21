@@ -42,6 +42,7 @@ AC_FS32 是一个面向教育与研究场景的**开源智能机器人控制平�
 ### 🌐 远程管理
 
 - **Web 控制台**: Vue 3 响应式管理界面
+- **嵌入式监控**: MonitorAPI 7 页 Web 面板 (http://robot-ip:9090)
 - **实时监控**: WebSocket 遥测推送 (电池/IMU/CPU)
 - **虚拟遥控**: 网页端摇杆控制
 - **对话终端**: 浏览器内语音/文字交互
@@ -79,9 +80,9 @@ AC_FS32 是一个面向教育与研究场景的**开源智能机器人控制平�
 │  │  EventBus · StateStore · DataBuffer · HAL    │    │
 │  └────────────────────┬─────────────────────────┘    │
 │  ┌────────────────────▼─────────────────────────┐    │
-│  │            24 个子模块                         │    │
+│  │            26+ 个子模块                       │    │
 │  │  底盘 · 导航 · SLAM · LiDAR · 语音 · 视觉     │    │
-│  │  LLM · 对话 · 校准 · 遥控 · MQTT · WS        │    │
+│  │  LLM · 对话 · 校准 · 遥控 · MQTT · 健身       │    │
 │  └──────────────────────────────────────────────┘    │
 └──────────────────────────────────────────────────────┘
 ```
@@ -97,7 +98,9 @@ AC_FS32 是一个面向教育与研究场景的**开源智能机器人控制平�
 | **硬件抽象** | HAL 层自动切换 Windows/Linux 驱动 |
 | **AI 三级降级** | 关键词(0ms) → 本地LLM(~1s) → 云端LLM(~3s) |
 | **全离线运行** | Whisper + Piper + Ollama 无需联网 |
-| **配置驱动** | 26+ JSON 文件，不改代码调整行为 |
+| **CLI 三模式** | 正常运行 / --init 初始化 / --test 硬件测试 |
+| **嵌入式监控** | FastAPI + WebSocket 7 页实时 Web 面板 |
+| **配置驱动** | 28+ JSON 文件，不改代码调整行为 |
 | **Docker 部署** | Compose 一键启动后端服务栈 |
 | **串口协议** | 自研 STM32 协议，控制电机/舵机/传感器/外设 |
 
@@ -150,8 +153,14 @@ sudo apt install -y python3-picamera2 python3-pyalsaaudio
 # 前端
 cd frontend && npm install && npm run build
 
-# 启动机器人
-cd src && python main.py
+# 启动机器人（正常模式）
+uv run python src/main.py
+
+# 首次初始化（下载模型、检查依赖）
+uv run python src/main.py --init
+
+# 硬件测试
+uv run python src/main.py --test all
 
 # 启动后端
 cd backend && uvicorn main:app --host 0.0.0.0 --port 8000

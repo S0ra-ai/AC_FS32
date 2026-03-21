@@ -4,6 +4,48 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.7.3 - 2026/03/21
+        v1.7.3 文档全面同步至 v1.7.2
+
+        :docs
+            FEATURES.md
+                - 全面重写至 v1.7.2, 新增 CLI 命令行参考章节
+                - 新增 MonitorAPI 章节, 含 12 REST + 2 WebSocket 端点详细文档
+                - MonitorAPI 补充: 7 页前端功能详情、关键技术特性 (实时广播/事件自省/动态表单/队列可视化)
+                - 更新子模块清单至 26+ 个, 补充 TTS 音频修复、唤醒词反馈等变更
+                - 新增版本路线图, 涵盖 v1.3.0 到 v1.7.2 全部变更
+
+            README.md
+                - 版本徽章 v1.3.0 -> v1.7.2
+                - 子模块表新增 nano_tracker、fall_detection、qr_detector
+                - 路线图更新至 v1.7.2
+
+            DEPLOYMENT.md
+                - 新增 CLI 命令行参考 (三模式详解、首次部署流程、平台类型配置、监控服务启用)
+                - 章节重编号 4->5->6->7
+
+            ARCHITECTURE.md
+                - 新增 CLI 启动模式架构, 含流程图
+                - MonitorAPI 章节全面扩展: 配置参考、REST 端点返回值、WebSocket 消息格式
+                - MonitorAPI 新增: 实时广播机制、事件自省引擎、HAL 设备自省、连接管理
+                - MonitorAPI 新增: Control 页面详情 (D-Pad/外设/快捷指令/动态表单)
+                - MonitorAPI 新增: fitness WS 命令 (start_exercise/stop_exercise)
+                - 新增音频子系统修复 (v1.7.1) - float32 到 int16 转换、ALSA 分块写入、通道路由
+                - 新增唤醒词反馈机制 (v1.7.2) - TTS 反馈流程
+
+            CONTRIBUTING.md
+                - 新增 CLI 测试模式开发指南 (添加测试项方法)
+                - 新增监控 API 扩展开发 (REST 端点、Web 页面、WebSocket 事件)
+
+            INTRODUCTION.md
+                - 子模块数量 24 -> 26+
+                - 新增嵌入式监控、CLI 三模式、配置数量 26+ -> 28+ 等技术亮点
+                - 快速开始示例新增 --init 和 --test 命令
+
+            图表
+                - 新增 cli_modes_flow.drawio/.svg - CLI 三模式启动流程图
+                - 新增 monitor_api.drawio/.svg - MonitorAPI 架构与端点图
+
     1.7.2 - 2026/03/20
         v1.7.2 唤醒词语音反馈
 

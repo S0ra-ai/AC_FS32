@@ -61,6 +61,40 @@ AC_FS32 是一个**事件驱动、模块化**的智能机器人控制系统，�
 
 > [📐 在 draw.io 中编辑](diagrams/startup_sequence.drawio)
 
+### 3.1 CLI 启动模式
+
+`main.py` 支持三种启动模式，通过命令行参数选择：
+
+<p align="center">
+  <img src="diagrams/cli_modes_flow.svg" alt="CLI 启动模式流程图" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/cli_modes_flow.drawio)
+
+```
+main.py
+  ├── 无参数 → 正常模式（完整启动，进入事件循环）
+  ├── --init → 初始化模式（依赖检查 + 模型下载，不启动事件循环）
+  │     └── --enable-reset-env → 附加：强制从 .env 重新导入配置
+  └── --test {tts,asr,controller,all} → 测试模式（启动 TestRunner，逐项执行硬件测试）
+```
+
+**正常模式**：初始化核心组件 → Logger → ConfigManager/ModelManager → HAL → 子模块 → Monitor → 事件循环。
+
+**初始化模式 (`--init`)**：
+1. 检查 11 个关键依赖包（numpy, cv2, torch, torchaudio, whisper, piper-tts, onnxruntime, mediapipe, pyaudio, sounddevice, soundfile）
+2. 通过 ModelManager 下载/验证 AI 模型
+3. 完成后直接退出，不启动事件循环
+
+**测试模式 (`--test`)**：
+1. 启动最小核心组件（EventBus, StateStore, DataBuffer, StreamChannel）
+2. 初始化 Logger + HAL
+3. 根据测试项执行 TestRunner：
+   - `tts`：加载 TTS 子模块 → 播放测试短语
+   - `asr`：加载 ASR 子模块 → 录音识别
+   - `controller`：加载底盘子模块 → 前进/后退/左转/右转各 1.5s
+   - `all`：依次执行全部测试
+
 ---
 
 ## 4. 子模块生命周期
@@ -231,19 +265,203 @@ speaker = self.get_hal_device("speaker")   # AudioOutputDevice
 
 ---
 
-## 8. 监控服务
+## 8. 监控服务 (MonitorAPI)
 
-MonitorAPI 基于 **FastAPI + Uvicorn** 提供 Web 监控界面。
+MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通过 `config/system.json` 的 `monitor.enabled` 开关控制。
+
+<p align="center">
+  <img src="diagrams/monitor_api.svg" alt="MonitorAPI 架构与端点" width="100%"/>
+</p>
+
+> [📐 在 draw.io 中编辑](diagrams/monitor_api.drawio)
+
+### 8.1 架构概览
 
 | 特性 | 说明 |
 |------|------|
-| REST API | 查询系统状态、子模块信息 |
-| WebSocket | 实时双向通信，推送事件流 |
-| 静态前端 | `src/web/` 纯 HTML/JS/CSS |
-| 事件缓冲 | 最多保留 200 条历史事件 |
-| 端口 | 默认 9090，可配置 |
+| REST API | 12 个端点 (10 GET + 2 POST) |
+| WebSocket | 2 个通道 (主通道 + 健身通道) |
+| 静态前端 | `src/web/` 纯 HTML/JS/CSS，7 页面 Web 控制面板 |
+| 事件缓冲 | 最多保留 200 条历史事件 (FIFO 淘汰) |
+| 推送频率 | 默认 0.5s，可通过 `monitor.update_interval` 配置 |
+| 端口 | 默认 9090，绑定 `0.0.0.0` 支持局域网访问 |
+| 性能监控 | 依赖 psutil，未安装时返回零值 |
 
 访问地址：`http://<host>:9090`
+
+### 8.2 配置
+
+```json
+// config/system.json
+{
+  "monitor": {
+    "enabled": true,          // 启用/禁用
+    "host": "0.0.0.0",        // 绑定地址 (0.0.0.0 = 局域网可访问)
+    "port": 9090,             // 端口
+    "update_interval": 0.5    // WebSocket 推送间隔 (秒，推荐 0.5~2)
+  }
+}
+```
+
+### 8.3 REST API 端点
+
+#### GET 查询端点
+
+| 路径 | 返回内容 | 说明 |
+|------|----------|------|
+| `/api/status` | `{type, timestamp, event_subscribers, states, databuffer, streams, event_history, performance}` | 系统概览，WebSocket push_loop 周期性调用 |
+| `/api/states` | `{states: {key: value}}` | StateStore 全部键值对 |
+| `/api/events` | `{events: [...]}` | 最近 200 条事件历史 (含 handlers 归属) |
+| `/api/subscribers` | `{event_type: [handler_name, ...]}` | EventBus 订阅关系图 |
+| `/api/databuffer` | `{total_count, items: [{id, metadata, status}]}` | DataBuffer 条目 (前 50 项)，status 为 available/released |
+| `/api/streams` | `{name: {running, subscribers, subscriber_details: [{name, queue_size, max_size}]}}` | StreamChannel 统计，含每个订阅者的队列填充率 |
+| `/api/performance` | `{cpu_percent, memory_percent, uptime_seconds, memory: {total_mb, used_mb, percent}}` | 性能指标 (需 psutil) |
+| `/api/modules` | `{modules: {name: {running, class}}, disabled: [names]}` | 子模块列表 + 已禁用模块 |
+| `/api/event_types` | `{event_types: [{name, module, fields: [{name, type, default}], has_subscribers}]}` | 事件类型自省：自动扫描所有 Event dataclass 子类，提取字段定义与类型 |
+| `/api/hal` | `{devices: {device_name: {available, ...props}}}` | HAL 设备状态 (camera/microphone/speaker/motor_driver/lidar) |
+
+#### POST 控制端点
+
+| 路径 | 请求体 | 说明 |
+|------|--------|------|
+| `/api/event` | `{"event_type": "EventName", "params": {...}}` | 向 EventBus 发布自定义事件 |
+| `/api/module/{action}/{name}` | 无 | 子模块控制。action: `start` (直接调用 .start())、`stop` (直接调用 .stop())、`reload` (发布 SubmoduleReloadRequestEvent) |
+
+### 8.4 WebSocket 通道
+
+#### `/ws` — 主监控通道
+
+**连接流程**：客户端连接 -> 收到 welcome 消息 -> 服务端 push_loop 每隔 update_interval 推送 system_data -> 实时事件广播。
+
+**服务端推送消息**：
+
+| 消息类型 | 说明 | 频率 |
+|----------|------|------|
+| `welcome` | 欢迎消息，含 timestamp | 连接时一次 |
+| `system_data` | 完整系统状态 (同 /api/status) | 每 update_interval |
+| `event` | 实时事件，含 timestamp/type/source/event_id/handlers/字段 | EventBus 触发时即时推送 |
+
+**客户端命令**：
+
+| 命令 | 格式 | 说明 |
+|------|------|------|
+| `publish_event` | `{command: "publish_event", event_type: str, params: {}}` | 发布事件 (同 POST /api/event) |
+| `module_action` | `{command: "module_action", action: str, module_name: str}` | 模块控制 (同 POST /api/module) |
+
+#### `/ws/fitness` — 健身专用通道
+
+独立 WebSocket 通道，仅推送健身相关事件。
+
+**推送事件**：SitupCountUpdateEvent、SitupSessionEndEvent、SitupStartEvent、SitupStopEvent
+
+**客户端命令**：
+
+| 命令 | 格式 | 说明 |
+|------|------|------|
+| `start_exercise` | `{command: "start_exercise", duration: seconds}` | 发布 SitupStartEvent 开始计数 |
+| `stop_exercise` | `{command: "stop_exercise"}` | 发布 SitupStopEvent 停止计数 |
+
+### 8.5 实时事件广播机制
+
+MonitorAPI 使用非轮询的即时广播：
+
+```
+EventBus.publish(event)
+    |
+    v
+MonitorAPI._on_any_event()          # EventBus 线程
+    |-- 记录到事件历史 (max 200, FIFO)
+    |-- 附加 handlers 信息 (哪些处理器订阅了此事件)
+    |-- asyncio.run_coroutine_threadsafe()   # 跨线程安全调用
+            |
+            v
+    _broadcast_to_clients()         # asyncio 事件循环线程
+        |-- 广播到所有 /ws 客户端
+        |-- 如果是健身事件，同时广播到 /ws/fitness 客户端
+```
+
+线程安全通过锁 + `asyncio.run_coroutine_threadsafe()` 保证 EventBus 线程与 asyncio 事件循环线程间的安全通信。
+
+### 8.6 事件类型自省引擎
+
+`/api/event_types` 端点自动扫描所有 Event dataclass 子类：
+
+1. 遍历 Event.__subclasses__() 递归查找所有事件类
+2. 提取 dataclass 字段定义 (name, type, default)
+3. 将 Python 类型简化为前端友好字符串 (int/float/bool/str/list/dict)
+4. 检查该事件类型是否有 EventBus 订阅者
+
+前端利用此自省数据**自动生成事件发布表单**，根据字段类型渲染不同控件 (布尔->复选框, 数值->数字输入, 列表/字典->JSON 文本框)。
+
+### 8.7 HAL 设备自省
+
+`/api/hal` 端点探测 MainController 上的硬件设备实例：
+
+| 设备 | 探测属性 | 返回字段 |
+|------|----------|----------|
+| camera | `mc.camera` | available, device, resolution, fps, running |
+| microphone | `mc.microphone` | available, device, sample_rate, channels |
+| speaker | `mc.speaker` | available, device, sample_rate, channels |
+| motor_driver | `mc.motor_driver` | available, device, baudrate, running |
+| lidar | `mc.lidar` | available, type, device, baudrate |
+
+设备不存在时返回 `{available: false}`。
+
+### 8.8 Web 控制面板 (7 页)
+
+#### Dashboard (仪表盘) — 默认页
+
+- 4 列指标卡片：事件类型数 / 处理器数 / 状态键数 / DataBuffer 条目数
+- CPU/内存使用率进度条
+- 左面板：StreamChannel 列表 (名称/订阅者数/运行状态)
+- 右面板：最近 15 条事件 (时间戳/事件类型/来源)
+- 运行时长 HH:MM:SS 显示
+- 侧边栏底部显示平台类型 (测试平台/小车 Ackermann/小狗 Quadruped)
+
+#### Events (事件流)
+
+- 实时事件流 (最多保留 500 条前端内存)
+- 过滤输入框 (按事件类型名称实时过滤)
+- 自动滚动开关
+- 右侧面板：事件订阅关系可视化 (事件类型 -> 处理器列表)
+- 每条事件显示：时间戳、事件类型、来源、详细字段、处理器链
+
+#### Data Pipeline (数据管线)
+
+- StreamChannel 可视化：通道卡片，显示运行状态、订阅者数
+  - 每个订阅者的队列填充率进度条 (queue_size/max_size)
+  - 颜色编码：<=50% 正常 / 50-80% 警告 / >80% 危险
+- DataBuffer 状态：总数/可用数、条目 ID、状态标签、元数据标签
+
+#### States (系统状态)
+
+- StateStore 键值对表格，按键名字母排序
+- 搜索过滤框 (按键名实时过滤)
+
+#### Modules (子模块管理)
+
+- 模块卡片网格：名称、运行状态、类名
+- 操作按钮：启动 (start) / 停止 (stop) / 重载 (reload)
+- 已禁用模块灰色显示
+
+#### Control (控制面板)
+
+- **底盘控制**：D-Pad 五键方向盘 (前/后/左/右/停)，速度滑杆 (0.1~0.6 m/s，步长 0.05，默认 0.3，持久化到 localStorage)
+- **外设控制**：蜂鸣器 (1000Hz, 0.5s)、LED 开/关、RGB 红/绿/关
+- **快捷指令**：紧急停止、人员跟随启停、颜色追踪 (红/绿) 启停
+- **事件发布**：下拉选择事件类型 -> 自动生成字段表单 -> 发布 (无订阅者的事件类型会标注警告)
+
+#### Hardware (硬件状态)
+
+- 5 个设备卡片 (摄像头/麦克风/扬声器/电机驱动/LiDAR)
+- 设备图标 + 在线/离线状态指示
+- 在线设备显示全部属性 (device, resolution, fps, baudrate, type 等)
+
+### 8.9 连接管理
+
+- 主通道 `/ws` 和健身通道 `/ws/fitness` 客户端独立跟踪
+- 线程安全：锁保护多线程访问 (EventBus 线程 + asyncio 线程)
+- 优雅关闭：服务停止时以 code 1001 关闭所有客户端连接
 
 ---
 
@@ -719,3 +937,61 @@ class ExerciseEngine(ABC):
 ```
 
 未来可扩展：俯卧撑、深蹲、平板支撑等运动类型。
+
+---
+
+## 17. 音频子系统修复 (v1.7.1)
+
+### 17.1 问题描述
+
+TTS 模块输出的音频数据无法正常播放，涉及三个问题：
+
+1. **数据格式不匹配**：Piper TTS 输出 `float32` PCM，但 ALSA 设备期望 `int16`
+2. **数据包过大**：整段音频一次性写入 ALSA 缓冲区导致 `overrun`
+3. **通道路由错误**：TTS 音频被发布到 `audio_input` StreamChannel（麦克风输入通道），而非 `audio_output`
+
+### 17.2 修复方案
+
+| 问题 | 修复 | 文件 |
+|------|------|------|
+| float32→int16 | 添加 `(data * 32767).astype(np.int16)` 转换 | `text_to_speech/__init__.py` |
+| ALSA overrun | 将音频切割为 4096 字节块逐块写入 | `text_to_speech/__init__.py` |
+| 通道错误 | `initialize()` 中通过 `self._main_controller.get_channel("audio_output")` 获取正确通道 | `text_to_speech/__init__.py` |
+
+### 17.3 通道路由架构
+
+```
+MainController
+  ├── audio_input (StreamChannel)  — 麦克风原始音频 → 唤醒词/ASR 订阅
+  └── audio_output (StreamChannel) — TTS 合成音频 → 扬声器播放
+                                     ↑
+                                     TTS 模块输出（v1.7.1 修复后）
+```
+
+> **注意**：所有 SubModule 构造函数默认接收 `audio_input` 通道。需要 `audio_output` 的模块必须在 `initialize()` 中主动调用 `self._main_controller.get_channel("audio_output")`。
+
+---
+
+## 18. 唤醒词反馈机制 (v1.7.2)
+
+### 18.1 概述
+
+唤醒词检测成功后，系统通过 TTS 播放"我在听"确认反馈，提升用户体验。
+
+### 18.2 实现流程
+
+```
+用户说唤醒词 → WakeupWord 检测到 → 发布 WakeupWordDetectedEvent
+                                        │
+                                        ▼
+                               InteractionManager 接收
+                               ├── 1. 发布 TTSSpeakEvent("我在听")
+                               ├── 2. 等待 TTSSpeakCompleteEvent
+                               └── 3. 开始 ASR 录音
+```
+
+### 18.3 设计要点
+
+- 唤醒确认使用 TTS 而非音效文件（`PlaySoundEvent`），保持语音一致性
+- TTS 播放完成后才开始 ASR 录音，避免 TTS 输出被麦克风采集（回声消除）
+- 超时保护：若 TTS 播放超过 5 秒未完成，强制进入 ASR 阶段

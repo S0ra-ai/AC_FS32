@@ -1,0 +1,147 @@
+<mxGraphModel>
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <!-- Title -->
+    <mxCell id="2" value="关键模块调试状态矩阵" style="text;align=center;fontSize=16;fontStyle=1;fontColor=#333333;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="0" y="5" width="820" height="32" as="geometry"/>
+    </mxCell>
+    <!-- Legend -->
+    <mxCell id="L1" value="" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;" vertex="1" parent="1">
+      <mxGeometry x="200" y="42" width="16" height="12" as="geometry"/>
+    </mxCell>
+    <mxCell id="L2" value="已完成调试" style="text;align=left;fontSize=10;fontColor=#555555;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="220" y="38" width="70" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="L3" value="" style="rounded=1;fillColor=#FF9800;strokeColor=#F57C00;" vertex="1" parent="1">
+      <mxGeometry x="310" y="42" width="16" height="12" as="geometry"/>
+    </mxCell>
+    <mxCell id="L4" value="开发调试中" style="text;align=left;fontSize=10;fontColor=#555555;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="330" y="38" width="70" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="L5" value="" style="rounded=1;fillColor=#BDBDBD;strokeColor=#9E9E9E;" vertex="1" parent="1">
+      <mxGeometry x="420" y="42" width="16" height="12" as="geometry"/>
+    </mxCell>
+    <mxCell id="L6" value="待开发" style="text;align=left;fontSize=10;fontColor=#555555;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="440" y="38" width="50" height="18" as="geometry"/>
+    </mxCell>
+    <!-- Column Headers (4 categories) -->
+    <mxCell id="H1" value="核心框架层" style="rounded=1;fillColor=#7E57C2;strokeColor=#5E35B1;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=center;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="10" y="62" width="195" height="32" as="geometry"/>
+    </mxCell>
+    <mxCell id="H2" value="硬件抽象层" style="rounded=1;fillColor=#7E57C2;strokeColor=#5E35B1;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=center;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="213" y="62" width="195" height="32" as="geometry"/>
+    </mxCell>
+    <mxCell id="H3" value="智能交互层" style="rounded=1;fillColor=#7E57C2;strokeColor=#5E35B1;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=center;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="416" y="62" width="195" height="32" as="geometry"/>
+    </mxCell>
+    <mxCell id="H4" value="感知与执行层" style="rounded=1;fillColor=#7E57C2;strokeColor=#5E35B1;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=center;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="619" y="62" width="195" height="32" as="geometry"/>
+    </mxCell>
+    <!-- Column 1: 核心框架层 (all green) -->
+    <mxCell id="C1R1" value="EventBus 事件总线" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="10" y="102" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C1R2" value="StateStore 状态存储" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="10" y="136" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C1R3" value="DataBuffer 数据缓冲" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="10" y="170" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C1R4" value="StreamChannel 流通道" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="10" y="204" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C1R5" value="MainController 主控" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="10" y="238" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C1R6" value="ConfigManager 配置管理" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="10" y="272" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C1R7" value="ModelManager 模型管理" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="10" y="306" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <!-- Column 2: 硬件抽象层 (all green) -->
+    <mxCell id="C2R1" value="MotorDriver 电机驱动" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="213" y="102" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C2R2" value="VideoDevice 摄像头" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="213" y="136" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C2R3" value="AudioInput 麦克风" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="213" y="170" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C2R4" value="AudioOutput 扬声器" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="213" y="204" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C2R5" value="LiDAR 激光雷达" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="213" y="238" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C2R6" value="串口协议 STM32" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="213" y="272" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C2R7" value="双平台适配 Win/Linux" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="213" y="306" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <!-- Column 3: 智能交互层 (mostly green) -->
+    <mxCell id="C3R1" value="语音识别 Whisper ASR" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="416" y="102" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C3R2" value="语音合成 Piper TTS" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="416" y="136" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C3R3" value="唤醒词检测" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="416" y="170" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C3R4" value="LLM 三层语义理解" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="416" y="204" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C3R5" value="交互管理器" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="416" y="238" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C3R6" value="MQTT 远程通信" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="416" y="272" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C3R7" value="WebSocket 流传输" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="416" y="306" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <!-- Column 4: 感知与执行层 (mixed) -->
+    <mxCell id="C4R1" value="底盘运动控制" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="619" y="102" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C4R2" value="YOLOv5 目标检测" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="619" y="136" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C4R3" value="NanoTrack 目标跟踪" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="619" y="170" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C4R4" value="MoveNet 姿态估计" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="619" y="204" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C4R5" value="多模态感知融合" style="rounded=1;fillColor=#4CAF50;strokeColor=#388E3C;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="619" y="238" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C4R6" value="SLAM 建图定位" style="rounded=1;fillColor=#FF9800;strokeColor=#F57C00;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="619" y="272" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <mxCell id="C4R7" value="自主导航规划" style="rounded=1;fillColor=#FF9800;strokeColor=#F57C00;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;" vertex="1" parent="1">
+      <mxGeometry x="619" y="306" width="195" height="28" as="geometry"/>
+    </mxCell>
+    <!-- Summary stats at bottom -->
+    <mxCell id="S1" value="完成率：7/7 (100%)" style="text;align=center;fontSize=10;fontColor=#4CAF50;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="10" y="342" width="195" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="S2" value="完成率：7/7 (100%)" style="text;align=center;fontSize=10;fontColor=#4CAF50;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="213" y="342" width="195" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="S3" value="完成率：7/7 (100%)" style="text;align=center;fontSize=10;fontColor=#4CAF50;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="416" y="342" width="195" height="22" as="geometry"/>
+    </mxCell>
+    <mxCell id="S4" value="完成率：5/7 (71%)" style="text;align=center;fontSize=10;fontColor=#FF9800;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="619" y="342" width="195" height="22" as="geometry"/>
+    </mxCell>
+    <!-- Overall summary -->
+    <mxCell id="SUM" value="整体完成度：26/28 模块已完成调试 (93%)" style="text;align=center;fontSize=12;fontColor=#333333;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="0" y="370" width="820" height="26" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>
