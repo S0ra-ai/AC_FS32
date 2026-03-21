@@ -114,7 +114,7 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 
 ---
 
-## 二、机器人端 — 子模块 (26 个)
+## 二、机器人端 — 子模块 (25 个)
 
 ### 1. 底盘控制 (controller)
 
@@ -501,7 +501,7 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 > 内嵌于机器人端的实时监控服务，通过 FastAPI + WebSocket 提供。  
 > 配置: `config/system.json` → `monitor.enabled = true`, 默认端口 `9090`
 
-### REST 端点 (19 个)
+### REST 端点 (26 个)
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
@@ -516,6 +516,12 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 | GET | `/api/event_types` | 事件类型自省（字段名/类型/默认值、是否有订阅者） |
 | GET | `/api/hal` | HAL 设备状态（摄像头/麦克风/扬声器/电机/LiDAR） |
 | GET | `/api/event_flow` | 事件拓扑图数据（modules/events/edges, 用于 SVG 可视化） |
+| GET | `/api/configs` | 已加载的配置文件列表 |
+| GET | `/api/models` | 已注册的模型信息 |
+| GET | `/api/subscribers_by_module` | 按模块分组的订阅关系 |
+| GET | `/api/event_statistics` | 事件统计数据（计数、类型分布、错误率） |
+| GET | `/api/export/events` | 导出事件历史为 JSON 文件 |
+| GET | `/api/export/state` | 导出状态键值对为 JSON 文件 |
 | GET | `/api/workflows` | 工作流列表（全部已注册工作流） |
 | GET | `/api/workflows/{id}` | 工作流详情（含完整步骤定义） |
 | GET | `/api/workflows/running` | 当前运行中工作流状态（workflow_id, status, steps, log） |
@@ -524,6 +530,7 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 | POST | `/api/module/{action}/{name}` | 子模块控制（action: `start` / `stop` / `reload`） |
 | POST | `/api/workflows/{id}/execute` | 执行指定工作流 |
 | POST | `/api/workflows/abort` | 中止当前运行中的工作流 |
+| POST | `/api/system/shutdown` | 系统优雅关闭（需 API Key 认证） |
 
 ### WebSocket 端点 (2 个)
 

@@ -2,11 +2,50 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.25.1
-:last_update 2026/03/21
+:version 1.25.2
+:last_update 2026/03/22
 '''
 
 :history
+    1.25.2 - 2026/03/22
+        :brief 文档完整审计 - backend/frontend/doc 全量修正
+
+        :docs
+            backend/README.md
+                - 重写后端文档: 目录结构 (新增 admin/achievements/teacher/database 等模块)
+                - 新增 11 个路由模块完整 API 端点表 (含 Admin 24+ 端点、Teacher 5 端点、Achievements 3 端点)
+                - 数据库模型从 6 个更新至 13 个 (新增 Teacher/Class/Student/ExerciseType/AdminLog/Achievement/Task)
+                - 修正设备注册端点 (POST /register -> POST /)
+                - 新增 DELETE /history 对话清空端点
+                - 新增 WebSocket 端点文档 (5 条)
+                - 新增控制指令详细参数表
+                - 合并重复的健身模块章节
+            frontend/README.md
+                - API 模块从 2 个更新至 9 个 (新增 auth/conversation/fitness/map/admin/teacher/achievement)
+                - 修正 API 前缀 (/api/v1/* -> /api/*)
+                - 新增 fitness-dashboard 组件
+                - 修正后端连接说明 (默认 9090, 后端实际 8000, 可配置)
+                - 新增请求配置表、TabBar 导航、Pinia Store 总览
+                - WebSocket 端点更新 (/ws, /ws/fitness)
+            CONTRIBUTING.md
+                - 修正 TestRunner 位置 (src/main.py -> src/test_runner.py)
+                - 修正测试代码示例 (async -> sync 同步模式)
+            doc/MONITOR_API.md
+                - 版本 6.0.0 -> 6.1.0
+                - 新增 POST /api/system/shutdown 端点文档
+                - 标注 src/web/ 目录已移除, Web 控制面板由 frontend/ 提供
+            doc/INTRODUCTION.md
+                - 硬件平台从 "树莓派 5" 修正为 "树莓派 4B+ / 5"
+            doc/FEATURES.md
+                - REST 端点数量从 19 更新至 26
+                - 子模块数量从 26 修正为 25
+                - 补充 7 个遗漏端点
+            doc/ARCHITECTURE.md
+                - MonitorAPI 端点表补充 7 个遗漏端点
+                - REST 路由统计更新 (20 GET + 5 POST + 1 静态)
+            doc/CONFIGURATION.md
+                - 新增 8 个配置文件文档 (fall_detection/mqtt_client/nano_tracker/qr_detector/servo_deviation/situp_counter/workflows/ws_streamer)
+
     1.25.1 - 2026/03/21
         :brief 文档同步更新 - 版本对齐/错误日期修正/新增功能补全
 

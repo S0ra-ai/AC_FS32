@@ -32,7 +32,7 @@ npm run build:h5
 
 ```
 src/
-├── pages/                  # 页面
+├── pages/                  # 页面 (20 页)
 │   ├── index/              # 首页 (仪表盘)
 │   ├── login/              # 登录 (记住密码/忘记密码)
 │   ├── register/           # 用户注册
@@ -40,37 +40,42 @@ src/
 │   ├── conversation/       # AI 对话 (历史持久化)
 │   ├── fitness/            # 健身追踪
 │   ├── map/                # 地图/建图
-│   ├── settings/           # 设置
+│   ├── settings/           # 设置 (服务器 URL 配置)
 │   ├── admin/              # 管理后台 (6 页, admin 角色)
-│   │   ├── dashboard/      # 管理仪表盘 (统计/趋势/快捷操作)
-│   │   ├── teachers/       # 教师管理 (CRUD/重置密码)
-│   │   ├── students/       # 学生管理 (CRUD/调班/封禁)
-│   │   ├── classes/        # 班级管理 (年级/班主任/学生)
-│   │   ├── exercises/      # 运动项目字典 (启用/禁用)
-│   │   └── logs/           # 系统操作日志 (时间线/筛选)
+│   │   ├── dashboard.vue   # 管理仪表盘 (统计/趋势/快捷操作)
+│   │   ├── teachers.vue    # 教师管理 (CRUD/重置密码)
+│   │   ├── students.vue    # 学生管理 (CRUD/调班/封禁)
+│   │   ├── classes.vue     # 班级管理 (年级/班主任/学生)
+│   │   ├── exercises.vue   # 运动项目字典 (启用/禁用)
+│   │   └── logs.vue        # 系统操作日志 (时间线/筛选)
 │   ├── teacher/            # 教师端 (4 页, teacher 角色)
-│   │   ├── dashboard/      # 教师仪表盘 (KPI/进度/预警)
-│   │   ├── tasks/          # 任务发布 (学生/运动/目标)
-│   │   ├── grades/         # 学生成绩 (卡片/详情/进度)
-│   │   └── profile/        # 个人资料 (编辑/密码)
+│   │   ├── dashboard.vue   # 教师仪表盘 (KPI/进度/预警)
+│   │   ├── tasks.vue       # 任务发布 (学生/运动/目标)
+│   │   ├── grades.vue      # 学生成绩 (卡片/详情/进度)
+│   │   └── profile.vue     # 个人资料 (编辑/密码)
 │   └── error/              # 404 错误页
-├── components/             # 公共组件
-│   ├── control-pad/        # 遥控摇杆
+├── components/             # 公共组件 (4 个)
+│   ├── control-pad/        # 遥控摇杆 (control-pad.vue)
 │   ├── desktop-sidebar/    # 桌面端侧边栏导航 (>=768px)
-│   └── error-state/        # 错误/空状态
+│   ├── error-state/        # 错误/空状态
+│   └── fitness-dashboard/  # 健身数据仪表盘 (fitness-dashboard.vue)
 ├── store/                  # Pinia 状态管理
-│   ├── auth.ts             # 认证 (登录/Token)
-│   ├── device.ts           # 设备管理
-│   └── system.ts           # 系统状态 (连接/性能/模块)
+│   ├── auth.ts             # 认证 (登录/Token/用户信息)
+│   ├── device.ts           # 设备管理 (列表/注册/删除)
+│   └── system.ts           # 系统状态 (连接/性能/模块/HAL)
 ├── api/                    # API 封装
-│   ├── request.ts          # uni.request 封装 (Token/401/429)
-│   ├── auth.ts             # 认证 API
-│   ├── device.ts           # 设备 API
-│   ├── fitness.ts          # 健身 API
-│   └── modules/            # 扩展 API 模块
-│       ├── admin.ts        # 管理后台 (22 个方法)
-│       ├── teacher.ts      # 教师端 (5 个方法)
-│       └── achievement.ts  # 成就系统 (3 个方法)
+│   ├── request.ts          # uni.request 封装 (Token/401/超时)
+│   ├── index.ts            # 统一导出所有 API 模块
+│   └── modules/            # API 模块 (9 个)
+│       ├── auth.ts         # 认证 (登录/注册/刷新Token)
+│       ├── device.ts       # 设备 (CRUD/指令发送)
+│       ├── system.ts       # 系统 (状态/性能/模块/配置/HAL/关机)
+│       ├── conversation.ts # AI 对话 (聊天/语音上传/历史)
+│       ├── fitness.ts      # 健身 (会话/统计/排行榜/运动类型)
+│       ├── map.ts          # 地图 (列表/图片/删除)
+│       ├── admin.ts        # 管理后台 (22+ 方法, CRUD 全套)
+│       ├── teacher.ts      # 教师端 (学生/运动类型/任务/统计)
+│       └── achievement.ts  # 成就系统 (我的/可获得/检查)
 ├── utils/
 │   └── websocket.ts        # WebSocket 封装 (自动重连/ping-pong)
 ├── uni_modules/
@@ -83,6 +88,8 @@ src/
 
 ## 页面说明
 
+共 **20 个页面**，按角色分为公共页面、管理员页面 (admin)、教师页面 (teacher)。
+
 | 页面 | 路径 | 功能 |
 |------|------|------|
 | 首页 | `/pages/index/index` | 系统仪表盘、统计卡片、快捷操作 |
@@ -93,7 +100,7 @@ src/
 | AI 对话 | `/pages/conversation/conversation` | 语音/文字对话, 历史持久化, Action 执行 |
 | 健身追踪 | `/pages/fitness/fitness` | 运动计数、排行榜 |
 | 地图 | `/pages/map/map` | SLAM 建图控制 |
-| 设置 | `/pages/settings/settings` | 服务器/MQTT/AI模型/账户配置 |
+| 设置 | `/pages/settings/settings` | 服务器 URL/账户配置 |
 | 管理仪表盘 | `/pages/admin/dashboard` | 统计卡片/打卡趋势/快捷操作 (admin) |
 | 教师管理 | `/pages/admin/teachers` | 教师 CRUD/搜索/重置密码 (admin) |
 | 学生管理 | `/pages/admin/students` | 学生 CRUD/班级筛选/调班/封禁 (admin) |
@@ -104,6 +111,176 @@ src/
 | 任务发布 | `/pages/teacher/tasks` | 学生选择/目标设定/历史记录 (teacher) |
 | 学生成绩 | `/pages/teacher/grades` | 成绩卡片/详情弹窗/进度条 (teacher) |
 | 教师资料 | `/pages/teacher/profile` | 个人信息编辑/修改密码 (teacher) |
+| 404 | `/pages/error/404` | 错误页面 |
+
+### TabBar 导航
+
+底部 TabBar 包含 5 个标签页：
+
+| 标签 | 页面 | 图标 |
+|------|------|------|
+| 首页 | `pages/index/index` | home.png |
+| 设备 | `pages/devices/devices` | device.png |
+| 对话 | `pages/conversation/conversation` | chat.png |
+| 健身 | `pages/fitness/fitness` | fitness.png |
+| 我的 | `pages/settings/settings` | settings.png |
+
+默认字色 `#999999`，选中色 `#4361EE`。
+
+## API 模块
+
+### 请求配置 (`api/request.ts`)
+
+| 配置项 | 值 | 说明 |
+|--------|------|------|
+| 默认 Base URL | `http://localhost:9090` | 可在设置页运行时修改，存入 localStorage |
+| API 前缀 | `/api/*` | 所有接口以 `/api/` 开头 |
+| 超时时间 | 15 秒 (15000ms) | — |
+| 认证方式 | `Authorization: Bearer <token>` | Token 从 `localStorage('token')` 读取 |
+| 401 处理 | 清除 token + user → 跳转登录页 | 自动重定向 |
+
+> **注意**：前端代码默认 Base URL 为 `http://localhost:9090`。后端 FastAPI 默认运行在 `8000` 端口，部署时需确保前端配置的 URL 与后端实际地址一致（可通过设置页修改，无需重新构建）。本项目**不使用 Vite 代理**，所有请求在运行时直接发往配置的后端地址。
+
+### API 端点总览 (9 个模块)
+
+所有 API 模块位于 `src/api/modules/`，通过 `src/api/index.ts` 统一导出。
+
+#### auth.ts — 认证
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `login()` | `POST /api/auth/login` | 用户名/密码登录 |
+| `register()` | `POST /api/auth/register` | 用户注册 |
+| `refreshToken()` | `POST /api/auth/refresh` | 刷新 Token |
+
+导出接口：`LoginParams`、`LoginResult`
+
+#### device.ts — 设备管理
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `list()` | `GET /api/devices` | 设备列表 |
+| `get(id)` | `GET /api/devices/{id}` | 设备详情 |
+| `register(data)` | `POST /api/devices/register` | 注册设备 |
+| `update(id, data)` | `PUT /api/devices/{id}` | 更新设备 |
+| `remove(id)` | `DELETE /api/devices/{id}` | 删除设备 |
+| `sendCommand(id, cmd)` | `POST /api/devices/{id}/command` | 发送控制指令 |
+
+导出接口：`Device`
+
+#### system.ts — 系统状态
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `getStatus()` | `GET /api/system/status` | 系统状态 |
+| `getPerformance()` | `GET /api/system/performance` | 性能数据 |
+| `getModules()` | `GET /api/system/modules` | 子模块列表 |
+| `getConfig()` | `GET /api/system/config` | 系统配置 |
+| `updateConfig(data)` | `PUT /api/system/config` | 更新配置 |
+| `getHal()` | `GET /api/system/hal` | HAL 设备状态 |
+| `shutdown(data?)` | `POST /api/system/shutdown` | 系统关机 |
+
+#### conversation.ts — AI 对话
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `chat(data)` | `POST /api/conversation/chat` | 文字对话 (message, device_id?, conversation_id?) |
+| `uploadVoice(filePath, deviceId?)` | `POST /api/conversation/voice/upload` | 语音上传 |
+| `listConversations(limit?)` | `GET /api/conversation/history/list` | 对话列表 (默认 20 条) |
+| `getHistory(id, page?, limit?)` | `GET /api/conversation/history` | 对话历史 (默认第 1 页, 50 条) |
+| `deleteConversation(id)` | `DELETE /api/conversation/history/{id}` | 删除对话 |
+
+#### fitness.ts — 健身追踪
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `getSessions()` | `GET /api/fitness/sessions` | 健身会话列表 |
+| `createSession(data)` | `POST /api/fitness/sessions` | 创建会话 |
+| `getStats()` | `GET /api/fitness/stats` | 统计数据 |
+| `getLeaderboard()` | `GET /api/fitness/leaderboard` | 排行榜 |
+| `getExerciseTypes()` | `GET /api/fitness/exercise-types` | 运动类型列表 |
+
+导出接口：`FitnessSession`、`FitnessStats`、`ExerciseTypeItem`
+
+#### map.ts — 地图
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `list()` | `GET /api/maps` | 地图列表 |
+| `getImage(id)` | `GET /api/maps/{id}/image` | 地图图片 |
+| `remove(id)` | `DELETE /api/maps/{id}` | 删除地图 |
+
+#### admin.ts — 管理后台 (22+ 方法)
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `getDashboard()` | `GET /api/admin/dashboard` | 管理仪表盘数据 |
+| `getUsers()` | `GET /api/admin/users` | 用户列表 |
+| `getUser(id)` | `GET /api/admin/users/{id}` | 用户详情 |
+| `updateUser(id, data)` | `PUT /api/admin/users/{id}` | 更新用户 |
+| `deleteUser(id)` | `DELETE /api/admin/users/{id}` | 删除用户 |
+| `resetUserPassword(id)` | `POST /api/admin/users/{id}/reset-password` | 重置密码 |
+| `getTeachers()` | `GET /api/admin/teachers` | 教师列表 |
+| `createTeacher(data)` | `POST /api/admin/teachers` | 创建教师 |
+| `updateTeacher(id, data)` | `PUT /api/admin/teachers/{id}` | 更新教师 |
+| `resetTeacherPassword(id)` | `POST /api/admin/teachers/{id}/reset-password` | 重置教师密码 |
+| `getClasses()` | `GET /api/admin/classes` | 班级列表 |
+| `createClass(data)` | `POST /api/admin/classes` | 创建班级 |
+| `updateClass(id, data)` | `PUT /api/admin/classes/{id}` | 更新班级 |
+| `getClassStudents(id)` | `GET /api/admin/classes/{id}/students` | 班级学生 |
+| `bindClassTeacher(id, data)` | `POST /api/admin/classes/{id}/teacher` | 绑定班主任 |
+| `getStudents()` | `GET /api/admin/students` | 学生列表 |
+| `createStudent(data)` | `POST /api/admin/students` | 创建学生 |
+| `transferStudent(id, data)` | `POST /api/admin/students/{id}/transfer` | 学生调班 |
+| `toggleBanStudent(id)` | `POST /api/admin/students/{id}/ban` | 封禁/解封学生 |
+| `getExerciseTypes()` | `GET /api/admin/exercise-types` | 运动项目列表 |
+| `createExerciseType(data)` | `POST /api/admin/exercise-types` | 创建运动项目 |
+| `updateExerciseType(id, data)` | `PUT /api/admin/exercise-types/{id}` | 更新运动项目 |
+| `getLogs()` | `GET /api/admin/logs` | 操作日志 |
+
+#### teacher.ts — 教师端
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `getStudents()` | `GET /api/teacher/students` | 学生列表 |
+| `getExerciseTypes()` | `GET /api/teacher/exercise-types` | 运动类型 |
+| `createTask(data)` | `POST /api/teacher/tasks` | 创建任务 |
+| `getTasks()` | `GET /api/teacher/tasks` | 任务列表 |
+| `getStats()` | `GET /api/teacher/stats` | 教师统计 |
+
+#### achievement.ts — 成就系统
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| `getMyAchievements()` | `GET /api/achievements` | 我的成就 |
+| `getAvailable()` | `GET /api/achievements/available` | 可获得成就 |
+| `checkAchievements()` | `POST /api/achievements/check` | 检查成就解锁 |
+
+## WebSocket 连接
+
+WebSocket 封装位于 `src/utils/websocket.ts`，提供两个工厂函数：
+
+| 函数 | 路径 | 说明 |
+|------|------|------|
+| `createMonitorWs()` | `ws://{host}/ws` | 系统监控 WebSocket |
+| `createFitnessWs()` | `ws://{host}/ws/fitness` | 健身数据实时推送 |
+
+连接参数：
+
+| 参数 | 值 | 说明 |
+|------|------|------|
+| 初始重连延迟 | 3 秒 | 连接断开后首次重试 |
+| 最大重连延迟 | 30 秒 | 指数退避上限 |
+| 退避系数 | ×1.5 | 每次失败后延迟乘以 1.5 |
+| Ping 间隔 | 30 秒 | 心跳保活 |
+
+## Pinia 状态管理
+
+| Store | 文件 | 主要状态 |
+|-------|------|----------|
+| `useAuthStore` | `store/auth.ts` | `token`、`user`、`isLoggedIn`、`currentUser` |
+| `useDeviceStore` | `store/device.ts` | `devices`、`currentDevice`、`loading` |
+| `useSystemStore` | `store/system.ts` | `connected`、`performance`、`modules`、`halDevices` |
 
 ## 响应式布局
 
@@ -172,10 +349,12 @@ npm run build:mp-weixin
 
 ## 后端连接
 
-默认连接 `http://localhost:9090`，可在设置页修改。
+前端代码默认 Base URL 为 `http://localhost:9090`（定义在 `api/request.ts`），可在**设置页**运行时修改（存入 localStorage，无需重新构建）。
+
+> **部署提示**：后端 FastAPI 默认监听 `8000` 端口。如未做端口映射或反向代理，需在设置页将 URL 改为 `http://<host>:8000`。
 
 API 端点：
-- REST：`/api/v1/*`
-- WebSocket：`/ws/system`、`/ws/fitness`、`/ws/device/{id}`
+- REST：`/api/*`（所有接口以 `/api/` 为前缀）
+- WebSocket：`/ws`（系统监控）、`/ws/fitness`（健身数据）
 
-认证方式：JWT Token（登录后自动注入请求头）
+认证方式：JWT Token（登录后自动注入 `Authorization: Bearer <token>` 请求头，401 时自动跳转登录页）
