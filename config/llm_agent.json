@@ -106,39 +106,199 @@
         },
         "forward": {
             "description": "前进",
-            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
             "params": {
-                "linear_speed": {"type": "float", "default": 0.2},
-                "angular_speed": {"type": "float", "default": 0.0}
+                "action": {"type": "string", "default": "forward"},
+                "speed": {"type": "float", "default": 0.0},
+                "duration": {"type": "float", "default": 0.0}
             },
-            "examples": ["forward"]
+            "examples": ["forward", "前进"],
+            "function_schema": {
+                "name": "forward",
+                "description": "底盘前进（小车/小狗通用）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "speed": {"type": "number", "description": "速度 (m/s)，0 使用默认值"},
+                        "duration": {"type": "number", "description": "持续时间 (秒)，0 持续执行"}
+                    }
+                }
+            }
         },
         "backward": {
             "description": "后退",
-            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
             "params": {
-                "linear_speed": {"type": "float", "default": -0.2},
-                "angular_speed": {"type": "float", "default": 0.0}
+                "action": {"type": "string", "default": "backward"},
+                "speed": {"type": "float", "default": 0.0},
+                "duration": {"type": "float", "default": 0.0}
             },
-            "examples": ["backward"]
+            "examples": ["backward", "后退"],
+            "function_schema": {
+                "name": "backward",
+                "description": "底盘后退（小车/小狗通用）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "speed": {"type": "number", "description": "速度 (m/s)"},
+                        "duration": {"type": "number", "description": "持续时间 (秒)"}
+                    }
+                }
+            }
         },
         "turn_left": {
             "description": "左转",
-            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
             "params": {
-                "linear_speed": {"type": "float", "default": 0.0},
-                "angular_speed": {"type": "float", "default": -0.5}
+                "action": {"type": "string", "default": "turn_left"},
+                "speed": {"type": "float", "default": 0.0},
+                "duration": {"type": "float", "default": 0.0}
             },
-            "examples": ["turn_left"]
+            "examples": ["turn_left", "左转"],
+            "function_schema": {
+                "name": "turn_left",
+                "description": "底盘左转前进（小车/小狗通用）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "speed": {"type": "number", "description": "速度 (m/s)"},
+                        "duration": {"type": "number", "description": "持续时间 (秒)"}
+                    }
+                }
+            }
         },
         "turn_right": {
             "description": "右转",
-            "event_class": "sub.controller.events.ChassisMoveEvent",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
             "params": {
-                "linear_speed": {"type": "float", "default": 0.0},
-                "angular_speed": {"type": "float", "default": 0.5}
+                "action": {"type": "string", "default": "turn_right"},
+                "speed": {"type": "float", "default": 0.0},
+                "duration": {"type": "float", "default": 0.0}
             },
-            "examples": ["turn_right"]
+            "examples": ["turn_right", "右转"],
+            "function_schema": {
+                "name": "turn_right",
+                "description": "底盘右转前进（小车/小狗通用）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "speed": {"type": "number", "description": "速度 (m/s)"},
+                        "duration": {"type": "number", "description": "持续时间 (秒)"}
+                    }
+                }
+            }
+        },
+        "rotate_left": {
+            "description": "原地左旋",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
+            "params": {
+                "action": {"type": "string", "default": "rotate_left"},
+                "duration": {"type": "float", "default": 0.0}
+            },
+            "examples": ["原地左转", "rotate_left"],
+            "function_schema": {
+                "name": "rotate_left",
+                "description": "原地向左旋转（四足可原地旋转，小车为极低速左转）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "duration": {"type": "number", "description": "持续时间 (秒)"}
+                    }
+                }
+            }
+        },
+        "rotate_right": {
+            "description": "原地右旋",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
+            "params": {
+                "action": {"type": "string", "default": "rotate_right"},
+                "duration": {"type": "float", "default": 0.0}
+            },
+            "examples": ["原地右转", "rotate_right"],
+            "function_schema": {
+                "name": "rotate_right",
+                "description": "原地向右旋转",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "duration": {"type": "number", "description": "持续时间 (秒)"}
+                    }
+                }
+            }
+        },
+        "arc_left": {
+            "description": "弧线左转",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
+            "params": {
+                "action": {"type": "string", "default": "arc_left"},
+                "speed": {"type": "float", "default": 0.0},
+                "duration": {"type": "float", "default": 0.0}
+            },
+            "examples": ["弧线左转", "arc_left"],
+            "function_schema": {
+                "name": "arc_left",
+                "description": "大弧线左转前进",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "speed": {"type": "number", "description": "速度 (m/s)"},
+                        "duration": {"type": "number", "description": "持续时间 (秒)"}
+                    }
+                }
+            }
+        },
+        "arc_right": {
+            "description": "弧线右转",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
+            "params": {
+                "action": {"type": "string", "default": "arc_right"},
+                "speed": {"type": "float", "default": 0.0},
+                "duration": {"type": "float", "default": 0.0}
+            },
+            "examples": ["弧线右转", "arc_right"],
+            "function_schema": {
+                "name": "arc_right",
+                "description": "大弧线右转前进",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "speed": {"type": "number", "description": "速度 (m/s)"},
+                        "duration": {"type": "number", "description": "持续时间 (秒)"}
+                    }
+                }
+            }
+        },
+        "speed_up": {
+            "description": "加速",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
+            "params": {
+                "action": {"type": "string", "default": "speed_up"}
+            },
+            "examples": ["加速", "快一点", "speed_up"],
+            "function_schema": {
+                "name": "speed_up",
+                "description": "在当前速度基础上加速",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
+        },
+        "slow_down": {
+            "description": "减速",
+            "event_class": "sub.controller.events.ChassisPresetActionEvent",
+            "params": {
+                "action": {"type": "string", "default": "slow_down"}
+            },
+            "examples": ["减速", "慢一点", "slow_down"],
+            "function_schema": {
+                "name": "slow_down",
+                "description": "在当前速度基础上减速",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }
         },
         "stop_tracking": {
             "description": "停止追踪",
@@ -336,6 +496,137 @@
                         "action_name": {"type": "string", "description": "动作名称"}
                     },
                     "required": ["action_name"]
+                }
+            }
+        },
+        "puppy_lie_down": {
+            "description": "四足机器人趴下",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "lie_down"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["趴下", "lie down"],
+            "function_schema": {
+                "name": "puppy_lie_down",
+                "description": "让机器狗趴下",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "puppy_shake_hands": {
+            "description": "四足机器人握手",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "shake_hands"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["握手", "shake hands"],
+            "function_schema": {
+                "name": "puppy_shake_hands",
+                "description": "让机器狗伸出前爪握手",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "puppy_stretch": {
+            "description": "四足机器人伸懒腰",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "stretch"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["伸懒腰", "stretch"],
+            "function_schema": {
+                "name": "puppy_stretch",
+                "description": "让机器狗做伸懒腰动作",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "puppy_jump": {
+            "description": "四足机器人跳跃",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "jump"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["跳", "jump"],
+            "function_schema": {
+                "name": "puppy_jump",
+                "description": "让机器狗跳跃",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "puppy_nod": {
+            "description": "四足机器人点头",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "nod"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["点头", "nod"],
+            "function_schema": {
+                "name": "puppy_nod",
+                "description": "让机器狗点头",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "puppy_shake_head": {
+            "description": "四足机器人摇头",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "shake_head"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["摇头", "shake head"],
+            "function_schema": {
+                "name": "puppy_shake_head",
+                "description": "让机器狗摇头",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "puppy_boxing": {
+            "description": "四足机器人打拳",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "boxing"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["打拳", "boxing"],
+            "function_schema": {
+                "name": "puppy_boxing",
+                "description": "让机器狗做打拳动作",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "puppy_moonwalk": {
+            "description": "四足机器人太空步",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "moonwalk"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["太空步", "moonwalk"],
+            "function_schema": {
+                "name": "puppy_moonwalk",
+                "description": "让机器狗做太空步",
+                "parameters": {"type": "object", "properties": {}}
+            }
+        },
+        "puppy_kick_ball": {
+            "description": "四足机器人踢球",
+            "event_class": "sub.controller.events.PuppyActionEvent",
+            "params": {
+                "action_name": {"type": "string", "default": "kick_ball_left"},
+                "wait": {"type": "bool", "default": true}
+            },
+            "examples": ["踢球", "kick ball"],
+            "function_schema": {
+                "name": "puppy_kick_ball",
+                "description": "让机器狗踢球（默认左脚）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "side": {"type": "string", "description": "left 或 right", "enum": ["left", "right"]}
+                    }
                 }
             }
         },

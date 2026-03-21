@@ -3,8 +3,10 @@
 :desc 定义底盘控制模块使用的所有状态键和默认值，支持阿克曼转向底盘控制
 :author yy
 :date 2026/01/09
-:version 0.4.0
+:version 0.5.0
 :history
+    0.5.0 - 2026/03/21
+        :brief 新增预制动作状态键
     0.4.0 - 2026/03/18
         :brief 新增里程计和运动学类型状态键
     0.3.0 - 2026/01/09
@@ -353,3 +355,10 @@ KEY_CHASSIS_ANGULAR_CORRECTION = "chassis.odom.angular_correction_factor"
 :values "ackermann" | "quadruped"
 '''
 KEY_CHASSIS_KINEMATICS_TYPE = "chassis.kinematics_type"
+
+'''
+当前预制动作
+:type str
+:values 预制动作名称或空字符串（见 events.py ACTION_* 常量）
+'''
+KEY_CHASSIS_PRESET_ACTION = "chassis.preset_action"
