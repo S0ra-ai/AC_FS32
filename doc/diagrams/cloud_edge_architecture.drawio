@@ -1,0 +1,76 @@
+<mxGraphModel>
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+
+<!-- Title -->
+<mxCell id="t1" value="端云协同下的多模态智能追踪系统总体架构" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#1a237e;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="140" y="8" width="520" height="26" as="geometry"/></mxCell>
+<mxCell id="t2" value="Cloud-Edge Collaborative Multimodal Intelligent Tracking System" style="text;html=1;align=center;fontSize=11;fontColor=#78909C;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="180" y="32" width="440" height="16" as="geometry"/></mxCell>
+
+<!-- ===== CLOUD LAYER ===== -->
+<mxCell id="c0" value="☁ 云端服务层 (Cloud Services)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;strokeWidth=2;fontSize=13;fontStyle=1;fontColor=#0D47A1;verticalAlign=top;spacingTop=2;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="58" width="720" height="95" as="geometry"/></mxCell>
+
+<mxCell id="c1" value="&lt;b&gt;LLM 推理服务&lt;/b&gt;&lt;br&gt;OpenAI / 阿里云&lt;br&gt;多模态视觉问答" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1565C0;fontSize=11;fontColor=#0D47A1;" vertex="1" parent="1"><mxGeometry x="60" y="85" width="150" height="55" as="geometry"/></mxCell>
+<mxCell id="c2" value="&lt;b&gt;MQTT 消息代理&lt;/b&gt;&lt;br&gt;遥测上报 / 远程控制&lt;br&gt;QoS 0-1 保障" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1565C0;fontSize=11;fontColor=#0D47A1;" vertex="1" parent="1"><mxGeometry x="230" y="85" width="150" height="55" as="geometry"/></mxCell>
+<mxCell id="c3" value="&lt;b&gt;云端 SLAM&lt;/b&gt;&lt;br&gt;地图处理与融合&lt;br&gt;WebSocket 流传输" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1565C0;fontSize=11;fontColor=#0D47A1;" vertex="1" parent="1"><mxGeometry x="400" y="85" width="150" height="55" as="geometry"/></mxCell>
+<mxCell id="c4" value="&lt;b&gt;COS 对象存储&lt;/b&gt;&lt;br&gt;模型下载 / 日志归档" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1565C0;fontSize=11;fontColor=#0D47A1;" vertex="1" parent="1"><mxGeometry x="570" y="85" width="150" height="55" as="geometry"/></mxCell>
+
+<!-- Connection arrows Cloud ↔ Edge -->
+<mxCell id="a1" style="endArrow=classic;startArrow=classic;curved=1;strokeColor=#1565C0;strokeWidth=2;dashed=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="200" y="153" as="sourcePoint"/><mxPoint x="200" y="180" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a1L" value="REST API (TLS)" style="edgeLabel;html=1;fontSize=10;fontColor=#1565C0;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="a1"><mxGeometry relative="1" as="geometry"><mxPoint x="-2" y="-2" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="a2" style="endArrow=classic;startArrow=classic;curved=1;strokeColor=#1565C0;strokeWidth=2;dashed=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="400" y="153" as="sourcePoint"/><mxPoint x="400" y="180" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a2L" value="MQTT / WebSocket" style="edgeLabel;html=1;fontSize=10;fontColor=#1565C0;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="a2"><mxGeometry relative="1" as="geometry"><mxPoint x="-2" y="-2" as="offset"/></mxGeometry></mxCell>
+
+<mxCell id="a3" style="endArrow=classic;startArrow=classic;curved=1;strokeColor=#1565C0;strokeWidth=2;dashed=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="600" y="153" as="sourcePoint"/><mxPoint x="600" y="180" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a3L" value="HTTPS 下载" style="edgeLabel;html=1;fontSize=10;fontColor=#1565C0;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="a3"><mxGeometry relative="1" as="geometry"><mxPoint x="-2" y="-2" as="offset"/></mxGeometry></mxCell>
+
+<!-- ===== EDGE SOFTWARE LAYER ===== -->
+<mxCell id="e0" value="🤖 边缘计算层 — 事件驱动内核 (Edge Computing — Event-Driven Core)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;strokeWidth=2;fontSize=13;fontStyle=1;fontColor=#1B5E20;verticalAlign=top;spacingTop=2;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="180" width="720" height="310" as="geometry"/></mxCell>
+
+<!-- Core Bus -->
+<mxCell id="e1" value="EventBus 事件总线 + StateStore 状态存储 + DataBuffer + StreamChannel" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#2E7D32;strokeWidth=2;fontSize=12;fontStyle=1;fontColor=#1B5E20;shadow=1;" vertex="1" parent="1"><mxGeometry x="100" y="203" width="600" height="32" as="geometry"/></mxCell>
+
+<!-- Module Group 1: Voice & AI -->
+<mxCell id="g1" value="&lt;b&gt;语音与 AI 交互&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E65100;fontSize=12;fontColor=#E65100;verticalAlign=top;spacingTop=2;" vertex="1" parent="1"><mxGeometry x="55" y="248" width="165" height="130" as="geometry"/></mxCell>
+<mxCell id="g1a" value="• wakeup_word 唤醒词&lt;br&gt;• voice_recognition ASR&lt;br&gt;• interaction_manager&lt;br&gt;• llm_agent 意图分类&lt;br&gt;• text_to_speech TTS" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="60" y="272" width="155" height="100" as="geometry"/></mxCell>
+
+<!-- Module Group 2: Perception & Nav -->
+<mxCell id="g2" value="&lt;b&gt;感知与导航&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#6A1B9A;fontSize=12;fontColor=#6A1B9A;verticalAlign=top;spacingTop=2;" vertex="1" parent="1"><mxGeometry x="232" y="248" width="165" height="130" as="geometry"/></mxCell>
+<mxCell id="g2a" value="• perception_fusion 融合&lt;br&gt;• slam 建图定位&lt;br&gt;• navigation A*+DWA&lt;br&gt;• lidar_controller 避障" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="237" y="272" width="155" height="100" as="geometry"/></mxCell>
+
+<!-- Module Group 3: Vision & Tracking -->
+<mxCell id="g3" value="&lt;b&gt;视觉与追踪&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4EC;strokeColor=#C62828;fontSize=12;fontColor=#C62828;verticalAlign=top;spacingTop=2;" vertex="1" parent="1"><mxGeometry x="409" y="248" width="165" height="130" as="geometry"/></mxCell>
+<mxCell id="g3a" value="• yolo_detection 目标检测&lt;br&gt;• nanotracker 视觉跟踪&lt;br&gt;• person_follower 跟随&lt;br&gt;• hand_gesture 手势识别" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="414" y="272" width="155" height="100" as="geometry"/></mxCell>
+
+<!-- Module Group 4: Control & Cloud -->
+<mxCell id="g4" value="&lt;b&gt;控制与云连接&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F7FA;strokeColor=#00838F;fontSize=12;fontColor=#00838F;verticalAlign=top;spacingTop=2;" vertex="1" parent="1"><mxGeometry x="586" y="248" width="162" height="130" as="geometry"/></mxCell>
+<mxCell id="g4a" value="• controller 底盘控制&lt;br&gt;• mqtt_client 遥测&lt;br&gt;• ws_streamer 流传输&lt;br&gt;• llm_service 提供者&lt;br&gt;• cos_upload 存储" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="591" y="272" width="152" height="100" as="geometry"/></mxCell>
+
+<!-- Cross-cutting -->
+<mxCell id="g5" value="MonitorAPI (FastAPI + WebSocket 实时监控) &amp;nbsp;│&amp;nbsp; ConfigManager &amp;nbsp;│&amp;nbsp; ModelManager &amp;nbsp;│&amp;nbsp; Logger" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#9E9E9E;fontSize=11;fontColor=#424242;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="55" y="390" width="693" height="28" as="geometry"/></mxCell>
+
+<!-- MainController -->
+<mxCell id="mc" value="MainController (生命周期管理 · 子模块编排 · 热重载)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#2E7D32;fontSize=11;fontStyle=1;fontColor=#1B5E20;" vertex="1" parent="1"><mxGeometry x="55" y="428" width="693" height="26" as="geometry"/></mxCell>
+
+<!-- Connection Edge → HAL -->
+<mxCell id="a4" style="endArrow=classic;startArrow=classic;strokeColor=#455A64;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="400" y="490" as="sourcePoint"/><mxPoint x="400" y="510" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a4L" value="HAL 抽象接口" style="edgeLabel;html=1;fontSize=10;fontColor=#455A64;labelBackgroundColor=#FFFFFF;" vertex="1" connectable="0" parent="a4"><mxGeometry relative="1" as="geometry"><mxPoint x="45" y="-2" as="offset"/></mxGeometry></mxCell>
+
+<!-- ===== HARDWARE LAYER ===== -->
+<mxCell id="h0" value="⚙ 硬件抽象层 HAL (Hardware Abstraction Layer) — 自动平台检测 Linux/ARM/Windows" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#455A64;strokeWidth=2;fontSize=13;fontStyle=1;fontColor=#37474F;verticalAlign=top;spacingTop=2;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="510" width="720" height="90" as="geometry"/></mxCell>
+
+<mxCell id="h1" value="&lt;b&gt;摄像头&lt;/b&gt;&lt;br&gt;USB/CSI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;strokeColor=#455A64;fontSize=11;fontColor=#37474F;" vertex="1" parent="1"><mxGeometry x="55" y="540" width="100" height="45" as="geometry"/></mxCell>
+<mxCell id="h2" value="&lt;b&gt;麦克风&lt;/b&gt;&lt;br&gt;I2S/ALSA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;strokeColor=#455A64;fontSize=11;fontColor=#37474F;" vertex="1" parent="1"><mxGeometry x="168" y="540" width="100" height="45" as="geometry"/></mxCell>
+<mxCell id="h3" value="&lt;b&gt;扬声器&lt;/b&gt;&lt;br&gt;I2S/PyAudio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;strokeColor=#455A64;fontSize=11;fontColor=#37474F;" vertex="1" parent="1"><mxGeometry x="281" y="540" width="100" height="45" as="geometry"/></mxCell>
+<mxCell id="h4" value="&lt;b&gt;LiDAR&lt;/b&gt;&lt;br&gt;RPLIDAR 270°" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;strokeColor=#455A64;fontSize=11;fontColor=#37474F;" vertex="1" parent="1"><mxGeometry x="394" y="540" width="100" height="45" as="geometry"/></mxCell>
+<mxCell id="h5" value="&lt;b&gt;电机驱动&lt;/b&gt;&lt;br&gt;STM32 串口" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;strokeColor=#455A64;fontSize=11;fontColor=#37474F;" vertex="1" parent="1"><mxGeometry x="507" y="540" width="100" height="45" as="geometry"/></mxCell>
+<mxCell id="h6" value="&lt;b&gt;IMU/电池&lt;/b&gt;&lt;br&gt;传感器数据" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFD8DC;strokeColor=#455A64;fontSize=11;fontColor=#37474F;" vertex="1" parent="1"><mxGeometry x="620" y="540" width="110" height="45" as="geometry"/></mxCell>
+
+<!-- Platform badges -->
+<mxCell id="p1" value="🚗 小车 (Ackermann)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9C4;strokeColor=#F9A825;fontSize=11;fontStyle=1;fontColor=#F57F17;" vertex="1" parent="1"><mxGeometry x="55" y="460" width="145" height="28" as="geometry"/></mxCell>
+<mxCell id="p2" value="🐕 四足机器人 (Quadruped)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9C4;strokeColor=#F9A825;fontSize=11;fontStyle=1;fontColor=#F57F17;" vertex="1" parent="1"><mxGeometry x="210" y="460" width="175" height="28" as="geometry"/></mxCell>
+<mxCell id="p3" value="🖥 测试平台 (Windows)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9C4;strokeColor=#F9A825;fontSize=11;fontStyle=1;fontColor=#F57F17;" vertex="1" parent="1"><mxGeometry x="395" y="460" width="155" height="28" as="geometry"/></mxCell>
+
+</root>
+</mxGraphModel>

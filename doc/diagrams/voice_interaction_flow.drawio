@@ -1,0 +1,80 @@
+<mxGraphModel>
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+
+<!-- Title -->
+<mxCell id="t1" value="语音交互与控制反馈流程" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#1a237e;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="200" y="8" width="400" height="26" as="geometry"/></mxCell>
+<mxCell id="t2" value="唤醒 → 语音识别 → LLM 意图分类 → 动作执行 → 语音反馈 → 多轮对话" style="text;html=1;align=center;fontSize=11;fontColor=#78909C;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="110" y="32" width="580" height="16" as="geometry"/></mxCell>
+
+<!-- ===== STAGE 1: WAKEUP ===== -->
+<mxCell id="st1" value="Stage 1" style="text;html=1;fontSize=11;fontStyle=1;fontColor=#FFFFFF;fillColor=#1565C0;rounded=1;spacingLeft=4;spacingRight=4;" vertex="1" parent="1"><mxGeometry x="40" y="60" width="60" height="20" as="geometry"/></mxCell>
+<mxCell id="s1" value="&lt;b&gt;唤醒词检测&lt;/b&gt;&lt;br&gt;wakeup_word" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;strokeWidth=2;fontSize=12;fontColor=#0D47A1;shadow=1;" vertex="1" parent="1"><mxGeometry x="110" y="55" width="140" height="45" as="geometry"/></mxCell>
+<mxCell id="s1d" value="软件 VAD / WonderEchoPro 硬件&lt;br&gt;热词: &quot;小车&quot; · 灵敏度可配" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;" vertex="1" parent="1"><mxGeometry x="260" y="55" width="210" height="30" as="geometry"/></mxCell>
+<mxCell id="s1e" value="WakeupDetectedEvent ⚡" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1565C0;fontSize=11;fontStyle=2;fontColor=#0D47A1;" vertex="1" parent="1"><mxGeometry x="260" y="82" width="175" height="22" as="geometry"/></mxCell>
+
+<!-- Arrow down -->
+<mxCell id="a1" style="endArrow=classic;strokeColor=#1565C0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="180" y="100" as="sourcePoint"/><mxPoint x="180" y="120" as="targetPoint"/></mxGeometry></mxCell>
+
+<!-- ===== STAGE 2: INTERACTION MANAGER ===== -->
+<mxCell id="st2" value="Stage 2" style="text;html=1;fontSize=11;fontStyle=1;fontColor=#FFFFFF;fillColor=#2E7D32;rounded=1;spacingLeft=4;spacingRight=4;" vertex="1" parent="1"><mxGeometry x="40" y="125" width="60" height="20" as="geometry"/></mxCell>
+<mxCell id="s2" value="&lt;b&gt;交互状态机&lt;/b&gt;&lt;br&gt;interaction_manager" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;strokeWidth=2;fontSize=12;fontColor=#1B5E20;shadow=1;" vertex="1" parent="1"><mxGeometry x="110" y="120" width="140" height="45" as="geometry"/></mxCell>
+<mxCell id="s2d" value="IDLE → AWAKENED → LISTENING&lt;br&gt;→ PROCESSING → RESPONDING&lt;br&gt;多轮对话: 15s 超时 · TTS: &quot;我在听&quot;" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;" vertex="1" parent="1"><mxGeometry x="260" y="118" width="230" height="48" as="geometry"/></mxCell>
+<mxCell id="s2e" value="开始录音 → 等待语音输入" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#2E7D32;fontSize=11;fontStyle=2;fontColor=#1B5E20;" vertex="1" parent="1"><mxGeometry x="500" y="128" width="180" height="22" as="geometry"/></mxCell>
+
+<!-- Arrow down -->
+<mxCell id="a2" style="endArrow=classic;strokeColor=#2E7D32;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="180" y="165" as="sourcePoint"/><mxPoint x="180" y="190" as="targetPoint"/></mxGeometry></mxCell>
+
+<!-- ===== STAGE 3: VOICE RECOGNITION ===== -->
+<mxCell id="st3" value="Stage 3" style="text;html=1;fontSize=11;fontStyle=1;fontColor=#FFFFFF;fillColor=#6A1B9A;rounded=1;spacingLeft=4;spacingRight=4;" vertex="1" parent="1"><mxGeometry x="40" y="195" width="60" height="20" as="geometry"/></mxCell>
+<mxCell id="s3" value="&lt;b&gt;语音识别 ASR&lt;/b&gt;&lt;br&gt;voice_recognition" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#6A1B9A;strokeWidth=2;fontSize=12;fontColor=#4A148C;shadow=1;" vertex="1" parent="1"><mxGeometry x="110" y="190" width="140" height="45" as="geometry"/></mxCell>
+<mxCell id="s3d" value="Whisper (离线 CPU/GPU) / 阿里云 (在线)&lt;br&gt;VAD 语音端点检测 · 16kHz 单声道" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;" vertex="1" parent="1"><mxGeometry x="260" y="190" width="260" height="30" as="geometry"/></mxCell>
+<mxCell id="s3e" value="VoiceRecognitionResultEvent ⚡&lt;br&gt;text: &quot;跟随我&quot; · confidence: 0.95" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EDE7F6;strokeColor=#6A1B9A;fontSize=11;fontStyle=2;fontColor=#4A148C;" vertex="1" parent="1"><mxGeometry x="260" y="218" width="250" height="30" as="geometry"/></mxCell>
+
+<!-- Arrow down -->
+<mxCell id="a3" style="endArrow=classic;strokeColor=#6A1B9A;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="180" y="235" as="sourcePoint"/><mxPoint x="180" y="260" as="targetPoint"/></mxGeometry></mxCell>
+
+<!-- ===== STAGE 4: LLM AGENT ===== -->
+<mxCell id="st4" value="Stage 4" style="text;html=1;fontSize=11;fontStyle=1;fontColor=#FFFFFF;fillColor=#E65100;rounded=1;spacingLeft=4;spacingRight=4;" vertex="1" parent="1"><mxGeometry x="40" y="265" width="60" height="20" as="geometry"/></mxCell>
+<mxCell id="s4" value="&lt;b&gt;LLM 意图分类&lt;/b&gt;&lt;br&gt;llm_agent" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E65100;strokeWidth=2;fontSize=12;fontColor=#E65100;shadow=1;" vertex="1" parent="1"><mxGeometry x="110" y="260" width="140" height="45" as="geometry"/></mxCell>
+
+<!-- Two-level understanding -->
+<mxCell id="s4a" value="&lt;b&gt;Level 1: 关键词匹配&lt;/b&gt; (0ms)&lt;br&gt;config 驱动 action_registry" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE0B2;strokeColor=#E65100;fontSize=11;fontColor=#E65100;" vertex="1" parent="1"><mxGeometry x="260" y="255" width="180" height="35" as="geometry"/></mxCell>
+<mxCell id="s4b" value="&lt;b&gt;Level 2: LLM 推理&lt;/b&gt; (500-2000ms)&lt;br&gt;多模态 · 对话历史 · RAG" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE0B2;strokeColor=#E65100;fontSize=11;fontColor=#E65100;" vertex="1" parent="1"><mxGeometry x="260" y="295" width="180" height="35" as="geometry"/></mxCell>
+
+<!-- Intent types -->
+<mxCell id="s4c" value="意图分类: question | command | calibration | config" style="text;html=1;fontSize=11;fontStyle=2;fontColor=#E65100;align=left;" vertex="1" parent="1"><mxGeometry x="450" y="260" width="310" height="18" as="geometry"/></mxCell>
+<mxCell id="s4e" value="AgentResponseEvent ⚡&lt;br&gt;intent: command · action: follow" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE0B2;strokeColor=#E65100;fontSize=11;fontStyle=2;fontColor=#E65100;" vertex="1" parent="1"><mxGeometry x="450" y="282" width="220" height="30" as="geometry"/></mxCell>
+
+<!-- Arrow down -->
+<mxCell id="a4" style="endArrow=classic;strokeColor=#E65100;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="180" y="305" as="sourcePoint"/><mxPoint x="180" y="340" as="targetPoint"/></mxGeometry></mxCell>
+
+<!-- ===== STAGE 5: ACTION DISPATCH ===== -->
+<mxCell id="st5" value="Stage 5" style="text;html=1;fontSize=11;fontStyle=1;fontColor=#FFFFFF;fillColor=#C62828;rounded=1;spacingLeft=4;spacingRight=4;" vertex="1" parent="1"><mxGeometry x="40" y="345" width="60" height="20" as="geometry"/></mxCell>
+<mxCell id="s5" value="&lt;b&gt;动作分发&lt;/b&gt;&lt;br&gt;ActionDispatcher" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFCDD2;strokeColor=#C62828;strokeWidth=2;fontSize=12;fontColor=#C62828;shadow=1;" vertex="1" parent="1"><mxGeometry x="110" y="340" width="140" height="45" as="geometry"/></mxCell>
+<mxCell id="s5d" value="前置条件检查 → 发布动作事件:&lt;br&gt;FollowStartEvent / ChassisMoveEvent&lt;br&gt;ChassisPresetActionEvent ..." style="text;html=1;fontSize=11;fontColor=#37474F;align=left;" vertex="1" parent="1"><mxGeometry x="260" y="340" width="240" height="48" as="geometry"/></mxCell>
+
+<!-- Arrow down -->
+<mxCell id="a5" style="endArrow=classic;strokeColor=#C62828;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="180" y="385" as="sourcePoint"/><mxPoint x="180" y="415" as="targetPoint"/></mxGeometry></mxCell>
+
+<!-- ===== STAGE 6: TTS FEEDBACK ===== -->
+<mxCell id="st6" value="Stage 6" style="text;html=1;fontSize=11;fontStyle=1;fontColor=#FFFFFF;fillColor=#00838F;rounded=1;spacingLeft=4;spacingRight=4;" vertex="1" parent="1"><mxGeometry x="40" y="420" width="60" height="20" as="geometry"/></mxCell>
+<mxCell id="s6" value="&lt;b&gt;语音合成 TTS&lt;/b&gt;&lt;br&gt;text_to_speech" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F7FA;strokeColor=#00838F;strokeWidth=2;fontSize=12;fontColor=#00695C;shadow=1;" vertex="1" parent="1"><mxGeometry x="110" y="415" width="140" height="45" as="geometry"/></mxCell>
+<mxCell id="s6d" value="Piper (离线) / 阿里云 (在线)&lt;br&gt;优先级队列 · 可打断播放&lt;br&gt;发布 TTSSpeakEndEvent" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;" vertex="1" parent="1"><mxGeometry x="260" y="415" width="220" height="48" as="geometry"/></mxCell>
+
+<!-- Multi-turn loop arrow -->
+<mxCell id="loop" style="endArrow=classic;strokeColor=#F57F17;strokeWidth=2;dashed=1;curved=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="110" y="440" as="sourcePoint"/><mxPoint x="110" y="140" as="targetPoint"/><Array as="points"><mxPoint x="30" y="440"/><mxPoint x="30" y="140"/></Array></mxGeometry></mxCell>
+<mxCell id="loopL" value="多轮对话循环&lt;br&gt;(15s 超时)" style="edgeLabel;html=1;fontSize=11;fontStyle=1;fontColor=#F57F17;labelBackgroundColor=none;" vertex="1" connectable="0" parent="loop"><mxGeometry relative="1" as="geometry"><mxPoint x="-12" y="0" as="offset"/></mxGeometry></mxCell>
+
+<!-- Audio hardware at left -->
+<mxCell id="mic" value="🎤" style="text;html=1;fontSize=18;align=center;" vertex="1" parent="1"><mxGeometry x="520" y="55" width="30" height="30" as="geometry"/></mxCell>
+<mxCell id="micl" value="麦克风 (16kHz)" style="text;html=1;fontSize=11;fontColor=#455A64;" vertex="1" parent="1"><mxGeometry x="550" y="60" width="100" height="18" as="geometry"/></mxCell>
+
+<mxCell id="spk" value="🔊" style="text;html=1;fontSize=18;align=center;" vertex="1" parent="1"><mxGeometry x="520" y="425" width="30" height="30" as="geometry"/></mxCell>
+<mxCell id="spkl" value="扬声器输出" style="text;html=1;fontSize=11;fontColor=#455A64;" vertex="1" parent="1"><mxGeometry x="550" y="430" width="80" height="18" as="geometry"/></mxCell>
+
+<!-- Error/Fallback note -->
+<mxCell id="note" value="&lt;b&gt;容错机制:&lt;/b&gt;&lt;br&gt;• ASR 失败 → ASRErrorEvent&lt;br&gt;• LLM 超时 → 关键词降级&lt;br&gt;• TTS 失败 → 跳过播报&lt;br&gt;• 监听超时 (30s) → 回到 IDLE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF8E1;strokeColor=#FFB300;strokeWidth=1.5;dashed=1;fontSize=11;fontColor=#37474F;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="570" y="340" width="200" height="85" as="geometry"/></mxCell>
+
+</root>
+</mxGraphModel>
