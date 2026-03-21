@@ -69,7 +69,7 @@ async def get_device(
     return ApiResponse(success=True, data=info.model_dump(mode="json"))
 
 
-@router.post("/register", response_model=ApiResponse)
+@router.post("/", response_model=ApiResponse)
 async def register_device(
     req: DeviceRegister,
     _current_user: User = Depends(get_current_user),

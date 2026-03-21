@@ -6,7 +6,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/v1.22.0-brightgreen?style=for-the-badge&label=VERSION)](CHANGELOG)
+[![Version](https://img.shields.io/badge/v1.23.0-brightgreen?style=for-the-badge&label=VERSION)](CHANGELOG)
 
 <br>
 
