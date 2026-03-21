@@ -34,15 +34,17 @@ npm run build:h5
 src/
 ├── pages/                  # 页面
 │   ├── index/              # 首页 (仪表盘)
-│   ├── login/              # 登录
+│   ├── login/              # 登录 (记住密码/忘记密码)
+│   ├── register/           # 用户注册
 │   ├── devices/            # 设备列表 + 详情
-│   ├── conversation/       # AI 对话
+│   ├── conversation/       # AI 对话 (历史持久化)
 │   ├── fitness/            # 健身追踪
 │   ├── map/                # 地图/建图
 │   ├── settings/           # 设置
 │   └── error/              # 404 错误页
 ├── components/             # 公共组件
 │   ├── control-pad/        # 遥控摇杆
+│   ├── desktop-sidebar/    # 桌面端侧边栏导航 (>=768px)
 │   └── error-state/        # 错误/空状态
 ├── store/                  # Pinia 状态管理
 │   ├── auth.ts             # 认证 (登录/Token)
@@ -68,13 +70,29 @@ src/
 | 页面 | 路径 | 功能 |
 |------|------|------|
 | 首页 | `/pages/index/index` | 系统仪表盘、统计卡片、快捷操作 |
-| 登录 | `/pages/login/login` | 用户名/密码登录 |
+| 登录 | `/pages/login/login` | 用户名/密码登录, 记住密码, 忘记密码 |
+| 注册 | `/pages/register/register` | 新用户注册 (用户名/密码/确认密码) |
 | 设备列表 | `/pages/devices/devices` | 设备注册/删除/在线状态 |
 | 设备详情 | `/pages/devices/detail` | 遥控、遥测历史、设备信息 |
-| AI 对话 | `/pages/conversation/conversation` | 语音/文字对话 |
+| AI 对话 | `/pages/conversation/conversation` | 语音/文字对话, 历史持久化, Action 执行 |
 | 健身追踪 | `/pages/fitness/fitness` | 运动计数、排行榜 |
 | 地图 | `/pages/map/map` | SLAM 建图控制 |
 | 设置 | `/pages/settings/settings` | 服务器/MQTT/AI模型/账户配置 |
+
+## 响应式布局
+
+支持移动端和桌面端双模式，通过 CSS 媒体查询自适应：
+
+| 视口 | 布局 | 导航方式 |
+|------|------|----------|
+| < 768px (移动) | 单列全宽 | 底部 TabBar |
+| >= 768px (桌面) | 侧边栏 + 内容区 | 左侧固定导航栏 (200px) |
+
+桌面端特性：
+- `desktop-sidebar` 组件：渐变蓝背景，5 个导航项 + 版本号
+- 首页统计卡片 4 列网格
+- 设备列表 2 列网格
+- 对话/设置页居中限宽
 
 ## TMUI 组件使用说明
 

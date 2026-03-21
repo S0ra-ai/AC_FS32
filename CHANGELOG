@@ -2,11 +2,45 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.19.0
+:version 1.20.0
 :last_update 2026/03/21
 '''
 
 :history
+    1.20.0 - 2026/03/21
+        :brief 前端功能完善 - 注册/登录增强/对话持久化 + 桌面端响应式适配
+
+        :add
+            frontend/src/pages/register/register.vue
+                - 新增用户注册页面 (用户名/密码/确认密码)
+                - 调用 POST /api/auth/register 接口
+                - 注册成功自动跳转登录页
+            frontend/src/components/desktop-sidebar/desktop-sidebar.vue
+                - 新增桌面端侧边栏组件 (fixed, 200px, 渐变蓝背景)
+                - 5 个导航项 (首页/设备/对话/健身/设置), 高亮当前页
+                - 底部显示版本号, 响应式媒体查询 (>=768px 显示)
+
+        :update
+            frontend/src/pages/login/login.vue
+                - 新增 "记住密码" 复选框 (localStorage 持久化用户名密码)
+                - 新增 "忘记密码" 弹窗 (提示联系管理员)
+                - 新增 "没有账号? 立即注册" 链接跳转注册页
+            frontend/src/pages/conversation/conversation.vue
+                - Action 按钮实际执行: device_control/navigate/command 分发
+                - 对话历史 localStorage 持久化 (最多 100 条)
+                - 新增 "清空记录" 按钮
+            frontend/src/App.vue
+                - 全局响应式 CSS: >=768px 隐藏 TabBar + 内容区左偏移
+                - 注册页加入公共路由白名单
+            frontend/src/pages/index/index.vue
+                - 桌面端: 统计卡片 4 列网格, 快捷操作 3 列
+            frontend/src/pages/devices/devices.vue
+                - 桌面端: 设备卡片 2 列网格
+            frontend/src/pages/settings/settings.vue
+                - 桌面端: 居中限宽布局
+            frontend/src/pages.json
+                - 新增注册路由 + desktop-sidebar easycom 注册
+
     1.19.0 - 2026/03/21
         :brief 前端 TMUI 3.2 组件库集成 - 全页面迁移 + 跨平台适配
 
