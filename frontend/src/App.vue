@@ -46,6 +46,9 @@ onHide(() => {
 </script>
 
 <style>
+@import url(@/uni_modules/tm-ui/css/remixicon.min.css);
+@import url(@/uni_modules/tm-ui/css/tmui.css);
+
 page {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;

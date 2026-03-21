@@ -2,7 +2,7 @@
   "easycom": {
     "autoscan": true,
     "custom": {
-      "^tm-(.*)": "@/tmui/components/tm-$1/tm-$1.vue",
+      "^tm-(.*)": "@/uni_modules/tm-ui/components/tm-$1/tm-$1.vue",
       "^control-pad$": "@/components/control-pad/control-pad.vue",
       "^fitness-dashboard$": "@/components/fitness-dashboard/fitness-dashboard.vue"
     }
