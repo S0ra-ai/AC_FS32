@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <!-- 渐变头部 -->
     <view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="header-content">
         <view class="header-top">
@@ -7,10 +8,12 @@
             <text class="page-title">AC_FS32</text>
             <text class="page-subtitle">智能机器人控制系统</text>
           </view>
-          <view class="conn-badge" :class="systemStore.connected ? 'online' : 'offline'">
-            <view class="conn-dot" />
-            <text class="conn-text">{{ systemStore.connected ? '已连接' : '离线' }}</text>
-          </view>
+          <tm-tag
+            :label="systemStore.connected ? '已连接' : '离线'"
+            size="s"
+            :bgColor="systemStore.connected ? 'success' : 'error'"
+            icon="ri-wifi-line"
+          />
         </view>
       </view>
     </view>
@@ -19,67 +22,83 @@
       <!-- 系统状态概览 -->
       <view class="section">
         <view class="stat-grid">
-          <view class="stat-card" @click="goToDevices">
-            <text class="stat-value text-primary">{{ onlineCount }}</text>
-            <text class="stat-label">在线设备</text>
-          </view>
-          <view class="stat-card">
-            <text class="stat-value">{{ totalCount }}</text>
-            <text class="stat-label">总设备数</text>
-          </view>
-          <view class="stat-card">
-            <text class="stat-value" :class="systemStore.connected ? 'text-success' : 'text-danger'">
-              {{ systemStore.connected ? '正常' : '异常' }}
-            </text>
-            <text class="stat-label">系统状态</text>
-          </view>
-          <view class="stat-card">
-            <text class="stat-value text-primary">{{ cpuPercent }}%</text>
-            <text class="stat-label">CPU</text>
-          </view>
+          <tm-sheet :round="4" :margin="[0]" :padding="[24, 28]" :shadow="2" @click="goToDevices">
+            <tm-text :label="String(onlineCount)" :fontSize="40" fontWeight="bold" color="#4361ee" />
+            <tm-text label="在线设备" :fontSize="24" color="#999" />
+          </tm-sheet>
+          <tm-sheet :round="4" :margin="[0]" :padding="[24, 28]" :shadow="2">
+            <tm-text :label="String(totalCount)" :fontSize="40" fontWeight="bold" color="#333" />
+            <tm-text label="总设备数" :fontSize="24" color="#999" />
+          </tm-sheet>
+          <tm-sheet :round="4" :margin="[0]" :padding="[24, 28]" :shadow="2">
+            <tm-text
+              :label="systemStore.connected ? '正常' : '异常'"
+              :fontSize="40"
+              fontWeight="bold"
+              :color="systemStore.connected ? '#10b981' : '#ef4444'"
+            />
+            <tm-text label="系统状态" :fontSize="24" color="#999" />
+          </tm-sheet>
+          <tm-sheet :round="4" :margin="[0]" :padding="[24, 28]" :shadow="2">
+            <tm-text :label="cpuPercent + '%'" :fontSize="40" fontWeight="bold" color="#4361ee" />
+            <tm-text label="CPU" :fontSize="24" color="#999" />
+          </tm-sheet>
         </view>
       </view>
 
       <!-- 快捷操作 -->
       <view class="section">
-        <text class="section-title">快捷操作</text>
+        <tm-text label="快捷操作" :fontSize="30" fontWeight="bold" color="#333" />
         <view class="action-grid">
-          <view class="action-btn" @click="goToMap">
-            <text class="action-icon">🗺️</text>
-            <text class="action-text">建图</text>
-          </view>
-          <view class="action-btn danger" @click="emergencyStop">
-            <text class="action-icon">🛑</text>
-            <text class="action-text">急停</text>
-          </view>
-          <view class="action-btn" @click="goToConversation">
-            <text class="action-icon">💬</text>
-            <text class="action-text">对话</text>
-          </view>
-          <view class="action-btn" @click="goToFitness">
-            <text class="action-icon">🏋️</text>
-            <text class="action-text">健身</text>
-          </view>
+          <tm-sheet :round="4" :margin="[0]" :padding="[24, 12]" :shadow="2" @click="goToMap">
+            <view class="action-inner">
+              <text class="action-icon">🗺️</text>
+              <tm-text label="建图" :fontSize="24" color="#666" />
+            </view>
+          </tm-sheet>
+          <tm-sheet :round="4" :margin="[0]" :padding="[24, 12]" :shadow="2" color="#fff5f5" @click="emergencyStop">
+            <view class="action-inner">
+              <text class="action-icon">🛑</text>
+              <tm-text label="急停" :fontSize="24" color="#666" />
+            </view>
+          </tm-sheet>
+          <tm-sheet :round="4" :margin="[0]" :padding="[24, 12]" :shadow="2" @click="goToConversation">
+            <view class="action-inner">
+              <text class="action-icon">💬</text>
+              <tm-text label="对话" :fontSize="24" color="#666" />
+            </view>
+          </tm-sheet>
+          <tm-sheet :round="4" :margin="[0]" :padding="[24, 12]" :shadow="2" @click="goToFitness">
+            <view class="action-inner">
+              <text class="action-icon">🏋️</text>
+              <tm-text label="健身" :fontSize="24" color="#666" />
+            </view>
+          </tm-sheet>
         </view>
       </view>
 
       <!-- 性能信息 -->
       <view class="section" v-if="systemStore.connected">
-        <text class="section-title">系统性能</text>
-        <view class="card">
+        <tm-text label="系统性能" :fontSize="30" fontWeight="bold" color="#333" />
+        <tm-sheet :round="4" :margin="[0]" :padding="[24, 24]" :shadow="2">
           <view class="perf-item">
-            <text class="perf-label">内存使用</text>
-            <view class="progress-bar">
-              <view class="progress-fill" :style="{ width: memPercent + '%' }"
-                :class="memPercent > 80 ? 'bg-danger' : 'bg-primary'" />
+            <tm-text label="内存使用" :fontSize="26" color="#666" />
+            <view class="perf-bar">
+              <tm-progress
+                :modelValue="memPercent"
+                :color="memPercent > 80 ? 'error' : 'primary'"
+                bgColor="info"
+                showLabel
+                :size="8"
+                :round="4"
+              />
             </view>
-            <text class="perf-value">{{ memPercent }}%</text>
           </view>
           <view class="perf-item">
-            <text class="perf-label">运行时间</text>
-            <text class="perf-value">{{ uptimeText }}</text>
+            <tm-text label="运行时间" :fontSize="26" color="#666" />
+            <tm-text :label="uptimeText" :fontSize="26" fontWeight="500" color="#333" />
           </view>
-        </view>
+        </tm-sheet>
       </view>
 
       <view style="height: 40rpx;" />
@@ -165,6 +184,12 @@ function emergencyStop() {
   padding: 24rpx 32rpx;
 }
 
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
 .page-title {
   font-size: 40rpx;
   font-weight: bold;
@@ -178,48 +203,6 @@ function emergencyStop() {
   display: block;
 }
 
-.header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.conn-badge {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  padding: 8rpx 16rpx;
-  border-radius: 20rpx;
-  margin-top: 4rpx;
-}
-
-.conn-badge.online {
-  background: rgba(16, 185, 129, 0.2);
-}
-
-.conn-badge.offline {
-  background: rgba(239, 68, 68, 0.2);
-}
-
-.conn-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-}
-
-.conn-badge.online .conn-dot {
-  background: #10b981;
-}
-
-.conn-badge.offline .conn-dot {
-  background: #ef4444;
-}
-
-.conn-text {
-  font-size: 22rpx;
-  color: rgba(255, 255, 255, 0.9);
-}
-
 .content {
   height: calc(100vh - 200rpx);
 }
@@ -228,81 +211,35 @@ function emergencyStop() {
   padding: 24rpx 24rpx 0;
 }
 
-.section-title {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333333;
-  margin-bottom: 16rpx;
-  display: block;
-}
-
 .stat-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16rpx;
-}
-
-.stat-card {
-  background: #ffffff;
-  border-radius: 16rpx;
-  padding: 28rpx 24rpx;
-  text-align: center;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.stat-value {
-  font-size: 40rpx;
-  font-weight: bold;
-  display: block;
-}
-
-.stat-label {
-  font-size: 24rpx;
-  color: #999999;
   margin-top: 8rpx;
-  display: block;
 }
 
 .action-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16rpx;
+  margin-top: 16rpx;
 }
 
-.action-btn {
-  background: #ffffff;
-  border-radius: 16rpx;
-  padding: 24rpx 0;
-  text-align: center;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.action-btn.danger {
-  background: #fff5f5;
+.action-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .action-icon {
   font-size: 44rpx;
-  display: block;
-}
-
-.action-text {
-  font-size: 24rpx;
-  color: #666666;
-  margin-top: 8rpx;
-  display: block;
-}
-
-.card {
-  background: #ffffff;
-  border-radius: 16rpx;
-  padding: 24rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+  margin-bottom: 8rpx;
 }
 
 .perf-item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   margin-bottom: 16rpx;
 }
 
@@ -310,44 +247,8 @@ function emergencyStop() {
   margin-bottom: 0;
 }
 
-.perf-label {
-  font-size: 26rpx;
-  color: #666666;
-  width: 160rpx;
-}
-
-.progress-bar {
+.perf-bar {
   flex: 1;
-  height: 16rpx;
-  background: #f0f0f0;
-  border-radius: 8rpx;
-  overflow: hidden;
   margin: 0 16rpx;
 }
-
-.progress-fill {
-  height: 100%;
-  border-radius: 8rpx;
-  transition: width 0.3s;
-}
-
-.bg-primary {
-  background: #4361ee;
-}
-
-.bg-danger {
-  background: #ef4444;
-}
-
-.perf-value {
-  font-size: 26rpx;
-  color: #333333;
-  font-weight: 500;
-  min-width: 80rpx;
-  text-align: right;
-}
-
-.text-primary { color: #4361ee; }
-.text-success { color: #10b981; }
-.text-danger { color: #ef4444; }
 </style>

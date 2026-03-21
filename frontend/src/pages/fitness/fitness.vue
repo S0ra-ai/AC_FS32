@@ -1,96 +1,98 @@
 <template>
-  <view class="page">
-    <view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
-      <view class="header-content">
-        <text class="page-title">健身追踪</text>
+  <tm-navbar title="健身追踪" :showNavBack="false" />
+
+  <scroll-view scroll-y class="content" @refresherrefresh="onRefresh" :refresher-triggered="refreshing" refresher-enabled>
+    <!-- 运动选择 -->
+    <view class="section">
+      <view class="exercise-types">
+        <tm-button
+          v-for="ex in exerciseTypes"
+          :key="ex.type"
+          :label="`${ex.icon} ${ex.name}`"
+          :skin="currentExercise === ex.type ? '' : 'outlined'"
+          size="normal"
+          @click="selectExercise(ex.type)"
+        />
       </view>
     </view>
 
-    <scroll-view scroll-y class="content" @refresherrefresh="onRefresh" :refresher-triggered="refreshing" refresher-enabled>
-      <!-- 运动选择 -->
-      <view class="section">
-        <view class="exercise-types">
-          <view
-            class="exercise-btn"
-            v-for="ex in exerciseTypes"
-            :key="ex.type"
-            :class="{ active: currentExercise === ex.type }"
-            @click="selectExercise(ex.type)"
-          >
-            <text class="ex-icon">{{ ex.icon }}</text>
-            <text class="ex-name">{{ ex.name }}</text>
-          </view>
-        </view>
-      </view>
-
-      <!-- 实时计数 -->
-      <view class="section">
-        <view class="counter-card">
-          <text class="counter-label">{{ exerciseName }}</text>
-          <text class="counter-value">{{ count }}</text>
-          <text class="counter-unit">次</text>
+    <!-- 实时计数 -->
+    <view class="section">
+      <tm-sheet round="24" :padding="[48,48,48,48]" :shadow="8">
+        <view class="counter-inner">
+          <tm-text :label="exerciseName" fontSize="28" color="#666" />
+          <tm-text :label="String(count)" fontSize="120" color="#4361ee" :lineHeight="1.2" />
+          <tm-text label="次" fontSize="28" color="#999" />
           <view class="counter-controls">
-            <button class="ctrl-btn start" @click="startExercise" v-if="!exercising">
-              ▶ 开始
-            </button>
-            <button class="ctrl-btn stop" @click="stopExercise" v-else>
-              ⏹ 停止
-            </button>
+            <tm-button
+              :label="exercising ? '⏹ 停止' : '▶ 开始'"
+              :bgColor="exercising ? 'red' : 'primary'"
+              round="44"
+              size="large"
+              @click="exercising ? stopExercise() : startExercise()"
+            />
           </view>
-          <view class="ws-status">
-            <view class="ws-dot" :class="wsConnected ? 'online' : 'offline'" />
-            <text class="ws-text">{{ wsConnected ? '实时连接' : '未连接' }}</text>
-          </view>
-        </view>
-      </view>
-
-      <!-- 统计 -->
-      <view class="section" v-if="stats">
-        <text class="section-title">统计</text>
-        <view class="stats-grid">
-          <view class="stats-card">
-            <text class="stats-value">{{ stats.total_sessions }}</text>
-            <text class="stats-label">总训练</text>
-          </view>
-          <view class="stats-card">
-            <text class="stats-value">{{ stats.total_reps }}</text>
-            <text class="stats-label">总次数</text>
-          </view>
-          <view class="stats-card">
-            <text class="stats-value">{{ stats.best_score }}</text>
-            <text class="stats-label">最佳</text>
-          </view>
-          <view class="stats-card">
-            <text class="stats-value">{{ Math.round(stats.avg_score) }}</text>
-            <text class="stats-label">平均</text>
+          <view class="ws-row">
+            <tm-tag
+              :label="wsConnected ? '实时连接' : '未连接'"
+              size="xs"
+              :bgColor="wsConnected ? 'green' : 'grey'"
+              fontColor="white"
+            />
           </view>
         </view>
-      </view>
+      </tm-sheet>
+    </view>
 
-      <!-- 历史记录 -->
-      <view class="section">
-        <text class="section-title">历史记录</text>
-        <view class="history-list" v-if="sessions.length > 0">
-          <view class="history-item" v-for="s in sessions" :key="s.id">
-            <view class="history-info">
-              <text class="history-type">{{ getExerciseName(s.exercise_type) }}</text>
-              <text class="history-date">{{ formatDate(s.created_at) }}</text>
+    <!-- 统计 -->
+    <view class="section" v-if="stats">
+      <tm-text label="统计" fontSize="30" color="#333" />
+      <view class="stats-grid">
+        <tm-sheet round="12" :padding="[20,20,20,20]" :margin="[0,0,0,0]" :shadow="2" v-for="item in [
+          { value: stats.total_sessions, label: '总训练' },
+          { value: stats.total_reps, label: '总次数' },
+          { value: stats.best_score, label: '最佳' },
+          { value: Math.round(stats.avg_score), label: '平均' },
+        ]" :key="item.label">
+          <view class="stat-cell">
+            <tm-text :label="String(item.value)" fontSize="32" color="#333" />
+            <tm-text :label="item.label" fontSize="22" color="#999" />
+          </view>
+        </tm-sheet>
+      </view>
+    </view>
+
+    <!-- 历史记录 -->
+    <view class="section">
+      <tm-text label="历史记录" fontSize="30" color="#333" />
+      <view v-if="sessions.length > 0" class="history-list">
+        <tm-cell
+          v-for="s in sessions"
+          :key="s.id"
+          :title="getExerciseName(s.exercise_type)"
+          :label="formatDate(s.created_at)"
+          :link="false"
+          :showBottomBorder="true"
+          card
+        >
+          <template #right>
+            <view class="history-right">
+              <tm-text :label="`${s.count} 次`" fontSize="28" color="#4361ee" />
+              <tm-text :label="`${s.duration}s`" fontSize="22" color="#999" />
             </view>
-            <view class="history-result">
-              <text class="history-count">{{ s.count }} 次</text>
-              <text class="history-duration">{{ s.duration }}s</text>
-            </view>
-          </view>
-        </view>
-        <view class="empty-small" v-else>
-          <text class="empty-text">暂无记录</text>
-        </view>
-        <button class="load-more" v-if="hasMore" @click="loadMore">加载更多</button>
+          </template>
+        </tm-cell>
       </view>
+      <view v-else class="empty-small">
+        <tm-text label="暂无记录" color="#999" />
+      </view>
+      <view v-if="hasMore" class="section-bottom">
+        <tm-button label="加载更多" block skin="outlined" @click="loadMore" />
+      </view>
+    </view>
 
-      <view style="height: 40rpx;" />
-    </scroll-view>
-  </view>
+    <view style="height: 40rpx;" />
+  </scroll-view>
 </template>
 
 <script setup lang="ts">
@@ -197,62 +199,17 @@ function formatDate(ts: string) {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f5f5; }
-.header { background: #fff; border-bottom: 1rpx solid #eee; }
-.header-content { padding: 24rpx 32rpx; }
-.page-title { font-size: 36rpx; font-weight: bold; color: #1a1d23; }
-.content { height: calc(100vh - 160rpx); }
+.content { height: calc(100vh - 100rpx); }
 .section { padding: 24rpx 24rpx 0; }
-.section-title { font-size: 30rpx; font-weight: bold; color: #333; margin-bottom: 16rpx; display: block; }
 .exercise-types { display: flex; gap: 16rpx; }
-.exercise-btn {
-  flex: 1; background: #fff; border-radius: 16rpx; padding: 24rpx;
-  text-align: center; border: 2rpx solid transparent;
-  box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05);
-}
-.exercise-btn.active { border-color: #4361ee; background: #eef0ff; }
-.ex-icon { font-size: 40rpx; display: block; }
-.ex-name { font-size: 24rpx; color: #666; margin-top: 8rpx; display: block; }
-.counter-card {
-  background: #fff; border-radius: 24rpx; padding: 48rpx;
-  text-align: center; box-shadow: 0 4rpx 20rpx rgba(0,0,0,0.08);
-}
-.counter-label { font-size: 28rpx; color: #666; display: block; }
-.counter-value { font-size: 120rpx; font-weight: bold; color: #4361ee; display: block; line-height: 1.2; }
-.counter-unit { font-size: 28rpx; color: #999; display: block; }
-.counter-controls { margin-top: 32rpx; }
-.ctrl-btn {
-  width: 60%; height: 88rpx; border: none; border-radius: 44rpx;
-  font-size: 32rpx; font-weight: 500; line-height: 88rpx;
-}
-.ctrl-btn.start { background: #4361ee; color: #fff; }
-.ctrl-btn.stop { background: #ef4444; color: #fff; }
-.ws-status { display: flex; align-items: center; justify-content: center; gap: 8rpx; margin-top: 20rpx; }
-.ws-dot { width: 12rpx; height: 12rpx; border-radius: 50%; }
-.ws-dot.online { background: #10b981; }
-.ws-dot.offline { background: #d1d5db; }
-.ws-text { font-size: 22rpx; color: #999; }
-.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12rpx; }
-.stats-card {
-  background: #fff; border-radius: 12rpx; padding: 20rpx;
-  text-align: center; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04);
-}
-.stats-value { font-size: 32rpx; font-weight: bold; color: #333; display: block; }
-.stats-label { font-size: 22rpx; color: #999; margin-top: 4rpx; display: block; }
-.history-list { display: flex; flex-direction: column; gap: 12rpx; }
-.history-item {
-  background: #fff; border-radius: 12rpx; padding: 20rpx 24rpx;
-  display: flex; justify-content: space-between; align-items: center;
-}
-.history-type { font-size: 28rpx; color: #333; display: block; }
-.history-date { font-size: 22rpx; color: #999; margin-top: 4rpx; display: block; }
-.history-count { font-size: 28rpx; font-weight: 600; color: #4361ee; display: block; text-align: right; }
-.history-duration { font-size: 22rpx; color: #999; display: block; text-align: right; }
-.load-more {
-  margin-top: 16rpx; background: #fff; border: 1rpx solid #eee;
-  border-radius: 12rpx; height: 72rpx; line-height: 72rpx;
-  font-size: 26rpx; color: #666;
-}
+.exercise-types > * { flex: 1; }
+.counter-inner { display: flex; flex-direction: column; align-items: center; }
+.counter-controls { margin-top: 32rpx; width: 60%; }
+.ws-row { margin-top: 20rpx; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12rpx; margin-top: 16rpx; }
+.stat-cell { display: flex; flex-direction: column; align-items: center; }
+.history-list { margin-top: 16rpx; }
+.history-right { display: flex; flex-direction: column; align-items: flex-end; }
 .empty-small { padding: 40rpx 0; text-align: center; }
-.empty-text { font-size: 26rpx; color: #999; }
+.section-bottom { margin-top: 16rpx; }
 </style>

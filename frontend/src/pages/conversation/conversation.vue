@@ -1,10 +1,6 @@
 <template>
   <view class="page">
-    <view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
-      <view class="header-content">
-        <text class="page-title">AI 对话</text>
-      </view>
-    </view>
+    <tm-navbar title="AI 对话" :showNavBack="false" />
 
     <!-- 消息列表 -->
     <scroll-view
@@ -16,21 +12,29 @@
       <view class="message-wrap" v-for="(msg, idx) in messages" :key="idx" :id="'msg-' + idx">
         <!-- 用户消息 -->
         <view class="message user" v-if="msg.role === 'user'">
-          <view class="bubble user-bubble">
-            <text class="bubble-text">{{ msg.content }}</text>
+          <view class="bubble-wrap">
+            <tm-sheet color="primary" :round="16" :padding="[20,28,20,28]" :margin="[0,0,0,0]">
+              <text class="text-white">{{ msg.content }}</text>
+            </tm-sheet>
           </view>
         </view>
         <!-- AI 回复 -->
         <view class="message ai" v-else>
-          <view class="bubble ai-bubble">
-            <text class="bubble-text">{{ msg.content }}</text>
+          <view class="bubble-wrap">
+            <tm-sheet color="white" :round="16" :padding="[20,28,20,28]" :margin="[0,0,0,0]" :shadow="2">
+              <text class="text-dark">{{ msg.content }}</text>
+            </tm-sheet>
           </view>
           <!-- 动作卡片 -->
           <view class="action-cards" v-if="msg.actions && msg.actions.length">
-            <view class="action-card" v-for="(action, aIdx) in msg.actions" :key="aIdx"
-              @click="executeAction(action)">
-              <text class="action-card-text">{{ action.label || action.type }}</text>
-            </view>
+            <tm-button
+              v-for="(action, aIdx) in msg.actions"
+              :key="aIdx"
+              size="s"
+              skin="outlined"
+              :label="action.label || action.type"
+              @click="executeAction(action)"
+            />
           </view>
         </view>
       </view>
@@ -40,20 +44,29 @@
     <!-- 输入区域 -->
     <view class="input-area">
       <view class="input-row">
-        <view class="voice-btn" @touchstart="startRecord" @touchend="stopRecord"
-          :class="{ recording: isRecording }">
-          <text class="voice-icon">🎤</text>
-        </view>
-        <input
-          class="chat-input"
-          v-model="inputText"
-          placeholder="输入消息..."
-          confirm-type="send"
-          @confirm="sendText"
+        <tm-button
+          btnIcon
+          icon="ri-mic-line"
+          :bgColor="isRecording ? 'error' : ''"
+          :round="50"
+          @touchstart="startRecord"
+          @touchend="stopRecord"
         />
-        <view class="send-btn" @click="sendText" v-if="inputText.trim()">
-          <text class="send-icon">➤</text>
+        <view class="input-wrap">
+          <tm-input
+            v-model="inputText"
+            placeholder="输入消息..."
+            confirmType="send"
+            @confirm="sendText"
+          />
         </view>
+        <tm-button
+          v-if="inputText.trim()"
+          btnIcon
+          icon="ri-send-plane-fill"
+          :round="50"
+          @click="sendText"
+        />
       </view>
     </view>
   </view>
@@ -155,47 +168,20 @@ function executeAction(action: any) {
 
 <style scoped>
 .page { display: flex; flex-direction: column; height: 100vh; background: #f5f5f5; }
-.header { background: #fff; border-bottom: 1rpx solid #eee; }
-.header-content { padding: 24rpx 32rpx; }
-.page-title { font-size: 36rpx; font-weight: bold; color: #1a1d23; }
-
 .message-list { flex: 1; padding: 24rpx; }
 .message-wrap { margin-bottom: 24rpx; }
 .message { display: flex; flex-direction: column; }
 .message.user { align-items: flex-end; }
 .message.ai { align-items: flex-start; }
-.bubble { max-width: 75%; padding: 20rpx 28rpx; border-radius: 20rpx; }
-.user-bubble { background: #4361ee; border-bottom-right-radius: 4rpx; }
-.ai-bubble { background: #ffffff; border-bottom-left-radius: 4rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.06); }
-.message.user .bubble-text { color: #ffffff; font-size: 28rpx; line-height: 1.5; }
-.message.ai .bubble-text { color: #333333; font-size: 28rpx; line-height: 1.5; }
-
+.bubble-wrap { max-width: 75%; }
+.text-white { color: #ffffff; font-size: 28rpx; line-height: 1.5; }
+.text-dark { color: #333333; font-size: 28rpx; line-height: 1.5; }
 .action-cards { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
-.action-card {
-  background: #eef0ff; border: 1rpx solid #4361ee;
-  border-radius: 12rpx; padding: 12rpx 24rpx;
-}
-.action-card-text { font-size: 24rpx; color: #4361ee; }
-
 .input-area {
   background: #ffffff; padding: 16rpx 24rpx;
   padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
   border-top: 1rpx solid #eeeeee;
 }
 .input-row { display: flex; align-items: center; gap: 16rpx; }
-.voice-btn {
-  width: 72rpx; height: 72rpx; border-radius: 50%;
-  background: #f5f5f5; display: flex; align-items: center; justify-content: center;
-}
-.voice-btn.recording { background: #ef4444; }
-.voice-icon { font-size: 32rpx; }
-.chat-input {
-  flex: 1; height: 72rpx; background: #f5f5f5;
-  border-radius: 36rpx; padding: 0 28rpx; font-size: 28rpx;
-}
-.send-btn {
-  width: 72rpx; height: 72rpx; border-radius: 50%;
-  background: #4361ee; display: flex; align-items: center; justify-content: center;
-}
-.send-icon { color: #fff; font-size: 32rpx; }
+.input-wrap { flex: 1; }
 </style>

@@ -3,70 +3,83 @@
     <scroll-view scroll-y class="content">
       <!-- 遥测数据 -->
       <view class="section">
-        <text class="section-title">实时数据</text>
-        <view class="telemetry-grid">
-          <view class="telemetry-card">
-            <text class="tele-icon">🔋</text>
-            <text class="tele-value">{{ telemetry.battery || '--' }}%</text>
-            <text class="tele-label">电量</text>
-          </view>
-          <view class="telemetry-card">
-            <text class="tele-icon">🌡️</text>
-            <text class="tele-value">{{ telemetry.cpuTemp || '--' }}°C</text>
-            <text class="tele-label">CPU温度</text>
-          </view>
-          <view class="telemetry-card">
-            <text class="tele-icon">📡</text>
-            <text class="tele-value" :class="wsConnected ? 'text-success' : 'text-danger'">
-              {{ wsConnected ? '在线' : '离线' }}
-            </text>
-            <text class="tele-label">连接状态</text>
-          </view>
+        <tm-text label="实时数据" fontSize="30" fontWeight="bold" color="#333" />
+        <view class="tele-grid">
+          <tm-sheet :round="16" :padding="[24,24,24,24]" :margin="[8,0,0,0]" :shadow="2" class="tele-card">
+            <view class="tele-cell">
+              <tm-text label="🔋" :fontSize="36" />
+              <tm-text :label="`${telemetry.battery || '--'}%`" :fontSize="32" color="#333" fontWeight="bold" />
+              <tm-text label="电量" :fontSize="22" color="#999" />
+            </view>
+          </tm-sheet>
+          <tm-sheet :round="16" :padding="[24,24,24,24]" :margin="[8,0,0,0]" :shadow="2" class="tele-card">
+            <view class="tele-cell">
+              <tm-text label="🌡️" :fontSize="36" />
+              <tm-text :label="`${telemetry.cpuTemp || '--'}°C`" :fontSize="32" color="#333" fontWeight="bold" />
+              <tm-text label="CPU温度" :fontSize="22" color="#999" />
+            </view>
+          </tm-sheet>
+          <tm-sheet :round="16" :padding="[24,24,24,24]" :margin="[8,0,0,0]" :shadow="2" class="tele-card">
+            <view class="tele-cell">
+              <tm-text label="📡" :fontSize="36" />
+              <tm-tag :label="wsConnected ? '在线' : '离线'" size="s" :bgColor="wsConnected ? 'success' : 'error'" />
+              <tm-text label="连接状态" :fontSize="22" color="#999" />
+            </view>
+          </tm-sheet>
         </view>
       </view>
 
       <!-- IMU 数据 -->
       <view class="section" v-if="telemetry.imu">
-        <text class="section-title">姿态传感器</text>
-        <view class="card">
+        <tm-text label="姿态传感器" fontSize="30" fontWeight="bold" color="#333" />
+        <tm-sheet :round="16" :padding="[24,24,24,24]" :margin="[8,0,0,0]" :shadow="2">
           <view class="imu-row">
-            <text class="imu-label">加速度</text>
-            <text class="imu-value">X:{{ f(telemetry.imu.ax) }} Y:{{ f(telemetry.imu.ay) }} Z:{{ f(telemetry.imu.az) }}</text>
+            <tm-text label="加速度" :fontSize="26" color="#666" />
+            <tm-text :label="`X:${f(telemetry.imu.ax)} Y:${f(telemetry.imu.ay)} Z:${f(telemetry.imu.az)}`" :fontSize="24" color="#333" />
           </view>
+          <view class="imu-divider" />
           <view class="imu-row">
-            <text class="imu-label">陀螺仪</text>
-            <text class="imu-value">X:{{ f(telemetry.imu.gx) }} Y:{{ f(telemetry.imu.gy) }} Z:{{ f(telemetry.imu.gz) }}</text>
+            <tm-text label="陀螺仪" :fontSize="26" color="#666" />
+            <tm-text :label="`X:${f(telemetry.imu.gx)} Y:${f(telemetry.imu.gy)} Z:${f(telemetry.imu.gz)}`" :fontSize="24" color="#333" />
           </view>
-        </view>
+        </tm-sheet>
       </view>
 
       <!-- 控制面板 -->
       <view class="section">
-        <text class="section-title">遥控</text>
-        <control-pad @command="sendCommand" />
+        <tm-text label="遥控" fontSize="30" fontWeight="bold" color="#333" />
+        <view style="margin-top: 8rpx;">
+          <control-pad @command="sendCommand" />
+        </view>
       </view>
 
       <!-- LED 控制 -->
       <view class="section">
-        <text class="section-title">LED</text>
+        <tm-text label="LED" fontSize="30" fontWeight="bold" color="#333" />
         <view class="led-grid">
-          <view class="led-btn" v-for="color in ledColors" :key="color.name"
-            :style="{ background: color.hex }" @click="setLed(color.r, color.g, color.b)">
-            <text class="led-text">{{ color.name }}</text>
-          </view>
-          <view class="led-btn led-off" @click="setLed(0, 0, 0)">
-            <text class="led-text">关闭</text>
-          </view>
+          <tm-button
+            v-for="color in ledColors" :key="color.name"
+            :label="color.name" :bgColor="color.hex" fontColor="white"
+            size="normal" :round="12"
+            @click="setLed(color.r, color.g, color.b)"
+          />
+          <tm-button
+            label="关闭" bgColor="#e5e7eb" fontColor="#666"
+            size="normal" :round="12"
+            @click="setLed(0, 0, 0)"
+          />
         </view>
       </view>
 
       <!-- 操作按钮 -->
       <view class="section">
-        <text class="section-title">操作</text>
-        <view class="action-list">
-          <button class="action-item" @click="startMapping">🗺️ 开始建图</button>
-          <button class="action-item" @click="calibrate">📐 传感器校准</button>
-          <button class="action-item danger" @click="emergencyStop">🛑 急停</button>
+        <tm-text label="操作" fontSize="30" fontWeight="bold" color="#333" />
+        <tm-sheet :round="16" :padding="[0,0,0,0]" :margin="[8,0,0,0]" :shadow="2">
+          <tm-cell title="🗺️ 开始建图" :showBottomBorder="true" @click="startMapping" />
+          <tm-cell title="📐 传感器校准" :showBottomBorder="false" @click="calibrate" />
+        </tm-sheet>
+        <view style="margin-top: 16rpx;">
+          <tm-button label="🛑 急停" block bgColor="red" fontColor="white" :round="12" @click="emergencyStop" />
         </view>
       </view>
 
@@ -164,37 +177,10 @@ function emergencyStop() {
 .page { min-height: 100vh; background: #f5f5f5; }
 .content { height: 100vh; }
 .section { padding: 24rpx 24rpx 0; }
-.section-title { font-size: 30rpx; font-weight: bold; color: #333; margin-bottom: 16rpx; display: block; }
-.telemetry-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16rpx; }
-.telemetry-card {
-  background: #fff; border-radius: 16rpx; padding: 24rpx;
-  text-align: center; box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05);
-}
-.tele-icon { font-size: 36rpx; display: block; }
-.tele-value { font-size: 32rpx; font-weight: bold; margin-top: 8rpx; display: block; }
-.tele-label { font-size: 22rpx; color: #999; margin-top: 4rpx; display: block; }
-.card {
-  background: #fff; border-radius: 16rpx; padding: 24rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05);
-}
-.imu-row { display: flex; justify-content: space-between; padding: 12rpx 0; border-bottom: 1rpx solid #f5f5f5; }
-.imu-row:last-child { border-bottom: none; }
-.imu-label { font-size: 26rpx; color: #666; }
-.imu-value { font-size: 24rpx; color: #333; font-family: monospace; }
-.led-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12rpx; }
-.led-btn {
-  height: 72rpx; border-radius: 12rpx;
-  display: flex; align-items: center; justify-content: center;
-}
-.led-off { background: #e5e7eb; }
-.led-text { font-size: 24rpx; color: #fff; font-weight: 500; }
-.action-list { display: flex; flex-direction: column; gap: 12rpx; }
-.action-item {
-  background: #fff; border: none; border-radius: 12rpx;
-  height: 80rpx; line-height: 80rpx; font-size: 28rpx;
-  text-align: left; padding-left: 24rpx;
-}
-.action-item.danger { color: #ef4444; }
-.text-success { color: #10b981; }
-.text-danger { color: #ef4444; }
+.tele-grid { display: flex; gap: 12rpx; }
+.tele-card { flex: 1; }
+.tele-cell { display: flex; flex-direction: column; align-items: center; gap: 6rpx; }
+.imu-row { display: flex; justify-content: space-between; align-items: center; padding: 12rpx 0; }
+.imu-divider { height: 1rpx; background: #f0f0f0; }
+.led-grid { display: flex; gap: 12rpx; margin-top: 8rpx; }
 </style>

@@ -1,64 +1,86 @@
 <template>
-  <view class="page">
+  <tm-sheet :margin="[0, 0]" :padding="[0, 0]" color="grey-5">
     <scroll-view scroll-y class="content">
       <!-- 设备选择 -->
       <view class="section">
-        <text class="section-title">SLAM 建图</text>
-        <view class="card">
+        <tm-text label="SLAM 建图" :fontSize="30" fontWeight="bold" />
+        <tm-sheet :round="4" :margin="[0, 16]" :padding="[0, 0]" :shadow="2">
           <picker :range="deviceNames" @change="onDeviceChange">
-            <view class="picker-row">
-              <text class="picker-label">选择设备</text>
-              <text class="picker-value">{{ selectedDeviceName || '请选择' }}</text>
-            </view>
+            <tm-cell
+              title="选择设备"
+              :desc="selectedDeviceName || '请选择'"
+              :showBottomBorder="false"
+            />
           </picker>
-        </view>
+        </tm-sheet>
       </view>
 
       <!-- 建图控制 -->
       <view class="section">
         <view class="map-controls">
-          <button
-            class="control-btn start"
-            @click="startMapping"
+          <tm-button
+            :label="mapping ? '建图中...' : '🗺️ 开始建图'"
+            block
             :disabled="!selectedDevice || mapping"
-          >
-            {{ mapping ? '建图中...' : '🗺️ 开始建图' }}
-          </button>
-          <button class="control-btn stop" @click="stopMapping" :disabled="!mapping">
-            ⏹️ 停止建图
-          </button>
+            :loading="mapping"
+            @click="startMapping"
+            size="large"
+            :round="4"
+          />
+          <tm-button
+            label="⏹️ 停止建图"
+            block
+            bgColor="red"
+            fontColor="white"
+            :disabled="!mapping"
+            @click="stopMapping"
+            size="large"
+            :round="4"
+          />
         </view>
       </view>
 
       <!-- 实时地图 -->
       <view class="section" v-if="mapImageUrl">
-        <text class="section-title">实时地图</text>
-        <image :src="mapImageUrl" mode="widthFix" class="map-image" />
+        <tm-text label="实时地图" :fontSize="30" fontWeight="bold" />
+        <tm-sheet :round="4" :margin="[0, 16]" :padding="[24, 24]" :shadow="2">
+          <tm-image :src="mapImageUrl" :width="650" :height="400" :round="4" />
+        </tm-sheet>
       </view>
 
       <!-- 已保存的地图 -->
       <view class="section">
-        <text class="section-title">已保存的地图</text>
-        <view class="map-list" v-if="savedMaps.length > 0">
-          <view class="map-item" v-for="m in savedMaps" :key="m.id">
-            <view class="map-info">
-              <text class="map-name">{{ m.name || m.id }}</text>
-              <text class="map-date">{{ formatDate(m.created_at) }}</text>
-            </view>
-            <view class="map-actions">
-              <text class="action-link" @click="viewMap(m)">查看</text>
-              <text class="action-link danger" @click="deleteMap(m.id)">删除</text>
-            </view>
-          </view>
-        </view>
-        <view class="empty-small" v-else>
-          <text class="empty-text">暂无保存的地图</text>
+        <tm-text label="已保存的地图" :fontSize="30" fontWeight="bold" />
+        <tm-sheet
+          v-if="savedMaps.length > 0"
+          :round="4"
+          :margin="[0, 16]"
+          :padding="[0, 0]"
+          :shadow="2"
+        >
+          <tm-cell
+            v-for="m in savedMaps"
+            :key="m.id"
+            :title="m.name || m.id"
+            :label="formatDate(m.created_at)"
+            :showBottomBorder="true"
+          >
+            <template #right>
+              <view class="map-actions">
+                <tm-text label="查看" color="primary" @click="viewMap(m)" />
+                <tm-text label="删除" color="red" @click="deleteMap(m.id)" />
+              </view>
+            </template>
+          </tm-cell>
+        </tm-sheet>
+        <view v-else class="empty-state">
+          <tm-text label="暂无保存的地图" color="grey" />
         </view>
       </view>
 
-      <view style="height: 40rpx;" />
+      <view style="height: 40rpx" />
     </scroll-view>
-  </view>
+  </tm-sheet>
 </template>
 
 <script setup lang="ts">
@@ -136,33 +158,9 @@ function formatDate(ts: string) {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f5f5; }
 .content { height: 100vh; }
 .section { padding: 24rpx 24rpx 0; }
-.section-title { font-size: 30rpx; font-weight: bold; color: #333; margin-bottom: 16rpx; display: block; }
-.card { background: #fff; border-radius: 16rpx; padding: 24rpx; box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05); }
-.picker-row { display: flex; justify-content: space-between; align-items: center; }
-.picker-label { font-size: 28rpx; color: #333; }
-.picker-value { font-size: 28rpx; color: #4361ee; }
 .map-controls { display: flex; gap: 16rpx; }
-.control-btn {
-  flex: 1; height: 88rpx; border: none; border-radius: 16rpx;
-  font-size: 28rpx; font-weight: 500; line-height: 88rpx;
-}
-.control-btn.start { background: #4361ee; color: #fff; }
-.control-btn.stop { background: #ef4444; color: #fff; }
-.control-btn[disabled] { opacity: 0.4; }
-.map-image { width: 100%; border-radius: 16rpx; }
-.map-list { display: flex; flex-direction: column; gap: 12rpx; }
-.map-item {
-  background: #fff; border-radius: 12rpx; padding: 20rpx 24rpx;
-  display: flex; justify-content: space-between; align-items: center;
-}
-.map-name { font-size: 28rpx; color: #333; display: block; }
-.map-date { font-size: 22rpx; color: #999; display: block; margin-top: 4rpx; }
-.map-actions { display: flex; gap: 20rpx; }
-.action-link { font-size: 26rpx; color: #4361ee; }
-.action-link.danger { color: #ef4444; }
-.empty-small { padding: 40rpx 0; text-align: center; }
-.empty-text { font-size: 26rpx; color: #999; }
+.map-actions { display: flex; gap: 24rpx; align-items: center; }
+.empty-state { padding: 40rpx 0; text-align: center; }
 </style>
