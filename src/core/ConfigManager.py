@@ -6,8 +6,10 @@
 
 :author k1d
 :date 2026/02/05
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/21
+        :brief 修复单例__init__双重检查锁竞态, _initialized检查移入_lock保护
     1.0.0 - 2026/02/05
         :brief 初始版本
 '''
@@ -84,14 +86,15 @@ class ConfigManager:
             return cls._instance
     
     def __init__(self):
-        if self._initialized:
-            return
-        
-        self._config_path: Optional[Path] = None
-        self._cache: Dict[str, ConfigEntry] = {}
-        self._cache_lock = threading.RLock()
-        self._migration_handlers: Dict[str, List[Callable]] = {}
-        self._initialized = True
+        with self._lock:
+            if self._initialized:
+                return
+            
+            self._config_path: Optional[Path] = None
+            self._cache: Dict[str, ConfigEntry] = {}
+            self._cache_lock = threading.RLock()
+            self._migration_handlers: Dict[str, List[Callable]] = {}
+            self._initialized = True
         
         logger.debug("ConfigManager singleton created")
     
