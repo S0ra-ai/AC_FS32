@@ -2,11 +2,46 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.21.0
+:version 1.22.0
 :last_update 2026/03/21
 '''
 
 :history
+    1.22.0 - 2026/03/21
+        :brief 对话历史数据库持久化 - localStorage 迁移至 SQLite
+
+        :update
+            backend/conversation/context_manager.py
+                - 重构为写穿模式：内存缓存 + SQLite 持久化
+                - 新增 get_user_conversations() 会话列表查询
+                - 新增 get_history_from_db() 分页查询
+                - 新增 delete_conversation() DB 删除
+                - exists() 支持 DB 回退检查
+            backend/conversation/router.py
+                - 新增 GET /history/list (用户会话列表)
+                - 新增 DELETE /history/{conversation_id}
+                - GET /history 支持 user_id + 分页 (page/limit)
+                - POST /chat 透传 user_id 用于 DB 关联
+            backend/conversation/engine.py
+                - chat() 新增 user_id 参数，透传到 ContextManager
+            backend/conversation/schemas.py
+                - ChatRequest 新增 user_id 可选字段
+            backend/database/models.py
+                - ConversationMessage 新增 conversation_id 索引字段
+            backend/main.py
+                - ContextManager 初始化注入 SessionLocal
+            frontend/src/pages/conversation/conversation.vue
+                - 移除 localStorage 读写 (saveHistory/loadHistory)
+                - onMounted 从 API 加载最近会话历史
+                - 发送消息携带 user_id + conversation_id
+                - 清空对话调用 DELETE API
+            frontend/src/api/modules/conversation.ts
+                - 新增 listConversations / deleteConversation 方法
+                - chat() 支持 user_id / conversation_id 参数
+            frontend/src/store/auth.ts
+                - 用户类型扩展含 id 字段
+                - 登录时解析 JWT payload 获取用户 ID
+
     1.21.0 - 2026/03/21
         :brief 管理后台/教师端/成就系统 - 三角色全功能实现
 
