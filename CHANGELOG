@@ -4,6 +4,26 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.12.0 - 2026/03/22
+        v1.12.0 舵机复位功能
+
+        :feat
+            core/hal/base.py - MotorDriverBase
+                - 新增 servo_reset_to_home(duration, home_positions) 方法
+                - 支持 PWM 舵机和总线舵机同时复位
+                - home_positions 从 hal.json 配置读取, 无配置时使用默认中位
+
+            config/hal.json
+                - motor 段新增 home_positions 配置项
+                - 预设 PWM 1-4 中位 1500, 总线 1-8 中位 500
+
+        :test
+            sub/test/test_servo_reset.py - 新增
+                - 舵机复位功能测试脚本
+                - atexit 钩子: 脚本退出时自动复位舵机
+                - Windows 模拟模式支持
+                - 包含移动-复位-再复位三步测试
+
     1.7.6 - 2026/03/21
         v1.7.6 修复音频输出采样率不匹配导致日志刷屏
 
