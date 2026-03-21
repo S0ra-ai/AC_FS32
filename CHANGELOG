@@ -2,11 +2,33 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.25.0
+:version 1.25.1
 :last_update 2026/03/21
 '''
 
 :history
+    1.25.1 - 2026/03/21
+        :brief 文档同步更新 - 版本对齐/错误日期修正/新增功能补全
+
+        :update
+            doc/FEATURES.md
+                - 版本从 v1.14.0 更新至 v1.25.0
+                - 新增第九章: v1.15-v1.25 新增功能总览 (8 小节)
+                - 版本路线图补充 v1.15.0-v1.25.0 共 11 个版本
+            doc/ARCHITECTURE.md
+                - 新增版本标记 v1.25.0
+                - 新增第 20 章: 核心代码审计修复 (5 小节)
+            doc/CONFIGURATION.md
+                - 新增版本标记 v1.25.0
+            CONTRIBUTING.md
+                - 移除已删除的 src/web/ 目录引用
+                - 项目结构新增 backend/ 和 frontend/ 条目
+                - 监控前端开发指南更新为 MonitorAPI 内嵌说明
+            CHANGELOG
+                - 修正 v1.24.0 日期 (2026/07/22 -> 2026/03/21)
+            backend/main.py, backend/fitness/router.py
+                - 修正文件历史日期 (2026/07/22 -> 2026/03/21)
+
     1.25.0 - 2026/03/21
         :brief src/核心代码审计修复 - 线程安全/资源泄漏/异常处理/串口健壮性
 
@@ -27,7 +49,7 @@
             src/sub/perception_fusion/__init__.py (v2.0.1)
                 - H-SUB-2: 融合线程join后增加超时警告日志
 
-    1.24.0 - 2026/07/22
+    1.24.0 - 2026/03/21
         :brief 全面安全审计修复 - 认证/授权/WebSocket/API对齐/代码质量
 
         :update
