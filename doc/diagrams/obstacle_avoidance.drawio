@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" background="#ffffff" math="0" shadow="0">
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+<mxCell id="t1" value="动态避障与安全导航流程 动态避障与安全导航流程 动态避障与安全导航流程 动态避障与安全导航流程" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="165" y="0" width="400" height="30" as="geometry"/></mxCell>
+<mxCell id="sl" value="传感器输入 传感器输入 传感器输入 传感器输入" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="20" y="42" width="120" height="24" as="geometry"/></mxCell>
+<mxCell id="pl" value="感知融合 感知融合 感知融合 感知融合" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="240" y="42" width="100" height="24" as="geometry"/></mxCell>
+<mxCell id="nl" value="导航决策 导航决策 导航决策 导航决策" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="440" y="42" width="100" height="24" as="geometry"/></mxCell>
+<mxCell id="cl" value="控制执行 控制执行 控制执行 控制执行" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="635" y="42" width="100" height="24" as="geometry"/></mxCell>
+<mxCell id="s1" value="LiDAR... LiDAR激光雷达 LiDAR激光雷达 LiDAR激光雷达" style="rounded=1;fillColor=#e3f2fd;strokeColor=#1565c0;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="5" y="80" width="140" height="50" as="geometry"/></mxCell>
+<mxCell id="s2" value="YOLO... YOLO目标检测 YOLO目标检测 YOLO目标检测" style="rounded=1;fillColor=#e3f2fd;strokeColor=#1565c0;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="5" y="150" width="140" height="50" as="geometry"/></mxCell>
+<mxCell id="s3" value="NanoTracker... NanoTracker目标跟踪 NanoTracker目标跟踪 NanoTracker目标跟踪" style="rounded=1;fillColor=#e3f2fd;strokeColor=#1565c0;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="5" y="220" width="140" height="50" as="geometry"/></mxCell>
+<mxCell id="s4" value="里程计
+位姿估计 里程计位姿估计 里程计位姿估计 里程计位姿估计" style="rounded=1;fillColor=#e3f2fd;strokeColor=#1565c0;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="5" y="290" width="140" height="50" as="geometry"/></mxCell>
+<mxCell id="p1" value="感知融合引擎 感知融合引擎 感知融合引擎 感知融合引擎" style="rounded=1;fillColor=#f3e5f5;strokeColor=#6a1b9a;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="215" y="85" width="160" height="45" as="geometry"/></mxCell>
+<mxCell id="p2" value="Kalman 滤波... Kalman 滤波跨帧跟踪 Kalman 滤波跨帧跟踪 Kalman 滤波跨帧跟踪" style="rounded=1;fillColor=#ede7f6;strokeColor=#7e57c2;" vertex="1" parent="1"><mxGeometry x="215" y="155" width="160" height="45" as="geometry"/></mxCell>
+<mxCell id="p3" value="障碍物追踪
+生命周期管理 障碍物追踪生命周期管理 障碍物追踪生命周期管理 障碍物追踪生命周期管理" style="rounded=1;fillColor=#ede7f6;strokeColor=#7e57c2;" vertex="1" parent="1"><mxGeometry x="215" y="225" width="160" height="45" as="geometry"/></mxCell>
+<mxCell id="po1" value="融合场景输出 融合场景输出 融合场景输出 融合场景输出" style="rounded=1;fillColor=#d1c4e9;strokeColor=#7e57c2;" vertex="1" parent="1"><mxGeometry x="215" y="295" width="160" height="38" as="geometry"/></mxCell>
+<mxCell id="n1" value="实时避障
+LidarController 实时避障LidarController 实时避障LidarController 实时避障LidarController" style="rounded=1;fillColor=#fff3e0;strokeColor=#e65100;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="425" y="85" width="160" height="50" as="geometry"/></mxCell>
+<mxCell id="n2" value="路径规划
+A* + DWA 路径规划A* + DWA 路径规划A* + DWA 路径规划A* + DWA" style="rounded=1;fillColor=#fff3e0;strokeColor=#e65100;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="425" y="175" width="160" height="50" as="geometry"/></mxCell>
+<mxCell id="n3" value="SLAM 建图... SLAM 建图栅格地图 SLAM 建图栅格地图 SLAM 建图栅格地图" style="rounded=1;fillColor=#fff3e0;strokeColor=#e65100;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="425" y="265" width="160" height="50" as="geometry"/></mxCell>
+<mxCell id="ct1" value="底盘控制器
+运动学解算 底盘控制器运动学解算 底盘控制器运动学解算 底盘控制器运动学解算" style="rounded=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="635" y="85" width="140" height="50" as="geometry"/></mxCell>
+<mxCell id="ct4" value="电机驱动
+HAL 硬件层 电机驱动HAL 硬件层 电机驱动HAL 硬件层 电机驱动HAL 硬件层" style="rounded=1;fillColor=#eceff1;strokeColor=#455a64;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="635" y="185" width="140" height="50" as="geometry"/></mxCell>
+<mxCell id="fb" value="里程计反馈 里程计反馈 里程计反馈 里程计反馈" style="rounded=1;fillColor=#fff9c4;strokeColor=#f9a825;" vertex="1" parent="1"><mxGeometry x="635" y="295" width="140" height="38" as="geometry"/></mxCell>
+<mxCell id="a1" style="strokeColor=#1565c0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a2" style="strokeColor=#1565c0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a3" style="strokeColor=#1565c0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a4" style="strokeColor=#1565c0;strokeWidth=1.5;dashed=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a5" style="strokeColor=#6a1b9a;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a5b" style="strokeColor=#6a1b9a;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a7" style="strokeColor=#e65100;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a8" style="strokeColor=#e65100;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a9" style="strokeColor=#2e7d32;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a10" style="strokeColor=#f9a825;strokeWidth=2;dashed=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a10L" value="闭环反馈 闭环反馈 闭环反馈 闭环反馈" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>

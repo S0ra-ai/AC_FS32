@@ -6,8 +6,10 @@
 
 :author AI
 :date 2026/03/19
-:version 1.0.0
+:version 1.0.1
 :history
+    1.0.1 - 2026/03/21
+        :brief 修复 ChassisMoveEvent import 路径, _process_frame 线程安全, _trigger_alerts 锁保护
     1.0.0 - 2026/03/19
         :brief 初始版本，从 bak/ 迁移并适配事件驱动架构
 '''
@@ -272,20 +274,21 @@ class FallDetector(SubModule):
              计算高置信度关键点的平均 Y 坐标，若超过阈值则标记为疑似跌倒。
              3帧缓冲中 >=confirm_count 帧标记跌倒则确认。
         '''
-        if not self._detecting or self._interpreter is None:
-            return
+        with self._lock:
+            if not self._detecting or self._interpreter is None:
+                return
         if np is None or cv2 is None:
             return
 
         # Throttle
         now = time.monotonic()
-        if now - self._last_inference_time < self._throttle_interval:
-            return
-        self._last_inference_time = now
-
-        try:
+        with self._lock:
+            if now - self._last_inference_time < self._throttle_interval:
+                return
+            self._last_inference_time = now
             self._frame_count += 1
 
+        try:
             # Preprocess: resize to model input size (192x192 for Lightning)
             input_shape = self._input_details[0]['shape']
             input_h, input_w = input_shape[1], input_shape[2]
@@ -315,7 +318,8 @@ class FallDetector(SubModule):
             avg_y = np.mean(kp[confident_mask, 0])  # Y is normalized 0-1
 
             self.stateStore.set(KEY_FALL_AVG_HEIGHT, round(float(avg_y), 3))
-            self.stateStore.set(KEY_FALL_DETECTION_FRAME_COUNT, self._frame_count)
+            with self._lock:
+                self.stateStore.set(KEY_FALL_DETECTION_FRAME_COUNT, self._frame_count)
 
             is_fall_frame = avg_y > self._fall_threshold_ratio
 
@@ -360,9 +364,10 @@ class FallDetector(SubModule):
         :desc 受 alert_cooldown 冷却时间限制，避免重复告警
         '''
         now = time.time()
-        if now - self._last_alert_time < self._alert_cooldown:
-            return
-        self._last_alert_time = now
+        with self._lock:
+            if now - self._last_alert_time < self._alert_cooldown:
+                return
+            self._last_alert_time = now
 
         if self._enable_buzzer:
             threading.Thread(target=self._buzzer_alert, daemon=True).start()
@@ -390,7 +395,7 @@ class FallDetector(SubModule):
         :brief 求救运动：前后摆动 3 次后停止
         '''
         try:
-            from core.pub.event.hardware import ChassisMoveEvent
+            from sub.controller.events import ChassisMoveEvent
 
             for _ in range(3):
                 self.eventBus.publish(ChassisMoveEvent(

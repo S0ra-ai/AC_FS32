@@ -29,7 +29,7 @@ class RegisterRequest(BaseModel):
     '''
     username: str = Field(..., min_length=2, max_length=64)
     password: str = Field(..., min_length=6)
-    role: str = Field(default="operator", pattern=r"^(admin|operator|viewer)$")
+    role: str = Field(default="operator", pattern=r"^(admin|operator|viewer|teacher)$")
 
 
 class TokenResponse(BaseModel):

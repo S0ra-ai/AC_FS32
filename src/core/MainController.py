@@ -880,6 +880,7 @@ class MainController:
         self.event_bus.subscribe(FatalSubsystemErrorEvent, self._on_fatal_error)
         self.event_bus.subscribe(ControllerErrorEvent, self._on_controller_error)
         self.event_bus.subscribe(ExternalErrorEvent, self._on_external_error)
+        self.event_bus.subscribe(SubmoduleErrorEvent, self._on_submodule_error)
         
         # 公共事件 - 硬件控制
         self.event_bus.subscribe(VideoStreamControlEvent, self._on_video_control)
@@ -1601,6 +1602,17 @@ class MainController:
         )
         if event.detail:
             self.logger.debug(f"Error detail:\n{event.detail}")
+
+    def _on_submodule_error(self, event: SubmoduleErrorEvent):
+        '''
+        :brief 处理非致命子模块错误事件（集中日志）
+        '''
+        self.logger.warning(
+            f"[SubmoduleError] Module: {event.module_name} | "
+            f"Type: {event.error_type} | "
+            f"Message: {event.error_message} | "
+            f"Recoverable: {event.recoverable}"
+        )
 
     def _on_controller_error(self, event: ControllerErrorEvent):
         '''

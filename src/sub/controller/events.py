@@ -6,8 +6,10 @@
 
 :author yy
 :date 2026/01/09
-:version 0.6.0
+:version 0.7.0
 :history
+    0.7.0 - 2026/03/21
+        :brief 新增预制动作事件（ChassisPresetActionEvent）和动作常量
     0.6.0 - 2026/03/18
         :brief 新增四足平台事件（Stance/Gait/Action/Arm/SelfBalance）
     0.5.0 - 2026/03/18
@@ -350,3 +352,52 @@ class PuppySelfBalanceEvent(Event):
     enabled: bool = True        # True 启用, False 关闭
 
 
+# ============ 预制动作常量 ============
+
+ACTION_FORWARD = "forward"          # 前进
+ACTION_BACKWARD = "backward"        # 后退
+ACTION_TURN_LEFT = "turn_left"      # 左转（前进+转向）
+ACTION_TURN_RIGHT = "turn_right"    # 右转（前进+转向）
+ACTION_ROTATE_LEFT = "rotate_left"  # 原地左旋
+ACTION_ROTATE_RIGHT = "rotate_right"  # 原地右旋
+ACTION_STOP = "stop"                # 停止
+ACTION_ARC_LEFT = "arc_left"        # 弧线左转
+ACTION_ARC_RIGHT = "arc_right"      # 弧线右转
+ACTION_SPEED_UP = "speed_up"        # 加速
+ACTION_SLOW_DOWN = "slow_down"      # 减速
+
+ALL_PRESET_ACTIONS = [
+    ACTION_FORWARD, ACTION_BACKWARD,
+    ACTION_TURN_LEFT, ACTION_TURN_RIGHT,
+    ACTION_ROTATE_LEFT, ACTION_ROTATE_RIGHT,
+    ACTION_STOP,
+    ACTION_ARC_LEFT, ACTION_ARC_RIGHT,
+    ACTION_SPEED_UP, ACTION_SLOW_DOWN,
+]
+
+
+# ============ 预制动作事件 ============
+
+@dataclass
+class ChassisPresetActionEvent(Event):
+    """底盘预制动作事件
+
+    通用高层动作指令，自动适配当前平台（小车/小狗）。
+    可用动作: forward, backward, turn_left, turn_right,
+             rotate_left, rotate_right, stop,
+             arc_left, arc_right, speed_up, slow_down
+    """
+    action: str = ""            # 动作名称（见 ACTION_* 常量）
+    speed: float = 0.0          # 速度参数 (0.0 = 使用配置默认值)
+    duration: float = 0.0       # 持续时间 (秒, 0.0 = 持续执行直到下一个指令)
+
+
+@dataclass
+class ChassisPresetActionCompleteEvent(Event):
+    """预制动作完成事件
+
+    定时动作执行完毕后发布
+    """
+    action: str = ""            # 动作名称
+    success: bool = True        # 是否成功
+    actual_duration: float = 0.0  # 实际执行时间 (秒)

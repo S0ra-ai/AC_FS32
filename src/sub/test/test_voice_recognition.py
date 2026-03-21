@@ -103,7 +103,7 @@ class VoiceRecognitionViewer:
             if self.result_queue.full():
                 self.result_queue.get_nowait()
             self.result_queue.put_nowait(event)
-        except:
+        except Exception:
             pass
     
     def _on_microphone_started(self, event: MicrophoneStartedEvent):

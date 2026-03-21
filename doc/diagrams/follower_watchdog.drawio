@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" background="#ffffff" math="0" shadow="0">
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+<mxCell id="t1" value="人员跟随状态机与看门狗机制 人员跟随状态机与看门狗机制 人员跟随状态机与看门狗机制 人员跟随状态机与看门狗机制" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="135" y="0" width="460" height="30" as="geometry"/></mxCell>
+<mxCell id="s1" value="IDLE... IDLE等待启动 IDLE等待启动 IDLE等待启动" style="fillColor=#eceff1;strokeColor=#78909c;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="s2" value="SEARCHING... SEARCHING旋转搜索 SEARCHING旋转搜索 SEARCHING旋转搜索" style="fillColor=#e3f2fd;strokeColor=#42a5f5;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="s3" value="CONFIRMING... CONFIRMING语音确认 CONFIRMING语音确认 CONFIRMING语音确认" style="fillColor=#e8f5e9;strokeColor=#66bb6a;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="s4" value="FOLLOWING... FOLLOWING跟踪中 FOLLOWING跟踪中 FOLLOWING跟踪中" style="fillColor=#f3e5f5;strokeColor=#ab47bc;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="s5" value="LOST... LOST目标丢失 LOST目标丢失 LOST目标丢失" style="fillColor=#fff3e0;strokeColor=#ffa726;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="s6" value="CONFIRMING... CONFIRMINGLOST是否继续 CONFIRMINGLOST是否继续 CONFIRMINGLOST是否继续" style="fillColor=#ffccbc;strokeColor=#ff7043;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e1" style="strokeColor=#78909c;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e1L" value="启动跟随 启动跟随 启动跟随 启动跟随" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e2" style="strokeColor=#42a5f5;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e2L" value="检测到人 检测到人 检测到人 检测到人" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e3" style="strokeColor=#66bb6a;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e3L" value="确认跟随 ✓ 确认跟随 ✓ 确认跟随 ✓ 确认跟随 ✓" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e4" style="strokeColor=#ab47bc;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e4L" value="目标丢失 目标丢失 目标丢失 目标丢失" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e5" style="strokeColor=#ffa726;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e5L" value="看门狗超时 看门狗超时 看门狗超时 看门狗超时" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e6" style="strokeColor=#ff7043;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e6L" value="继续跟随 继续跟随 继续跟随 继续跟随" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e7" style="strokeColor=#ef5350;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e7L" value="放弃 放弃 放弃 放弃" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e8" style="strokeColor=#ef5350;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e8L" value="拒绝 拒绝 拒绝 拒绝" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="e9" style="strokeColor=#ab47bc;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e9L" value="重新捕获 重新捕获 重新捕获 重新捕获" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="w0" value="" style="rounded=1;fillColor=#fff8e1;strokeColor=#ffb300;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="5" y="330" width="350" height="100" as="geometry"/></mxCell>
+<mxCell id="w1" value="⏱ 看门狗机制 ⏱ 看门狗机制 ⏱ 看门狗机制 ⏱ 看门狗机制" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="20" y="338" width="150" height="22" as="geometry"/></mxCell>
+<mxCell id="w2" value="目标消失 → 启动计时器 → 缓慢旋转搜索... 目标消失 → 启动计时器 → 缓慢旋转搜索5秒内重新发现 → 继续跟随5秒超时 → 语音询问用户是否继续 目标消失 → 启动计时器 → 缓慢旋转搜索5秒内重新发现 → 继续跟随5秒超时 → 语音询问用户是否继续 目标消失 → 启动计时器 → 缓慢旋转搜索5秒内重新发现 → 继续跟随5秒超时 → 语音询问用户是否继续" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="20" y="362" width="320" height="55" as="geometry"/></mxCell>
+<mxCell id="v0" value="" style="rounded=1;fillColor=#e8f5e9;strokeColor=#43a047;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="385" y="330" width="350" height="100" as="geometry"/></mxCell>
+<mxCell id="v1" value="🎤 语音确认流程 🎤 语音确认流程 🎤 语音确认流程 🎤 语音确认流程" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="400" y="338" width="160" height="22" as="geometry"/></mxCell>
+<mxCell id="v2" value="播报提示语 → 等待用户回答... 播报提示语 → 等待用户回答确认 → 继续跟随拒绝或超时 → 回到待机 播报提示语 → 等待用户回答确认 → 继续跟随拒绝或超时 → 回到待机 播报提示语 → 等待用户回答确认 → 继续跟随拒绝或超时 → 回到待机" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="400" y="362" width="320" height="55" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>

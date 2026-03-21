@@ -6,7 +6,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/v1.16.1-brightgreen?style=for-the-badge&label=VERSION)](CHANGELOG)
+[![Version](https://img.shields.io/badge/v1.22.0-brightgreen?style=for-the-badge&label=VERSION)](CHANGELOG)
 
 <br>
 
@@ -167,7 +167,7 @@ AC_FS32/
 | **v1.4 ~ v1.6** ✅ | 健身互动 + LLM 统一化 + CLI 工具链 |
 | **v1.7 ~ v1.10** ✅ | Monitor 系统 v5→v7 + WorkflowEngine |
 | **v1.11 ~ v1.14** ✅ | 文档补全 + 模型工具链 + COS 托管 |
-| **v1.15 ~ v1.16** ✅ | 文档重构 + 图表修复 + 模型容错 + 事件接入 |
+| **v1.15 ~ v1.17** ✅ | 文档重构 + 图表修复 + 模型容错 + 事件接入 + 预制动作 + 架构图 |
 | **v2.0** 📋 | 四足深度适配 · 实时视频流 · 移动端适配 |
 
 ---

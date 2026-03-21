@@ -2,8 +2,338 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
+:version 1.22.0
+:last_update 2026/03/21
+'''
 
 :history
+    1.22.0 - 2026/03/21
+        :brief 对话历史数据库持久化 - localStorage 迁移至 SQLite
+
+        :update
+            backend/conversation/context_manager.py
+                - 重构为写穿模式：内存缓存 + SQLite 持久化
+                - 新增 get_user_conversations() 会话列表查询
+                - 新增 get_history_from_db() 分页查询
+                - 新增 delete_conversation() DB 删除
+                - exists() 支持 DB 回退检查
+            backend/conversation/router.py
+                - 新增 GET /history/list (用户会话列表)
+                - 新增 DELETE /history/{conversation_id}
+                - GET /history 支持 user_id + 分页 (page/limit)
+                - POST /chat 透传 user_id 用于 DB 关联
+            backend/conversation/engine.py
+                - chat() 新增 user_id 参数，透传到 ContextManager
+            backend/conversation/schemas.py
+                - ChatRequest 新增 user_id 可选字段
+            backend/database/models.py
+                - ConversationMessage 新增 conversation_id 索引字段
+            backend/main.py
+                - ContextManager 初始化注入 SessionLocal
+            frontend/src/pages/conversation/conversation.vue
+                - 移除 localStorage 读写 (saveHistory/loadHistory)
+                - onMounted 从 API 加载最近会话历史
+                - 发送消息携带 user_id + conversation_id
+                - 清空对话调用 DELETE API
+            frontend/src/api/modules/conversation.ts
+                - 新增 listConversations / deleteConversation 方法
+                - chat() 支持 user_id / conversation_id 参数
+            frontend/src/store/auth.ts
+                - 用户类型扩展含 id 字段
+                - 登录时解析 JWT payload 获取用户 ID
+
+    1.21.0 - 2026/03/21
+        :brief 管理后台/教师端/成就系统 - 三角色全功能实现
+
+        :add
+            backend/admin/router.py
+                - 管理后台 API (19 个端点): 仪表盘统计/用户/教师/班级/学生 CRUD/运动项目/操作日志
+                - 全部端点 admin 角色守卫
+            backend/achievements/router.py
+                - 成就系统 API (3 个端点): 我的成就/可用成就/检查解锁
+                - 8 条预定义成就规则 (首次运动/连续打卡/累计次数/单项精通)
+            backend/teacher/router.py
+                - 教师端 API (5 个端点): 学生列表/运动项目/任务发布/任务管理/统计
+            backend/database/models.py
+                - 7 个新数据模型: Teacher, Student, Class, ExerciseType, AdminLog, Achievement, Task
+            backend/auth/schemas.py
+                - 用户角色新增 teacher 类型
+            frontend/src/api/modules/admin.ts
+                - 管理后台 API 客户端 (22 个方法)
+            frontend/src/api/modules/teacher.ts
+                - 教师端 API 客户端 (5 个方法)
+            frontend/src/api/modules/achievement.ts
+                - 成就系统 API 客户端 (3 个方法)
+            frontend/src/pages/admin/dashboard.vue
+                - 管理员仪表盘: 4 统计卡片 + 7 日打卡趋势柱状图 + 6 快捷操作
+            frontend/src/pages/admin/teachers.vue
+                - 教师管理: 搜索/新增/编辑/重置密码, 卡片列表 + 状态标签
+            frontend/src/pages/admin/students.vue
+                - 学生管理: 搜索/班级筛选/状态筛选/新增/调班/封禁, 卡片列表
+            frontend/src/pages/admin/classes.vue
+                - 班级管理: 年级标签/班主任/学生数, 新增/编辑/绑定教师
+            frontend/src/pages/admin/exercises.vue
+                - 运动项目字典: 项目列表/启用禁用/新增编辑
+            frontend/src/pages/admin/logs.vue
+                - 系统操作日志: 时间线展示/操作类型筛选/分页加载
+            frontend/src/pages/teacher/dashboard.vue
+                - 教师仪表盘: 4 KPI 卡片 + 能力进度条 + 快捷操作 + 预警提示
+            frontend/src/pages/teacher/tasks.vue
+                - 任务发布: 学生/运动选择器 + 目标设定 + 历史记录 + 状态标签
+            frontend/src/pages/teacher/grades.vue
+                - 学生成绩: 搜索/卡片网格/详情弹窗 + 任务记录 + 进度条
+            frontend/src/pages/teacher/profile.vue
+                - 教师个人资料: 头像/可编辑字段/只读信息/修改密码/退出登录
+
+        :update
+            frontend/src/pages/index/index.vue
+                - 新增 SVG 趋势折线图 (7日运动数据)
+                - 新增活动时间线 (最近操作记录)
+                - 新增健身统计卡片 (运动次数/连续天数/总时长)
+                - 新增 "我的勋章" 展示区 (3列网格, 已解锁/未解锁)
+            frontend/src/pages/settings/settings.vue
+                - 新增管理后台入口 (admin 角色可见)
+                - 新增教师端入口 (teacher 角色可见)
+            frontend/src/pages.json
+                - 新增 10 条路由 (admin/* 6 页 + teacher/* 4 页)
+            backend/main.py
+                - 注册 3 个新路由模块 (admin/achievements/teacher)
+            backend/database/init_db.py
+                - 种子数据: 默认运动项目类型
+
+    1.20.0 - 2026/03/21
+        :brief 前端功能完善 - 注册/登录增强/对话持久化 + 桌面端响应式适配
+
+        :add
+            frontend/src/pages/register/register.vue
+                - 新增用户注册页面 (用户名/密码/确认密码)
+                - 调用 POST /api/auth/register 接口
+                - 注册成功自动跳转登录页
+            frontend/src/components/desktop-sidebar/desktop-sidebar.vue
+                - 新增桌面端侧边栏组件 (fixed, 200px, 渐变蓝背景)
+                - 5 个导航项 (首页/设备/对话/健身/设置), 高亮当前页
+                - 底部显示版本号, 响应式媒体查询 (>=768px 显示)
+
+        :update
+            frontend/src/pages/login/login.vue
+                - 新增 "记住密码" 复选框 (localStorage 持久化用户名密码)
+                - 新增 "忘记密码" 弹窗 (提示联系管理员)
+                - 新增 "没有账号? 立即注册" 链接跳转注册页
+            frontend/src/pages/conversation/conversation.vue
+                - Action 按钮实际执行: device_control/navigate/command 分发
+                - 对话历史 localStorage 持久化 (最多 100 条)
+                - 新增 "清空记录" 按钮
+            frontend/src/App.vue
+                - 全局响应式 CSS: >=768px 隐藏 TabBar + 内容区左偏移
+                - 注册页加入公共路由白名单
+            frontend/src/pages/index/index.vue
+                - 桌面端: 统计卡片 4 列网格, 快捷操作 3 列
+            frontend/src/pages/devices/devices.vue
+                - 桌面端: 设备卡片 2 列网格
+            frontend/src/pages/settings/settings.vue
+                - 桌面端: 居中限宽布局
+            frontend/src/pages.json
+                - 新增注册路由 + desktop-sidebar easycom 注册
+
+    1.19.0 - 2026/03/21
+        :brief 前端 TMUI 3.2 组件库集成 - 全页面迁移 + 跨平台适配
+
+        :add
+            frontend/src/uni_modules/tm-ui/
+                - 集成 TMUI 3.2 组件库 (gitee clone, easycom 自动注册)
+                - 引入 remixicon 图标字体 + tmui.css 全局样式
+            frontend/src/pages/error/404.vue
+                - 新增 404 错误页 (TMUI 组件)
+            frontend/src/components/error-state/error-state.vue
+                - 新增通用错误/空状态组件
+
+        :update
+            frontend/src/pages/login/login.vue
+                - 迁移至 tm-input + tm-button + tm-sheet
+            frontend/src/pages/index/index.vue
+                - 迁移至 tm-sheet + tm-text + tm-tag + tm-progress
+                - 连接状态标签使用 tm-tag (带 wifi 图标)
+            frontend/src/pages/devices/devices.vue
+                - 迁移至 tm-button + tm-sheet + tm-icon + tm-modal
+                - 空状态使用 tm-icon (smartphone-line)
+            frontend/src/pages/devices/detail.vue
+                - 迁移至 tm-sheet + tm-text + tm-tag + tm-cell
+                - 新增遥测历史区域 (WebSocket 实时数据)
+            frontend/src/pages/map/map.vue
+                - 迁移至 tm-sheet + tm-cell + tm-button
+            frontend/src/pages/conversation/conversation.vue
+                - 迁移至 tm-input + tm-button + tm-icon
+                - 添加 H5 平台条件编译 (#ifndef H5) 保护录音 API
+            frontend/src/pages/fitness/fitness.vue
+                - 迁移至 tm-tabs + tm-button + tm-tag + tm-sheet
+                - 新增排行榜 Tab (奖牌高亮)
+            frontend/src/pages/settings/settings.vue
+                - 迁移至 tm-cell + tm-sheet + tm-button
+                - 新增系统管理面板 (CPU/内存/模块/HAL)
+            frontend/src/pages.json
+                - 添加 404 路由 + error-state easycom 注册
+            frontend/src/App.vue
+                - 全局引入 remixicon.min.css + tmui.css
+            frontend/src/main.ts
+                - 注册 TMUI 插件 (app.use(tmUi))
+            frontend/package.json
+                - 添加 sass devDependency (TMUI SCSS 依赖)
+
+        :fix
+            TMUI 组件 API 兼容性
+                - tm-button/tm-tag: label 属性改为 slot 内容 (无 label prop)
+                - tm-button size: normal->n, large->g (有效值 xs/s/m/n/g)
+                - remixicon 图标: 移除多余 ri- 前缀 (tm-icon 自动添加)
+                - mic-line -> mic-2-line, lock-line -> lock-2-line (子集限制)
+
+    1.18.1 - 2026/03/21
+        :brief 前端完善 - TypeScript/路由守卫/系统状态/图标
+
+        :update
+            frontend/tsconfig.json
+                - 升级 vue-tsc 5.9 + TypeScript 5.9, 移除已废弃选项
+                - 不再 extends @vue/tsconfig, 独立配置
+            frontend/src/App.vue
+                - 添加路由拦截守卫, 未登录自动跳转登录页
+                - 应用启动时初始化系统 WebSocket
+            frontend/src/store/system.ts
+                - 新增全局系统状态 store (连接/性能/模块/HAL)
+                - 共享 WebSocket 连接, 避免多页面重复建连
+            frontend/src/pages/index/index.vue
+                - 使用 systemStore 替代页面内 WebSocket
+                - 添加连接状态徽章 (在线/离线)
+            frontend/src/pages/settings/settings.vue
+                - 使用 systemStore 连接状态
+            frontend/src/pages/fitness/fitness.vue
+                - 添加下拉刷新
+            frontend/src/pages.json
+                - easycom 自动注册 control-pad, fitness-dashboard
+            frontend/src/static/tab/*.png
+                - 生成 81x81 正式图标替换 1x1 占位符
+
+    1.18.0 - 2026/03/21
+        :brief 前端迁移至 UniApp + TMUI, 适配移动端 (H5/App)
+
+        :remove
+            frontend/ (旧 Vue3 + Element Plus 桌面端)
+                - 移除 Vite6 + Vue Router + Axios + Element Plus 全套
+                - 移除 NavSidebar 侧边栏导航
+
+        :add
+            frontend/ (UniApp + Vue3 + TypeScript)
+                - 基于 dcloudio/uni-preset-vue vite-ts 模板
+                - 8 页面: 首页/登录/设备列表/设备详情/地图/对话/健身/设置
+                - 5 TabBar 标签: 首页/设备/对话/健身/我的
+                - uni.request 封装 (Token 注入/401 跳转/429 限流)
+                - WebSocketManager 封装 (自动重连/ping-pong/多通道)
+                - Pinia 状态管理 (auth + device store)
+                - 触摸摇杆 ControlPad 组件 (替代桌面 D-pad)
+                - 健身仪表盘 FitnessDashboard 组件
+                - 6 API 模块: auth/device/conversation/fitness/map/system
+                - 语音输入 (uni.getRecorderManager)
+                - H5 代理到 MonitorAPI :9090
+                - Android 权限配置 (网络/录音/相机/震动)
+
+    1.17.4 - 2026/03/21
+        :brief 清理过时文件和旧版遗留代码
+
+        :remove
+            src/run_monitor.bat
+                - 已弃用的 Streamlit 监控启动脚本, 现通过 MonitorAPI 直接访问
+            bak/ (214 文件, 取消 git 追踪)
+                - backend_puppyfit/ - 旧版后端
+                - frontend_puppyfit/ - 旧版前端
+                - car/deprecated/ - 旧版小车代码
+                - puppy/ - 旧版四足代码
+
+    1.17.3 - 2026/03/21
+        :brief 6 张架构图重绘优化 - 增大间距/简化标注/聚焦流程展示
+
+        :update
+            doc/diagrams/*.drawio + .svg (全部 6 张)
+                - 文字间距增大, 字号统一 >= 13px
+                - 移除实现细节 (PID/阈值/端口/事件类名等)
+                - 标签改为独立色块, 不再叠加在连线上
+                - 布局重排避免元素重叠
+                - 聚焦流程展示, 面向非技术人员可读
+
+    1.17.2 - 2026/03/21
+        :brief 新增 6 张系统架构与流程图 (Issue #16)
+
+        :add
+            doc/diagrams/cloud_edge_architecture.drawio + .svg
+                - 端云协同三层架构总览 (云服务/边缘内核/HAL)
+            doc/diagrams/follower_watchdog.drawio + .svg
+                - PersonFollower 6 状态机与 LOST 看门狗机制
+            doc/diagrams/obstacle_avoidance.drawio + .svg
+                - 动态避障与安全导航事件协作流程 (传感器-融合-导航-控制)
+            doc/diagrams/voice_interaction_flow.drawio + .svg
+                - 语音交互 6 阶段流水线与多轮对话循环
+            doc/diagrams/web_console_topology.drawio + .svg
+                - Web 控制台事件流拓扑与 MonitorAPI 架构
+            doc/diagrams/innovation_integration.drawio + .svg
+                - 十大核心创新能力集成示意图与传统方案对比
+
+    1.17.1 - 2026/03/21
+        :brief 子模块全面审计修复
+
+        :fix
+            src/sub/situp_counter/__init__.py (v1.0.1)
+                - TTSRequestEvent import 路径从 core.pub.event.ai 修正为 sub.text_to_speech.events
+                - _counting 共享状态添加 threading.Lock 保护
+            src/sub/fall_detection/__init__.py (v1.0.1)
+                - ChassisMoveEvent import 路径从 core.pub.event.hardware 修正为 sub.controller.events
+                - _process_frame() 共享状态 (_detecting/_last_inference_time/_frame_count) 添加 threading.Lock
+                - _trigger_alerts() 添加 _last_alert_time 锁保护
+            src/core/MainController.py
+                - 新增 SubmoduleErrorEvent 订阅 + _on_submodule_error() 集中日志处理
+            src/sub/test/test_voice_recognition.py
+                - bare except 替换为 except Exception
+
+        :refactor
+            日志统一为 Logger.get_logger() (7 模块)
+                - controller v1.3.1, llm_agent v2.2.1, mqtt_client v1.0.1
+                - person_follower v1.0.1, voice_recognition v1.3.1
+                - wakeup_word v0.4.1, ws_streamer v1.0.1
+
+        :docs
+            src/sub/fall_detection/events.py (v1.0.1)
+                - FallDetectedEvent/FallRecoveredEvent 添加扩展预留说明
+            src/sub/situp_counter/events.py (v1.0.1)
+                - SitupCountUpdateEvent/SitupSessionEndEvent 添加扩展预留说明
+            src/sub/interaction_manager/events.py (v1.0.1)
+                - InteractionStateChangeEvent 添加扩展预留说明
+
+        :config
+            config/models.json
+                - 新增 model_movenet 注册 (lightning 姿态估计模型)
+
+    1.17.0 - 2026/03/21
+        :brief 底盘控制器预制动作系统 + 平台感知 move/stop
+
+        :feat
+            src/sub/controller/__init__.py (v1.3.0)
+                - move()/stop() 重构为平台感知: 自动根据 kinematics_type 分发至阿克曼或四足执行路径
+                - 修复 ChassisMoveEvent 在四足平台不生效的问题 (原 move 仅含阿克曼逻辑)
+                - 新增预制动作系统: _on_preset_action() 处理 ChassisPresetActionEvent
+                - 支持 11 种命名动作: forward/backward/turn_left/turn_right/rotate_left/rotate_right/stop/arc_left/arc_right/speed_up/slow_down
+                - 定时动作通过 _preset_worker 线程执行, 完成后发布 ChassisPresetActionCompleteEvent
+            src/sub/controller/events.py (v0.7.0)
+                - 新增 ChassisPresetActionEvent 和 ChassisPresetActionCompleteEvent
+                - 新增 11 个 ACTION_* 预制动作常量和 ALL_PRESET_ACTIONS 列表
+            src/sub/controller/states.py (v0.5.0)
+                - 新增 KEY_CHASSIS_PRESET_ACTION 状态键
+
+        :config
+            config/controller.json
+                - 新增 presets 段: default_linear_speed/turn_angular_speed/arc_angular_speed/speed_step/min_linear_for_rotate
+            config/controller_quadruped.json
+                - 新增 presets 段: 四足平台专属默认速度参数
+            config/llm_agent.json
+                - forward/backward/turn_left/turn_right 迁移至 ChassisPresetActionEvent (支持 speed/duration 参数)
+                - 新增 rotate_left/rotate_right/arc_left/arc_right/speed_up/slow_down 动作
+                - 新增 9 个四足专属语音指令: lie_down/shake_hands/stretch/jump/nod/shake_head/boxing/moonwalk/kick_ball
+
     1.16.2 - 2026/03/22
         :brief README 精简重构 + 版本徽章居中醒目
 
@@ -1648,8 +1978,8 @@
         
         :changed
             注释风格统一
-                - 状态键使用文档字符串注释（''' 注释 '''）
-                - 注释格式：:type <类型> | :values <可能的值>
+                - 状态键使用文档字符串注 注）
+                - 注释格式：:type <类型 |:values <可能的值>
                 - 先写说明，后写状态定义
             
             文档重构
@@ -1734,6 +2064,3 @@
         :doc
             - 原始代码存放在 bak/ 目录下
             - 建立基础文档结构
-
-:last_update 2026/03/19
-

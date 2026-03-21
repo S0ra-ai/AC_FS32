@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" background="#ffffff" math="0" shadow="0">
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+<mxCell id="t1" value="Web 监控控制台架构 Web 监控控制台架构 Web 监控控制台架构 Web 监控控制台架构" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="171" y="0" width="400" height="35" as="geometry"/></mxCell>
+<mxCell id="f0" value="🌐 浏览器前端 🌐 浏览器前端 🌐 浏览器前端 🌐 浏览器前端" style="rounded=1;fillColor=#e3f2fd;strokeColor=#1565c0;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="1" y="50" width="230" height="240" as="geometry"/></mxCell>
+<mxCell id="f2" value="• 系统状态总览... • 系统状态总览• 实时事件流• 子模块控制面板• 工作流可视化• 性能仪表盘• 手动事件发布 • 系统状态总览• 实时事件流• 子模块控制面板• 工作流可视化• 性能仪表盘• 手动事件发布 • 系统状态总览• 实时事件流• 子模块控制面板• 工作流可视化• 性能仪表盘• 手动事件发布" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="11" y="90" width="200" height="190" as="geometry"/></mxCell>
+<mxCell id="p1" value="HTTP REST HTTP REST HTTP REST HTTP REST" style="rounded=1;fillColor=#bbdefb;strokeColor=#1565c0;" vertex="1" parent="1"><mxGeometry x="256" y="100" width="110" height="32" as="geometry"/></mxCell>
+<mxCell id="p2" value="WebSocket WebSocket WebSocket WebSocket" style="rounded=1;fillColor=#c8e6c9;strokeColor=#2e7d32;" vertex="1" parent="1"><mxGeometry x="256" y="200" width="110" height="32" as="geometry"/></mxCell>
+<mxCell id="a1" style="strokeColor=#1565c0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a1a" style="strokeColor=#1565c0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a1b" style="strokeColor=#1565c0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a2a" style="strokeColor=#2e7d32;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a2b" style="strokeColor=#2e7d32;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="b0" value="🔧 MonitorAPI 后端 🔧 MonitorAPI 后端 🔧 MonitorAPI 后端 🔧 MonitorAPI 后端" style="rounded=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="391" y="50" width="280" height="240" as="geometry"/></mxCell>
+<mxCell id="b1" value="GET 查询接口 (公开) GET 查询接口 (公开) GET 查询接口 (公开) GET 查询接口 (公开)" style="rounded=1;fillColor=#c8e6c9;strokeColor=#2e7d32;" vertex="1" parent="1"><mxGeometry x="411" y="90" width="240" height="40" as="geometry"/></mxCell>
+<mxCell id="b1d" value="状态 · 事件 · 模块 · 性能 状态 · 事件 · 模块 · 性能 状态 · 事件 · 模块 · 性能 状态 · 事件 · 模块 · 性能" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="411" y="130" width="240" height="22" as="geometry"/></mxCell>
+<mxCell id="b3" value="POST 控制接口 (需认证) POST 控制接口 (需认证) POST 控制接口 (需认证) POST 控制接口 (需认证)" style="rounded=1;fillColor=#ffcdd2;strokeColor=#c62828;" vertex="1" parent="1"><mxGeometry x="411" y="162" width="240" height="40" as="geometry"/></mxCell>
+<mxCell id="b3d" value="事件发布 · 模块控制 · 关机 事件发布 · 模块控制 · 关机 事件发布 · 模块控制 · 关机 事件发布 · 模块控制 · 关机" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="411" y="202" width="240" height="22" as="geometry"/></mxCell>
+<mxCell id="b5" value="WebSocket 实时推送 WebSocket 实时推送 WebSocket 实时推送 WebSocket 实时推送" style="rounded=1;fillColor=#e0f7fa;strokeColor=#00838f;" vertex="1" parent="1"><mxGeometry x="411" y="234" width="240" height="40" as="geometry"/></mxCell>
+<mxCell id="sec" value="🔒 安全层: CORS · API Key · 限流 · 输入校验 🔒 安全层: CORS · API Key · 限流 · 输入校验 🔒 安全层: CORS · API Key · 限流 · 输入校验 🔒 安全层: CORS · API Key · 限流 · 输入校验" style="rounded=1;fillColor=#fff9c4;strokeColor=#f9a825;" vertex="1" parent="1"><mxGeometry x="1" y="320" width="670" height="35" as="geometry"/></mxCell>
+<mxCell id="i0" value="⚡ 内部事件总线 ⚡ 内部事件总线 ⚡ 内部事件总线 ⚡ 内部事件总线" style="rounded=1;fillColor=#f3e5f5;strokeColor=#6a1b9a;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="1" y="385" width="670" height="90" as="geometry"/></mxCell>
+<mxCell id="i1" value="事件捕获 → 历史存储 → 统计计数 → 广播推送 事件捕获 → 历史存储 → 统计计数 → 广播推送 事件捕获 → 历史存储 → 统计计数 → 广播推送 事件捕获 → 历史存储 → 统计计数 → 广播推送" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="51" y="420" width="560" height="24" as="geometry"/></mxCell>
+<mxCell id="i2" value="动态事件发布:  名称查找 → 参数校验 → 发布到总线 动态事件发布:  名称查找 → 参数校验 → 发布到总线 动态事件发布:  名称查找 → 参数校验 → 发布到总线 动态事件发布:  名称查找 → 参数校验 → 发布到总线" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="51" y="446" width="560" height="24" as="geometry"/></mxCell>
+<mxCell id="a3" style="strokeColor=#6a1b9a;strokeWidth=3;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a3L" value="EventBus 双向 EventBus 双向 EventBus 双向 EventBus 双向" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="541" y="330" width="110" height="22" as="geometry"/></mxCell>
+<mxCell id="df" value="数据流:  EventBus → MonitorAPI → WebSocket → 浏览器  |  浏览器 → REST → EventBus 数据流:  EventBus → MonitorAPI → WebSocket → 浏览器  |  浏览器 → REST → EventBus 数据流:  EventBus → MonitorAPI → WebSocket → 浏览器  |  浏览器 → REST → EventBus 数据流:  EventBus → MonitorAPI → WebSocket → 浏览器  |  浏览器 → REST → EventBus" style="rounded=1;fillColor=#eceff1;strokeColor=#90a4ae;" vertex="1" parent="1"><mxGeometry x="1" y="500" width="670" height="35" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>

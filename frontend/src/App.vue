@@ -1,87 +1,155 @@
-<template>
-  <el-container v-if="isLoggedIn" class="app-container">
-    <el-aside width="200px" class="app-aside">
-      <div class="logo">AC_FS32</div>
-      <el-menu
-        :default-active="route.path"
-        router
-        background-color="#001529"
-        text-color="#ffffffa6"
-        active-text-color="#409eff"
-      >
-        <el-menu-item index="/dashboard">
-          <el-icon><Odometer /></el-icon>
-          <span>仪表盘</span>
-        </el-menu-item>
-        <el-menu-item index="/devices">
-          <el-icon><Monitor /></el-icon>
-          <span>设备管理</span>
-        </el-menu-item>
-        <el-menu-item index="/map">
-          <el-icon><MapLocation /></el-icon>
-          <span>地图</span>
-        </el-menu-item>
-        <el-menu-item index="/conversation">
-          <el-icon><ChatDotRound /></el-icon>
-          <span>对话</span>
-        </el-menu-item>
-        <el-menu-item index="/fitness">
-          <el-icon><TrendCharts /></el-icon>
-          <span>健身</span>
-        </el-menu-item>
-        <el-menu-item index="/settings">
-          <el-icon><Setting /></el-icon>
-          <span>设置</span>
-        </el-menu-item>
-      </el-menu>
-    </el-aside>
-    <el-main class="app-main">
-      <router-view />
-    </el-main>
-  </el-container>
-  <router-view v-else />
-</template>
+<script setup lang="ts">
+import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
+import { useAuthStore } from '@/store/auth'
+import { useSystemStore } from '@/store/system'
 
-<script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import {
-  Odometer,
-  Monitor,
-  MapLocation,
-  ChatDotRound,
-  TrendCharts,
-  Setting,
-} from '@element-plus/icons-vue'
+// 不需要登录即可访问的页面
+const PUBLIC_PAGES = ['/pages/login/login', '/pages/register/register']
 
-const route = useRoute()
-const authStore = useAuthStore()
-const isLoggedIn = computed(() => authStore.isLoggedIn)
+onLaunch(() => {
+  console.log('[App] Launch')
+  const auth = useAuthStore()
+  auth.initFromStorage()
+
+  // 路由守卫：未登录重定向
+  const interceptor: UniApp.InterceptorOptions = {
+    invoke(args: any) {
+      const url: string = args.url || ''
+      const path = url.split('?')[0]
+      if (!PUBLIC_PAGES.includes(path) && !auth.token) {
+        uni.reLaunch({ url: '/pages/login/login' })
+        return false
+      }
+    },
+  }
+  uni.addInterceptor('navigateTo', interceptor)
+  uni.addInterceptor('redirectTo', interceptor)
+  uni.addInterceptor('reLaunch', interceptor)
+  uni.addInterceptor('switchTab', interceptor)
+
+  // 如果已登录，初始化系统状态
+  if (auth.token) {
+    const system = useSystemStore()
+    system.init()
+  }
+})
+
+onShow(() => {
+  console.log('[App] Show')
+})
+
+onHide(() => {
+  console.log('[App] Hide')
+  const system = useSystemStore()
+  system.disconnect()
+})
 </script>
 
-<style scoped>
-.app-container {
-  height: 100vh;
+<style>
+@import url(@/uni_modules/tm-ui/css/remixicon.min.css);
+@import url(@/uni_modules/tm-ui/css/tmui.css);
+
+page {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  font-size: 28rpx;
+  color: #333333;
+  background-color: #f5f5f5;
 }
 
-.app-aside {
-  background-color: #001529;
-  overflow-y: auto;
+.container {
+  padding: 24rpx;
 }
 
-.logo {
-  height: 60px;
-  line-height: 60px;
-  text-align: center;
-  color: #fff;
-  font-size: 20px;
+.page-title {
+  font-size: 40rpx;
   font-weight: bold;
-  border-bottom: 1px solid #ffffff1a;
+  color: #1a1d23;
+  margin-bottom: 24rpx;
 }
 
-.app-main {
-  background-color: #f0f2f5;
-  overflow-y: auto;
+.card {
+  background-color: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+.flex-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.flex-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.flex-1 {
+  flex: 1;
+}
+
+.text-primary {
+  color: #4361ee;
+}
+
+.text-success {
+  color: #10b981;
+}
+
+.text-warning {
+  color: #f59e0b;
+}
+
+.text-danger {
+  color: #ef4444;
+}
+
+.text-muted {
+  color: #999999;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.mt-20 {
+  margin-top: 20rpx;
+}
+
+.mb-20 {
+  margin-bottom: 20rpx;
+}
+
+.gap-20 {
+  gap: 20rpx;
+}
+
+/* Desktop responsive layout */
+@media screen and (min-width: 768px) {
+  /* Hide mobile tabBar on desktop */
+  uni-tabbar, .uni-tabbar {
+    display: none !important;
+  }
+
+  /* Add left padding for sidebar on all pages */
+  uni-page-body {
+    margin-left: 200px !important;
+  }
+
+  /* Limit content width for readability */
+  .desktop-content {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  /* Hide sidebar on mobile */
+  .desktop-sidebar {
+    display: none !important;
+  }
 }
 </style>

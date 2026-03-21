@@ -7,21 +7,23 @@
 
 :author
 :date 2026/03/19
-:version 1.0.0
+:version 1.0.1
 :history
+    1.0.1 - 2026/03/21
+        :brief 统一日志为 Logger.get_logger
     1.0.0 - 2026/03/19
         :brief 初始版本，LiDAR/视频流发送 + 地图接收
 '''
 from __future__ import annotations
 
 import json
-import logging
 import queue
 import threading
 import time
 from typing import Any, Dict, Optional
 
 from core.init.submod import SubModule
+from sub.logger import Logger
 from .events import StreamConnectedEvent, StreamDisconnectedEvent, MapReceivedEvent
 from .states import (
     KEY_WS_CONNECTED,
@@ -30,7 +32,7 @@ from .states import (
     KEY_WS_FRAMES_RECEIVED,
 )
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("WsStreamer")
 
 try:
     import websocket

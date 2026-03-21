@@ -53,6 +53,7 @@ async def lifespan(app: FastAPI):
         from backend.conversation.context_manager import ContextManager
         from backend.conversation.router import init_router as init_conv_router
         from backend.auth.jwt_handler import get_current_user
+        from backend.database.session import SessionLocal
 
         llm_client = LlmClient(
             base_url=settings.LLM_BASE_URL,
@@ -63,7 +64,7 @@ async def lifespan(app: FastAPI):
             llm_client=llm_client,
             workflow_planner=WorkflowPlanner(),
             command_builder=ConversationCommandBuilder(),
-            context_manager=ContextManager(),
+            context_manager=ContextManager(session_factory=SessionLocal),
         )
         init_conv_router(engine, mqtt_bridge_instance, get_current_user)
         logger.info("[Startup] 对话引擎已初始化")
@@ -118,6 +119,9 @@ def _mount_routers() -> None:
         ("backend.fitness.router", "/api/fitness", "健身"),
         ("backend.conversation.router", "/api/conversation", "对话"),
         ("backend.system.router", "/api/system", "系统"),
+        ("backend.admin.router", "/api/admin", "管理后台"),
+        ("backend.achievements.router", "/api/achievements", "成就系统"),
+        ("backend.teacher.router", "/api/teacher", "教师端"),
     ]
     for module_path, prefix, tag in router_modules:
         try:

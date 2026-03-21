@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" background="#ffffff" math="0" shadow="0">
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+<mxCell id="t1" value="十大核心创新能力 十大核心创新能力 十大核心创新能力 十大核心创新能力" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="215" y="0" width="320" height="30" as="geometry"/></mxCell>
+<mxCell id="hub" value="AC_FS32... AC_FS32事件驱动内核 AC_FS32事件驱动内核 AC_FS32事件驱动内核" style="fillColor=#1a237e;strokeColor=#0d47a1;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="n1" value="① 事件驱动... ① 事件驱动松耦合架构 ① 事件驱动松耦合架构 ① 事件驱动松耦合架构" style="rounded=1;fillColor=#e3f2fd;strokeColor=#1565c0;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="5" y="45" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n2" value="② 硬件抽象... ② 硬件抽象跨平台检测 ② 硬件抽象跨平台检测 ② 硬件抽象跨平台检测" style="rounded=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="200" y="45" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n3" value="③ 动态热重载... ③ 动态热重载零停机更新 ③ 动态热重载零停机更新 ③ 动态热重载零停机更新" style="rounded=1;fillColor=#f3e5f5;strokeColor=#6a1b9a;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="400" y="45" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n4" value="④ 双平台适配... ④ 双平台适配小车 + 四足 ④ 双平台适配小车 + 四足 ④ 双平台适配小车 + 四足" style="rounded=1;fillColor=#fff3e0;strokeColor=#e65100;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="600" y="45" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n5" value="⑤ 端云协同... ⑤ 端云协同离线降级 ⑤ 端云协同离线降级 ⑤ 端云协同离线降级" style="rounded=1;fillColor=#fce4ec;strokeColor=#c62828;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="5" y="150" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n6" value="⑥ 多模态追踪... ⑥ 多模态追踪传感器融合 ⑥ 多模态追踪传感器融合 ⑥ 多模态追踪传感器融合" style="rounded=1;fillColor=#e0f7fa;strokeColor=#00838f;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="600" y="150" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n7" value="⑦ 语音全链路... ⑦ 语音全链路唤醒到反馈 ⑦ 语音全链路唤醒到反馈 ⑦ 语音全链路唤醒到反馈" style="rounded=1;fillColor=#fff9c4;strokeColor=#f9a825;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="5" y="270" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n8" value="⑧ LLM 调度... ⑧ LLM 调度双级理解 ⑧ LLM 调度双级理解 ⑧ LLM 调度双级理解" style="rounded=1;fillColor=#ffccbc;strokeColor=#ff5722;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="600" y="270" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n9" value="⑨ 安全容错... ⑨ 安全容错看门狗 + 降级 ⑨ 安全容错看门狗 + 降级 ⑨ 安全容错看门狗 + 降级" style="rounded=1;fillColor=#eceff1;strokeColor=#455a64;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="200" y="385" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="n10" value="⑩ Web 监控... ⑩ Web 监控实时控制台 ⑩ Web 监控实时控制台 ⑩ Web 监控实时控制台" style="rounded=1;fillColor=#e8eaf6;strokeColor=#3949ab;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="400" y="385" width="150" height="50" as="geometry"/></mxCell>
+<mxCell id="l1" style="strokeColor=#1565c0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l2" style="strokeColor=#2e7d32;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l3" style="strokeColor=#6a1b9a;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l4" style="strokeColor=#e65100;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l5" style="strokeColor=#c62828;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l6" style="strokeColor=#00838f;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l7" style="strokeColor=#f9a825;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l8" style="strokeColor=#ff5722;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l9" style="strokeColor=#455a64;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="l10" style="strokeColor=#3949ab;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="tbl" value="" style="rounded=1;fillColor=#fafafa;strokeColor=#e0e0e0;" vertex="1" parent="1"><mxGeometry x="15" y="460" width="720" height="60" as="geometry"/></mxCell>
+<mxCell id="tblh" value="与传统方案对比 与传统方案对比 与传统方案对比 与传统方案对比" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="30" y="465" width="150" height="22" as="geometry"/></mxCell>
+<mxCell id="tbl1" value="传统 RPC: 强耦合 · 需重启   |   ROS: 松耦合 · 部分热更   |   AC_FS32: 零耦合 · 全热重载 · 双平台 传统 RPC: 强耦合 · 需重启   |   ROS: 松耦合 · 部分热更   |   AC_FS32: 零耦合 · 全热重载 · 双平台 传统 RPC: 强耦合 · 需重启   |   ROS: 松耦合 · 部分热更   |   AC_FS32: 零耦合 · 全热重载 · 双平台 传统 RPC: 强耦合 · 需重启   |   ROS: 松耦合 · 部分热更   |   AC_FS32: 零耦合 · 全热重载 · 双平台" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="30" y="488" width="690" height="22" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>

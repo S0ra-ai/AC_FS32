@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" background="#ffffff" math="0" shadow="0">
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+<mxCell id="t1" value="语音交互全流程 语音交互全流程 语音交互全流程 语音交互全流程" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="217" y="0" width="340" height="30" as="geometry"/></mxCell>
+<mxCell id="st1" value="1 1 1 1" style="rounded=1;fillColor=#1565c0;" vertex="1" parent="1"><mxGeometry x="37" y="52" width="28" height="24" as="geometry"/></mxCell>
+<mxCell id="s1" value="唤醒词检测 唤醒词检测 唤醒词检测 唤醒词检测" style="rounded=1;fillColor=#e3f2fd;strokeColor=#1565c0;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="77" y="45" width="160" height="40" as="geometry"/></mxCell>
+<mxCell id="s1d" value="语音唤醒 → 系统激活 语音唤醒 → 系统激活 语音唤醒 → 系统激活 语音唤醒 → 系统激活" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="257" y="52" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="a1" style="strokeColor=#1565c0;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="st2" value="2 2 2 2" style="rounded=1;fillColor=#2e7d32;" vertex="1" parent="1"><mxGeometry x="37" y="122" width="28" height="24" as="geometry"/></mxCell>
+<mxCell id="s2" value="交互状态管理 交互状态管理 交互状态管理 交互状态管理" style="rounded=1;fillColor=#e8f5e9;strokeColor=#2e7d32;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="77" y="115" width="160" height="40" as="geometry"/></mxCell>
+<mxCell id="s2d" value="播报提示音 → 开始录音 播报提示音 → 开始录音 播报提示音 → 开始录音 播报提示音 → 开始录音" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="257" y="122" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="a2" style="strokeColor=#2e7d32;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="st3" value="3 3 3 3" style="rounded=1;fillColor=#6a1b9a;" vertex="1" parent="1"><mxGeometry x="37" y="192" width="28" height="24" as="geometry"/></mxCell>
+<mxCell id="s3" value="语音识别 ASR 语音识别 ASR 语音识别 ASR 语音识别 ASR" style="rounded=1;fillColor=#f3e5f5;strokeColor=#6a1b9a;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="77" y="185" width="160" height="40" as="geometry"/></mxCell>
+<mxCell id="s3d" value="语音 → 文字转换 语音 → 文字转换 语音 → 文字转换 语音 → 文字转换" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="257" y="192" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="a3" style="strokeColor=#6a1b9a;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="st4" value="4 4 4 4" style="rounded=1;fillColor=#e65100;" vertex="1" parent="1"><mxGeometry x="37" y="262" width="28" height="24" as="geometry"/></mxCell>
+<mxCell id="s4" value="LLM 意图分类 LLM 意图分类 LLM 意图分类 LLM 意图分类" style="rounded=1;fillColor=#fff3e0;strokeColor=#e65100;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="77" y="255" width="160" height="40" as="geometry"/></mxCell>
+<mxCell id="s4a" value="关键词匹配 (快速) 关键词匹配 (快速) 关键词匹配 (快速) 关键词匹配 (快速)" style="rounded=1;fillColor=#ffe0b2;strokeColor=#e65100;" vertex="1" parent="1"><mxGeometry x="257" y="248" width="155" height="28" as="geometry"/></mxCell>
+<mxCell id="s4b" value="LLM 深度推理 (兜底) LLM 深度推理 (兜底) LLM 深度推理 (兜底) LLM 深度推理 (兜底)" style="rounded=1;fillColor=#ffe0b2;strokeColor=#e65100;" vertex="1" parent="1"><mxGeometry x="257" y="282" width="155" height="28" as="geometry"/></mxCell>
+<mxCell id="a4" style="strokeColor=#e65100;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="st5" value="5 5 5 5" style="rounded=1;fillColor=#c62828;" vertex="1" parent="1"><mxGeometry x="37" y="337" width="28" height="24" as="geometry"/></mxCell>
+<mxCell id="s5" value="动作分发执行 动作分发执行 动作分发执行 动作分发执行" style="rounded=1;fillColor=#ffcdd2;strokeColor=#c62828;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="77" y="330" width="160" height="40" as="geometry"/></mxCell>
+<mxCell id="s5d" value="发布动作事件 → 模块响应 发布动作事件 → 模块响应 发布动作事件 → 模块响应 发布动作事件 → 模块响应" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="257" y="337" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="a5" style="strokeColor=#c62828;strokeWidth=2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="st6" value="6 6 6 6" style="rounded=1;fillColor=#00838f;" vertex="1" parent="1"><mxGeometry x="37" y="412" width="28" height="24" as="geometry"/></mxCell>
+<mxCell id="s6" value="语音合成反馈 语音合成反馈 语音合成反馈 语音合成反馈" style="rounded=1;fillColor=#e0f7fa;strokeColor=#00838f;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="77" y="405" width="160" height="40" as="geometry"/></mxCell>
+<mxCell id="s6d" value="文字 → 语音播报给用户 文字 → 语音播报给用户 文字 → 语音播报给用户 文字 → 语音播报给用户" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="257" y="412" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="loop" style="strokeColor=#f57f17;strokeWidth=2;dashed=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint as="sourcePoint"/><mxPoint as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="loopL" value="多轮对话
+循环 多轮对话循环 多轮对话循环 多轮对话循环" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="100" height="50" as="geometry"/></mxCell>
+<mxCell id="note" value="容错: 识别失败 → 降级处理 · 超时 → 自动回到待机 容错: 识别失败 → 降级处理 · 超时 → 自动回到待机 容错: 识别失败 → 降级处理 · 超时 → 自动回到待机 容错: 识别失败 → 降级处理 · 超时 → 自动回到待机" style="rounded=1;fillColor=#fff8e1;strokeColor=#ffb300;strokeWidth=1.5;" vertex="1" parent="1"><mxGeometry x="457" y="390" width="290" height="35" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>
