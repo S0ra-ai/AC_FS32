@@ -32,9 +32,8 @@
               :key="aIdx"
               size="s"
               skin="outlined"
-              :label="action.label || action.type"
               @click="executeAction(action)"
-            />
+            >{{ action.label || action.type }}</tm-button>
           </view>
         </view>
       </view>
@@ -45,13 +44,15 @@
     <view class="input-area">
       <view class="input-row">
         <tm-button
-          btnIcon
-          icon="ri-mic-line"
-          :bgColor="isRecording ? 'error' : ''"
-          :round="50"
+          icon="mic-2-line"
+          :bgColor="isRecording ? 'red' : 'primary'"
+          :round="24"
+          size="s"
+          :width="88"
+          :height="88"
           @touchstart="startRecord"
           @touchend="stopRecord"
-        />
+        >{{ isRecording ? '松开' : '' }}</tm-button>
         <view class="input-wrap">
           <tm-input
             v-model="inputText"
@@ -62,11 +63,13 @@
         </view>
         <tm-button
           v-if="inputText.trim()"
-          btnIcon
-          icon="ri-send-plane-fill"
-          :round="50"
+          icon="send-plane-fill"
+          :round="24"
+          size="s"
+          :width="88"
+          :height="88"
           @click="sendText"
-        />
+        ></tm-button>
       </view>
     </view>
   </view>
@@ -95,13 +98,19 @@ const messages = ref<Message[]>([
 let recorder: UniApp.RecorderManager | null = null
 
 onMounted(() => {
-  recorder = uni.getRecorderManager()
-  recorder.onStop((res: any) => {
-    isRecording.value = false
-    if (res.tempFilePath) {
-      handleVoiceInput(res.tempFilePath)
-    }
-  })
+  // #ifndef H5
+  try {
+    recorder = uni.getRecorderManager()
+    recorder.onStop((res: any) => {
+      isRecording.value = false
+      if (res.tempFilePath) {
+        handleVoiceInput(res.tempFilePath)
+      }
+    })
+  } catch (e) {
+    console.warn('[Conversation] RecorderManager not available')
+  }
+  // #endif
 })
 
 onUnmounted(() => {

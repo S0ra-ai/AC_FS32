@@ -3,7 +3,7 @@
     <!-- 顶部导航栏 -->
     <tm-navbar title="设备管理" :showNavBack="false">
       <template #right>
-        <tm-button icon="ri-add-line" btnIcon size="s" round="50" @click="showRegister = true" />
+        <tm-button icon="add-line" btnIcon size="s" round="50" @click="showRegister = true" />
       </template>
     </tm-navbar>
 
@@ -23,11 +23,10 @@
               <view class="device-name-row">
                 <tm-text :font-size="30" :font-weight="600" :label="device.name" />
                 <tm-tag
-                  :label="device.status === 'online' ? '在线' : '离线'"
                   :color="device.status === 'online' ? 'green' : 'grey'"
                   size="xs"
                   style="margin-left: 12rpx;"
-                />
+                >{{ device.status === 'online' ? '在线' : '离线' }}</tm-tag>
               </view>
               <tm-text :font-size="24" color="grey" :label="getPlatformName(device.platform)" class="meta-line" />
               <tm-text
@@ -41,7 +40,7 @@
                 <tm-text :font-size="24" color="grey" :label="'🔋 ' + device.battery + '%'" />
               </view>
             </view>
-            <tm-icon name="ri-arrow-right-s-line" :font-size="36" color="grey" />
+            <tm-icon name="arrow-right-s-line" :font-size="36" color="grey" />
           </view>
         </tm-sheet>
       </view>
@@ -54,7 +53,7 @@
         :round="12"
       >
         <view class="empty-state">
-          <tm-icon name="ri-smartphone-line" :font-size="80" color="grey" />
+          <tm-icon name="smartphone-line" :font-size="80" color="grey" />
           <tm-text :font-size="30" color="grey" label="暂无设备" class="empty-title" />
           <tm-text :font-size="24" color="grey" label="点击右上角 + 注册新设备" />
         </view>
@@ -80,21 +79,18 @@
           <tm-button
             size="s"
             :skin="newDevice.platform === 0 ? 'normal' : 'outlined'"
-            label="🧪 测试"
             @click="newDevice.platform = 0"
-          />
+          >🧪 测试</tm-button>
           <tm-button
             size="s"
             :skin="newDevice.platform === 1 ? 'normal' : 'outlined'"
-            label="🚗 小车"
             @click="newDevice.platform = 1"
-          />
+          >🚗 小车</tm-button>
           <tm-button
             size="s"
             :skin="newDevice.platform === 2 ? 'normal' : 'outlined'"
-            label="🐕 小狗"
             @click="newDevice.platform = 2"
-          />
+          >🐕 小狗</tm-button>
         </view>
       </view>
     </tm-modal>

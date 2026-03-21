@@ -19,24 +19,22 @@
       <view class="section">
         <view class="map-controls">
           <tm-button
-            :label="mapping ? '建图中...' : '🗺️ 开始建图'"
             block
             :disabled="!selectedDevice || mapping"
             :loading="mapping"
             @click="startMapping"
-            size="large"
+            size="g"
             :round="4"
-          />
+          >{{ mapping ? '建图中...' : '🗺️ 开始建图' }}</tm-button>
           <tm-button
-            label="⏹️ 停止建图"
             block
             bgColor="red"
             fontColor="white"
             :disabled="!mapping"
             @click="stopMapping"
-            size="large"
+            size="g"
             :round="4"
-          />
+          >⏹️ 停止建图</tm-button>
         </view>
       </view>
 

@@ -9,11 +9,10 @@
             <text class="page-subtitle">智能机器人控制系统</text>
           </view>
           <tm-tag
-            :label="systemStore.connected ? '已连接' : '离线'"
             size="s"
             :bgColor="systemStore.connected ? 'success' : 'error'"
-            icon="ri-wifi-line"
-          />
+            icon="wifi-line"
+          >{{ systemStore.connected ? '已连接' : '离线' }}</tm-tag>
         </view>
       </view>
     </view>

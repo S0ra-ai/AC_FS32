@@ -52,7 +52,7 @@
       <view class="section-header" v-if="system.connected">
         <view style="display: flex; align-items: center; justify-content: space-between;">
           <tm-text label="系统管理" :fontSize="28" color="#999" />
-          <tm-button label="刷新" size="xs" skin="outlined" @click="handleRefresh" />
+          <tm-button size="xs" skin="outlined" @click="handleRefresh">刷新</tm-button>
         </view>
       </view>
       <tm-sheet v-if="system.connected" :round="16" :margin="[24,0,24,0]" :padding="[0,0,0,0]">
@@ -81,10 +81,9 @@
         >
           <template #right>
             <tm-tag
-              :label="mod.status || 'running'"
               size="xs"
               :bgColor="mod.status === 'running' ? 'success' : 'error'"
-            />
+            >{{ mod.status || 'running' }}</tm-tag>
           </template>
         </tm-cell>
         <!-- HAL 设备 -->
@@ -97,10 +96,9 @@
         >
           <template #right>
             <tm-tag
-              :label="dev.status || 'active'"
               size="xs"
               :bgColor="dev.status === 'active' ? 'success' : 'warning'"
-            />
+            >{{ dev.status || 'active' }}</tm-tag>
           </template>
         </tm-cell>
       </tm-sheet>
@@ -116,7 +114,7 @@
 
       <!-- 登出 -->
       <view class="logout-section">
-        <tm-button label="退出登录" block skin="outlined" fontColor="#ef4444" @click="handleLogout" />
+        <tm-button block skin="outlined" fontColor="#ef4444" @click="handleLogout">退出登录</tm-button>
       </view>
 
       <view style="height: 40rpx;" />

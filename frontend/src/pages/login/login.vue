@@ -11,7 +11,7 @@
         placeholder="请输入用户名"
         :maxlength="32"
         showClear
-        leftIcon="ri-user-line"
+        lefticon="user-line"
         confirmType="next"
       />
 
@@ -24,7 +24,7 @@
         showEye
         :maxlength="64"
         showClear
-        leftIcon="ri-lock-line"
+        lefticon="lock-2-line"
         confirmType="done"
         @confirm="handleLogin"
       />
@@ -32,7 +32,6 @@
       <view style="height: 40rpx" />
 
       <tm-button
-        label="登录"
         :loading="loading"
         :disabled="!canLogin"
         block
@@ -42,7 +41,7 @@
         :fontSize="32"
         :height="88"
         @click="handleLogin"
-      />
+      >登录</tm-button>
 
       <view class="server-config" @click="showServerConfig = true">
         <text class="config-text">服务器: {{ serverUrl }}</text>

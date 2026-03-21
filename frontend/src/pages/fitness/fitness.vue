@@ -10,11 +10,10 @@
         <tm-button
           v-for="ex in exerciseTypes"
           :key="ex.type"
-          :label="`${ex.icon} ${ex.name}`"
           :skin="currentExercise === ex.type ? '' : 'outlined'"
-          size="normal"
+          size="n"
           @click="selectExercise(ex.type)"
-        />
+        >{{ ex.icon }} {{ ex.name }}</tm-button>
       </view>
     </view>
 
@@ -27,20 +26,19 @@
           <tm-text label="次" fontSize="28" color="#999" />
           <view class="counter-controls">
             <tm-button
-              :label="exercising ? '⏹ 停止' : '▶ 开始'"
               :bgColor="exercising ? 'red' : 'primary'"
-              round="44"
-              size="large"
+              :round="12"
+              size="n"
+              block
               @click="exercising ? stopExercise() : startExercise()"
-            />
+            >{{ exercising ? '停止' : '开始' }}</tm-button>
           </view>
           <view class="ws-row">
             <tm-tag
-              :label="wsConnected ? '实时连接' : '未连接'"
               size="xs"
               :bgColor="wsConnected ? 'green' : 'grey'"
               fontColor="white"
-            />
+            >{{ wsConnected ? '实时连接' : '未连接' }}</tm-tag>
           </view>
         </view>
       </tm-sheet>
@@ -89,7 +87,7 @@
         <tm-text label="暂无记录" color="#999" />
       </view>
       <view v-if="hasMore" class="section-bottom">
-        <tm-button label="加载更多" block skin="outlined" @click="loadMore" />
+        <tm-button block skin="outlined" @click="loadMore">加载更多</tm-button>
       </view>
     </view>
 
@@ -103,11 +101,10 @@
         <tm-button
           v-for="ex in exerciseTypes"
           :key="ex.type"
-          :label="`${ex.icon} ${ex.name}`"
           :skin="currentExercise === ex.type ? '' : 'outlined'"
-          size="normal"
+          size="n"
           @click="switchLeaderboardType(ex.type)"
-        />
+        >{{ ex.icon }} {{ ex.name }}</tm-button>
       </view>
     </view>
     <view class="section">

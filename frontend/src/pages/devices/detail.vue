@@ -22,7 +22,7 @@
           <tm-sheet :round="16" :padding="[24,24,24,24]" :margin="[8,0,0,0]" :shadow="2" class="tele-card">
             <view class="tele-cell">
               <tm-text label="📡" :fontSize="36" />
-              <tm-tag :label="wsConnected ? '在线' : '离线'" size="s" :bgColor="wsConnected ? 'success' : 'error'" />
+              <tm-tag size="s" :bgColor="wsConnected ? 'success' : 'error'">{{ wsConnected ? '在线' : '离线' }}</tm-tag>
               <tm-text label="连接状态" :fontSize="22" color="#999" />
             </view>
           </tm-sheet>
@@ -59,15 +59,15 @@
         <view class="led-grid">
           <tm-button
             v-for="color in ledColors" :key="color.name"
-            :label="color.name" :bgColor="color.hex" fontColor="white"
-            size="normal" :round="12"
+            :bgColor="color.hex" fontColor="white"
+            size="n" :round="12"
             @click="setLed(color.r, color.g, color.b)"
-          />
+          >{{ color.name }}</tm-button>
           <tm-button
-            label="关闭" bgColor="#e5e7eb" fontColor="#666"
-            size="normal" :round="12"
+            bgColor="#e5e7eb" fontColor="#666"
+            size="n" :round="12"
             @click="setLed(0, 0, 0)"
-          />
+          >关闭</tm-button>
         </view>
       </view>
 
@@ -79,7 +79,7 @@
           <tm-cell title="📐 传感器校准" :showBottomBorder="false" @click="calibrate" />
         </tm-sheet>
         <view style="margin-top: 16rpx;">
-          <tm-button label="🛑 急停" block bgColor="red" fontColor="white" :round="12" @click="emergencyStop" />
+          <tm-button block bgColor="red" fontColor="white" :round="12" @click="emergencyStop">🛑 急停</tm-button>
         </view>
       </view>
 

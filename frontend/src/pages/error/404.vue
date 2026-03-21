@@ -5,7 +5,7 @@
       <tm-text label="页面未找到" :fontSize="32" color="#666" _style="margin-top: 16rpx;" />
       <tm-text label="您访问的页面不存在或已被移除" :fontSize="26" color="#999" _style="margin-top: 12rpx;" />
       <view style="margin-top: 48rpx;">
-        <tm-button label="返回首页" @click="goHome" round="44" />
+        <tm-button @click="goHome" round="44">返回首页</tm-button>
       </view>
     </view>
   </view>
