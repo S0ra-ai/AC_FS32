@@ -10,12 +10,6 @@
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <div class="ambient-bg">
-        <div class="orb orb-1"></div>
-        <div class="orb orb-2"></div>
-        <div class="orb orb-3"></div>
-        <div class="noise-overlay"></div>
-    </div>
     <div class="app">
         <!-- Sidebar -->
         <nav class="sidebar">
@@ -58,6 +52,10 @@
                     <span class="nav-icon">⧉</span>
                     <span>模块</span>
                 </a>
+                <a class="nav-item" data-page="registry">
+                    <span class="nav-icon">☷</span>
+                    <span>注册表</span>
+                </a>
                 <a class="nav-item" data-page="control">
                     <span class="nav-icon">⊞</span>
                     <span>控制</span>
@@ -96,6 +94,14 @@
                     <div class="metric-card">
                         <div class="metric-label">数据缓冲</div>
                         <div class="metric-value" id="m-databuffer">-</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">模块 (启用/总计)</div>
+                        <div class="metric-value" id="m-modules">-</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">AI 模型</div>
+                        <div class="metric-value" id="m-models">-</div>
                     </div>
                 </div>
                 <div class="metrics-row">
@@ -147,7 +153,7 @@
                         </div>
                     </div>
                     <div class="panel flex-1">
-                        <div class="panel-header">事件订阅关系 <span class="badge" id="subscriber-count">0</span></div>
+                        <div class="panel-header">模块订阅关系 <span class="badge" id="subscriber-count">0</span></div>
                         <div class="panel-body scroll-y" id="event-subscribers">
                             <div class="empty-state">等待数据...</div>
                         </div>
@@ -197,9 +203,34 @@
             <section class="page" id="page-modules">
                 <div class="page-header">
                     <h1>子模块管理</h1>
+                    <span class="page-subtitle" id="modules-summary"></span>
                 </div>
                 <div class="modules-grid" id="modules-grid">
                     <div class="empty-state">等待数据...</div>
+                </div>
+            </section>
+
+            <!-- Registry (NEW) -->
+            <section class="page" id="page-registry">
+                <div class="page-header">
+                    <h1>注册表</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-sm" onclick="AC.refreshRegistry()">刷新</button>
+                    </div>
+                </div>
+                <div class="registry-tabs">
+                    <button class="tab-btn active" data-tab="tab-configs">配置管理</button>
+                    <button class="tab-btn" data-tab="tab-models">模型管理</button>
+                </div>
+                <div class="tab-content active" id="tab-configs">
+                    <div class="registry-grid" id="configs-grid">
+                        <div class="empty-state">加载配置信息...</div>
+                    </div>
+                </div>
+                <div class="tab-content" id="tab-models">
+                    <div class="registry-grid" id="models-grid">
+                        <div class="empty-state">加载模型信息...</div>
+                    </div>
                 </div>
             </section>
 

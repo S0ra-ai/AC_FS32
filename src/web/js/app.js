@@ -1,6 +1,14 @@
 /**
- * AC_FS32 Monitor -- Frontend Application v5.0
- * Premium glassmorphic dashboard with workflow engine + event topology
+ * AC_FS32 Monitor -- Frontend Application v6.0
+ * Modern light theme with comprehensive system visibility
+ *
+ * v6.0 Changes:
+ *   - Modern light theme (replaces dark glassmorphic)
+ *   - Registry page (ConfigManager + ModelManager)
+ *   - Enhanced modules: show all 26 modules (enabled + disabled)
+ *   - Subscriber relationships organized by MODULE
+ *   - Error event highlighting in event stream
+ *   - Dashboard: module count, model count metrics
  *
  * v5.0 Changes:
  *   - Event topology page (SVG module-event flow graph)
@@ -39,6 +47,9 @@
     let workflowList = [];
     let selectedWorkflowId = null;
     let currentEventDetail = null;
+    let subscribersByModule = null;
+    let configsData = null;
+    let modelsData = null;
 
     // ============ DOM Refs ============
     const $ = (sel) => document.querySelector(sel);
@@ -52,7 +63,7 @@
         const icons = { success: '✓', error: '✗', warning: '⚠', info: 'ℹ' };
         const container = $('#toast-container');
         const toast = document.createElement('div');
-        toast.className = 'toast toast-' + type;
+        toast.className = 'toast ' + type;
         toast.innerHTML = '<span class="toast-icon">' + (icons[type] || '') + '</span>' +
             '<span class="toast-body">' + esc(message) + '</span>';
         toast.addEventListener('click', function () { removeToast(toast); });
@@ -62,7 +73,7 @@
 
     function removeToast(el) {
         if (!el || !el.parentNode) return;
-        el.classList.add('toast-removing');
+        el.classList.add('removing');
         setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 250);
     }
 
@@ -111,6 +122,9 @@
             fetchEventTypes();
             fetchHalStatus();
             fetchWorkflows();
+            fetchSubscribersByModule();
+            fetchConfigs();
+            fetchModels();
             showToast('已连接到监控服务', 'success', 2000);
         };
 
@@ -203,6 +217,36 @@
             .then(r => r.json());
     }
 
+    function fetchSubscribersByModule() {
+        fetch('/api/subscribers_by_module')
+            .then(r => r.json())
+            .then(data => {
+                subscribersByModule = data.modules || {};
+                renderSubscribersByModule();
+            })
+            .catch(() => {});
+    }
+
+    function fetchConfigs() {
+        fetch('/api/configs')
+            .then(r => r.json())
+            .then(data => {
+                configsData = data.configs || [];
+                renderConfigs();
+            })
+            .catch(() => {});
+    }
+
+    function fetchModels() {
+        fetch('/api/models')
+            .then(r => r.json())
+            .then(data => {
+                modelsData = data.models || [];
+                renderModels();
+            })
+            .catch(() => {});
+    }
+
     // ============ Navigation ============
 
     $$('.nav-item').forEach(function (item) {
@@ -221,6 +265,12 @@
             if (item.dataset.page === 'eventflow') refreshEventFlow();
             // Refresh workflows
             if (item.dataset.page === 'workflows') fetchWorkflows();
+            // Refresh registry
+            if (item.dataset.page === 'registry') { fetchConfigs(); fetchModels(); }
+            // Refresh modules
+            if (item.dataset.page === 'modules') { fetch('/api/modules').then(r => r.json()).then(renderModulesGrid).catch(() => {}); }
+            // Refresh subscribers
+            if (item.dataset.page === 'events') fetchSubscribersByModule();
         });
     });
 
@@ -241,6 +291,11 @@
         setText('#m-handlers', handlerCount);
         setText('#m-states', Object.keys(states).length);
         setText('#m-databuffer', db.total_count || 0);
+
+        // Module and Model counts
+        if (modelsData) {
+            setText('#m-models', modelsData.length);
+        }
 
         // Performance
         const cpu = perf.cpu_percent;
@@ -307,7 +362,14 @@
         let html = '';
         for (let i = events.length - 1; i >= Math.max(0, events.length - 15); i--) {
             const e = events[i];
-            html += `<div class="event-item">
+            const evtType = (e.type || '').toLowerCase();
+            let itemClass = 'event-item';
+            if (evtType.indexOf('error') !== -1 || evtType.indexOf('fatal') !== -1) {
+                itemClass += ' error-event';
+            } else if (evtType.indexOf('started') !== -1 || evtType.indexOf('stopped') !== -1) {
+                itemClass += ' lifecycle-event';
+            }
+            html += `<div class="${itemClass}">
                 <span class="event-time">${formatTime(e.timestamp)}</span>
                 <span class="event-badge">${esc(e.type)}</span>
                 <span class="event-source">${esc(e.source || '')}</span>
@@ -340,7 +402,14 @@
         const detail = buildEventDetail(e);
 
         const div = document.createElement('div');
-        div.className = 'event-item clickable';
+        const evtType = (e.type || '').toLowerCase();
+        let extraClass = '';
+        if (evtType.indexOf('error') !== -1 || evtType.indexOf('fatal') !== -1) {
+            extraClass = ' error-event';
+        } else if (evtType.indexOf('started') !== -1 || evtType.indexOf('stopped') !== -1 || evtType.indexOf('lifecycle') !== -1) {
+            extraClass = ' lifecycle-event';
+        }
+        div.className = 'event-item clickable' + extraClass;
         div.innerHTML = `
             <span class="event-time">${formatTime(e.timestamp)}</span>
             <div style="flex:1">
@@ -396,30 +465,44 @@
         filtered.forEach(e => appendEventToStream(e));
     });
 
-    // ============ Enhanced Subscribers ============
+    // ============ Enhanced Subscribers (By Module) ============
 
     function renderSubscribers(subs) {
+        // Keep basic subscriber data for backward compatibility
+        // Real rendering is done by renderSubscribersByModule()
+        if (!subscribersByModule) {
+            fetchSubscribersByModule();
+        }
+    }
+
+    function renderSubscribersByModule() {
         const container = $('#event-subscribers');
         const countBadge = $('#subscriber-count');
-        const sorted = Object.keys(subs).sort();
 
-        if (countBadge) countBadge.textContent = sorted.length;
+        if (!subscribersByModule || Object.keys(subscribersByModule).length === 0) {
+            if (countBadge) countBadge.textContent = '0';
+            container.innerHTML = '<div class="empty-state">无订阅数据</div>';
+            return;
+        }
+
+        const moduleNames = Object.keys(subscribersByModule).sort();
+        if (countBadge) countBadge.textContent = moduleNames.length;
 
         let html = '';
-        for (const key of sorted) {
-            const handlers = subs[key];
-            html += `<div class="subscriber-item">
-                <div class="subscriber-event">
-                    <span class="event-badge">${esc(key)}</span>
-                    <span class="handler-count">${handlers.length} 个处理器</span>
-                </div>
-                <div class="subscriber-handlers">`;
-            for (const h of handlers) {
-                html += `<span class="handler-tag">${esc(h)}</span>`;
+        for (const modName of moduleNames) {
+            const mod = subscribersByModule[modName];
+            const subs = mod.subscriptions || [];
+            html += '<div class="subscriber-group">';
+            html += '<div class="subscriber-group-header">';
+            html += '<span>' + esc(modName) + '</span>';
+            html += '<span class="count">' + subs.length + ' 个事件</span>';
+            html += '</div>';
+            for (const sub of subs) {
+                html += '<div class="subscriber-event">' + esc(sub.event) + '</div>';
             }
-            html += `</div></div>`;
+            html += '</div>';
         }
-        container.innerHTML = html || '<div class="empty-state">无订阅</div>';
+        container.innerHTML = html;
     }
 
     // ============ States ============
@@ -542,7 +625,7 @@
         container.innerHTML = html;
     }
 
-    // ============ Modules ============
+    // ============ Modules (Enhanced - All 26 modules) ============
 
     function renderModules(data) {
         if (!data._modules_fetched) {
@@ -559,20 +642,51 @@
         const container = $('#modules-grid');
         const modules = data.modules || {};
         const disabled = data.disabled || [];
+        const moduleNames = Object.keys(modules);
+        const totalCount = moduleNames.length + disabled.length;
+        const enabledCount = moduleNames.length;
+
+        // Update modules summary
+        const summary = $('#modules-summary');
+        if (summary) {
+            summary.textContent = `${enabledCount} 启用 / ${totalCount} 总计`;
+        }
+
+        // Update dashboard metric
+        setText('#m-modules', enabledCount + '/' + totalCount);
+
         let html = '';
 
-        for (const name in modules) {
+        // Enabled modules
+        for (const name of moduleNames) {
             const m = modules[name];
             const running = m.running;
             const statusClass = running ? 'running' : 'stopped';
-            const statusText = running ? '运行中' : '已停止';
+            const statusText = running ? '● 运行中' : '○ 已停止';
+            const autoStart = m.auto_start ? '自启动' : '';
+            const subsEvents = m.events_subscribed || [];
+
             html += `<div class="module-card">
                 <div class="module-card-header">
                     <span class="module-name">${esc(name)}</span>
                     <span class="module-status ${statusClass}">${statusText}</span>
                 </div>
-                <div class="module-class">${esc(m.class || '')}</div>
-                <div class="module-actions">
+                <div class="module-class">${esc(m.class || '')} ${autoStart ? '<span class="auto-start-badge">自启</span>' : ''}</div>`;
+
+            // Subscribed events tags
+            if (subsEvents.length > 0) {
+                html += '<div class="module-events">';
+                const showMax = 5;
+                for (let i = 0; i < Math.min(subsEvents.length, showMax); i++) {
+                    html += `<span class="event-tag">${esc(subsEvents[i])}</span>`;
+                }
+                if (subsEvents.length > showMax) {
+                    html += `<span class="event-tag more">+${subsEvents.length - showMax}</span>`;
+                }
+                html += '</div>';
+            }
+
+            html += `<div class="module-actions">
                     <button class="btn btn-sm btn-success" onclick="AC.moduleCtl('start','${esc(name)}')" ${running ? 'disabled' : ''}>启动</button>
                     <button class="btn btn-sm btn-danger" onclick="AC.moduleCtl('stop','${esc(name)}')" ${!running ? 'disabled' : ''}>停止</button>
                     <button class="btn btn-sm btn-warning" onclick="AC.moduleCtl('reload','${esc(name)}')">重载</button>
@@ -580,13 +694,14 @@
             </div>`;
         }
 
+        // Disabled modules
         for (const name of disabled) {
-            html += `<div class="module-card" style="opacity:0.5">
+            html += `<div class="module-card disabled">
                 <div class="module-card-header">
                     <span class="module-name">${esc(name)}</span>
-                    <span class="module-status disabled">已禁用</span>
+                    <span class="module-status disabled">◌ 已禁用</span>
                 </div>
-                <div class="module-class">—</div>
+                <div class="module-class">未加载</div>
             </div>`;
         }
 
@@ -634,6 +749,82 @@
             html += '</div></div>';
         }
         container.innerHTML = html || '<div class="empty-state">无硬件数据</div>';
+    }
+
+    // ============ Registry Page ============
+
+    function renderConfigs() {
+        const container = $('#configs-grid');
+        if (!container || !configsData) return;
+
+        if (configsData.length === 0) {
+            container.innerHTML = '<div class="empty-state">无配置数据</div>';
+            return;
+        }
+
+        let html = '';
+        for (const cfg of configsData) {
+            html += `<div class="registry-card">
+                <div class="registry-card-header">
+                    <span class="registry-card-title">${esc(cfg.name)}</span>
+                    <span class="registry-card-badge">${esc(cfg.version || '-')}</span>
+                </div>
+                <div class="registry-card-body">
+                    <div class="registry-stat"><span>字段数</span><span>${cfg.keys || 0}</span></div>
+                    <div class="registry-stat"><span>大小</span><span>${cfg.size || '-'}</span></div>
+                </div>
+            </div>`;
+        }
+        container.innerHTML = html;
+    }
+
+    function renderModels() {
+        const container = $('#models-grid');
+        if (!container || !modelsData) return;
+
+        if (modelsData.length === 0) {
+            container.innerHTML = '<div class="empty-state">无模型数据</div>';
+            return;
+        }
+
+        let html = '';
+        for (const model of modelsData) {
+            const verified = model.verified;
+            const statusClass = verified ? 'verified' : 'unverified';
+            const statusText = verified ? '✓ 已验证' : '✗ 未验证';
+            html += `<div class="registry-card">
+                <div class="registry-card-header">
+                    <span class="registry-card-title">${esc(model.name)}</span>
+                    <span class="registry-card-badge ${statusClass}">${statusText}</span>
+                </div>
+                <div class="registry-card-body">
+                    <div class="registry-stat"><span>默认大小</span><span>${esc(model.default_size || '-')}</span></div>
+                    <div class="registry-stat"><span>可用大小</span><span>${esc((model.supported_sizes || []).join(', ') || '-')}</span></div>
+                    <div class="registry-stat"><span>目录</span><span title="${esc(model.directory || '')}">${esc((model.directory || '').split('/').pop() || '-')}</span></div>
+                </div>
+            </div>`;
+        }
+        container.innerHTML = html;
+    }
+
+    function refreshRegistry() {
+        fetchConfigs();
+        fetchModels();
+    }
+
+    // Setup registry tab switching
+    function initRegistryTabs() {
+        const tabBtns = document.querySelectorAll('.registry-tabs .tab-btn');
+        tabBtns.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                tabBtns.forEach(function (b) { b.classList.remove('active'); });
+                btn.classList.add('active');
+                const target = btn.dataset.tab;
+                document.querySelectorAll('.tab-content').forEach(function (tc) {
+                    tc.classList.toggle('active', tc.id === target);
+                });
+            });
+        });
     }
 
     // ============ Form-Based Event Publisher ============
@@ -1119,10 +1310,10 @@
             var y = marginY + row * padY;
             positions[modules[i].name] = { x: x + boxW / 2, y: y + boxH / 2 };
 
-            var statusColor = '#1e293b';
-            var borderColor = '#334155';
-            if (modules[i].status === 'running') { statusColor = '#064e3b'; borderColor = '#10b981'; }
-            else if (modules[i].status === 'core') { statusColor = '#1e1b4b'; borderColor = '#818cf8'; }
+            var statusColor = '#ffffff';
+            var borderColor = '#cbd5e1';
+            if (modules[i].status === 'running') { statusColor = '#ecfdf5'; borderColor = '#10b981'; }
+            else if (modules[i].status === 'core') { statusColor = '#eef2ff'; borderColor = '#818cf8'; }
 
             svgContent += '<rect x="' + x + '" y="' + y + '" width="' + boxW + '" height="' + boxH +
                 '" rx="8" fill="' + statusColor + '" stroke="' + borderColor + '" stroke-width="1.5"/>';
@@ -1130,7 +1321,7 @@
             var label = modules[i].name;
             if (label.length > 16) label = label.substring(0, 14) + '..';
             svgContent += '<text x="' + (x + boxW / 2) + '" y="' + (y + boxH / 2 + 4) +
-                '" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="sans-serif">' +
+                '" text-anchor="middle" fill="#1e293b" font-size="11" font-family="sans-serif">' +
                 esc(label) + '</text>';
         }
 
@@ -1150,7 +1341,7 @@
             var midY = (from.y + to.y) / 2 - 15 - offset;
 
             svgContent += '<path d="M' + from.x + ',' + from.y + ' Q' + midX + ',' + midY +
-                ' ' + to.x + ',' + to.y + '" fill="none" stroke="#475569" stroke-width="1" marker-end="url(#arrow)"/>';
+                ' ' + to.x + ',' + to.y + '" fill="none" stroke="#94a3b8" stroke-width="1" marker-end="url(#arrow)"/>';
 
             // Edge label (event type)
             var labelX = midX;
@@ -1158,7 +1349,7 @@
             var eventLabel = edge.event_type;
             if (eventLabel.length > 20) eventLabel = eventLabel.substring(0, 18) + '..';
             svgContent += '<text x="' + labelX + '" y="' + labelY +
-                '" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="sans-serif">' +
+                '" text-anchor="middle" fill="#64748b" font-size="8" font-family="sans-serif">' +
                 esc(eventLabel) + '</text>';
         }
 
@@ -1332,7 +1523,7 @@
     function renderWorkflowDAG(steps) {
         var svg = $('#wf-dag-svg');
         if (!steps || steps.length === 0) {
-            svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#64748b">无步骤</text>';
+            svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#94a3b8">无步骤</text>';
             return;
         }
 
@@ -1391,7 +1582,7 @@
 
         var positions = {};
         var content = '<defs><marker id="dag-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">' +
-            '<polygon points="0 0, 8 3, 0 6" fill="#475569"/></marker></defs>';
+            '<polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker></defs>';
 
         // Draw nodes
         for (var li = 0; li < layers.length; li++) {
@@ -1413,7 +1604,7 @@
                     '" text-anchor="middle" fill="' + color + '" font-size="9" font-weight="600">' +
                     esc(typeLabel) + '</text>';
                 content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 30) +
-                    '" text-anchor="middle" fill="#cbd5e1" font-size="9">' +
+                    '" text-anchor="middle" fill="#475569" font-size="9">' +
                     esc(node.id.length > 14 ? node.id.substring(0, 12) + '..' : node.id) + '</text>';
             }
         }
@@ -1428,7 +1619,7 @@
                 if (from && to) {
                     content += '<line x1="' + from.x + '" y1="' + (from.y + nodeH / 2) +
                         '" x2="' + to.x + '" y2="' + (to.y - nodeH / 2) +
-                        '" stroke="#475569" stroke-width="1" marker-end="url(#dag-arrow)"/>';
+                        '" stroke="#94a3b8" stroke-width="1" marker-end="url(#dag-arrow)"/>';
                 }
             }
         }
@@ -1537,9 +1728,11 @@
 
             showToast('已切换到控制面板, 请修改参数后发布', 'info', 3000);
         },
+        refreshRegistry: refreshRegistry,
     };
 
     // ============ Start ============
     connectWebSocket();
+    initRegistryTabs();
 
 })();

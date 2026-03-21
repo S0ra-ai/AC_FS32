@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/02/05
-:version 4.0.0
+:version 5.0.0
 :history
+    5.0.0 - 2026/03/22
+        :brief Monitor v6.0: 新增配置/模型/模块维度订阅者API, 修复event_flow bug, 增强模块信息
     4.0.0 - 2026/03/21
         :brief 工作流引擎集成, 事件流图API, 增强事件类型自省, 动态表单支持
     3.0.0 - 2026/03/21
@@ -283,6 +285,21 @@ class MonitorAPI:
         async def get_hal():
             '''HAL 设备状态'''
             return self._get_hal_status()
+        
+        @app.get("/api/configs")
+        async def get_configs():
+            '''配置管理器 - 列出所有配置文件及内容摘要'''
+            return self._get_configs()
+        
+        @app.get("/api/models")
+        async def get_models():
+            '''模型管理器 - 列出所有注册模型信息'''
+            return self._get_models()
+        
+        @app.get("/api/subscribers_by_module")
+        async def get_subscribers_by_module():
+            '''按模块维度组织的事件订阅关系'''
+            return self._get_subscribers_by_module()
         
         @app.post("/api/event", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
         async def publish_event(request: Request):
@@ -709,25 +726,50 @@ class MonitorAPI:
         return stats
     
     def _get_modules(self) -> dict:
-        '''获取子模块信息（增强版：包含运行状态和类名）'''
+        '''获取全部子模块信息（含启用、禁用、事件订阅、状态键）'''
         modules = {}
-        if self._main_controller and hasattr(self._main_controller, 'submodules'):
-            for name, instance in self._main_controller.submodules.items():
+        mc = self._main_controller
+        
+        # 收集所有已启用并加载的模块
+        if mc and hasattr(mc, 'submodules'):
+            for name, instance in mc.submodules.items():
                 running = getattr(instance, '_running', False)
                 class_name = type(instance).__name__
-                modules[name] = {
+                module_info = {
+                    'name': name,
                     'running': running,
                     'class': class_name,
+                    'enabled': True,
+                    'auto_start': True,
                 }
+                
+                # 从 EventBus 获取该模块订阅的事件
+                subscribed_events = []
+                if self.event_bus:
+                    subscribers = self.event_bus.get_subscribers()
+                    for event_cls, handlers in subscribers.items():
+                        for h in handlers:
+                            handler_module = self._infer_handler_module(h)
+                            if handler_module == name or handler_module == class_name:
+                                subscribed_events.append(event_cls.__name__)
+                module_info['events_subscribed'] = sorted(set(subscribed_events))
+                modules[name] = module_info
         
-        # 同时收集已禁用模块的信息
-        disabled = []
-        if self._main_controller and hasattr(self._main_controller, 'submodule_configs'):
-            for name, cfg in self._main_controller.submodule_configs.items():
+        # 收集所有禁用模块的完整信息
+        if mc and hasattr(mc, 'submodule_configs'):
+            for name, cfg in mc.submodule_configs.items():
                 if name not in modules:
-                    disabled.append(name)
+                    modules[name] = {
+                        'name': name,
+                        'running': False,
+                        'class': cfg.get('class', ''),
+                        'enabled': cfg.get('enabled', False),
+                        'auto_start': cfg.get('auto_start', False),
+                        'module_path': cfg.get('module', ''),
+                        'events_subscribed': [],
+                    }
         
-        return {"modules": modules, "disabled": disabled}
+        return {"modules": modules}
     
     def _get_event_types(self) -> list:
         '''
@@ -1083,9 +1125,11 @@ class MonitorAPI:
                     'status': 'core',
                 }
         
-        # 4. 从事件记录推断发布关系
-        for record in list(self._event_records):
-            event_name = record.get('event_type', '')
+        # 4. 从事件历史推断发布关系
+        with self._event_history_lock:
+            history_snapshot = list(self._event_history)
+        for record in history_snapshot:
+            event_name = record.get('type', '')
             source = record.get('source', '')
             if source and event_name:
                 source_module = source.split('.')[0] if '.' in source else source
@@ -1279,6 +1323,95 @@ class MonitorAPI:
                 return {"error": f"Module '{module_name}' has no stop() method"}
         except Exception as e:
             return {"error": f"Failed to {action} module '{module_name}': {e}"}
+    
+    # ============ 注册表 API ============
+    
+    def _get_configs(self) -> dict:
+        '''获取所有配置文件信息'''
+        result = {'configs': []}
+        try:
+            from core.ConfigManager import ConfigManager
+            cm = ConfigManager.get_instance()
+            config_names = cm.list_configs()
+            for name in sorted(config_names):
+                info = {'name': name, 'exists': cm.exists(name)}
+                try:
+                    version = cm.get_version(name)
+                    info['version'] = version
+                except Exception:
+                    info['version'] = None
+                try:
+                    data = cm.load(name)
+                    info['keys'] = sorted(data.keys()) if isinstance(data, dict) else []
+                    info['size'] = len(json.dumps(data, default=str))
+                except Exception:
+                    info['keys'] = []
+                    info['size'] = 0
+                result['configs'].append(info)
+        except Exception as e:
+            logger.debug(f"[API] Failed to get configs: {e}")
+        return result
+    
+    def _get_models(self) -> dict:
+        '''获取所有注册模型信息'''
+        result = {'models': []}
+        try:
+            from core.ModelManager import ModelManager
+            mm = ModelManager.get_instance()
+            model_names = mm.get_model_list()
+            for name in sorted(model_names):
+                info = {'name': name}
+                try:
+                    info['default_size'] = mm.get_default_size(name)
+                except Exception:
+                    info['default_size'] = None
+                try:
+                    info['supported_sizes'] = mm.get_supported_sizes(name)
+                except Exception:
+                    info['supported_sizes'] = []
+                try:
+                    model_dir = mm.get_model_dir(name)
+                    info['directory'] = str(model_dir) if model_dir else None
+                    info['dir_exists'] = model_dir.exists() if model_dir else False
+                except Exception:
+                    info['directory'] = None
+                    info['dir_exists'] = False
+                try:
+                    verified = mm.verify_model(name)
+                    info['verified'] = verified
+                except Exception:
+                    info['verified'] = False
+                result['models'].append(info)
+        except Exception as e:
+            logger.debug(f"[API] Failed to get models: {e}")
+        return result
+    
+    def _get_subscribers_by_module(self) -> dict:
+        '''按模块维度组织的事件订阅关系'''
+        module_subs = {}
+        if not self.event_bus:
+            return {'modules': module_subs}
+        
+        subscribers = self.event_bus.get_subscribers()
+        for event_cls, handlers in subscribers.items():
+            event_name = event_cls.__name__
+            for handler in handlers:
+                module_name = self._infer_handler_module(handler)
+                if module_name not in module_subs:
+                    module_subs[module_name] = {
+                        'name': module_name,
+                        'subscriptions': [],
+                    }
+                module_subs[module_name]['subscriptions'].append({
+                    'event': event_name,
+                    'handler': getattr(handler, '__name__', str(handler)),
+                })
+        
+        # 排序
+        for mod in module_subs.values():
+            mod['subscriptions'].sort(key=lambda x: x['event'])
+        
+        return {'modules': module_subs}
     
     # ============ 生命周期 ============
     

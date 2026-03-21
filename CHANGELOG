@@ -4,6 +4,42 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.9.0 - 2026/03/21
+        v1.9.0 监视器 v6.0 - 全面重构 (现代化UI + 完整系统可见性)
+
+        :feat
+            MonitorAPI.py - 后端 API 增强 (v4.0 -> v5.0)
+                - 新增 GET /api/configs: 列出所有 ConfigManager 配置文件
+                  (名称/版本/字段数/文件大小)
+                - 新增 GET /api/models: 列出所有 ModelManager 注册模型
+                  (名称/默认大小/支持大小/目录/验证状态)
+                - 新增 GET /api/subscribers_by_module: 按模块分组的事件订阅关系
+                  (反向索引 EventBus, 推断处理器所属模块)
+                - 增强 GET /api/modules: 返回全部26个模块 (启用+禁用),
+                  含事件订阅列表/类名/auto_start 标志
+                - 修复事件流图 bug: self._event_records -> self._event_history
+
+            style.css - 前端主题全面重构
+                - 明亮现代主题替换暗黑玻璃态 (glassmorphic)
+                - 白色底(#f0f2f5) + 蓝色主调(#4361ee) + 轻阴影卡片
+                - 移除 ambient-bg 动画球和 noise-overlay
+                - 新增注册表/模块卡片/订阅分组等样式
+                - 保持响应式布局, 1024px 断点
+
+            app.js - 前端逻辑增强 (v5.0 -> v6.0)
+                - 模块页展示全部26个模块 (启用+禁用), 含订阅事件标签
+                - 订阅关系改为按模块分组 (非按事件分组)
+                - 事件流错误事件红色高亮, 生命周期事件蓝色标记
+                - 新增注册表页: 配置管理+模型管理 (Tab 切换)
+                - 仪表盘新增模块统计和模型数量指标
+                - SVG 拓扑图和 DAG 颜色适配明亮主题
+
+            index.html - 前端结构增强
+                - 新增注册表页 (配置/模型 Tab 布局)
+                - 新增仪表盘模块和模型指标卡片
+                - 订阅关系标题改为 "模块订阅关系"
+                - 移除暗黑主题 ambient-bg 元素
+
     1.8.2 - 2026/03/21
         v1.8.2 修复 AudioOutput.close() 导致 PortAudio 段错误
 
