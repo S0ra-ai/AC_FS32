@@ -4,6 +4,29 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.15.3 - 2026/05/19
+        v1.15.3 文档大范围重构与归档整理
+
+        :docs
+            doc/archive/releases/
+                - 将 8 个已完成版本规划文档从 idea/ 归档至 archive/releases/
+                - 新增 README.md 索引
+            doc/diagrams/
+                - 导出 event_flow.svg, workflow_engine.svg (补全缺失 SVG)
+                - 两张 SVG 宽度缩放至 860px
+            doc/GitWorkflow.md
+                - 新增 "项目分支规划" 章节, 合并 git_flow_development.md 内容后删除原文件
+            CONTRIBUTING.md
+                - 移除已弃用 src/script/monitor.py 引用, 改为 MonitorAPI 文档链接
+            doc/ARCHITECTURE.md
+                - 新增章节目录导航 (19 个主要章节)
+            doc/CONFIGURATION.md
+                - 新增章节目录导航 (26 个配置文件)
+            doc/SubmoduleDevelopment.md
+                - 更新目录导航, 补充 8 个新增章节 (附录/LLM/MQTT/WS/SLAM/后端 API)
+            doc/idea/v1_14_0_cos_storage.md
+                - 状态更新为 "Phase 1 已完成", 标注实现版本 v1.15.2
+
     1.15.2 - 2026/05/19
         v1.15.2 上传去重
 

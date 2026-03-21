@@ -42,7 +42,7 @@ uv run python src/main.py
 
 详见 [doc/SubmoduleDevelopment.md](doc/SubmoduleDevelopment.md) 了解完整架构。
 
-> **注意**：`src/script/monitor.py` 已弃用，请勿维护。新的监控通过 MonitorAPI Web 界面 (http://localhost:9090) 进行。
+> **监控系统**：通过 `MonitorAPI` Web 界面 (http://localhost:9090) 进行实时监控，详见 [doc/MONITOR_API.md](doc/MONITOR_API.md)。
 
 ---
 

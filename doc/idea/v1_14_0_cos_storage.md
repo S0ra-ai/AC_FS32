@@ -1,8 +1,8 @@
 # COS 对象存储规划
 
-> **版本**: v1.14.0  
+> **版本**: v1.14.0 ~ v1.15.2  
 > **日期**: 2026/05/19  
-> **状态**: 实施中
+> **状态**: Phase 1 已完成
 
 ---
 
@@ -72,7 +72,9 @@ https://ac-fs32-resource-1250000000.cos.ap-guangzhou.myqcloud.com/models/piper/z
   - `--download`: 从 COS 下载模型
 - [x] 在 `src/main.py` 添加 `--upload` CLI 参数 (Windows + --init)
 - [x] 修改模型加载器，嵌入式平台优先使用 COS 源
-- [x] 添加 `cos-python-sdk-v5` 到可选依赖
+- [x] 添加 `cos-python-sdk-v5` 到依赖
+
+**已实现版本**: v1.15.2 — 包含 APPID 自动检测、上传去重、默认 COS 源等功能。
 
 ### 3.2 Phase 2: 热更新框架 (未来)
 
