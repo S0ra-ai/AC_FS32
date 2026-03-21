@@ -7,8 +7,10 @@
 
 :author yy, k1d, AI
 :date 2026/02/05
-:version 1.3.0
+:version 1.3.1
 :history
+    1.3.1 - 2026/03/21
+        :brief 统一日志为 Logger.get_logger
     1.3.0 - 2026/03/21
         :brief 平台感知 move()/stop()，新增预制动作系统
     1.2.0 - 2026/03/18
@@ -25,13 +27,13 @@
 from __future__ import annotations
 
 import math
-import logging
 import threading
 import time
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, TYPE_CHECKING
 
 from core.init.submod import SubModule
+from sub.logger import Logger
 
 # 导入事件
 from .events import (
@@ -126,7 +128,7 @@ from .states import (
 if TYPE_CHECKING:
     from core.hal import MotorDriver
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("ChassisController")
 
 
 @dataclass

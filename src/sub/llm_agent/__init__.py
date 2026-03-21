@@ -16,8 +16,10 @@
 
 :author AI
 :date 2025/07/15
-:version 2.2.0
+:version 2.2.1
 :history
+    2.2.1 - 2026/03/21
+        :brief 统一日志为 Logger.get_logger
     2.2.0 - 2026/03/19
         :brief 新增混合语义理解：关键词匹配(Level 1) + LLM(Level 2)
     2.1.0 - 2025/07/15
@@ -31,11 +33,11 @@ from __future__ import annotations
 
 import base64
 import json
-import logging
 import threading
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from core.init.submod import SubModule
+from sub.logger import Logger
 from core.pub.event.ai import AgentRequestEvent, AgentResponseEvent
 from sub.text_to_speech.events import TTSRequestEvent
 from sub.llm_service.events import LLMServiceReadyEvent
@@ -57,7 +59,7 @@ if TYPE_CHECKING:
     import numpy as np
     from sub.llm_service.providers.base import LLMProvider
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("LLMAgent")
 
 
 class LLMAgent(SubModule):

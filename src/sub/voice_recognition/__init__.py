@@ -4,8 +4,10 @@
 
 :author xwj
 :date 2026/01/04
-:version 1.3.0
+:version 1.3.1
 :history
+    1.3.1 - 2026/03/21
+        :brief 统一日志为 Logger.get_logger
     1.3.0 - 2026/05/19
         :brief ASR结果验证增强
         :details 添加纯标点过滤和异常长文本检测,防止无效识别结果发布
@@ -35,6 +37,7 @@ except ImportError as _e:
     logging.getLogger(__name__).debug(f"[Deps] numpy 不可用，语音识别功能将禁用: {_e}")
 
 from core.init.submod import SubModule
+from sub.logger import Logger
 from config import CONFIG_PATH
 
 from .providers import ASRProvider, ASRResult, WhisperASRProvider, AliyunASRProvider
@@ -80,7 +83,7 @@ from .states import (
     KEY_VR_VAD_ENABLED,
 )
 
-logger = logging.getLogger("VoiceRecognition")
+logger = Logger.get_logger("VoiceRecognition")
 
 
 def _load_config():

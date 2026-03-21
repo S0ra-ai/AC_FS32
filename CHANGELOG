@@ -4,6 +4,40 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.17.1 - 2026/03/21
+        :brief 子模块全面审计修复
+
+        :fix
+            src/sub/situp_counter/__init__.py (v1.0.1)
+                - TTSRequestEvent import 路径从 core.pub.event.ai 修正为 sub.text_to_speech.events
+                - _counting 共享状态添加 threading.Lock 保护
+            src/sub/fall_detection/__init__.py (v1.0.1)
+                - ChassisMoveEvent import 路径从 core.pub.event.hardware 修正为 sub.controller.events
+                - _process_frame() 共享状态 (_detecting/_last_inference_time/_frame_count) 添加 threading.Lock
+                - _trigger_alerts() 添加 _last_alert_time 锁保护
+            src/core/MainController.py
+                - 新增 SubmoduleErrorEvent 订阅 + _on_submodule_error() 集中日志处理
+            src/sub/test/test_voice_recognition.py
+                - bare except 替换为 except Exception
+
+        :refactor
+            日志统一为 Logger.get_logger() (7 模块)
+                - controller v1.3.1, llm_agent v2.2.1, mqtt_client v1.0.1
+                - person_follower v1.0.1, voice_recognition v1.3.1
+                - wakeup_word v0.4.1, ws_streamer v1.0.1
+
+        :docs
+            src/sub/fall_detection/events.py (v1.0.1)
+                - FallDetectedEvent/FallRecoveredEvent 添加扩展预留说明
+            src/sub/situp_counter/events.py (v1.0.1)
+                - SitupCountUpdateEvent/SitupSessionEndEvent 添加扩展预留说明
+            src/sub/interaction_manager/events.py (v1.0.1)
+                - InteractionStateChangeEvent 添加扩展预留说明
+
+        :config
+            config/models.json
+                - 新增 model_movenet 注册 (lightning 姿态估计模型)
+
     1.17.0 - 2026/03/21
         :brief 底盘控制器预制动作系统 + 平台感知 move/stop
 

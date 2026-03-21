@@ -9,8 +9,10 @@
     - wonderecho: WonderEchoPro 硬件串口唤醒
 :author s0ra
 :date 2026/01/06
-:version 0.4.0
+:version 0.4.1
 :history
+    0.4.1 - 2026/03/21
+        :brief 统一日志为 Logger.get_logger
     0.4.0 - 2026/05/19
         :brief 修复假唤醒Bug
         :details 新增启动冷静期(3s)防止TTS启动语音触发;订阅TTS事件,播放期间暂停VAD;增大默认VAD能量阈值0.01->0.05
@@ -56,6 +58,7 @@ except ImportError:
 
 # 导入SubModule基类
 from core.init.submod import SubModule
+from sub.logger import Logger
 
 # 导入默认配置和状态常量
 from .states import (
@@ -104,7 +107,7 @@ from .events import (
 from sub.text_to_speech.events import TTSSpeakStartEvent, TTSSpeakEndEvent
 
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("WakeupWord")
 
 # 直接使用states.py中从配置文件读取的默认值
 # states.py已经处理了配置文件的读取和默认值设置

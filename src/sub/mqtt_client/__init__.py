@@ -14,21 +14,23 @@
 
 :author
 :date 2026/03/19
-:version 1.0.0
+:version 1.0.1
 :history
+    1.0.1 - 2026/03/21
+        :brief 统一日志为 Logger.get_logger
     1.0.0 - 2026/03/19
         :brief 初始版本，连接管理/遥测发布/远程控制
 '''
 from __future__ import annotations
 
 import json
-import logging
 import platform
 import threading
 import time
 from typing import Any, Dict, Optional
 
 from core.init.submod import SubModule
+from sub.logger import Logger
 from core.pub.event.errors import BaseErrorEvent
 from .events import (
     MqttConnectedEvent,
@@ -46,7 +48,7 @@ from .states import (
     KEY_MQTT_MSG_RECEIVED,
 )
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("MqttClient")
 
 try:
     import paho.mqtt.client as mqtt
