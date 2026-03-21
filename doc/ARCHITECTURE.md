@@ -463,6 +463,48 @@ MonitorAPI._on_any_event()          # EventBus 线程
 - 线程安全：锁保护多线程访问 (EventBus 线程 + asyncio 线程)
 - 优雅关闭：服务停止时以 code 1001 关闭所有客户端连接
 
+### 8.10 安全配置 (v3.0)
+
+Monitor v3.0 新增多层安全机制，通过 `config/system.json` 的 `monitor` 段配置:
+
+**CORS 跨域控制**:
+```json
+"cors_origins": ["*"]
+```
+- 默认允许所有源 (局域网部署场景)
+- 生产环境建议限制为前端实际地址，如 `["http://192.168.1.100:9090"]`
+
+**API Key 认证**:
+```json
+"api_key": "your-secret-key"
+```
+- 设置后所有 POST 端点需携带 `Authorization: Bearer <key>` 请求头
+- GET 端点 (只读查询) 不需要认证
+- 也支持 URL 参数传递: `?key=your-secret-key` (调试用)
+- 设为 `null` 表示不启用认证 (默认)
+
+**速率限制**:
+```json
+"rate_limit": 10.0
+```
+- 每个客户端 IP 独立的令牌桶，单位: 次/秒
+- 突发容量为 rate_limit * 2 (默认 20 次突发)
+- 超限返回 HTTP 429
+
+**WebSocket 安全**:
+```json
+"ws_ping_interval": 30.0,
+"ws_max_message_size": 65536
+```
+- 心跳: 服务端每 30 秒发送 `{"type": "ping"}`, 客户端需回复 `{"command": "pong"}`
+- 消息大小: 单条 WebSocket 消息最大 64KB, 超限返回错误消息
+- 超大事件历史自动裁剪 (内存估算 > 1MB 时丢弃最旧 25%)
+
+**输入校验** (POST /api/event):
+- `event_type`: 字符串, 最长 100 字符
+- `params`: 字典, 序列化后最大 10KB
+- 无效输入返回 HTTP 400 和具体错误信息
+
 ---
 
 ## 9. 语音交互与人员跟随

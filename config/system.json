@@ -22,7 +22,17 @@
     "host": "0.0.0.0",
     "port": 9090,
     "update_interval": 0.5,
-    "_comment_update_interval": "数据推送间隔（秒），建议 0.5-2 秒"
+    "_comment_update_interval": "数据推送间隔（秒），建议 0.5-2 秒",
+    "api_key": null,
+    "_comment_api_key": "API Key 认证密钥，null 表示不启用认证 (POST 端点鉴权，GET 端点不鉴权)",
+    "cors_origins": ["*"],
+    "_comment_cors_origins": "CORS 允许的源列表，['*'] 表示允许所有源",
+    "rate_limit": 10.0,
+    "_comment_rate_limit": "POST 端点速率限制（次/秒/IP），默认 10",
+    "ws_ping_interval": 30.0,
+    "_comment_ws_ping_interval": "WebSocket 心跳间隔（秒），默认 30",
+    "ws_max_message_size": 65536,
+    "_comment_ws_max_message_size": "WebSocket 单条消息最大字节数，默认 64KB"
   },
   
   "logging": {

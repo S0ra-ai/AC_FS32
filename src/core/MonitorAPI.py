@@ -7,11 +7,15 @@
     - 静态文件服务（web/ 前端）
     - 事件发布接口（支持事件类型自省）
     - 子模块控制（start/stop/reload）
+    - 安全：CORS、API Key 认证、输入校验、速率限制
+    - 可靠性：WebSocket 心跳、消息大小限制
 
 :author AI
 :date 2026/02/05
-:version 2.0.0
+:version 3.0.0
 :history
+    3.0.0 - 2026/03/21
+        :brief 安全加固 (CORS/Auth/Validation/RateLimit), WS 心跳, 性能缓存
     2.0.0 - 2026/03/20
         :brief 重大扩展：事件类型自省、HAL 状态、模块控制、实时事件推送、前端重设计
     1.0.0 - 2026/02/05
@@ -23,10 +27,11 @@ import asyncio
 import dataclasses
 import json
 import logging
+import sys
 import threading
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Set, Optional, Any, Dict
+from typing import TYPE_CHECKING, Set, Optional, Any, Dict, List
 
 try:
     import psutil
@@ -42,7 +47,8 @@ if TYPE_CHECKING:
     from core.StreamChannel import StreamChannel
 
 try:
-    from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+    from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, HTTPException, Depends
+    from fastapi.middleware.cors import CORSMiddleware
     from fastapi.staticfiles import StaticFiles
     from fastapi.responses import FileResponse, JSONResponse
     import uvicorn
@@ -51,12 +57,42 @@ except ImportError:
     _FASTAPI_AVAILABLE = False
     # 为类型检查器提供占位
     if TYPE_CHECKING:
-        from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+        from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, HTTPException, Depends
+        from fastapi.middleware.cors import CORSMiddleware
         from fastapi.staticfiles import StaticFiles
         from fastapi.responses import FileResponse, JSONResponse
         import uvicorn
 
 logger = logging.getLogger("MonitorAPI")
+
+
+# ============ 安全组件 ============
+
+class _TokenBucket:
+    '''
+    :brief 令牌桶速率限制器
+    :desc 每个客户端 IP 独立的令牌桶，支持突发请求
+    '''
+    def __init__(self, rate: float = 10.0, burst: int = 20):
+        self._rate = rate
+        self._burst = burst
+        self._buckets: Dict[str, list] = {}
+        self._lock = threading.Lock()
+    
+    def allow(self, key: str) -> bool:
+        '''检查请求是否被允许'''
+        now = time.time()
+        with self._lock:
+            if key not in self._buckets:
+                self._buckets[key] = [self._burst - 1, now]
+                return True
+            tokens, last = self._buckets[key]
+            elapsed = now - last
+            tokens = min(self._burst, tokens + elapsed * self._rate)
+            if tokens < 1:
+                return False
+            self._buckets[key] = [tokens - 1, now]
+            return True
 
 
 class MonitorAPI:
@@ -74,7 +110,12 @@ class MonitorAPI:
         host: str = "127.0.0.1",
         port: int = 9090,
         update_interval: float = 0.5,
-        main_controller: Optional[Any] = None
+        main_controller: Optional[Any] = None,
+        api_key: Optional[str] = None,
+        cors_origins: Optional[List[str]] = None,
+        rate_limit: float = 10.0,
+        ws_ping_interval: float = 30.0,
+        ws_max_message_size: int = 65536,
     ):
         if not _FASTAPI_AVAILABLE:
             logger.warning("fastapi/uvicorn not installed. Monitor API disabled. Run: pip install fastapi uvicorn")
@@ -91,6 +132,13 @@ class MonitorAPI:
         self.host = host
         self.port = port
         self.update_interval = update_interval
+        
+        # 安全配置
+        self._api_key = api_key
+        self._cors_origins = cors_origins or ["*"]
+        self._rate_limiter = _TokenBucket(rate=rate_limit, burst=int(rate_limit * 2))
+        self._ws_ping_interval = ws_ping_interval
+        self._ws_max_message_size = ws_max_message_size
         
         # WebSocket 连接（多线程访问，需加锁）
         self._ws_clients: Set[WebSocket] = set()
@@ -112,6 +160,11 @@ class MonitorAPI:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._start_time = time.time()
         
+        # 事件类型缓存 (30s TTL)
+        self._event_types_cache: Optional[list] = None
+        self._event_types_cache_time: float = 0
+        self._event_types_cache_ttl: float = 30.0
+        
         # 订阅所有事件
         from core.EventBus import Event
         self.event_bus.subscribe(Event, self._on_any_event)
@@ -123,7 +176,36 @@ class MonitorAPI:
         '''创建 FastAPI 应用'''
         app = FastAPI(title="AC_FS32 Monitor", docs_url=None, redoc_url=None)
         
-        # --- REST 端点 ---
+        # CORS 中间件
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=self._cors_origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+        
+        # 认证依赖（仅 POST 端点需要）
+        api_key = self._api_key
+        async def require_auth(request: Request):
+            if not api_key:
+                return
+            auth = request.headers.get("Authorization", "")
+            if auth == f"Bearer {api_key}":
+                return
+            # 允许查询参数传递 (方便调试)
+            if request.query_params.get("key") == api_key:
+                return
+            raise HTTPException(status_code=401, detail="Invalid or missing API key")
+        
+        # 速率限制依赖（仅 POST 端点）
+        rate_limiter = self._rate_limiter
+        async def check_rate_limit(request: Request):
+            client_ip = request.client.host if request.client else "unknown"
+            if not rate_limiter.allow(client_ip):
+                raise HTTPException(status_code=429, detail="Rate limit exceeded")
+        
+        # --- REST 端点 (GET - 只读, 无需认证) ---
         
         @app.get("/api/status")
         async def get_status():
@@ -177,17 +259,43 @@ class MonitorAPI:
             '''HAL 设备状态'''
             return self._get_hal_status()
         
-        @app.post("/api/event")
-        async def publish_event(body: dict):
+        @app.post("/api/event", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def publish_event(request: Request):
             '''
             发布事件。body 格式: {"event_type": "ChassisMoveEvent", "params": {"linear_speed": 0.3}}
             '''
-            return self._handle_publish_event(body)
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
+            
+            # 输入校验
+            event_type = body.get("event_type", "")
+            params = body.get("params", {})
+            
+            if not isinstance(event_type, str) or len(event_type) > 100:
+                return JSONResponse({"error": "event_type must be a string (max 100 chars)"}, status_code=400)
+            if not isinstance(params, dict):
+                return JSONResponse({"error": "params must be a dict"}, status_code=400)
+            
+            # params 大小限制 (10KB)
+            params_size = len(json.dumps(params))
+            if params_size > 10240:
+                return JSONResponse({"error": f"params too large ({params_size} bytes, max 10240)"}, status_code=400)
+            
+            result = self._handle_publish_event(body)
+            status_code = 200 if "error" not in result else 400
+            if "error" not in result:
+                logger.info(f"[API] Event published: {event_type} from {request.client.host if request.client else 'unknown'}")
+            return JSONResponse(result, status_code=status_code)
         
-        @app.post("/api/module/{action}/{module_name}")
-        async def module_action(action: str, module_name: str):
+        @app.post("/api/module/{action}/{module_name}", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def module_action(action: str, module_name: str, request: Request):
             '''子模块控制: start/stop/reload'''
-            return self._handle_module_action(action, module_name)
+            result = self._handle_module_action(action, module_name)
+            if "error" not in result:
+                logger.info(f"[API] Module {action}: {module_name} from {request.client.host if request.client else 'unknown'}")
+            return JSONResponse(result, status_code=200 if "error" not in result else 400)
         
         # --- WebSocket 端点 ---
         
@@ -197,31 +305,42 @@ class MonitorAPI:
             with self._ws_clients_lock:
                 self._ws_clients.add(ws)
             client_info = f"{ws.client.host}:{ws.client.port}" if ws.client else "unknown"
-            logger.info(f"WebSocket 客户端连接: {client_info}")
+            logger.info(f"[WS] Client connected: {client_info}")
             
             try:
                 # 发送欢迎消息
                 await ws.send_json({
                     "type": "welcome",
                     "message": "Connected to AC_FS32 Monitor",
-                    "timestamp": time.time()
+                    "timestamp": time.time(),
+                    "auth_required": bool(self._api_key),
                 })
                 
-                # 启动推送任务
+                # 启动推送任务和心跳任务
                 push_task = asyncio.create_task(self._push_loop(ws))
+                ping_task = asyncio.create_task(self._ping_loop(ws))
                 
                 try:
                     # 接收客户端消息
                     while True:
                         data = await ws.receive_text()
+                        # 消息大小限制
+                        if len(data) > self._ws_max_message_size:
+                            await ws.send_json({
+                                "type": "error",
+                                "code": "MESSAGE_TOO_LARGE",
+                                "message": f"Message exceeds {self._ws_max_message_size} bytes limit"
+                            })
+                            continue
                         await self._handle_ws_message(ws, data)
                 finally:
                     push_task.cancel()
+                    ping_task.cancel()
                     
             except WebSocketDisconnect:
-                logger.info(f"WebSocket 客户端断开: {client_info}")
+                logger.info(f"[WS] Client disconnected: {client_info}")
             except Exception as e:
-                logger.debug(f"WebSocket 错误: {e}")
+                logger.debug(f"[WS] Error: {e}")
             finally:
                 with self._ws_clients_lock:
                     self._ws_clients.discard(ws)
@@ -232,7 +351,7 @@ class MonitorAPI:
             with self._fitness_ws_clients_lock:
                 self._fitness_ws_clients.add(ws)
             client_info = f"{ws.client.host}:{ws.client.port}" if ws.client else "unknown"
-            logger.info(f"Fitness WebSocket 客户端连接: {client_info}")
+            logger.info(f"[WS] Fitness client connected: {client_info}")
             
             try:
                 await ws.send_json({
@@ -241,14 +360,24 @@ class MonitorAPI:
                     "timestamp": time.time()
                 })
                 
-                while True:
-                    data = await ws.receive_text()
-                    # Client can send commands (e.g., start/stop exercise)
-                    await self._handle_fitness_ws_message(ws, data)
+                ping_task = asyncio.create_task(self._ping_loop(ws))
+                try:
+                    while True:
+                        data = await ws.receive_text()
+                        if len(data) > self._ws_max_message_size:
+                            await ws.send_json({
+                                "type": "error",
+                                "code": "MESSAGE_TOO_LARGE",
+                                "message": f"Message exceeds limit"
+                            })
+                            continue
+                        await self._handle_fitness_ws_message(ws, data)
+                finally:
+                    ping_task.cancel()
             except WebSocketDisconnect:
-                logger.info(f"Fitness WebSocket 客户端断开: {client_info}")
+                logger.info(f"[WS] Fitness client disconnected: {client_info}")
             except Exception as e:
-                logger.debug(f"Fitness WebSocket 错误: {e}")
+                logger.debug(f"[WS] Fitness error: {e}")
             finally:
                 with self._fitness_ws_clients_lock:
                     self._fitness_ws_clients.discard(ws)
@@ -279,55 +408,74 @@ class MonitorAPI:
                 logger.error(f"[Monitor] Push loop error: {e}")
                 await asyncio.sleep(1.0)
     
+    async def _ping_loop(self, ws: WebSocket):
+        '''WebSocket 心跳: 定期发送 ping 帧'''
+        while self._running:
+            try:
+                await asyncio.sleep(self._ws_ping_interval)
+                await ws.send_json({"type": "ping", "timestamp": time.time()})
+            except (WebSocketDisconnect, ConnectionError):
+                break
+            except Exception:
+                break
+    
     async def _handle_ws_message(self, websocket: WebSocket, raw: str):
         '''处理客户端 WebSocket 消息'''
         try:
             msg = json.loads(raw)
             cmd = msg.get("command")
             
-            if cmd == "publish_event":
+            if cmd == "pong":
+                return
+            elif cmd == "publish_event":
                 try:
                     result = self._handle_publish_event(msg)
-                    await websocket.send_json(result)
+                    await websocket.send_json({"type": "command_result", "command": cmd, **result})
                 except Exception as e:
-                    logger.error(f"[Monitor] Error publishing event: {e}")
-                    await websocket.send_json({"error": str(e)})
+                    logger.error(f"[WS] Error publishing event: {e}")
+                    await websocket.send_json({"type": "error", "code": "PUBLISH_FAILED", "message": str(e)})
             elif cmd == "module_action":
                 try:
                     result = self._handle_module_action(
                         msg.get("action", ""),
                         msg.get("module_name", "")
                     )
-                    await websocket.send_json(result)
+                    await websocket.send_json({"type": "command_result", "command": cmd, **result})
                 except Exception as e:
-                    logger.error(f"[Monitor] Error handling action: {e}")
-                    await websocket.send_json({"error": str(e)})
+                    logger.error(f"[WS] Error handling action: {e}")
+                    await websocket.send_json({"type": "error", "code": "ACTION_FAILED", "message": str(e)})
+            else:
+                await websocket.send_json({"type": "error", "code": "UNKNOWN_COMMAND", "message": f"Unknown command: {cmd}"})
         except json.JSONDecodeError:
-            logger.debug(f"无效的 WebSocket 消息: {raw[:100]}")
+            await websocket.send_json({"type": "error", "code": "INVALID_JSON", "message": "Invalid JSON"})
         except Exception as e:
-            logger.error(f"[Monitor] Error handling WebSocket message: {e}")
+            logger.error(f"[WS] Error handling message: {e}")
     
     async def _handle_fitness_ws_message(self, websocket: WebSocket, raw: str):
         '''处理 Fitness WebSocket 客户端消息'''
         try:
             msg = json.loads(raw)
             cmd = msg.get("command")
-            if cmd == "start_exercise":
+            if cmd == "pong":
+                return
+            elif cmd == "start_exercise":
                 result = self._handle_publish_event({
                     "event_type": "SitupStartEvent",
                     "params": {"duration_sec": msg.get("duration", 60)}
                 })
-                await websocket.send_json(result)
+                await websocket.send_json({"type": "ack", "command": cmd, **result})
             elif cmd == "stop_exercise":
                 result = self._handle_publish_event({
                     "event_type": "SitupStopEvent",
                     "params": {}
                 })
-                await websocket.send_json(result)
+                await websocket.send_json({"type": "ack", "command": cmd, **result})
+            else:
+                await websocket.send_json({"type": "nak", "command": cmd, "error": f"Unknown command: {cmd}"})
         except json.JSONDecodeError:
-            logger.debug(f"无效的 Fitness WS 消息: {raw[:100]}")
+            await websocket.send_json({"type": "error", "code": "INVALID_JSON", "message": "Invalid JSON"})
         except Exception as e:
-            logger.error(f"[Monitor] Fitness WS 消息处理错误: {e}")
+            logger.error(f"[WS] Fitness message error: {e}")
     
     # ============ 事件记录 ============
     
@@ -361,9 +509,20 @@ class MonitorAPI:
         
         with self._event_history_lock:
             self._event_history.append(event_info)
+            # 数量限制
             if len(self._event_history) > self._max_history:
                 excess = len(self._event_history) - self._max_history
                 del self._event_history[:excess]
+            # 内存估算限制 (~1MB)
+            if len(self._event_history) > 50:
+                try:
+                    sample_size = sys.getsizeof(json.dumps(self._event_history[-1]))
+                    total_est = sample_size * len(self._event_history)
+                    if total_est > 1048576:
+                        trim = len(self._event_history) // 4
+                        del self._event_history[:trim]
+                except Exception:
+                    pass
         
         # 实时推送到 WebSocket 客户端
         self._push_event_to_clients(event_info)
@@ -517,9 +676,13 @@ class MonitorAPI:
     
     def _get_event_types(self) -> list:
         '''
-        :brief 扫描所有 Event 子类，返回类型定义和字段信息
+        :brief 扫描所有 Event 子类，返回类型定义和字段信息 (带 30s 缓存)
         :desc 用于前端自动生成事件发布表单
         '''
+        now = time.time()
+        if self._event_types_cache is not None and (now - self._event_types_cache_time) < self._event_types_cache_ttl:
+            return self._event_types_cache
+        
         from core.EventBus import Event
         
         result = []
@@ -572,6 +735,11 @@ class MonitorAPI:
         
         scan(Event)
         result.sort(key=lambda x: x['name'])
+        
+        # 更新缓存
+        self._event_types_cache = result
+        self._event_types_cache_time = time.time()
+        
         return result
     
     def _simplify_type(self, type_hint) -> str:

@@ -4,6 +4,45 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.7.4 - 2026/03/21
+        v1.7.4 Monitor 安全加固与 UX 增强
+
+        :feat
+            MonitorAPI 后端 (v3.0)
+                - 新增 CORS 中间件, 支持配置 cors_origins
+                - 新增 API Key 认证 (Bearer token), POST 端点鉴权, GET 端点只读不鉴权
+                - 新增输入校验: event_type (max 100), params (max 10KB), JSON body 校验
+                - 新增内置令牌桶速率限制 (10 次/秒/IP, 不依赖外部库)
+                - 新增 WebSocket 消息大小限制 (64KB), 超限返回 error 消息
+                - 新增 WebSocket 心跳机制 (30s ping/pong)
+                - 新增 error 消息类型 {"type":"error","code":...,"message":...}
+                - 新增 fitness WS 命令 ACK/NAK 响应
+                - 新增事件类型自省结果缓存 (30s TTL)
+                - 新增事件历史内存上限估算 (~1MB 自动裁剪)
+                - 关键操作结构化日志 (event publish/module action 含客户端 IP)
+
+            前端 (v4.0)
+                - 新增 Toast 通知系统, 替代 console.warn 和 alert
+                - 新增 WebSocket 指数退避重连 (3s -> 30s max), 显示重连次数
+                - 新增 WebSocket 心跳 pong 响应
+                - 新增 Loading 状态 (按钮 spinner)
+                - 新增破坏性操作确认对话框 (模块 stop/reload, 紧急停止)
+                - 新增事件发布表单前端校验 (JSON 格式, 数字类型)
+                - 新增 disabled 按钮样式 (opacity + grayscale)
+                - 修复速度滑块页面加载时显示值
+
+        :config
+            config/system.json
+                - monitor 段新增: api_key, cors_origins, rate_limit, ws_ping_interval, ws_max_message_size
+
+        :docs
+            ARCHITECTURE.md
+                - 新增 8.10 安全配置章节 (CORS/Auth/Rate Limit/WS 安全/输入校验)
+            FEATURES.md
+                - Monitor 章节新增故障排查表 (8 个常见问题)
+            src/web/README.md
+                - 新增前端架构文档 (模块结构/数据流/变量说明)
+
     1.7.3 - 2026/03/21
         v1.7.3 文档全面同步至 v1.7.2
 

@@ -351,7 +351,12 @@ class MainController:
                 host=host,
                 port=port,
                 update_interval=update_interval,
-                main_controller=self
+                main_controller=self,
+                api_key=monitor_config.get("api_key"),
+                cors_origins=monitor_config.get("cors_origins"),
+                rate_limit=monitor_config.get("rate_limit", 10.0),
+                ws_ping_interval=monitor_config.get("ws_ping_interval", 30.0),
+                ws_max_message_size=monitor_config.get("ws_max_message_size", 65536),
             )
             self.logger.info(f"Monitor API initialized: http://{host}:{port}")
             

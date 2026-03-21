@@ -1,23 +1,34 @@
 /**
- * AC_FS32 Monitor — Frontend Application v3.0
+ * AC_FS32 Monitor — Frontend Application v4.0
  * Premium glassmorphic dashboard with enhanced monitoring
+ *
+ * v4.0 Changes:
+ *   - Toast notification system (replaces console.warn/alert)
+ *   - Exponential backoff WebSocket reconnection
+ *   - Loading states for API calls
+ *   - Confirmation dialogs for destructive actions
+ *   - Form validation for event publisher
+ *   - WebSocket heartbeat (ping/pong)
  *
  * v3.0 Changes:
  *   - Form-based event publisher (auto-generated fields, no manual JSON)
  *   - Pipeline visualization (DataBuffer + StreamChannel details)
  *   - Enhanced subscriber relationship view
- *   - Fixed D-Pad: steering_angle → angular_speed
+ *   - Fixed D-Pad: steering_angle -> angular_speed
  */
 (function () {
     'use strict';
 
     // ============ Config ============
-    const WS_RECONNECT_INTERVAL = 3000;
+    const WS_RECONNECT_BASE = 3000;
+    const WS_RECONNECT_MAX = 30000;
     const MAX_EVENT_STREAM = 500;
 
     // ============ State ============
     let ws = null;
     let wsConnected = false;
+    let wsReconnectDelay = WS_RECONNECT_BASE;
+    let wsReconnectCount = 0;
     let lastData = null;
     let eventTypes = null;
     let eventStream = [];
@@ -26,6 +37,57 @@
     // ============ DOM Refs ============
     const $ = (sel) => document.querySelector(sel);
     const $$ = (sel) => document.querySelectorAll(sel);
+
+    // ============ Toast Notifications ============
+
+    function showToast(message, type, duration) {
+        type = type || 'info';
+        duration = duration || 4000;
+        const icons = { success: '✓', error: '✗', warning: '⚠', info: 'ℹ' };
+        const container = $('#toast-container');
+        const toast = document.createElement('div');
+        toast.className = 'toast toast-' + type;
+        toast.innerHTML = '<span class="toast-icon">' + (icons[type] || '') + '</span>' +
+            '<span class="toast-body">' + esc(message) + '</span>';
+        toast.addEventListener('click', function () { removeToast(toast); });
+        container.appendChild(toast);
+        setTimeout(function () { removeToast(toast); }, duration);
+    }
+
+    function removeToast(el) {
+        if (!el || !el.parentNode) return;
+        el.classList.add('toast-removing');
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 250);
+    }
+
+    // ============ Confirm Dialog ============
+
+    function showConfirm(title, message) {
+        return new Promise(function (resolve) {
+            var overlay = document.createElement('div');
+            overlay.className = 'confirm-overlay';
+            overlay.innerHTML =
+                '<div class="confirm-dialog">' +
+                '<div class="confirm-title">' + esc(title) + '</div>' +
+                '<div class="confirm-message">' + esc(message) + '</div>' +
+                '<div class="confirm-actions">' +
+                '<button class="btn btn-sm" id="confirm-cancel">取消</button>' +
+                '<button class="btn btn-sm btn-danger" id="confirm-ok">确认</button>' +
+                '</div></div>';
+            document.body.appendChild(overlay);
+            overlay.querySelector('#confirm-cancel').addEventListener('click', function () {
+                document.body.removeChild(overlay);
+                resolve(false);
+            });
+            overlay.querySelector('#confirm-ok').addEventListener('click', function () {
+                document.body.removeChild(overlay);
+                resolve(true);
+            });
+            overlay.addEventListener('click', function (e) {
+                if (e.target === overlay) { document.body.removeChild(overlay); resolve(false); }
+            });
+        });
+    }
 
     // ============ WebSocket ============
 
@@ -38,8 +100,11 @@
         ws.onopen = function () {
             setWsStatus('connected');
             wsConnected = true;
+            wsReconnectDelay = WS_RECONNECT_BASE;
+            wsReconnectCount = 0;
             fetchEventTypes();
             fetchHalStatus();
+            showToast('已连接到监控服务', 'success', 2000);
         };
 
         ws.onmessage = function (evt) {
@@ -50,18 +115,32 @@
                     renderSystemData(data);
                 } else if (data.type === 'event') {
                     onRealtimeEvent(data.data);
+                } else if (data.type === 'ping') {
+                    // 心跳响应
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ command: 'pong' }));
+                    }
+                } else if (data.type === 'error') {
+                    showToast(data.message || 'WebSocket error', 'error');
                 } else if (data.type === 'welcome') {
                     // connected
                 }
             } catch (e) {
-                console.warn('Parse error:', e);
+                showToast('数据解析错误', 'warning', 2000);
             }
         };
 
         ws.onclose = function () {
             setWsStatus('disconnected');
             wsConnected = false;
-            setTimeout(connectWebSocket, WS_RECONNECT_INTERVAL);
+            wsReconnectCount++;
+            const retryLabel = $('#ws-status');
+            if (retryLabel) {
+                const badge = retryLabel.querySelector('.ws-retry-badge');
+                if (badge) badge.textContent = '(#' + wsReconnectCount + ')';
+            }
+            setTimeout(connectWebSocket, wsReconnectDelay);
+            wsReconnectDelay = Math.min(wsReconnectDelay * 2, WS_RECONNECT_MAX);
         };
 
         ws.onerror = function () { ws.close(); };
@@ -72,6 +151,14 @@
         el.className = 'ws-indicator ' + state;
         const labels = { connected: '已连接', disconnected: '未连接', connecting: '连接中...' };
         el.querySelector('.ws-label').textContent = labels[state] || state;
+        // 重连次数徽标
+        var badge = el.querySelector('.ws-retry-badge');
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'ws-retry-badge';
+            el.appendChild(badge);
+        }
+        badge.textContent = (state === 'disconnected' && wsReconnectCount > 0) ? '(#' + wsReconnectCount + ')' : '';
     }
 
     // ============ REST API ============
@@ -83,7 +170,7 @@
                 eventTypes = data.event_types || [];
                 renderEventTypeSelect();
             })
-            .catch(e => console.warn('Failed to fetch event types:', e));
+            .catch(e => showToast('获取事件类型失败: ' + e.message, 'warning'));
     }
 
     function fetchHalStatus() {
@@ -93,7 +180,7 @@
                 halData = data;
                 renderHardware(data);
             })
-            .catch(e => console.warn('Failed to fetch HAL status:', e));
+            .catch(e => showToast('获取硬件状态失败: ' + e.message, 'warning'));
     }
 
     function publishEvent(eventType, params) {
@@ -642,6 +729,7 @@
     }
 
     $('#btn-publish').addEventListener('click', function () {
+        const btn = this;
         const eventType = $('#event-type-select').value;
         const resultEl = $('#publish-result');
 
@@ -651,21 +739,69 @@
             return;
         }
 
+        // 表单校验
+        const container = $('#event-fields-container');
+        const inputs = container.querySelectorAll('[data-field]');
+        let valid = true;
+        for (const input of inputs) {
+            const type = input.dataset.type;
+            // 清除旧的错误状态
+            input.classList.remove('invalid');
+            var errEl = input.parentElement.querySelector('.field-error');
+            if (errEl) errEl.remove();
+            
+            if ((type === 'list' || type === 'dict') && input.value.trim()) {
+                try { JSON.parse(input.value); }
+                catch (e) {
+                    input.classList.add('invalid');
+                    var err = document.createElement('div');
+                    err.className = 'field-error';
+                    err.textContent = 'JSON 格式无效';
+                    input.parentElement.appendChild(err);
+                    valid = false;
+                }
+            }
+            if ((type === 'float' || type === 'int') && input.value !== '' && isNaN(Number(input.value))) {
+                input.classList.add('invalid');
+                var err2 = document.createElement('div');
+                err2.className = 'field-error';
+                err2.textContent = '请输入有效数字';
+                input.parentElement.appendChild(err2);
+                valid = false;
+            }
+        }
+        if (!valid) {
+            resultEl.textContent = '请修正表单错误';
+            resultEl.className = 'publish-result error';
+            return;
+        }
+
         const params = collectFormParams();
+
+        // Loading state
+        btn.classList.add('btn-loading');
+        btn.disabled = true;
 
         publishEvent(eventType, params)
             .then(d => {
                 if (d.status === 'ok') {
                     resultEl.textContent = '✓ 发布成功: ' + eventType;
                     resultEl.className = 'publish-result success';
+                    showToast('事件发布成功: ' + eventType, 'success', 2000);
                 } else {
                     resultEl.textContent = '✗ ' + (d.error || '未知错误');
                     resultEl.className = 'publish-result error';
+                    showToast('事件发布失败: ' + (d.error || ''), 'error');
                 }
             })
             .catch(e => {
                 resultEl.textContent = '请求失败: ' + e.message;
                 resultEl.className = 'publish-result error';
+                showToast('请求失败: ' + e.message, 'error');
+            })
+            .finally(() => {
+                btn.classList.remove('btn-loading');
+                btn.disabled = false;
             });
     });
 
@@ -676,6 +812,8 @@
     if (savedSpeed) {
         speedSlider.value = savedSpeed;
         setText('#speed-val', parseFloat(savedSpeed).toFixed(2));
+    } else {
+        setText('#speed-val', parseFloat(speedSlider.value).toFixed(2));
     }
 
     speedSlider.addEventListener('input', function () {
@@ -694,8 +832,11 @@
         publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, angular_speed: 0.5 }));
     $('#btn-right').addEventListener('click', () =>
         publishEvent('ChassisMoveEvent', { linear_speed: getSpeed() * 0.5, angular_speed: -0.5 }));
-    $('#btn-stop').addEventListener('click', () =>
-        publishEvent('ChassisStopEvent', {}));
+    $('#btn-stop').addEventListener('click', () => {
+        showConfirm('紧急停止', '确定要发送紧急停止指令吗？').then(function (ok) {
+            if (ok) publishEvent('ChassisStopEvent', {});
+        });
+    });
 
     // Peripherals
     $('#btn-buzzer').addEventListener('click', () =>
@@ -725,15 +866,28 @@
     // ============ Module Control ============
 
     function moduleCtl(action, name) {
+        // 破坏性操作需要确认
+        if (action === 'stop' || action === 'reload') {
+            var actionLabel = action === 'stop' ? '停止' : '重载';
+            showConfirm('确认操作', '确定要' + actionLabel + '模块 "' + name + '" 吗？').then(function (ok) {
+                if (ok) doModuleAction(action, name);
+            });
+        } else {
+            doModuleAction(action, name);
+        }
+    }
+
+    function doModuleAction(action, name) {
         moduleAction(action, name).then(d => {
             if (d.status === 'ok') {
+                showToast('模块 ' + name + ' ' + action + ' 成功', 'success');
                 setTimeout(() => {
                     fetch('/api/modules').then(r => r.json()).then(renderModulesGrid).catch(() => {});
                 }, 500);
             } else {
-                alert('操作失败: ' + (d.error || d.message || '未知错误'));
+                showToast('操作失败: ' + (d.error || '未知错误'), 'error');
             }
-        }).catch(e => alert('请求失败: ' + e.message));
+        }).catch(e => showToast('请求失败: ' + e.message, 'error'));
     }
 
     // ============ Utilities ============

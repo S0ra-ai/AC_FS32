@@ -424,6 +424,19 @@ uv run python src/main.py --test all          # 全部测试
 http://<robot-ip>:9090
 ```
 
+### 故障排查
+
+| 问题 | 检查方法 | 解决方案 |
+|------|---------|---------|
+| 前端页面空白 | 浏览器 F12 Console | 检查 JS 加载路径，确认 `src/web/` 目录存在 |
+| WebSocket 连接失败 | 浏览器 Network 面板查看 WS | 确认端口 9090 开放，防火墙: `sudo ufw allow 9090` |
+| WebSocket 频繁断线 | 观察右上角重连次数 | 检查网络延迟 (`ping robot`)，增大 `ws_ping_interval` |
+| POST 返回 401 | 检查 Authorization 头 | 配置 `monitor.api_key` 或设为 `null` 禁用认证 |
+| POST 返回 429 | 请求过于频繁 | 降低请求频率或增大 `monitor.rate_limit` |
+| CPU/内存显示 -% | psutil 未安装 | `pip install psutil` |
+| 事件类型列表为空 | 检查子模块是否已加载 | 确认 `submodules.json` 中模块已启用 |
+| 模块控制无响应 | 检查模块 start/stop 方法 | 查看终端日志确认模块实现了 start()/stop() |
+
 ---
 
 ## 四、后端 API (FastAPI)
