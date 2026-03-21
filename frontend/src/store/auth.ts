@@ -4,7 +4,7 @@ import { authApi, type LoginParams } from '@/api/modules/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref('')
-  const user = ref<{ username: string; role: string } | null>(null)
+  const user = ref<{ id?: string; username: string; role: string } | null>(null)
 
   const isLoggedIn = computed(() => !!token.value)
   const currentUser = computed(() => user.value)
@@ -22,13 +22,31 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** 从 JWT token 解析用户信息 */
+  function parseJwtPayload(jwt: string): { sub?: string; username?: string; role?: string } {
+    try {
+      const parts = jwt.split('.')
+      if (parts.length !== 3) return {}
+      const payload = JSON.parse(atob(parts[1]))
+      return payload
+    } catch (_) {
+      return {}
+    }
+  }
+
   /** 登录 */
   async function login(params: LoginParams) {
     const res = await authApi.login(params)
     token.value = res.token
-    user.value = res.user
+    // 解析 JWT 获取完整用户信息（含 id）
+    const payload = parseJwtPayload(res.token)
+    user.value = {
+      id: payload.sub,
+      username: payload.username || res.user?.username || params.username,
+      role: payload.role || res.user?.role || 'operator',
+    }
     uni.setStorageSync('token', res.token)
-    uni.setStorageSync('user', JSON.stringify(res.user))
+    uni.setStorageSync('user', JSON.stringify(user.value))
     return res
   }
 

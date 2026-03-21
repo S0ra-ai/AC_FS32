@@ -27,6 +27,7 @@ class ChatRequest(BaseModel):
     message: str
     device_id: Optional[str] = None
     conversation_id: Optional[str] = None
+    user_id: Optional[str] = None
 
 
 class ChatResponse(BaseModel):

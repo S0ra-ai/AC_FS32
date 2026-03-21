@@ -49,20 +49,23 @@ class ConversationEngine:
         self,
         request: ChatRequest,
         mqtt_bridge: Any,
+        user_id: Optional[str] = None,
     ) -> ChatResponse:
         '''
         :brief 处理一次文本对话
         :param request: 对话请求
         :param mqtt_bridge: MQTT 桥接实例
+        :param user_id: 当前用户 ID（用于 DB 持久化）
         :return: 对话响应（含回复文本和执行动作）
         '''
         # 获取或创建会话
         conv_id = request.conversation_id
         if not conv_id or not self.ctx.exists(conv_id):
-            conv_id = self.ctx.create_conversation()
+            conv_id = self.ctx.create_conversation(user_id=user_id)
 
         # 记录用户消息
-        self.ctx.add_message(conv_id, "user", request.message)
+        self.ctx.add_message(conv_id, "user", request.message,
+                             user_id=user_id, device_id=request.device_id)
 
         # 获取上下文历史
         history = self.ctx.get_history(conv_id)
@@ -92,7 +95,8 @@ class ConversationEngine:
             logger.warning("[Engine] MQTT 桥接不可用，动作未执行")
 
         # 记录助手回复
-        self.ctx.add_message(conv_id, "assistant", reply_text)
+        self.ctx.add_message(conv_id, "assistant", reply_text,
+                             user_id=user_id, device_id=request.device_id)
         self.ctx.trim(conv_id)
 
         return ChatResponse(

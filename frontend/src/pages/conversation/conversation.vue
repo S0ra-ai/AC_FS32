@@ -85,14 +85,14 @@ import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { getStatusBarHeight } from '@/utils/platform'
 import { conversationApi } from '@/api/modules/conversation'
 import { deviceApi } from '@/api/modules/device'
+import { useAuthStore } from '@/store/auth'
 
 const statusBarHeight = getStatusBarHeight()
+const authStore = useAuthStore()
 const inputText = ref('')
 const isRecording = ref(false)
 const scrollTarget = ref('')
-
-const HISTORY_KEY = 'chat_history'
-const MAX_HISTORY = 100
+const conversationId = ref<string | null>(null)
 
 interface Message {
   role: 'user' | 'ai'
@@ -104,8 +104,8 @@ const messages = ref<Message[]>([])
 
 let recorder: UniApp.RecorderManager | null = null
 
-onMounted(() => {
-  loadHistory()
+onMounted(async () => {
+  await loadHistory()
 
   // #ifndef H5
   try {
@@ -126,28 +126,37 @@ onUnmounted(() => {
   recorder = null
 })
 
-function saveHistory() {
-  const toSave = messages.value.slice(-MAX_HISTORY).map(m => ({
-    role: m.role,
-    content: m.content
-  }))
-  try {
-    uni.setStorageSync(HISTORY_KEY, JSON.stringify(toSave))
-  } catch (_) {}
-}
+async function loadHistory() {
+  const userId = authStore.user?.id
+  if (userId) {
+    try {
+      // 从 API 加载最近的会话
+      const listRes = await conversationApi.listConversations(userId, 1) as any
+      const data = listRes?.data || listRes
+      if (data?.conversations?.length > 0) {
+        const lastConv = data.conversations[0]
+        conversationId.value = lastConv.conversation_id
 
-function loadHistory() {
-  try {
-    const saved = uni.getStorageSync(HISTORY_KEY)
-    if (saved) {
-      const parsed = typeof saved === 'string' ? JSON.parse(saved) : saved
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        messages.value = parsed
-        scrollToBottom()
-        return
+        // 加载该会话的历史消息
+        const histRes = await conversationApi.getHistory(
+          lastConv.conversation_id, userId, 1, 100
+        ) as any
+        const histData = histRes?.data || histRes
+        if (histData?.messages?.length > 0) {
+          messages.value = histData.messages.map((m: any) => ({
+            role: m.role === 'assistant' ? 'ai' : m.role,
+            content: m.content,
+          }))
+          scrollToBottom()
+          return
+        }
       }
+    } catch (e) {
+      console.warn('[Conversation] API 加载失败，使用默认欢迎消息')
     }
-  } catch (_) {}
+  }
+
+  // 回退：默认欢迎消息
   messages.value = [
     { role: 'ai', content: '你好！我是 AC_FS32 智能助手，有什么可以帮你的？' }
   ]
@@ -157,12 +166,19 @@ function clearHistory() {
   uni.showModal({
     title: '清空对话',
     content: '确定要清空所有对话记录吗？',
-    success: (res) => {
+    success: async (res) => {
       if (res.confirm) {
+        // 删除 DB 中的会话
+        const userId = authStore.user?.id
+        if (conversationId.value && userId) {
+          try {
+            await conversationApi.deleteConversation(conversationId.value, userId)
+          } catch (_) {}
+        }
+        conversationId.value = null
         messages.value = [
           { role: 'ai', content: '你好！我是 AC_FS32 智能助手，有什么可以帮你的？' }
         ]
-        saveHistory()
         uni.showToast({ title: '已清空', icon: 'success' })
       }
     }
@@ -183,17 +199,25 @@ async function sendText() {
   inputText.value = ''
   scrollToBottom()
 
+  const userId = authStore.user?.id
   try {
-    const res = await conversationApi.chat({ message: text })
+    const res = await conversationApi.chat({
+      message: text,
+      user_id: userId,
+      conversation_id: conversationId.value || undefined,
+    }) as any
+    const data = res?.data || res
+    if (data.conversation_id) {
+      conversationId.value = data.conversation_id
+    }
     messages.value.push({
       role: 'ai',
-      content: res.reply,
-      actions: res.actions,
+      content: data.reply,
+      actions: data.actions,
     })
   } catch (e: any) {
     messages.value.push({ role: 'ai', content: '抱歉，请求失败：' + (e.message || '网络错误') })
   }
-  saveHistory()
   scrollToBottom()
 }
 
@@ -214,12 +238,14 @@ async function handleVoiceInput(filePath: string) {
     const res: any = await conversationApi.uploadVoice(filePath)
     messages.value[messages.value.length - 1].content = res.text || '🎤 (语音)'
     if (res.reply) {
+      if (res.conversation_id) {
+        conversationId.value = res.conversation_id
+      }
       messages.value.push({ role: 'ai', content: res.reply, actions: res.actions })
     }
   } catch (e: any) {
     messages.value.push({ role: 'ai', content: '语音识别失败' })
   }
-  saveHistory()
   scrollToBottom()
 }
 
@@ -251,8 +277,16 @@ async function executeAction(action: any) {
       }
 
       case 'command': {
-        const res = await conversationApi.chat({ message: action.command || action.label })
-        messages.value.push({ role: 'ai', content: res.reply, actions: res.actions })
+        const cmdRes = await conversationApi.chat({
+          message: action.command || action.label,
+          user_id: authStore.user?.id,
+          conversation_id: conversationId.value || undefined,
+        }) as any
+        const cmdData = cmdRes?.data || cmdRes
+        if (cmdData.conversation_id) {
+          conversationId.value = cmdData.conversation_id
+        }
+        messages.value.push({ role: 'ai', content: cmdData.reply, actions: cmdData.actions })
         scrollToBottom()
         break
       }

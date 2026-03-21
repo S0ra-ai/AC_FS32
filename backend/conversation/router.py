@@ -4,8 +4,10 @@
 
 :author AC_FS32
 :date 2026/03/19
-:version 1.1.0
+:version 2.0.0
 :history
+    2.0.0 - 2026/03/21
+        :brief 对话历史 DB 持久化 + 分页查询 + 会话列表
     1.1.0 - 2026/03/19
         :brief 新增语音对话端点（Base64 + 文件上传）
     1.0.0 - 2026/03/19
@@ -16,7 +18,7 @@ import json
 import logging
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 
 from .schemas import ChatRequest, ChatResponse, ConversationHistory, VoiceRequest
@@ -63,39 +65,92 @@ def _auth_required():
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     '''
-    :brief 文本对话接口
+    :brief 文本对话接口（消息自动持久化到 DB）
     :param request: 对话请求
     :return: 对话响应
     '''
     if _engine is None:
         return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
 
+    user_id = getattr(request, "user_id", None)
+
     try:
-        response = await _engine.chat(request, _mqtt_bridge)
+        response = await _engine.chat(request, _mqtt_bridge, user_id=user_id)
         return response
     except Exception as e:
         logger.error("[Router] 对话处理失败: %s", e)
         return JSONResponse(status_code=500, content={"detail": "对话处理失败"})
 
 
-@router.get("/history")
-async def get_history(conversation_id: str = Query(..., description="会话 ID")):
+@router.get("/history/list")
+async def list_conversations(
+    user_id: str = Query(..., description="用户 ID"),
+    limit: int = Query(20, ge=1, le=100, description="最大返回数"),
+):
     '''
-    :brief 获取对话历史
+    :brief 获取用户的会话列表
+    :param user_id: 用户 ID
+    :return: 会话列表（按最后消息时间倒序）
+    '''
+    if _engine is None:
+        return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
+
+    conversations = _engine.ctx.get_user_conversations(user_id, limit=limit)
+    return {"conversations": conversations, "total": len(conversations)}
+
+
+@router.get("/history")
+async def get_history(
+    conversation_id: str = Query(..., description="会话 ID"),
+    user_id: Optional[str] = Query(None, description="用户 ID（有则从 DB 分页查询）"),
+    page: int = Query(1, ge=1, description="页码"),
+    limit: int = Query(50, ge=1, le=200, description="每页条数"),
+):
+    '''
+    :brief 获取对话历史（DB 分页查询或内存回退）
     :param conversation_id: 会话 ID
     :return: 对话历史记录
     '''
     if _engine is None:
         return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
 
+    if user_id:
+        result = _engine.ctx.get_history_from_db(conversation_id, user_id, page, limit)
+        return result
+
     messages = _engine.ctx.get_history(conversation_id)
     return ConversationHistory(messages=messages, conversation_id=conversation_id)
+
+
+@router.delete("/history/{conversation_id}")
+async def delete_conversation(
+    conversation_id: str,
+    user_id: Optional[str] = Query(None, description="用户 ID"),
+):
+    '''
+    :brief 删除整个会话
+    :param conversation_id: 会话 ID
+    :return: 操作结果
+    '''
+    if _engine is None:
+        return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
+
+    if user_id:
+        count = _engine.ctx.delete_conversation(conversation_id, user_id)
+        return {
+            "message": "对话历史已删除",
+            "conversation_id": conversation_id,
+            "deleted_count": count,
+        }
+
+    _engine.ctx.clear(conversation_id)
+    return {"message": "对话历史已清空", "conversation_id": conversation_id}
 
 
 @router.delete("/history")
 async def clear_history(conversation_id: str = Query(..., description="会话 ID")):
     '''
-    :brief 清空对话历史
+    :brief 清空对话历史（兼容旧接口）
     :param conversation_id: 会话 ID
     :return: 操作结果
     '''

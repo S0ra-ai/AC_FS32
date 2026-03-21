@@ -5,8 +5,10 @@
 
 :author AC_FS32
 :date 2026/03/19
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/21
+        :brief ConversationMessage 新增 conversation_id 字段
     1.1.0 - 2026/03/21
         :brief 新增 Teacher, Student, Class, ExerciseType, AdminLog, Achievement, Task 模型
     1.0.0 - 2026/03/19
@@ -118,8 +120,9 @@ class ConversationMessage(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
-    device_id = Column(String(64), nullable=True, index=True)  # 关联设备（可为空）
-    role = Column(String(16), nullable=False)                   # user / assistant / system
+    device_id = Column(String(64), nullable=True, index=True)       # 关联设备（可为空）
+    conversation_id = Column(String(32), nullable=False, index=True) # 会话 ID（多轮对话分组）
+    role = Column(String(16), nullable=False)                        # user / assistant / system
     content = Column(Text, nullable=False)
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
