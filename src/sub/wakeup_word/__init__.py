@@ -9,8 +9,11 @@
     - wonderecho: WonderEchoPro 硬件串口唤醒
 :author s0ra
 :date 2026/01/06
-:version 0.3.3
+:version 0.4.0
 :history
+    0.4.0 - 2026/05/19
+        :brief 修复假唤醒Bug
+        :details 新增启动冷静期(3s)防止TTS启动语音触发;订阅TTS事件,播放期间暂停VAD;增大默认VAD能量阈值0.01->0.05
     0.3.3 - 2026/03/21
         :brief np.frombuffer 前增加音频数据有效性校验
     0.3.2 - 2026/03/20
@@ -97,6 +100,8 @@ from .events import (
     WakeupStateChangeEvent,
     WakeupWordChangeEvent,
 )
+
+from sub.text_to_speech.events import TTSSpeakStartEvent, TTSSpeakEndEvent
 
 
 logger = logging.getLogger(__name__)
@@ -207,6 +212,11 @@ class WakeupController(SubModule):
         self._subscribed: bool = False
         self._audio_input_queue: queue.Queue = queue.Queue(maxsize=20)
 
+        # 启动冷静期: 防止 TTS 启动语音泄漏触发假唤醒
+        self._startup_grace_end: float = 0.0
+        # TTS 播放标志: TTS 播放期间暂停 VAD 检测
+        self._tts_speaking: bool = False
+
     def initialize(self, **kwargs) -> None:
         '''
         :brief 初始化模块
@@ -276,6 +286,9 @@ class WakeupController(SubModule):
         self.eventBus.subscribe(WakeupStartEvent, self._on_start_event)
         self.eventBus.subscribe(WakeupStopEvent, self._on_stop_event)
         self.eventBus.subscribe(WakeupWordChangeEvent, self._on_wakeup_word_change)
+        # TTS 播放事件: 播放期间暂停 VAD 防止自身语音触发假唤醒
+        self.eventBus.subscribe(TTSSpeakStartEvent, self._on_tts_start)
+        self.eventBus.subscribe(TTSSpeakEndEvent, self._on_tts_end)
 
     def unsubscribe_events(self) -> None:
         '''
@@ -284,6 +297,8 @@ class WakeupController(SubModule):
         self.eventBus.unsubscribe(WakeupStartEvent, self._on_start_event)
         self.eventBus.unsubscribe(WakeupStopEvent, self._on_stop_event)
         self.eventBus.unsubscribe(WakeupWordChangeEvent, self._on_wakeup_word_change)
+        self.eventBus.unsubscribe(TTSSpeakStartEvent, self._on_tts_start)
+        self.eventBus.unsubscribe(TTSSpeakEndEvent, self._on_tts_end)
 
     def _load_config(self) -> None:
         '''
@@ -450,6 +465,8 @@ class WakeupController(SubModule):
                 logger.warning("[Wakeup] audio_input StreamChannel 不可用，检测可能无数据")
 
             self._running = True
+            self._startup_grace_end = time.time() + 3.0
+            logger.info("[Wakeup] 启动冷静期: 3s 内不检测唤醒词")
             self._detect_thread = threading.Thread(target=self._detect_loop)
             self._detect_thread.daemon = True
             self._detect_thread.start()
@@ -557,6 +574,16 @@ class WakeupController(SubModule):
 
         while self._running:
             try:
+                # 启动冷静期内不检测,防止 TTS 启动语音触发假唤醒
+                if time.time() < self._startup_grace_end:
+                    time.sleep(0.1)
+                    continue
+
+                # TTS 正在播放时暂停 VAD,防止自身语音触发假唤醒
+                if self._tts_speaking:
+                    time.sleep(0.1)
+                    continue
+
                 # 语音识别正在录音时，暂停处理以避免冲突
                 if self.stateStore.get("vr.running", False):
                     time.sleep(0.1)
@@ -837,6 +864,23 @@ class WakeupController(SubModule):
 
         # 持久化到配置文件
         self._persist_wakeup_words()
+
+    def _on_tts_start(self, event: TTSSpeakStartEvent) -> None:
+        '''
+        :brief TTS 开始播放,暂停 VAD 检测
+        '''
+        self._tts_speaking = True
+        logger.debug("[Wakeup] TTS 开始播放,暂停 VAD 检测")
+
+    def _on_tts_end(self, event: TTSSpeakEndEvent) -> None:
+        '''
+        :brief TTS 结束播放,恢复 VAD 检测(延迟0.5s避免残余音频)
+        '''
+        def _delayed_resume():
+            time.sleep(0.5)
+            self._tts_speaking = False
+            logger.debug("[Wakeup] TTS 播放结束,恢复 VAD 检测")
+        threading.Thread(target=_delayed_resume, daemon=True).start()
 
     def _persist_wakeup_words(self) -> None:
         '''

@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/02/05
-:version 5.0.0
+:version 6.0.0
 :history
+    6.0.0 - 2026/05/19
+        :brief Monitor v7.0: 事件统计API、事件/状态导出API
     5.0.0 - 2026/03/22
         :brief Monitor v6.0: 新增配置/模型/模块维度订阅者API, 修复event_flow bug, 增强模块信息
     4.0.0 - 2026/03/21
@@ -156,6 +158,12 @@ class MonitorAPI:
         self._event_history: list = []
         self._event_history_lock = threading.Lock()
         self._max_history = 200
+        
+        # 事件统计计数器
+        self._event_type_counts: dict = {}
+        self._event_total_count: int = 0
+        self._event_error_count: int = 0
+        self._event_stats_lock = threading.Lock()
         
         # 控制标志
         self._running = False
@@ -300,6 +308,21 @@ class MonitorAPI:
         async def get_subscribers_by_module():
             '''按模块维度组织的事件订阅关系'''
             return self._get_subscribers_by_module()
+        
+        @app.get("/api/event_statistics")
+        async def get_event_statistics():
+            '''事件统计: 总数/按类型/错误数/Top事件'''
+            return self._get_event_statistics()
+        
+        @app.get("/api/export/events")
+        async def export_events():
+            '''导出事件历史为JSON下载'''
+            return self._export_events()
+        
+        @app.get("/api/export/state")
+        async def export_state():
+            '''导出全部状态键值对为JSON下载'''
+            return self._export_state()
         
         @app.post("/api/event", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
         async def publish_event(request: Request):
@@ -553,9 +576,10 @@ class MonitorAPI:
     
     def _on_any_event(self, event):
         '''记录事件到历史，并实时推送到 WebSocket 客户端'''
+        event_type_name = type(event).__name__
         event_info = {
             'timestamp': time.time(),
-            'type': type(event).__name__,
+            'type': event_type_name,
             'source': getattr(event, 'source', 'unknown'),
             'event_id': str(getattr(event, 'event_id', '')),
         }
@@ -578,6 +602,13 @@ class MonitorAPI:
             if issubclass(event_class, et) or et == event_class:
                 handlers.extend(getattr(h, '__name__', str(h)) for h in hs)
         event_info['handlers'] = handlers
+        
+        # 更新事件统计计数
+        with self._event_stats_lock:
+            self._event_total_count += 1
+            self._event_type_counts[event_type_name] = self._event_type_counts.get(event_type_name, 0) + 1
+            if 'error' in event_type_name.lower() or 'fatal' in event_type_name.lower():
+                self._event_error_count += 1
         
         with self._event_history_lock:
             self._event_history.append(event_info)
@@ -1412,6 +1443,70 @@ class MonitorAPI:
             mod['subscriptions'].sort(key=lambda x: x['event'])
         
         return {'modules': module_subs}
+    
+    def _get_event_statistics(self) -> dict:
+        '''事件统计: 总数/按类型/错误数/Top事件'''
+        with self._event_stats_lock:
+            counts_copy = dict(self._event_type_counts)
+            total = self._event_total_count
+            errors = self._event_error_count
+        
+        # Top 10 事件类型
+        sorted_types = sorted(counts_copy.items(), key=lambda x: x[1], reverse=True)
+        top_events = [{'type': t, 'count': c} for t, c in sorted_types[:10]]
+        
+        return {
+            'total_events': total,
+            'error_count': errors,
+            'type_count': len(counts_copy),
+            'events_per_type': counts_copy,
+            'top_events': top_events,
+        }
+    
+    def _export_events(self):
+        '''导出事件历史为JSON'''
+        with self._event_history_lock:
+            events_copy = list(self._event_history)
+        
+        export_data = {
+            'exported_at': time.time(),
+            'count': len(events_copy),
+            'events': events_copy,
+        }
+        
+        return JSONResponse(
+            content=export_data,
+            headers={
+                'Content-Disposition': 'attachment; filename="events_export.json"',
+                'Content-Type': 'application/json',
+            }
+        )
+    
+    def _export_state(self):
+        '''导出全部状态为JSON'''
+        states = {}
+        if self.state_store:
+            for key in self.state_store.keys():
+                val = self.state_store.get(key)
+                try:
+                    json.dumps(val)
+                    states[key] = val
+                except (TypeError, ValueError):
+                    states[key] = str(val)
+        
+        export_data = {
+            'exported_at': time.time(),
+            'count': len(states),
+            'states': states,
+        }
+        
+        return JSONResponse(
+            content=export_data,
+            headers={
+                'Content-Disposition': 'attachment; filename="state_export.json"',
+                'Content-Type': 'application/json',
+            }
+        )
     
     # ============ 生命周期 ============
     

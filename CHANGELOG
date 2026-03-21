@@ -4,6 +4,57 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.10.0 - 2026/05/19
+        v1.10.0 语音Bug修复 + 监视器 v7.0 (稳定性 + UX全面优化)
+
+        :fix
+            wakeup_word/__init__.py - 假唤醒修复 (v0.3.3 -> v0.4.0)
+                - 新增3秒启动冷静期,防止TTS播放"系统启动成功"泄漏到麦克风触发唤醒
+                - 订阅TTSSpeakStart/EndEvent,TTS播放期间暂停VAD检测
+                - TTS结束后延迟0.5秒恢复检测,避免残余音频触发
+                - 默认VAD能量阈值从0.01提升至0.05
+
+            whisper_provider.py - Whisper幻觉修复 (v1.0.0 -> v1.1.0)
+                - 新增RMS静音检测(阈值0.01),静音段直接跳过不送入模型
+                - 修改temperature参数: 0.0 -> (0.0, 0.2, 0.4) 避免确定性重复
+                - 修改best_of参数: 5 -> 1 减少无意义重试
+                - 新增_is_hallucination()方法: 检测重复短语(>=3次)和超长文本(>200字)
+                - 修复OpenCC路径: t2s.json -> t2s (库自动添加.json后缀)
+
+            voice_recognition/__init__.py - ASR结果验证增强 (v1.2.1 -> v1.3.0)
+                - 新增纯标点文本过滤(标点/空白清除后为空则丢弃)
+                - 新增异常长文本检测(>200字则丢弃)
+
+        :feat
+            MonitorAPI.py - 后端API增强 (v5.0 -> v6.0)
+                - 新增 GET /api/event_statistics: 事件统计(总数/按类型/错误数/Top10)
+                - 新增 GET /api/export/events: 事件历史JSON导出下载
+                - 新增 GET /api/export/state: 全量状态键值对JSON导出下载
+                - 新增内存事件计数器(_event_type_counts/Counter),线程安全
+
+            app.js - 前端全面优化 (v6.0 -> v7.0)
+                - 事件流: 过滤器防抖300ms + 类型+来源双匹配 + event_id去重 + 暂停/恢复
+                - 事件统计仪表盘: 总事件/错误数/Top5事件 + CSS迷你柱状图
+                - 拓扑图增强: SVG viewBox自适应 + hover高亮连接边 + tooltip + 图例
+                - 状态页增强: 键+值双搜索 + 按模块分组折叠 + 复制全部 + 导出
+                - 键盘快捷键: Escape关闭模态/Alt+1~9页面切换/斜杠聚焦过滤/Space暂停
+                - URL hash路由: 浏览器前进后退 + 刷新保持页面
+                - 深色/浅色主题切换: CSS变量覆盖 + localStorage持久化
+                - 离线横幅: 断连状态+重连次数显示 + 重连自动隐藏
+                - 硬件页刷新按钮 + 不可用设备显示错误原因
+                - 工作流DAG: viewBox自适应 + 节点hover tooltip
+
+            style.css - CSS增强
+                - 新增深色主题([data-theme="dark"])完整变量覆盖
+                - 新增离线横幅/主题切换/统计柱状图/状态分组/拓扑tooltip样式
+                - 新增768px/480px响应式断点 + 自定义滚动条
+
+            index.html - 结构增强
+                - 新增离线横幅/主题切换按钮/事件暂停按钮/导出按钮
+                - 新增事件统计面板(仪表盘)
+                - 状态页新增导出和复制按钮
+                - 硬件页新增刷新按钮
+
     1.9.0 - 2026/03/21
         v1.9.0 监视器 v6.0 - 全面重构 (现代化UI + 完整系统可见性)
 

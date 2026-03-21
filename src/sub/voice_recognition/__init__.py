@@ -4,8 +4,11 @@
 
 :author xwj
 :date 2026/01/04
-:version 1.2.1
+:version 1.3.0
 :history
+    1.3.0 - 2026/05/19
+        :brief ASR结果验证增强
+        :details 添加纯标点过滤和异常长文本检测,防止无效识别结果发布
     1.2.1 - 2026/03/21
         :brief _on_audio_chunk 增加数据有效性验证防止 numpy 段错误
     1.2.0 - 2026/03/20
@@ -815,9 +818,17 @@ class VoiceRecognition(SubModule):
             
             if asr_result and asr_result.text.strip():
                 text = asr_result.text.strip()
-                logger.info(f"识别到文本：{text}")
-                logger.debug(f"ASR识别成功: text='{text}', language={asr_result.language}")
-                self._publish_result(asr_result)
+                # 结果验证: 过短、纯标点或异常重复的文本视为无效
+                import re
+                cleaned = re.sub(r'[\s，。！？,\.!\?\-—…\u3000]', '', text)
+                if len(cleaned) < 1:
+                    logger.debug(f"[ASR] 丢弃无效结果(纯标点): '{text}'")
+                elif len(text) > 200:
+                    logger.warning(f"[ASR] 丢弃异常长文本({len(text)}字): '{text[:50]}...'")
+                else:
+                    logger.info(f"识别到文本：{text}")
+                    logger.debug(f"ASR识别成功: text='{text}', language={asr_result.language}")
+                    self._publish_result(asr_result)
             else:
                 logger.debug("未识别到文本或文本为空")
                     

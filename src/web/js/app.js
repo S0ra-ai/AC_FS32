@@ -1,6 +1,18 @@
 /**
- * AC_FS32 Monitor -- Frontend Application v6.0
- * Modern light theme with comprehensive system visibility
+ * AC_FS32 Monitor -- Frontend Application v7.0
+ * Modern light/dark theme with comprehensive system visibility
+ *
+ * v7.0 Changes:
+ *   - Dark theme toggle with localStorage persistence
+ *   - Offline banner with reconnect status
+ *   - Event stream: pause/resume, filter debounce, source matching, dedup
+ *   - Event statistics dashboard with mini bar chart
+ *   - Topology: viewBox responsive SVG, hover highlight, tooltip, legend
+ *   - States: grouped by module prefix, export/copy, value search
+ *   - Keyboard shortcuts (Alt+N pages, Escape close, / focus filter)
+ *   - URL hash routing with browser back/forward support
+ *   - Hardware page refresh, export events/state functions
+ *   - Workflow DAG: viewBox responsive SVG, hover tooltip
  *
  * v6.0 Changes:
  *   - Modern light theme (replaces dark glassmorphic)
@@ -50,6 +62,12 @@
     let subscribersByModule = null;
     let configsData = null;
     let modelsData = null;
+    let eventsPaused = false;
+    let eventsPausedBuffer = [];
+    let seenEventIds = new Set();
+    let filterDebounceTimer = null;
+    let eventStatsData = null;
+    let currentPage = 'dashboard';
 
     // ============ DOM Refs ============
     const $ = (sel) => document.querySelector(sel);
@@ -118,6 +136,16 @@
             setWsStatus('connected');
             wsConnected = true;
             wsReconnectDelay = WS_RECONNECT_BASE;
+            // Show brief reconnected message then hide offline banner
+            var banner = $('#offline-banner');
+            if (banner && wsReconnectCount > 0) {
+                banner.className = 'offline-banner reconnected';
+                banner.style.display = 'flex';
+                banner.querySelector('#offline-retry').textContent = '已重连';
+                setTimeout(function () { banner.style.display = 'none'; banner.className = 'offline-banner'; }, 2000);
+            } else if (banner) {
+                banner.style.display = 'none';
+            }
             wsReconnectCount = 0;
             fetchEventTypes();
             fetchHalStatus();
@@ -125,6 +153,7 @@
             fetchSubscribersByModule();
             fetchConfigs();
             fetchModels();
+            fetchEventStats();
             showToast('已连接到监控服务', 'success', 2000);
         };
 
@@ -155,9 +184,16 @@
             setWsStatus('disconnected');
             wsConnected = false;
             wsReconnectCount++;
-            const retryLabel = $('#ws-status');
+            // Show offline banner
+            var banner = $('#offline-banner');
+            if (banner) {
+                banner.className = 'offline-banner';
+                banner.style.display = 'flex';
+                banner.querySelector('#offline-retry').textContent = '重连中... (#' + wsReconnectCount + ')';
+            }
+            var retryLabel = $('#ws-status');
             if (retryLabel) {
-                const badge = retryLabel.querySelector('.ws-retry-badge');
+                var badge = retryLabel.querySelector('.ws-retry-badge');
                 if (badge) badge.textContent = '(#' + wsReconnectCount + ')';
             }
             setTimeout(connectWebSocket, wsReconnectDelay);
@@ -249,29 +285,43 @@
 
     // ============ Navigation ============
 
+    function switchPage(name) {
+        currentPage = name;
+        $$('.nav-item').forEach(n => n.classList.remove('active'));
+        $$('.page').forEach(p => p.classList.remove('active'));
+        var navItem = document.querySelector('.nav-item[data-page="' + name + '"]');
+        if (navItem) navItem.classList.add('active');
+        var page = $('#page-' + name);
+        if (page) page.classList.add('active');
+
+        // Update hash without triggering hashchange
+        if (location.hash !== '#' + name) {
+            history.pushState(null, '', '#' + name);
+        }
+
+        // Refresh page-specific data
+        if (name === 'hardware') fetchHalStatus();
+        if (name === 'pipeline') refreshPipeline();
+        if (name === 'eventflow') refreshEventFlow();
+        if (name === 'workflows') fetchWorkflows();
+        if (name === 'registry') { fetchConfigs(); fetchModels(); }
+        if (name === 'modules') { fetch('/api/modules').then(r => r.json()).then(renderModulesGrid).catch(() => {}); }
+        if (name === 'events') fetchSubscribersByModule();
+        if (name === 'dashboard') fetchEventStats();
+    }
+
     $$('.nav-item').forEach(function (item) {
         item.addEventListener('click', function () {
-            $$('.nav-item').forEach(n => n.classList.remove('active'));
-            $$('.page').forEach(p => p.classList.remove('active'));
-            item.classList.add('active');
-            const page = $('#page-' + item.dataset.page);
-            if (page) page.classList.add('active');
-
-            // Refresh HAL data on hardware page
-            if (item.dataset.page === 'hardware') fetchHalStatus();
-            // Refresh pipeline data
-            if (item.dataset.page === 'pipeline') refreshPipeline();
-            // Refresh event flow
-            if (item.dataset.page === 'eventflow') refreshEventFlow();
-            // Refresh workflows
-            if (item.dataset.page === 'workflows') fetchWorkflows();
-            // Refresh registry
-            if (item.dataset.page === 'registry') { fetchConfigs(); fetchModels(); }
-            // Refresh modules
-            if (item.dataset.page === 'modules') { fetch('/api/modules').then(r => r.json()).then(renderModulesGrid).catch(() => {}); }
-            // Refresh subscribers
-            if (item.dataset.page === 'events') fetchSubscribersByModule();
+            switchPage(item.dataset.page);
         });
+    });
+
+    // Hash routing
+    window.addEventListener('hashchange', function () {
+        var hash = location.hash.replace('#', '');
+        if (hash && hash !== currentPage) {
+            switchPage(hash);
+        }
     });
 
     // ============ Rendering ============
@@ -381,18 +431,40 @@
     // ============ Real-time Event Stream ============
 
     function onRealtimeEvent(eventData) {
+        // Dedup by event_id
+        if (eventData.event_id && seenEventIds.has(eventData.event_id)) return;
+        if (eventData.event_id) {
+            seenEventIds.add(eventData.event_id);
+            // Limit set size
+            if (seenEventIds.size > MAX_EVENT_STREAM * 2) {
+                var iter = seenEventIds.values();
+                for (var i = 0; i < MAX_EVENT_STREAM; i++) iter.next();
+                // Rebuild set with recent half
+                var newSet = new Set();
+                var val = iter.next();
+                while (!val.done) { newSet.add(val.value); val = iter.next(); }
+                seenEventIds = newSet;
+            }
+        }
+
         eventStream.push(eventData);
         if (eventStream.length > MAX_EVENT_STREAM) {
             eventStream = eventStream.slice(-MAX_EVENT_STREAM);
         }
-        appendEventToStream(eventData);
+
+        if (eventsPaused) {
+            eventsPausedBuffer.push(eventData);
+        } else {
+            appendEventToStream(eventData);
+        }
     }
 
     function appendEventToStream(e) {
         const container = $('#event-stream');
         const filter = ($('#event-filter').value || '').toLowerCase();
 
-        if (filter && e.type.toLowerCase().indexOf(filter) === -1) return;
+        if (filter && e.type.toLowerCase().indexOf(filter) === -1 &&
+            (e.source || '').toLowerCase().indexOf(filter) === -1) return;
 
         // Remove empty state
         const empty = container.querySelector('.empty-state');
@@ -452,18 +524,40 @@
     });
 
     $('#event-filter').addEventListener('input', function () {
-        const container = $('#event-stream');
-        container.innerHTML = '';
-        const filter = this.value.toLowerCase();
-        const filtered = filter
-            ? eventStream.filter(e => e.type.toLowerCase().indexOf(filter) !== -1)
-            : eventStream;
-        if (filtered.length === 0) {
-            container.innerHTML = '<div class="empty-state">无匹配事件</div>';
-            return;
-        }
-        filtered.forEach(e => appendEventToStream(e));
+        var self = this;
+        clearTimeout(filterDebounceTimer);
+        filterDebounceTimer = setTimeout(function () {
+            var container = $('#event-stream');
+            container.innerHTML = '';
+            var filter = self.value.toLowerCase();
+            var filtered = filter
+                ? eventStream.filter(function (e) {
+                    return e.type.toLowerCase().indexOf(filter) !== -1 ||
+                        (e.source || '').toLowerCase().indexOf(filter) !== -1;
+                })
+                : eventStream;
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="empty-state">无匹配事件</div>';
+                return;
+            }
+            filtered.forEach(function (e) { appendEventToStream(e); });
+        }, 300);
     });
+
+    // Pause/resume event stream
+    var pauseBtn = $('#btn-pause-events');
+    if (pauseBtn) {
+        pauseBtn.addEventListener('click', function () {
+            eventsPaused = !eventsPaused;
+            pauseBtn.classList.toggle('paused', eventsPaused);
+            pauseBtn.textContent = eventsPaused ? '▶ 继续' : '⏸ 暂停';
+            if (!eventsPaused) {
+                // Flush buffered events
+                eventsPausedBuffer.forEach(function (e) { appendEventToStream(e); });
+                eventsPausedBuffer = [];
+            }
+        });
+    }
 
     // ============ Enhanced Subscribers (By Module) ============
 
@@ -511,17 +605,45 @@
         const container = $('#states-list');
         const filter = ($('#state-filter').value || '').toLowerCase();
         const keys = Object.keys(states).sort();
-        let html = '';
-        for (const k of keys) {
-            if (filter && k.toLowerCase().indexOf(filter) === -1) continue;
-            const v = states[k];
-            const display = typeof v === 'object' ? JSON.stringify(v) : String(v);
-            html += `<div class="state-row">
-                <span class="state-key">${esc(k)}</span>
-                <span class="state-value">${esc(display)}</span>
-            </div>`;
+
+        // Group by module prefix
+        var groups = {};
+        for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            var v = states[k];
+            var display = typeof v === 'object' ? JSON.stringify(v) : String(v);
+            // Filter on both key and value
+            if (filter && k.toLowerCase().indexOf(filter) === -1 &&
+                display.toLowerCase().indexOf(filter) === -1) continue;
+            var prefix = k.indexOf('.') !== -1 ? k.substring(0, k.indexOf('.')) : '_ungrouped';
+            if (!groups[prefix]) groups[prefix] = [];
+            groups[prefix].push({ key: k, value: display });
         }
-        container.innerHTML = html || '<div class="empty-state">无状态数据</div>';
+
+        var groupNames = Object.keys(groups).sort();
+        if (groupNames.length === 0) {
+            container.innerHTML = '<div class="empty-state">无状态数据</div>';
+            return;
+        }
+
+        var html = '';
+        for (var g = 0; g < groupNames.length; g++) {
+            var gn = groupNames[g];
+            var items = groups[gn];
+            html += '<div class="state-group">';
+            html += '<div class="state-group-header" onclick="this.parentElement.classList.toggle(\'collapsed\')">';
+            html += '<span>' + esc(gn) + ' (' + items.length + ')</span>';
+            html += '</div>';
+            html += '<div class="state-group-items">';
+            for (var j = 0; j < items.length; j++) {
+                html += '<div class="state-row">';
+                html += '<span class="state-key">' + esc(items[j].key) + '</span>';
+                html += '<span class="state-value">' + esc(items[j].value) + '</span>';
+                html += '</div>';
+            }
+            html += '</div></div>';
+        }
+        container.innerHTML = html;
     }
 
     $('#state-filter').addEventListener('input', function () {
@@ -743,7 +865,8 @@
                     </div>`;
                 }
             } else {
-                html += '<div class="empty-state" style="padding:8px">不可用</div>';
+                var reason = d.error || d.reason || d.message || '不可用';
+                html += '<div class="empty-state" style="padding:8px">' + esc(reason) + '</div>';
             }
 
             html += '</div></div>';
@@ -1293,14 +1416,26 @@
         var rows = Math.ceil(modules.length / cols);
         var svgH = marginY * 2 + rows * padY + 100;
 
-        svg.setAttribute('width', svgW);
-        svg.setAttribute('height', svgH);
+        // Use viewBox for responsive SVG
+        svg.removeAttribute('width');
+        svg.removeAttribute('height');
+        svg.setAttribute('viewBox', '0 0 ' + svgW + ' ' + svgH);
+        svg.style.width = '100%';
+        svg.style.maxHeight = (svgH + 40) + 'px';
 
         var positions = {};
+        var moduleEdgeMap = {}; // module name -> list of edge indices
         var svgContent = '<defs>';
         svgContent += '<marker id="arrow" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">';
         svgContent += '<polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />';
         svgContent += '</marker></defs>';
+
+        // Count events per module
+        var moduleEventCount = {};
+        for (var ei = 0; ei < edges.length; ei++) {
+            moduleEventCount[edges[ei].source] = (moduleEventCount[edges[ei].source] || 0) + 1;
+            moduleEventCount[edges[ei].target] = (moduleEventCount[edges[ei].target] || 0) + 1;
+        }
 
         // Position modules
         for (var i = 0; i < modules.length; i++) {
@@ -1308,13 +1443,14 @@
             var col = i % cols;
             var x = marginX + col * padX;
             var y = marginY + row * padY;
-            positions[modules[i].name] = { x: x + boxW / 2, y: y + boxH / 2 };
+            positions[modules[i].name] = { x: x + boxW / 2, y: y + boxH / 2, bx: x, by: y };
 
             var statusColor = '#ffffff';
             var borderColor = '#cbd5e1';
             if (modules[i].status === 'running') { statusColor = '#ecfdf5'; borderColor = '#10b981'; }
             else if (modules[i].status === 'core') { statusColor = '#eef2ff'; borderColor = '#818cf8'; }
 
+            svgContent += '<g class="topo-node" data-module="' + esc(modules[i].name) + '">';
             svgContent += '<rect x="' + x + '" y="' + y + '" width="' + boxW + '" height="' + boxH +
                 '" rx="8" fill="' + statusColor + '" stroke="' + borderColor + '" stroke-width="1.5"/>';
 
@@ -1323,6 +1459,7 @@
             svgContent += '<text x="' + (x + boxW / 2) + '" y="' + (y + boxH / 2 + 4) +
                 '" text-anchor="middle" fill="#1e293b" font-size="11" font-family="sans-serif">' +
                 esc(label) + '</text>';
+            svgContent += '</g>';
         }
 
         // Draw edges
@@ -1333,6 +1470,12 @@
             var to = positions[edge.target];
             if (!from || !to || edge.source === edge.target) continue;
 
+            // Track edges per module
+            if (!moduleEdgeMap[edge.source]) moduleEdgeMap[edge.source] = [];
+            moduleEdgeMap[edge.source].push(e);
+            if (!moduleEdgeMap[edge.target]) moduleEdgeMap[edge.target] = [];
+            moduleEdgeMap[edge.target].push(e);
+
             var edgeKey = edge.source + '->' + edge.target;
             edgeOffsets[edgeKey] = (edgeOffsets[edgeKey] || 0) + 1;
             var offset = (edgeOffsets[edgeKey] - 1) * 5;
@@ -1340,6 +1483,7 @@
             var midX = (from.x + to.x) / 2 + offset;
             var midY = (from.y + to.y) / 2 - 15 - offset;
 
+            svgContent += '<g class="topo-edge" data-edge-idx="' + e + '" data-source="' + esc(edge.source) + '" data-target="' + esc(edge.target) + '">';
             svgContent += '<path d="M' + from.x + ',' + from.y + ' Q' + midX + ',' + midY +
                 ' ' + to.x + ',' + to.y + '" fill="none" stroke="#94a3b8" stroke-width="1" marker-end="url(#arrow)"/>';
 
@@ -1351,9 +1495,67 @@
             svgContent += '<text x="' + labelX + '" y="' + labelY +
                 '" text-anchor="middle" fill="#64748b" font-size="8" font-family="sans-serif">' +
                 esc(eventLabel) + '</text>';
+            svgContent += '</g>';
         }
 
+        // Legend
+        svgContent += '<g transform="translate(' + marginX + ',' + (svgH - 30) + ')">';
+        svgContent += '<rect x="0" y="0" width="12" height="12" rx="2" fill="#ecfdf5" stroke="#10b981" stroke-width="1"/>';
+        svgContent += '<text x="16" y="10" font-size="10" fill="#64748b">运行中</text>';
+        svgContent += '<rect x="70" y="0" width="12" height="12" rx="2" fill="#eef2ff" stroke="#818cf8" stroke-width="1"/>';
+        svgContent += '<text x="86" y="10" font-size="10" fill="#64748b">核心</text>';
+        svgContent += '<rect x="120" y="0" width="12" height="12" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>';
+        svgContent += '<text x="136" y="10" font-size="10" fill="#64748b">其他</text>';
+        svgContent += '</g>';
+
         svg.innerHTML = svgContent;
+
+        // Add hover interactions
+        var container = $('#event-flow-container');
+        var tooltip = container.querySelector('.topo-tooltip');
+        if (!tooltip) {
+            tooltip = document.createElement('div');
+            tooltip.className = 'topo-tooltip';
+            tooltip.style.display = 'none';
+            container.appendChild(tooltip);
+        }
+
+        svg.querySelectorAll('.topo-node').forEach(function (node) {
+            node.style.cursor = 'pointer';
+            node.addEventListener('mouseenter', function (evt) {
+                var modName = node.dataset.module;
+                var evtCount = moduleEventCount[modName] || 0;
+                // Highlight connected edges, dim others
+                svg.querySelectorAll('.topo-edge').forEach(function (edgeEl) {
+                    if (edgeEl.dataset.source === modName || edgeEl.dataset.target === modName) {
+                        edgeEl.style.opacity = '1';
+                        var pathEl = edgeEl.querySelector('path');
+                        if (pathEl) { pathEl.setAttribute('stroke', '#4361ee'); pathEl.setAttribute('stroke-width', '2'); }
+                    } else {
+                        edgeEl.style.opacity = '0.15';
+                    }
+                });
+                // Show tooltip
+                tooltip.textContent = modName + ' (' + evtCount + ' 条边)';
+                tooltip.style.display = '';
+                var rect = container.getBoundingClientRect();
+                tooltip.style.left = (evt.clientX - rect.left + 12) + 'px';
+                tooltip.style.top = (evt.clientY - rect.top - 30) + 'px';
+            });
+            node.addEventListener('mousemove', function (evt) {
+                var rect = container.getBoundingClientRect();
+                tooltip.style.left = (evt.clientX - rect.left + 12) + 'px';
+                tooltip.style.top = (evt.clientY - rect.top - 30) + 'px';
+            });
+            node.addEventListener('mouseleave', function () {
+                svg.querySelectorAll('.topo-edge').forEach(function (edgeEl) {
+                    edgeEl.style.opacity = '1';
+                    var pathEl = edgeEl.querySelector('path');
+                    if (pathEl) { pathEl.setAttribute('stroke', '#94a3b8'); pathEl.setAttribute('stroke-width', '1'); }
+                });
+                tooltip.style.display = 'none';
+            });
+        });
     }
 
     function renderFlowLists(data) {
@@ -1577,8 +1779,13 @@
         var maxCols = Math.max.apply(null, layers.map(function (l) { return l.length; }));
         var svgW = marginX * 2 + maxCols * nodePadX;
         var svgH = marginY * 2 + layers.length * layerPadY;
-        svg.setAttribute('width', svgW);
-        svg.setAttribute('height', svgH);
+
+        // Use viewBox for responsive SVG
+        svg.removeAttribute('width');
+        svg.removeAttribute('height');
+        svg.setAttribute('viewBox', '0 0 ' + svgW + ' ' + svgH);
+        svg.style.width = '100%';
+        svg.style.maxHeight = (svgH + 40) + 'px';
 
         var positions = {};
         var content = '<defs><marker id="dag-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">' +
@@ -1596,16 +1803,22 @@
                 positions[node.id] = { x: nx + nodeW / 2, y: ny + nodeH / 2 };
 
                 var color = stepTypeColors[node.type] || '#64748b';
+                var typeLabel = stepTypeLabels[node.type] || node.type;
+                var tooltipText = node.id + ' (' + typeLabel + ')';
+                if (node.event_type) tooltipText += '\\n事件: ' + node.event_type;
+                if (node.state_key) tooltipText += '\\n状态: ' + node.state_key;
+                if (node.delay) tooltipText += '\\n延时: ' + node.delay + 's';
+
+                content += '<g class="dag-node" data-tooltip="' + esc(tooltipText) + '">';
                 content += '<rect x="' + nx + '" y="' + ny + '" width="' + nodeW + '" height="' + nodeH +
                     '" rx="6" fill="' + color + '22" stroke="' + color + '" stroke-width="1.5"/>';
-
-                var typeLabel = stepTypeLabels[node.type] || node.type;
                 content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 16) +
                     '" text-anchor="middle" fill="' + color + '" font-size="9" font-weight="600">' +
                     esc(typeLabel) + '</text>';
                 content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 30) +
                     '" text-anchor="middle" fill="#475569" font-size="9">' +
                     esc(node.id.length > 14 ? node.id.substring(0, 12) + '..' : node.id) + '</text>';
+                content += '</g>';
             }
         }
 
@@ -1625,6 +1838,35 @@
         }
 
         svg.innerHTML = content;
+
+        // Add hover tooltip for DAG nodes
+        var graphContainer = $('#wf-steps-graph');
+        var dagTooltip = graphContainer.querySelector('.topo-tooltip');
+        if (!dagTooltip) {
+            dagTooltip = document.createElement('div');
+            dagTooltip.className = 'topo-tooltip';
+            dagTooltip.style.display = 'none';
+            graphContainer.appendChild(dagTooltip);
+        }
+        svg.querySelectorAll('.dag-node').forEach(function (nodeEl) {
+            nodeEl.style.cursor = 'pointer';
+            nodeEl.addEventListener('mouseenter', function (evt) {
+                dagTooltip.textContent = (nodeEl.dataset.tooltip || '').replace(/\\n/g, '\n');
+                dagTooltip.style.whiteSpace = 'pre';
+                dagTooltip.style.display = '';
+                var rect = graphContainer.getBoundingClientRect();
+                dagTooltip.style.left = (evt.clientX - rect.left + 12) + 'px';
+                dagTooltip.style.top = (evt.clientY - rect.top - 30) + 'px';
+            });
+            nodeEl.addEventListener('mousemove', function (evt) {
+                var rect = graphContainer.getBoundingClientRect();
+                dagTooltip.style.left = (evt.clientX - rect.left + 12) + 'px';
+                dagTooltip.style.top = (evt.clientY - rect.top - 30) + 'px';
+            });
+            nodeEl.addEventListener('mouseleave', function () {
+                dagTooltip.style.display = 'none';
+            });
+        });
     }
 
     function renderWorkflowRunningBadge(status) {
@@ -1680,6 +1922,209 @@
         });
     }
 
+    // ============ Event Statistics ============
+
+    function fetchEventStats() {
+        fetch('/api/event_statistics')
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                eventStatsData = data;
+                renderEventStats(data);
+            })
+            .catch(function () {
+                // API may not exist yet, silently ignore
+            });
+    }
+
+    function renderEventStats(data) {
+        var container = $('#dash-event-stats');
+        if (!container) return;
+        if (!data || (!data.total_events && !data.event_types)) {
+            container.innerHTML = '<div class="empty-state">无统计数据</div>';
+            return;
+        }
+
+        var html = '<div class="event-stats-summary">';
+        html += '<div class="stat-item">总事件: <strong>' + (data.total_events || 0) + '</strong></div>';
+        html += '<div class="stat-item">错误: <strong>' + (data.error_count || 0) + '</strong></div>';
+        html += '</div>';
+
+        // Top 5 event types as bar chart
+        var types = data.event_types || {};
+        var sorted = Object.keys(types).map(function (k) { return { name: k, count: types[k] }; });
+        sorted.sort(function (a, b) { return b.count - a.count; });
+        var top5 = sorted.slice(0, 5);
+
+        if (top5.length > 0) {
+            var maxCount = top5[0].count || 1;
+            html += '<div class="stats-bar-chart">';
+            for (var i = 0; i < top5.length; i++) {
+                var pct = Math.round((top5[i].count / maxCount) * 100);
+                html += '<div class="stats-bar-item">';
+                html += '<span class="stats-bar-label" title="' + esc(top5[i].name) + '">' + esc(top5[i].name) + '</span>';
+                html += '<div class="stats-bar-track"><div class="stats-bar-fill" style="width:' + pct + '%"></div></div>';
+                html += '<span class="stats-bar-count">' + top5[i].count + '</span>';
+                html += '</div>';
+            }
+            html += '</div>';
+        }
+
+        container.innerHTML = html;
+    }
+
+    // ============ Export Functions ============
+
+    function exportEvents() {
+        fetch('/api/export/events')
+            .then(function (r) { return r.blob(); })
+            .then(function (blob) {
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = 'events_' + new Date().toISOString().slice(0, 19).replace(/[:-]/g, '') + '.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('事件数据已导出', 'success', 2000);
+            })
+            .catch(function (e) {
+                showToast('导出失败: ' + e.message, 'error');
+            });
+    }
+
+    function exportState() {
+        fetch('/api/export/state')
+            .then(function (r) { return r.blob(); })
+            .then(function (blob) {
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = 'state_' + new Date().toISOString().slice(0, 19).replace(/[:-]/g, '') + '.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('状态数据已导出', 'success', 2000);
+            })
+            .catch(function (e) {
+                showToast('导出失败: ' + e.message, 'error');
+            });
+    }
+
+    function copyAllStates() {
+        if (!lastData || !lastData.states) {
+            showToast('无状态数据可复制', 'warning', 2000);
+            return;
+        }
+        var text = JSON.stringify(lastData.states, null, 2);
+        navigator.clipboard.writeText(text).then(function () {
+            showToast('已复制全部状态 (' + Object.keys(lastData.states).length + ' 项)', 'success', 2000);
+        }).catch(function () {
+            showToast('复制失败', 'warning');
+        });
+    }
+
+    function refreshHardware() {
+        fetchHalStatus();
+        showToast('正在刷新硬件状态...', 'info', 1500);
+    }
+
+    // ============ Theme Toggle ============
+
+    function initTheme() {
+        var saved = localStorage.getItem('ac-monitor-theme');
+        if (saved) {
+            document.documentElement.setAttribute('data-theme', saved);
+            updateThemeButton(saved);
+        }
+    }
+
+    function updateThemeButton(theme) {
+        var btn = $('#theme-toggle');
+        if (!btn) return;
+        if (theme === 'dark') btn.textContent = '🌙';
+        else if (theme === 'light') btn.textContent = '☀️';
+        else btn.textContent = '🌓';
+    }
+
+    var themeToggle = $('#theme-toggle');
+    if (themeToggle) {
+        themeToggle.addEventListener('click', function () {
+            var current = document.documentElement.getAttribute('data-theme');
+            var next;
+            if (!current || current === 'light') {
+                next = 'dark';
+            } else {
+                next = 'light';
+            }
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('ac-monitor-theme', next);
+            updateThemeButton(next);
+        });
+    }
+
+    // ============ Keyboard Shortcuts ============
+
+    var pageKeys = ['dashboard', 'events', 'eventflow', 'pipeline', 'workflows', 'states', 'modules', 'registry', 'control'];
+    document.addEventListener('keydown', function (e) {
+        // Escape = close modals
+        if (e.key === 'Escape') {
+            var modal = $('#event-detail-modal');
+            if (modal && modal.style.display !== 'none') {
+                modal.style.display = 'none';
+                e.preventDefault();
+                return;
+            }
+            // Close confirm dialogs
+            var overlay = document.querySelector('.confirm-overlay');
+            if (overlay) {
+                document.body.removeChild(overlay);
+                e.preventDefault();
+                return;
+            }
+        }
+
+        // Don't intercept when typing in inputs
+        var tag = (e.target.tagName || '').toLowerCase();
+        var isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+        // Alt+1-9 = switch pages
+        if (e.altKey && e.key >= '1' && e.key <= '9') {
+            var idx = parseInt(e.key) - 1;
+            if (idx < pageKeys.length) {
+                switchPage(pageKeys[idx]);
+                e.preventDefault();
+            }
+            return;
+        }
+
+        if (isInput) return;
+
+        // / = focus current page's filter input
+        if (e.key === '/') {
+            var activePage = document.querySelector('.page.active');
+            if (activePage) {
+                var filterInput = activePage.querySelector('.filter-input');
+                if (filterInput) {
+                    filterInput.focus();
+                    e.preventDefault();
+                }
+            }
+            return;
+        }
+
+        // Space = toggle pause (only on events page)
+        if (e.key === ' ' && currentPage === 'events') {
+            var pb = $('#btn-pause-events');
+            if (pb) {
+                pb.click();
+                e.preventDefault();
+            }
+            return;
+        }
+    });
+
     // ============ Global Exports ============
     window.AC = {
         connectWebSocket: connectWebSocket,
@@ -1708,12 +2153,7 @@
         republishFromDetail: function () {
             if (!currentEventDetail) return;
             // Switch to control page and fill form
-            $$('.nav-item').forEach(function (n) { n.classList.remove('active'); });
-            $$('.page').forEach(function (p) { p.classList.remove('active'); });
-            var controlNav = document.querySelector('.nav-item[data-page="control"]');
-            if (controlNav) controlNav.classList.add('active');
-            var controlPage = $('#page-control');
-            if (controlPage) controlPage.classList.add('active');
+            switchPage('control');
 
             // Set event type
             var select = $('#event-type-select');
@@ -1729,10 +2169,32 @@
             showToast('已切换到控制面板, 请修改参数后发布', 'info', 3000);
         },
         refreshRegistry: refreshRegistry,
+        refreshEventStats: fetchEventStats,
+        exportEvents: exportEvents,
+        exportState: exportState,
+        copyAllStates: copyAllStates,
+        refreshHardware: refreshHardware,
+        switchPage: switchPage,
     };
 
     // ============ Start ============
+    initTheme();
     connectWebSocket();
     initRegistryTabs();
+
+    // Load initial page from hash
+    var initialHash = location.hash.replace('#', '');
+    if (initialHash && pageKeys.indexOf(initialHash) !== -1) {
+        switchPage(initialHash);
+    } else if (initialHash === 'hardware' || initialHash === 'control') {
+        switchPage(initialHash);
+    }
+
+    // Periodic refresh for event stats
+    setInterval(function () {
+        if (wsConnected && currentPage === 'dashboard') {
+            fetchEventStats();
+        }
+    }, 5000);
 
 })();

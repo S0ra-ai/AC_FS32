@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
+    <div id="offline-banner" class="offline-banner" style="display:none"><span>⚠ 连接中断</span><span id="offline-retry">重连中...</span></div>
     <div class="app">
         <!-- Sidebar -->
         <nav class="sidebar">
@@ -22,6 +23,7 @@
                     <span class="ws-dot"></span>
                     <span class="ws-label">未连接</span>
                 </div>
+                <button class="theme-toggle" id="theme-toggle" title="切换主题">🌓</button>
             </div>
             <div class="nav-links">
                 <a class="nav-item active" data-page="dashboard">
@@ -118,11 +120,19 @@
                 </div>
                 <div class="panel-grid">
                     <div class="panel">
+                        <div class="panel-header">事件统计 <button class="btn btn-sm" onclick="AC.refreshEventStats()">刷新</button></div>
+                        <div class="panel-body" id="dash-event-stats">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                    <div class="panel">
                         <div class="panel-header">流通道</div>
                         <div class="panel-body" id="dash-streams">
                             <div class="empty-state">等待数据...</div>
                         </div>
                     </div>
+                </div>
+                <div class="panel-grid">
                     <div class="panel">
                         <div class="panel-header">最近事件</div>
                         <div class="panel-body scroll-y" id="dash-events">
@@ -137,8 +147,10 @@
                 <div class="page-header">
                     <h1>事件流</h1>
                     <div class="header-actions">
-                        <input type="text" class="filter-input" id="event-filter" placeholder="过滤事件类型...">
+                        <input type="text" class="filter-input" id="event-filter" placeholder="过滤事件(类型/来源)...">
                         <button class="btn btn-sm" id="btn-clear-events">清空</button>
+                        <button class="btn btn-sm" id="btn-pause-events">⏸ 暂停</button>
+                        <button class="btn btn-sm" onclick="AC.exportEvents()">📥 导出</button>
                         <label class="toggle-label">
                             <input type="checkbox" id="event-autoscroll" checked>
                             自动滚动
@@ -190,6 +202,8 @@
                     <h1>系统状态</h1>
                     <div class="header-actions">
                         <input type="text" class="filter-input" id="state-filter" placeholder="搜索状态键...">
+                        <button class="btn btn-sm" onclick="AC.exportState()">📥 导出状态</button>
+                        <button class="btn btn-sm" onclick="AC.copyAllStates()">📋 复制全部</button>
                     </div>
                 </div>
                 <div class="panel">
@@ -374,6 +388,7 @@
             <section class="page" id="page-hardware">
                 <div class="page-header">
                     <h1>硬件状态</h1>
+                    <div class="header-actions"><button class="btn btn-sm" onclick="AC.refreshHardware()">🔄 刷新</button></div>
                 </div>
                 <div class="hardware-grid" id="hardware-grid">
                     <div class="empty-state">等待数据...</div>

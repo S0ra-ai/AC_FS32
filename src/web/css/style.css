@@ -1,5 +1,5 @@
 /* ============================================================
-   AC_FS32 Monitor v6.0 — Modern Light Theme
+   AC_FS32 Monitor v7.0 — Modern Light Theme
    ============================================================ */
 
 /* --- Theme Variables --- */
@@ -1346,6 +1346,105 @@ html, body {
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
 
+/* --- Dark Theme --- */
+[data-theme="dark"] {
+    --bg-primary: #1a1a2e;
+    --bg-secondary: #16213e;
+    --bg-card: #1e2a3a;
+    --text-primary: #e0e0e0;
+    --text-secondary: #a0a0b0;
+    --text-tertiary: #707080;
+    --border-color: #2a3a4a;
+    --border-light: #1e2e3e;
+    --accent-primary: #6c63ff;
+    --accent-secondary: #4ecdc4;
+    --shadow-sm: 0 2px 4px rgba(0,0,0,0.3);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+    --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+    /* Override actual CSS variables */
+    --bg-base: #1a1a2e;
+    --bg-surface: #16213e;
+    --bg-card-hover: #253a4a;
+    --bg-input: #1e2e3e;
+    --border: #2a3a4a;
+    --border-focus: #6c63ff;
+    --primary: #6c63ff;
+    --primary-dim: rgba(108, 99, 255, 0.15);
+    --primary-glow: rgba(108, 99, 255, 0.25);
+    --secondary: #4ecdc4;
+    --secondary-dim: rgba(78, 205, 196, 0.15);
+    --text-muted: #707080;
+    --text-dim: #505060;
+    --success: #51cf66;
+    --success-dim: rgba(81, 207, 102, 0.15);
+    --warning: #fcc419;
+    --warning-dim: rgba(252, 196, 25, 0.15);
+    --danger: #ff6b6b;
+    --danger-dim: rgba(255, 107, 107, 0.15);
+}
+
+/* --- Offline Banner --- */
+.offline-banner {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 10000;
+    background: #ff6b6b; color: white;
+    padding: 8px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; font-weight: 500;
+    animation: slideDown 0.3s ease;
+}
+.offline-banner.reconnected { background: #51cf66; }
+@keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+
+/* --- Theme Toggle --- */
+.theme-toggle {
+    background: none; border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 8px;
+    cursor: pointer; font-size: 16px;
+    color: var(--text-secondary);
+    transition: all 0.2s;
+}
+.theme-toggle:hover { background: var(--bg-surface); }
+
+/* --- Event Stats Bar Chart --- */
+.stats-bar-chart { display: flex; flex-direction: column; gap: 6px; }
+.stats-bar-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.stats-bar-label { width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+.stats-bar-track { flex: 1; height: 18px; background: var(--bg-input); border-radius: 4px; overflow: hidden; }
+.stats-bar-fill { height: 100%; background: var(--primary); border-radius: 4px; transition: width 0.3s; min-width: 2px; }
+.stats-bar-count { width: 50px; text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+
+/* --- Pause Button Active --- */
+#btn-pause-events.paused { background: var(--primary); color: white; }
+
+/* --- State Groups --- */
+.state-group { margin-bottom: 12px; }
+.state-group-header { font-weight: 600; color: var(--primary); padding: 6px 0; border-bottom: 1px solid var(--border-light); cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+.state-group-header::before { content: '▼'; margin-right: 8px; font-size: 10px; transition: transform 0.2s; }
+.state-group.collapsed .state-group-header::before { transform: rotate(-90deg); }
+.state-group.collapsed .state-group-items { display: none; }
+
+/* --- Topology Tooltip --- */
+.topo-tooltip {
+    position: absolute; background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; font-size: 12px;
+    box-shadow: var(--shadow-md); pointer-events: none; z-index: 100;
+    white-space: nowrap; color: var(--text-primary);
+}
+
+/* --- Keyboard Shortcut Hint --- */
+.kbd { display: inline-block; background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+
+/* --- Event Stats Summary --- */
+.event-stats-summary { display: flex; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+.event-stats-summary .stat-item { font-size: 13px; color: var(--text-secondary); }
+.event-stats-summary .stat-item strong { color: var(--text-primary); font-family: var(--font-mono); }
+
+/* --- Topology Legend --- */
+.topo-legend { display: flex; gap: 16px; padding: 8px 12px; font-size: 11px; color: var(--text-muted); align-items: center; border-top: 1px solid var(--border-light); margin-top: 8px; }
+.topo-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+.topo-legend-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
 /* --- Responsive --- */
 @media (max-width: 1024px) {
     .app { flex-direction: column; }
@@ -1374,4 +1473,22 @@ html, body {
     .events-layout { grid-template-columns: 1fr; }
     .workflow-layout { grid-template-columns: 1fr; }
     .control-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+    .sidebar { width: 60px; min-width: 60px; flex-direction: column; border-right: 1px solid var(--border); border-bottom: none; }
+    .sidebar .nav-item span:last-child, .sidebar .logo-text, .sidebar .ws-label, .sidebar .platform-info { display: none; }
+    .content { margin-left: 0; }
+    .metrics-row { grid-template-columns: repeat(2, 1fr); }
+    .panel-grid { grid-template-columns: 1fr; }
+    .events-layout { grid-template-columns: 1fr; }
+    .control-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+    .sidebar { width: 48px; min-width: 48px; }
+    .content { padding: 12px; }
+    .metrics-row { grid-template-columns: 1fr; }
+    .page-header h1 { font-size: 18px; }
+    .header-actions { flex-wrap: wrap; gap: 4px; }
 }
