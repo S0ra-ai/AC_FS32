@@ -7,8 +7,10 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.0.1
 :history
+    1.0.1 - 2026/07/22
+        :brief 修复_stop_recognizing: 移除_recognizing前置条件, 始终尝试取消视频订阅防止泄漏
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
@@ -191,8 +193,11 @@ class HandGestureRecognizer(SubModule):
         self._stop_recognizing()
 
     def _stop_recognizing(self) -> None:
-        if self._recognizing and self._video_channel:
-            self._video_channel.unsubscribe(self._process_frame)
+        if self._video_channel:
+            try:
+                self._video_channel.unsubscribe(self._process_frame)
+            except Exception as e:
+                logger.warning(f"[HandGesture] 视频通道取消订阅失败: {e}")
 
         self._recognizing = False
         self._last_gesture = ""

@@ -6,8 +6,10 @@
 
 :author k1d
 :date 2026/02/05
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/07/22
+        :brief 串口帧解析增加长度上限(200字节)防止畸形包耗尽内存; _buf_write增加异常处理
     1.0.0 - 2026/02/05
         :brief 从 sub/controller/sdk.py 重构，继承 HAL 基类
 '''
@@ -747,7 +749,10 @@ class MotorDriver(MotorDriverBase):
         buf = [0xAA, 0x55, int(func), len(data_list)]
         buf.extend(data_list)
         buf.append(checksum_crc8(bytes(buf[2:])))
-        self._port.write(bytes(buf))
+        try:
+            self._port.write(bytes(buf))
+        except Exception as e:
+            logger.error(f"Serial write failed: {e}")
     
     def _pwm_servo_read_and_unpack(self, servo_id: int, cmd: int, fmt: str) -> Optional[Any]:
         '''
@@ -863,6 +868,11 @@ class MotorDriver(MotorDriverBase):
                 self._state = PacketControllerState.PACKET_CONTROLLER_STATE_STARTBYTE1
         
         elif self._state == PacketControllerState.PACKET_CONTROLLER_STATE_LENGTH:
+            if dat > 200:
+                logger.warning(f"Packet length too large: {dat}, resetting parser")
+                self._frame = []
+                self._state = PacketControllerState.PACKET_CONTROLLER_STATE_STARTBYTE1
+                return
             self._frame[1] = dat
             self._recv_count = 0
             if dat == 0:

@@ -16,8 +16,10 @@
 
 :author AI
 :date 2025/07/15
-:version 2.2.1
+:version 2.2.2
 :history
+    2.2.2 - 2026/07/22
+        :brief shutdown()视频通道取消订阅增加try/except防止异常泄漏
     2.2.1 - 2026/03/21
         :brief 统一日志为 Logger.get_logger
     2.2.0 - 2026/03/19
@@ -150,7 +152,10 @@ class LLMAgent(SubModule):
         self.unsubscribe_events()
 
         if self._video_channel:
-            self._video_channel.unsubscribe(self._on_video_frame)
+            try:
+                self._video_channel.unsubscribe(self._on_video_frame)
+            except Exception as e:
+                self.logger.warning(f"[Shutdown] 视频通道取消订阅失败: {e}")
             self._video_channel = None
 
         with self._history_lock:

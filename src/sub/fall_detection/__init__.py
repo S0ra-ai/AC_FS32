@@ -6,8 +6,10 @@
 
 :author AI
 :date 2026/03/19
-:version 1.0.1
+:version 1.0.2
 :history
+    1.0.2 - 2026/07/22
+        :brief 修复_stop_detection: 移除_detecting前置条件, 始终尝试取消视频订阅防止泄漏
     1.0.1 - 2026/03/21
         :brief 修复 ChassisMoveEvent import 路径, _process_frame 线程安全, _trigger_alerts 锁保护
     1.0.0 - 2026/03/19
@@ -223,11 +225,11 @@ class FallDetector(SubModule):
         '''
         :brief 停止跌倒检测
         '''
-        if not self._detecting:
-            return
-
         if self._video_channel:
-            self._video_channel.unsubscribe(self._process_frame)
+            try:
+                self._video_channel.unsubscribe(self._process_frame)
+            except Exception as e:
+                logger.warning(f"[FallDetection] 视频通道取消订阅失败: {e}")
 
         self._detecting = False
         self.stateStore.set(KEY_FALL_DETECTION_ACTIVE, False)

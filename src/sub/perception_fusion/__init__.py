@@ -8,8 +8,10 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 2.0.0
+:version 2.0.1
 :history
+    2.0.1 - 2026/07/22
+        :brief 融合线程join后增加超时警告日志
     2.0.0 - 2025/01/15
         :brief 完整重构：SubModule 模式、多传感器融合、卡尔曼滤波
     1.0.0 - 2026/01/10
@@ -338,6 +340,8 @@ class PerceptionFusion(SubModule):
             self._running = False
         if self._fusion_thread and self._fusion_thread.is_alive():
             self._fusion_thread.join(timeout=2.0)
+            if self._fusion_thread.is_alive():
+                self.logger.warning("[Fusion] 融合线程未在超时内停止")
         self._fusion_thread = None
         self.stateStore.set(KEY_FUSION_ACTIVE, False)
 
