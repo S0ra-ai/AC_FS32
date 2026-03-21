@@ -22,6 +22,12 @@
       }
     },
     {
+      "path": "pages/register/register",
+      "style": {
+        "navigationBarTitleText": "注册"
+      }
+    },
+    {
       "path": "pages/devices/devices",
       "style": {
         "navigationStyle": "custom"
