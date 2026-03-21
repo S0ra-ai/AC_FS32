@@ -2,11 +2,31 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.24.0
-:last_update 2026/07/22
+:version 1.25.0
+:last_update 2026/03/21
 '''
 
 :history
+    1.25.0 - 2026/03/21
+        :brief src/核心代码审计修复 - 线程安全/资源泄漏/异常处理/串口健壮性
+
+        :update
+            src/core/ConfigManager.py (v1.1.0)
+                - C-CORE-5: 修复单例__init__双重检查锁竞态, _initialized检查移入_lock保护
+            src/core/hal/motor_driver.py (v1.1.0)
+                - C-HAL-3: 串口帧解析增加200字节长度上限, 防止畸形包耗尽内存
+                - H-HAL-2: _buf_write增加serial.write异常处理, 防止串口断开时崩溃
+            src/core/hal/hal_win/sound.py (v0.6.0)
+                - C-HAL-5: 修复6处except Exception: pass静默吞错, 改为logger.warning记录
+            src/sub/llm_agent/__init__.py (v2.2.2)
+                - C-SUB-1: shutdown()视频通道取消订阅增加try/except防止异常泄漏
+            src/sub/hand_gesture/__init__.py (v1.0.1)
+                - C-SUB-2: _stop_recognizing移除_recognizing前置条件, 始终尝试取消视频订阅
+            src/sub/fall_detection/__init__.py (v1.0.2)
+                - C-SUB-3: _stop_detection移除_detecting前置条件, 始终尝试取消视频订阅
+            src/sub/perception_fusion/__init__.py (v2.0.1)
+                - H-SUB-2: 融合线程join后增加超时警告日志
+
     1.24.0 - 2026/07/22
         :brief 全面安全审计修复 - 认证/授权/WebSocket/API对齐/代码质量
 

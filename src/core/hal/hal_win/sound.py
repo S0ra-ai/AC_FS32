@@ -5,8 +5,10 @@
 
 :author k1d
 :date 2025/12/28
-:version 0.5.0
+:version 0.6.0
 :history
+    0.6.0 - 2026/03/21
+        :brief 修复6处except Exception: pass静默吞错, 改为logger.warning记录异常
     0.5.0 - 2026/03/21
         :brief 修复 AudioOutput.close() 调用 pa.terminate() 导致 PortAudio 段错误;
                close() 仅关闭流，新增 dispose() 用于最终释放
@@ -174,12 +176,12 @@ class AudioInput(AudioInputDevice):
             if self.stream:
                 try:
                     self.stream.stop_stream()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"AudioInput stop_stream failed: {e}")
                 try:
                     self.stream.close()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"AudioInput stream close failed: {e}")
                 self.stream = None
             self._is_open = False
             logger.info(f"AudioInput {self._device_id} closed")
@@ -194,8 +196,8 @@ class AudioInput(AudioInputDevice):
             if self.pa:
                 try:
                     self.pa.terminate()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"AudioInput PyAudio terminate failed: {e}")
                 self.pa = None
 
 class AudioOutput(AudioOutputDevice):
@@ -319,12 +321,12 @@ class AudioOutput(AudioOutputDevice):
             if self.stream:
                 try:
                     self.stream.stop_stream()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"AudioOutput stop_stream failed: {e}")
                 try:
                     self.stream.close()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"AudioOutput stream close failed: {e}")
                 self.stream = None
             self._is_open = False
             logger.info(f"AudioOutput {self._device_id} closed")
@@ -339,6 +341,6 @@ class AudioOutput(AudioOutputDevice):
             if self.pa:
                 try:
                     self.pa.terminate()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"AudioOutput PyAudio terminate failed: {e}")
                 self.pa = None
