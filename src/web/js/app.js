@@ -1411,7 +1411,7 @@
 
         // Layout: arrange modules in a grid
         var cols = Math.ceil(Math.sqrt(modules.length));
-        var boxW = 140, boxH = 50, padX = 180, padY = 80, marginX = 40, marginY = 40;
+        var boxW = 180, boxH = 58, padX = 230, padY = 100, marginX = 50, marginY = 50;
         var svgW = marginX * 2 + cols * padX;
         var rows = Math.ceil(modules.length / cols);
         var svgH = marginY * 2 + rows * padY + 100;
@@ -1455,9 +1455,9 @@
                 '" rx="8" fill="' + statusColor + '" stroke="' + borderColor + '" stroke-width="1.5"/>';
 
             var label = modules[i].name;
-            if (label.length > 16) label = label.substring(0, 14) + '..';
-            svgContent += '<text x="' + (x + boxW / 2) + '" y="' + (y + boxH / 2 + 4) +
-                '" text-anchor="middle" fill="#1e293b" font-size="11" font-family="sans-serif">' +
+            if (label.length > 18) label = label.substring(0, 16) + '..';
+            svgContent += '<text x="' + (x + boxW / 2) + '" y="' + (y + boxH / 2 + 5) +
+                '" text-anchor="middle" fill="#1e293b" font-size="14" font-family="sans-serif" font-weight="500">' +
                 esc(label) + '</text>';
             svgContent += '</g>';
         }
@@ -1478,10 +1478,10 @@
 
             var edgeKey = edge.source + '->' + edge.target;
             edgeOffsets[edgeKey] = (edgeOffsets[edgeKey] || 0) + 1;
-            var offset = (edgeOffsets[edgeKey] - 1) * 5;
+            var offset = (edgeOffsets[edgeKey] - 1) * 12;
 
             var midX = (from.x + to.x) / 2 + offset;
-            var midY = (from.y + to.y) / 2 - 15 - offset;
+            var midY = (from.y + to.y) / 2 - 20 - offset;
 
             svgContent += '<g class="topo-edge" data-edge-idx="' + e + '" data-source="' + esc(edge.source) + '" data-target="' + esc(edge.target) + '">';
             svgContent += '<path d="M' + from.x + ',' + from.y + ' Q' + midX + ',' + midY +
@@ -1489,23 +1489,23 @@
 
             // Edge label (event type)
             var labelX = midX;
-            var labelY = midY - 4;
+            var labelY = midY - 6;
             var eventLabel = edge.event_type;
-            if (eventLabel.length > 20) eventLabel = eventLabel.substring(0, 18) + '..';
+            if (eventLabel.length > 22) eventLabel = eventLabel.substring(0, 20) + '..';
             svgContent += '<text x="' + labelX + '" y="' + labelY +
-                '" text-anchor="middle" fill="#64748b" font-size="8" font-family="sans-serif">' +
+                '" text-anchor="middle" fill="#64748b" font-size="11" font-family="sans-serif">' +
                 esc(eventLabel) + '</text>';
             svgContent += '</g>';
         }
 
         // Legend
-        svgContent += '<g transform="translate(' + marginX + ',' + (svgH - 30) + ')">';
-        svgContent += '<rect x="0" y="0" width="12" height="12" rx="2" fill="#ecfdf5" stroke="#10b981" stroke-width="1"/>';
-        svgContent += '<text x="16" y="10" font-size="10" fill="#64748b">运行中</text>';
-        svgContent += '<rect x="70" y="0" width="12" height="12" rx="2" fill="#eef2ff" stroke="#818cf8" stroke-width="1"/>';
-        svgContent += '<text x="86" y="10" font-size="10" fill="#64748b">核心</text>';
-        svgContent += '<rect x="120" y="0" width="12" height="12" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>';
-        svgContent += '<text x="136" y="10" font-size="10" fill="#64748b">其他</text>';
+        svgContent += '<g transform="translate(' + marginX + ',' + (svgH - 35) + ')">';
+        svgContent += '<rect x="0" y="0" width="14" height="14" rx="3" fill="#ecfdf5" stroke="#10b981" stroke-width="1"/>';
+        svgContent += '<text x="18" y="12" font-size="13" fill="#64748b">运行中</text>';
+        svgContent += '<rect x="80" y="0" width="14" height="14" rx="3" fill="#eef2ff" stroke="#818cf8" stroke-width="1"/>';
+        svgContent += '<text x="98" y="12" font-size="13" fill="#64748b">核心</text>';
+        svgContent += '<rect x="140" y="0" width="14" height="14" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>';
+        svgContent += '<text x="158" y="12" font-size="13" fill="#64748b">其他</text>';
         svgContent += '</g>';
 
         svg.innerHTML = svgContent;
@@ -1774,8 +1774,8 @@
             remaining = nextRemaining;
         }
 
-        var nodeW = 110, nodeH = 40, layerPadY = 70, nodePadX = 130;
-        var marginX = 30, marginY = 30;
+        var nodeW = 150, nodeH = 50, layerPadY = 90, nodePadX = 170;
+        var marginX = 40, marginY = 40;
         var maxCols = Math.max.apply(null, layers.map(function (l) { return l.length; }));
         var svgW = marginX * 2 + maxCols * nodePadX;
         var svgH = marginY * 2 + layers.length * layerPadY;
@@ -1812,12 +1812,12 @@
                 content += '<g class="dag-node" data-tooltip="' + esc(tooltipText) + '">';
                 content += '<rect x="' + nx + '" y="' + ny + '" width="' + nodeW + '" height="' + nodeH +
                     '" rx="6" fill="' + color + '22" stroke="' + color + '" stroke-width="1.5"/>';
-                content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 16) +
-                    '" text-anchor="middle" fill="' + color + '" font-size="9" font-weight="600">' +
+                content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 20) +
+                    '" text-anchor="middle" fill="' + color + '" font-size="13" font-weight="600">' +
                     esc(typeLabel) + '</text>';
-                content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 30) +
-                    '" text-anchor="middle" fill="#475569" font-size="9">' +
-                    esc(node.id.length > 14 ? node.id.substring(0, 12) + '..' : node.id) + '</text>';
+                content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 36) +
+                    '" text-anchor="middle" fill="#475569" font-size="12">' +
+                    esc(node.id.length > 16 ? node.id.substring(0, 14) + '..' : node.id) + '</text>';
                 content += '</g>';
             }
         }
