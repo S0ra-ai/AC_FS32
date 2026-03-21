@@ -1304,6 +1304,136 @@ button:disabled,
     margin-top: 4px;
 }
 
+/* ============ Enhanced Event Form ============ */
+.event-type-info { margin-bottom: 12px; }
+.event-info-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+.event-info-name { font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.event-info-desc { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+.event-info-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.event-info-parents { font-size: 11px; color: var(--text-muted); }
+.required-mark { color: var(--danger); font-weight: 700; }
+.field-description { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+.field-range { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+.field-raw-type { font-size: 10px; color: var(--text-muted); }
+
+/* Badge variants */
+.badge-lifecycle { background: #1e40af; color: #93c5fd; }
+.badge-hardware { background: #065f46; color: #6ee7b7; }
+.badge-error { background: #7f1d1d; color: #fca5a5; }
+.badge-workflow { background: #581c87; color: #c4b5fd; }
+.badge-behavior { background: #78350f; color: #fcd34d; }
+.badge-ai { background: #164e63; color: #67e8f9; }
+.badge-vision { background: #4c1d95; color: #a78bfa; }
+.badge-navigation { background: #1e3a5f; color: #7dd3fc; }
+.badge-interaction { background: #831843; color: #f9a8d4; }
+.badge-general { background: #1f2937; color: #9ca3af; }
+.badge-running { background: #065f46; color: #6ee7b7; animation: pulse 2s infinite; }
+.badge-idle { background: #374151; color: #9ca3af; }
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+
+/* ============ Event Detail Modal ============ */
+.modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+    z-index: 1000; display: flex; align-items: center; justify-content: center;
+    animation: fadeIn 0.15s ease;
+}
+.modal-dialog {
+    background: var(--glass-bg); border: 1px solid var(--glass-border);
+    border-radius: 12px; width: 90%; max-width: 560px;
+    max-height: 80vh; display: flex; flex-direction: column;
+    box-shadow: 0 24px 48px rgba(0,0,0,0.5);
+}
+.modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.modal-title { font-weight: 600; font-size: 16px; color: var(--text); }
+.modal-close {
+    background: none; border: none; color: var(--text-muted);
+    font-size: 20px; cursor: pointer; padding: 4px 8px;
+}
+.modal-close:hover { color: var(--text); }
+.modal-body { padding: 16px 20px; overflow-y: auto; flex: 1; }
+.modal-actions {
+    padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.06);
+    display: flex; gap: 8px; justify-content: flex-end;
+}
+.detail-table { width: 100%; border-collapse: collapse; }
+.detail-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: top; }
+.detail-key { color: var(--text-muted); font-size: 12px; width: 90px; white-space: nowrap; }
+.detail-json { font-family: var(--font-mono); font-size: 11px; background: rgba(0,0,0,0.2);
+    padding: 6px; border-radius: 4px; overflow-x: auto; white-space: pre; }
+.clickable { cursor: pointer; }
+.clickable:hover { background: rgba(255,255,255,0.03); }
+
+/* ============ Event Flow Topology ============ */
+#event-flow-svg { display: block; margin: 0 auto; }
+.flow-module-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.flow-status-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.flow-status-dot.status-running { background: #10b981; }
+.flow-status-dot.status-core { background: #818cf8; }
+.flow-status-dot.status-unknown { background: #6b7280; }
+.flow-module-name { flex: 1; font-size: 13px; color: var(--text); }
+.flow-module-stats { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+.flow-event-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 8px; font-size: 12px;
+}
+.flow-event-subs { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+
+/* ============ Workflow Page ============ */
+.workflow-layout {
+    display: flex; gap: 16px; align-items: flex-start;
+}
+.workflow-list {
+    width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px;
+}
+.wf-card {
+    background: var(--glass-bg); border: 1px solid var(--glass-border);
+    border-radius: 10px; padding: 12px; display: flex; gap: 10px;
+    cursor: pointer; transition: border-color 0.2s, background 0.2s;
+}
+.wf-card:hover { border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.04); }
+.wf-card-selected { border-color: var(--accent) !important; background: rgba(99,102,241,0.08) !important; }
+.wf-card-icon { font-size: 24px; flex-shrink: 0; line-height: 1; }
+.wf-card-info { flex: 1; min-width: 0; }
+.wf-card-name { font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 2px; }
+.wf-card-desc { font-size: 11px; color: var(--text-muted); margin-bottom: 4px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-card-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.wf-card-steps { font-size: 11px; color: var(--text-secondary); }
+.wf-card-trigger { font-size: 11px; color: var(--accent-light); font-style: italic; }
+
+.wf-meta-row { display: flex; gap: 16px; color: var(--text-muted); font-size: 12px; margin-bottom: 6px; }
+.wf-meta-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+.wf-meta-trigger { font-size: 12px; color: var(--accent-light); font-style: italic; margin-bottom: 12px; }
+
+#wf-dag-svg { display: block; margin: 0 auto; }
+.wf-execution-log { max-height: 150px; font-size: 11px; color: var(--text-muted);
+    font-family: var(--font-mono); padding: 8px; }
+
+.workflow-running-status { margin-left: 8px; }
+
+@media (max-width: 768px) {
+    .workflow-layout { flex-direction: column; }
+    .workflow-list { width: 100%; }
+}
+
 /* ============ WS Reconnect Badge ============ */
 .ws-retry-badge {
     font-size: 10px;

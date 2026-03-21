@@ -69,6 +69,16 @@ from .behavior import (
     FollowStopEvent,
     FollowStatusEvent,
 )
+from .workflow import (
+    WorkflowEvent,
+    WorkflowStartedEvent,
+    WorkflowStepEvent,
+    WorkflowCompletedEvent,
+    WorkflowErrorEvent,
+    WorkflowAbortedEvent,
+    WorkflowExecuteRequestEvent,
+    WorkflowAbortRequestEvent,
+)
 
 __all__ = [
     'HardwareControlEvent',
@@ -119,4 +129,13 @@ __all__ = [
     'FollowStartEvent',
     'FollowStopEvent',
     'FollowStatusEvent',
+    # 工作流事件
+    'WorkflowEvent',
+    'WorkflowStartedEvent',
+    'WorkflowStepEvent',
+    'WorkflowCompletedEvent',
+    'WorkflowErrorEvent',
+    'WorkflowAbortedEvent',
+    'WorkflowExecuteRequestEvent',
+    'WorkflowAbortRequestEvent',
 ]

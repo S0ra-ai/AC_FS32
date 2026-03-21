@@ -38,9 +38,17 @@
                     <span class="nav-icon">⚡</span>
                     <span>事件流</span>
                 </a>
+                <a class="nav-item" data-page="eventflow">
+                    <span class="nav-icon">⬡</span>
+                    <span>事件拓扑</span>
+                </a>
                 <a class="nav-item" data-page="pipeline">
                     <span class="nav-icon">⇌</span>
                     <span>数据管线</span>
+                </a>
+                <a class="nav-item" data-page="workflows">
+                    <span class="nav-icon">▷</span>
+                    <span>工作流</span>
                 </a>
                 <a class="nav-item" data-page="states">
                     <span class="nav-icon">◉</span>
@@ -244,17 +252,88 @@
                         </div>
                     </div>
                     <div class="panel">
-                        <div class="panel-header">发布事件</div>
+                        <div class="panel-header">发布事件
+                            <span class="badge" id="event-type-count">0</span>
+                        </div>
                         <div class="panel-body">
+                            <div class="form-group">
+                                <label>搜索/过滤</label>
+                                <input type="text" class="form-input" id="event-type-search"
+                                    placeholder="输入事件名或分类过滤...">
+                            </div>
                             <div class="form-group">
                                 <label>事件类型</label>
                                 <select id="event-type-select" class="form-select">
                                     <option value="">加载中...</option>
                                 </select>
                             </div>
+                            <div id="event-type-info" class="event-type-info"></div>
                             <div id="event-fields-container"></div>
                             <button class="btn btn-primary" id="btn-publish">发布事件</button>
                             <div class="publish-result" id="publish-result"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Event Flow Page -->
+            <section class="page" id="page-eventflow">
+                <div class="page-header">
+                    <h1>事件拓扑</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-sm" onclick="AC.refreshEventFlow()">刷新</button>
+                    </div>
+                </div>
+                <div class="panel" style="min-height:500px">
+                    <div class="panel-header">模块-事件流转图</div>
+                    <div class="panel-body" id="event-flow-container" style="position:relative;overflow:auto">
+                        <svg id="event-flow-svg" width="100%" height="500"></svg>
+                        <div class="empty-state" id="event-flow-empty">加载事件流图...</div>
+                    </div>
+                </div>
+                <div class="panel-grid" style="margin-top:16px">
+                    <div class="panel">
+                        <div class="panel-header">模块列表</div>
+                        <div class="panel-body scroll-y" id="flow-modules-list">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">事件统计</div>
+                        <div class="panel-body scroll-y" id="flow-events-stats">
+                            <div class="empty-state">等待数据...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Workflows Page -->
+            <section class="page" id="page-workflows">
+                <div class="page-header">
+                    <h1>工作流</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-sm" onclick="AC.refreshWorkflows()">刷新</button>
+                        <div class="workflow-running-status" id="wf-running-badge"></div>
+                    </div>
+                </div>
+                <div class="workflow-layout">
+                    <div class="workflow-list" id="workflow-list">
+                        <div class="empty-state">加载工作流...</div>
+                    </div>
+                    <div class="panel flex-2" id="workflow-detail-panel" style="display:none">
+                        <div class="panel-header">
+                            <span id="wf-detail-title">工作流详情</span>
+                            <div class="header-actions">
+                                <button class="btn btn-sm btn-primary" id="btn-wf-execute">执行</button>
+                                <button class="btn btn-sm btn-danger" id="btn-wf-abort" style="display:none">中止</button>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="wf-meta" id="wf-detail-meta"></div>
+                            <div class="wf-steps-graph" id="wf-steps-graph">
+                                <svg id="wf-dag-svg" width="100%" height="300"></svg>
+                            </div>
+                            <div class="wf-execution-log scroll-y" id="wf-execution-log"></div>
                         </div>
                     </div>
                 </div>
@@ -273,6 +352,22 @@
     </div>
 
     <div id="toast-container" class="toast-container"></div>
+
+    <!-- Event Detail Modal -->
+    <div class="modal-overlay" id="event-detail-modal" style="display:none">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <span class="modal-title" id="event-detail-title">事件详情</span>
+                <button class="modal-close" onclick="AC.closeEventDetail()">&times;</button>
+            </div>
+            <div class="modal-body" id="event-detail-body"></div>
+            <div class="modal-actions">
+                <button class="btn btn-sm" onclick="AC.copyEventData()">复制数据</button>
+                <button class="btn btn-sm btn-primary" onclick="AC.republishFromDetail()">以此为模板发布</button>
+            </div>
+        </div>
+    </div>
+
     <script src="/static/js/app.js"></script>
 </body>
 </html>

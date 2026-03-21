@@ -4,6 +4,56 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.8.0 - 2026/03/21
+        v1.8.0 工作流引擎 + 监视器全面增强
+
+        :feat
+            core/WorkflowEngine.py - 新增工作流引擎
+                - DAG 工作流定义: 步骤间依赖关系自动拓扑排序, 环检测
+                - 6 种步骤类型: publish_event, wait_event, check_state,
+                  module_action, delay, tts_notify
+                - 执行状态机: idle -> running -> completed/failed/aborted
+                - 线程安全: 同一时间只运行一个工作流 (机器人安全)
+                - 支持语音触发词 (如 "跟着我" 触发人员跟随工作流)
+
+            core/pub/event/workflow.py - 7 个工作流事件类
+                - WorkflowStartedEvent, WorkflowStepEvent, WorkflowCompletedEvent
+                - WorkflowErrorEvent, WorkflowAbortedEvent
+                - WorkflowExecuteRequestEvent, WorkflowAbortRequestEvent
+
+            core/pub/states/workflow.py - 10 个工作流状态键
+
+            config/workflows.json - 8 个预设工作流
+                - follow_person (人员跟随), stop_follow (停止跟随)
+                - obstacle_avoid (避障), emergency_stop (紧急停止)
+                - object_tracking (目标追踪), line_following (巡线)
+                - self_check (自检), voice_interaction (语音交互)
+
+            MainController.py - WorkflowEngine 集成
+                - 子模块加载完成后初始化 WorkflowEngine
+                - 关闭时先停止工作流引擎再停止子模块
+
+            MonitorAPI.py v4.0 - 后端增强
+                - GET /api/event_flow: 模块-事件订阅拓扑图数据
+                - GET /api/workflows: 列出所有工作流
+                - GET /api/workflows/{id}: 工作流详情 (含步骤)
+                - GET /api/workflows/running: 当前运行状态
+                - POST /api/workflows/{id}/execute: 执行工作流
+                - POST /api/workflows/abort: 中止工作流
+                - 增强 /api/event_types: 分类/描述/字段元数据/继承链/订阅者数
+                - WS 新增: workflow_execute, workflow_abort 命令
+
+            web/js/app.js v5.0 - 前端增强
+                - 事件拓扑页: SVG 模块-事件流转图, 模块列表, 事件统计
+                - 工作流页: 卡片列表, DAG 可视化, 执行/中止按钮
+                - 增强事件发布: 分类分组下拉, 搜索过滤, 字段描述/范围/必填标记
+                - 事件详情检查器: 点击事件弹出详情, 复制数据, 以模板重新发布
+                - 事件信息卡: 显示描述/分类/继承链/订阅者数
+
+            web/css/style.css - 新增组件样式
+                - 事件拓扑图, 工作流卡片, DAG 图, 事件详情模态框
+                - 分类标签配色, 运行状态动画
+
     1.7.6 - 2026/03/21
         v1.7.6 修复音频输出采样率不匹配导致日志刷屏
 

@@ -39,6 +39,7 @@ from .ConfigManager import ConfigManager
 from .ModelManager import get_model_manager
 from .init import initialize_all
 from .MonitorAPI import MonitorAPI
+from .WorkflowEngine import WorkflowEngine
 
 # HAL (硬件抽象层) — 直接导入基础设施
 from .hal import (
@@ -184,6 +185,9 @@ class MainController:
         from config import CONFIG_PATH, PROJECT_ROOT
         self.config_manager = ConfigManager.get_instance()
         self.config_manager.initialize(CONFIG_PATH)
+        
+        # 工作流引擎 (在 EventBus/StateStore 之后, 子模块之前)
+        self.workflow_engine: Optional[WorkflowEngine] = None
         
         # .env 首次引导
         try:
@@ -521,6 +525,30 @@ class MainController:
                 self._publish_controller_error(f"initialize_submodule_{module_name}", e)
         
         self.logger.info(f"Initialized {len(self.submodules)} submodule(s)")
+        
+        # 初始化工作流引擎 (需要在子模块加载之后, 以便注入子模块注册表)
+        self._init_workflow_engine()
+    
+    def _init_workflow_engine(self):
+        '''
+        :brief 初始化工作流引擎
+        :desc 加载工作流定义, 注入 EventBus/StateStore/子模块注册表
+        '''
+        try:
+            from config import CONFIG_PATH
+            self.workflow_engine = WorkflowEngine(
+                event_bus=self.event_bus,
+                state_store=self.state_store,
+                submodule_registry=self.submodules,
+            )
+            self.workflow_engine.initialize()
+            
+            workflows_file = CONFIG_PATH / "workflows.json"
+            count = self.workflow_engine.load_from_file(str(workflows_file))
+            self.logger.info(f"WorkflowEngine ready: {count} workflow(s) loaded")
+        except Exception as e:
+            self.logger.warning(f"WorkflowEngine init failed (non-fatal): {e}")
+            self.workflow_engine = None
     
     def _resolve_submodule_class(self, module, module_name: str, module_cfg: Dict[str, Any]):
         '''
@@ -652,6 +680,13 @@ class MainController:
         :brief 关闭所有子模块
         :desc 按初始化的逆序关闭所有子模块
         '''
+        # 先关闭工作流引擎 (可能有正在运行的工作流)
+        if self.workflow_engine:
+            try:
+                self.workflow_engine.shutdown()
+            except Exception as e:
+                self.logger.error(f"Error shutting down WorkflowEngine: {e}")
+        
         self.logger.info("Shutting down submodules...")
         
         # 逆序关闭

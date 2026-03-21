@@ -363,6 +363,99 @@ uv run python src/main.py --test all          # 全部测试
 | 电机驱动 | COM 串口 | /dev/rrc 串口, 小狗自动探测 /dev/ttyUSB0~2 |
 | LiDAR | 模拟器 | USB 串口 |
 
+### WorkflowEngine 工作流引擎
+
+> 核心任务编排引擎, 基于 DAG (有向无环图) 定义多模块工作流。  
+> 配置: `config/workflows.json`, 由 MainController 直接管理 (非子模块)。
+
+| 功能 | 说明 |
+|------|------|
+| DAG 工作流定义 | 有向无环图定义步骤依赖, 拓扑排序执行 |
+| 6 种步骤类型 | publish_event / wait_event / check_state / module_action / delay / tts_notify |
+| 8 个预设工作流 | 覆盖跟随/避障/急停/巡线/追踪/语音/自检等场景 |
+| 语音触发 | 中文关键词匹配自动触发对应工作流 (经 llm_agent 关键词匹配器) |
+| 单工作流模式 | 同一时刻仅允许一个工作流运行, 保障硬件安全 |
+| 实时状态追踪 | 步骤级事件推送 + StateStore 状态同步 |
+| 环检测 | 注册时校验 DAG 无环, 防止死循环 |
+| 线程安全 | Lock 互斥 + Event 信号, 支持安全中止 |
+
+#### 步骤类型
+
+| 类型 | 说明 | 关键参数 |
+|------|------|----------|
+| `publish_event` | 向 EventBus 发布事件 | event_type, params |
+| `wait_event` | 等待指定事件到达 | event_type, filter, timeout |
+| `check_state` | 校验 StateStore 键值 | key, expect, on_fail, fail_message |
+| `module_action` | 调用子模块方法 | module, action (start/stop/reload) |
+| `delay` | 延时等待 | duration (秒) |
+| `tts_notify` | 语音播报通知 | text |
+
+#### 预设工作流
+
+| ID | 名称 | 说明 | 语音触发词 |
+|----|------|------|------------|
+| `follow_person` | 人员跟随 | 启动摄像头和YOLO检测, 跟随人员 | "跟着我", "跟随" |
+| `stop_follow` | 停止跟随 | 停止人员跟随 | "别跟了", "停止跟随" |
+| `obstacle_avoid` | 避障模式 | 启用 LiDAR 避障 | "打开避障", "避障模式" |
+| `emergency_stop` | 紧急停止 | 紧急制动所有运动 | "紧急停止" |
+| `object_tracking` | 目标追踪 | 启动颜色目标追踪 | "追踪", "跟踪颜色" |
+| `line_following` | 巡线模式 | 启动巡线 | "巡线", "沿线走" |
+| `self_check` | 系统自检 | 硬件自检 | "系统自检" |
+| `voice_interaction` | 语音交互 | 启动语音交互会话 | "开始对话" |
+
+#### 工作流事件
+
+| 事件类 | 触发时机 | 关键字段 |
+|--------|----------|----------|
+| `WorkflowExecuteRequestEvent` | 外部请求执行工作流 | workflow_id |
+| `WorkflowAbortRequestEvent` | 外部请求中止工作流 | - |
+| `WorkflowStartedEvent` | 工作流开始 | workflow_id, workflow_name, total_steps, trigger |
+| `WorkflowStepEvent` | 步骤状态变更 | step_id, step_type, step_index, status, detail, elapsed_ms |
+| `WorkflowCompletedEvent` | 工作流完成 | total_elapsed_ms, steps_completed, steps_total |
+| `WorkflowErrorEvent` | 步骤执行失败 | step_id, error_type, message |
+| `WorkflowAbortedEvent` | 工作流被中止 | reason, aborted_at_step |
+
+#### 工作流状态键
+
+| 键 | 类型 | 说明 |
+|----|------|------|
+| `workflow.initialized` | bool | 引擎是否已初始化 |
+| `workflow.running` | bool | 是否有工作流在运行 |
+| `workflow.current_id` | str | 当前工作流 ID |
+| `workflow.current_name` | str | 当前工作流名称 |
+| `workflow.current_step` | str | 当前执行步骤 ID |
+| `workflow.status` | str | IDLE/RUNNING/COMPLETED/FAILED/ABORTED |
+| `workflow.steps_completed` | int | 已完成步骤数 |
+| `workflow.steps_total` | int | 总步骤数 |
+| `workflow.registered_count` | int | 已注册工作流数量 |
+| `workflow.execution_count` | int | 累计执行次数 |
+
+#### 工作流配置格式
+
+`config/workflows.json`:
+
+```json
+{
+  "_meta": { "version": "1.0.0", "description": "预设工作流定义" },
+  "workflows": [
+    {
+      "id": "follow_person",
+      "name": "人员跟随",
+      "description": "启动摄像头和YOLO检测, 跟随人员",
+      "trigger": "跟着我",
+      "category": "behavior",
+      "steps": [
+        { "id": "check_camera", "type": "check_state", "key": "hal.camera.available", "expect": true, "on_fail": "abort" },
+        { "id": "notify", "type": "tts_notify", "text": "好的, 我来跟着你", "depends_on": ["check_camera"] },
+        { "id": "start", "type": "publish_event", "event_type": "FollowStartEvent", "depends_on": ["notify"] }
+      ]
+    }
+  ]
+}
+```
+
+**category 取值**: `behavior` / `navigation` / `vision` / `interaction` / `system` / `safety`
+
 ---
 
 ## 三、嵌入式监控系统 (MonitorAPI)
@@ -370,7 +463,7 @@ uv run python src/main.py --test all          # 全部测试
 > 内嵌于机器人端的实时监控服务，通过 FastAPI + WebSocket 提供。  
 > 配置: `config/system.json` → `monitor.enabled = true`, 默认端口 `9090`
 
-### REST 端点 (13 个)
+### REST 端点 (19 个)
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
@@ -384,28 +477,35 @@ uv run python src/main.py --test all          # 全部测试
 | GET | `/api/modules` | 子模块列表（运行状态、类名、已禁用模块） |
 | GET | `/api/event_types` | 事件类型自省（字段名/类型/默认值、是否有订阅者） |
 | GET | `/api/hal` | HAL 设备状态（摄像头/麦克风/扬声器/电机/LiDAR） |
+| GET | `/api/event_flow` | 事件拓扑图数据（modules/events/edges, 用于 SVG 可视化） |
+| GET | `/api/workflows` | 工作流列表（全部已注册工作流） |
+| GET | `/api/workflows/{id}` | 工作流详情（含完整步骤定义） |
+| GET | `/api/workflows/running` | 当前运行中工作流状态（workflow_id, status, steps, log） |
 | GET | `/` | Web 控制面板入口 (index.html) |
 | POST | `/api/event` | 发布事件到 EventBus（`{event_type, params}`） |
 | POST | `/api/module/{action}/{name}` | 子模块控制（action: `start` / `stop` / `reload`） |
+| POST | `/api/workflows/{id}/execute` | 执行指定工作流 |
+| POST | `/api/workflows/abort` | 中止当前运行中的工作流 |
 
 ### WebSocket 端点 (2 个)
 
 | 路径 | 方向 | 说明 |
 |------|------|------|
-| `/ws` | 双向 | 主监控通道：服务端推送 `system_data`（周期）+ `event`（实时）+ `ping`（心跳）；客户端发送 `pong` / `publish_event` / `module_action` 命令 |
+| `/ws` | 双向 | 主监控通道: 服务端推送 `system_data`(周期) + `event`(实时) + `ping`(心跳); 客户端发送 `pong` / `publish_event` / `module_action` / `workflow_execute` / `workflow_abort` 命令 |
 | `/ws/fitness` | 双向 | 健身通道：推送 `fitness_update` / `ack` / `nak`；客户端发送 `start_exercise` / `stop_exercise` |
 
-### 嵌入式 Web 控制面板 (7 页)
+### 嵌入式 Web 控制面板 (8 页)
 
 | 页面 | 功能 |
 |------|------|
 | 仪表盘 (Dashboard) | 4 列指标卡片 (事件类型/处理器/状态键/DataBuffer)、CPU/内存进度条、StreamChannel 列表、最近 15 条事件、运行时长 HH:MM:SS、侧边栏平台类型显示 |
-| 事件流 (Events) | 实时事件流 (前端保留 500 条)、按事件类型过滤、自动滚动开关、右侧订阅关系可视化 (事件->处理器链) |
-| 数据管线 (Pipeline) | StreamChannel 卡片 (运行状态/订阅者数/每订阅者队列填充率进度条，颜色编码: <=50%正常/50-80%警告/>80%危险)、DataBuffer 条目 (ID/状态/元数据标签) |
-| 状态 (States) | StateStore 全部键值对，按键名字母排序，搜索过滤框 |
+| 事件流 (Events) | 实时事件流 (前端保留 500 条)、按事件类型过滤、自动滚动开关、右侧订阅关系可视化 (事件->处理器链)、**事件详情检查器** (点击事件弹出完整详情模态框, 支持复制数据/以模板重新发布)、**事件拓扑图** (SVG 模块-事件流向图, 模块节点按状态着色, Bezier 曲线连接) |
+| 数据管线 (Pipeline) | StreamChannel 卡片 (运行状态/订阅者数/每订阅者队列填充率进度条, 颜色编码: <=50%正常/50-80%警告/>80%危险)、DataBuffer 条目 (ID/状态/元数据标签) |
+| 状态 (States) | StateStore 全部键值对, 按键名字母排序, 搜索过滤框 |
 | 模块 (Modules) | 模块卡片网格 (名称/运行状态/类名)、启动/停止/重载按钮、已禁用模块灰色标注 |
-| 控制 (Control) | D-Pad 五键方向盘 + 速度滑杆 (0.1~0.6 m/s, 持久化 localStorage)、外设控制 (蜂鸣器/LED/RGB)、6 条快捷指令 (紧急停止/跟随/追踪)、**动态事件发布表单** (根据事件类型自省自动生成字段控件) |
-| 硬件 (Hardware) | 5 个设备卡片 (摄像头/麦克风/扬声器/电机驱动/LiDAR)，在线/离线状态指示，在线设备显示全部属性 |
+| 控制 (Control) | D-Pad 五键方向盘 + 速度滑杆 (0.1~0.6 m/s, 持久化 localStorage)、外设控制 (蜂鸣器/LED/RGB)、6 条快捷指令 (紧急停止/跟随/追踪)、**增强动态事件发布表单** (分类分组 optgroup + 实时搜索过滤 + 字段描述/范围校验/必填标记, bool->复选框, float/int->范围数字输入, list/dict->JSON 文本框) |
+| 硬件 (Hardware) | 5 个设备卡片 (摄像头/麦克风/扬声器/电机驱动/LiDAR), 在线/离线状态指示, 在线设备显示全部属性 |
+| 工作流 (Workflow) | 工作流列表浏览 (ID/名称/分类/触发词)、**DAG 可视化** (拓扑排序分层布局, SVG 渲染步骤节点, 按类型着色: 蓝=publish_event, 琥珀=wait_event, 绿=check_state, 紫=module_action, 灰=delay, 粉=tts_notify, 箭头连接依赖)、一键执行/中止工作流、运行状态实时追踪 |
 
 ### 关键技术特性
 
@@ -418,6 +518,11 @@ uv run python src/main.py --test all          # 全部测试
 | **Handler 归属追踪** | 每条事件记录附带 handlers 列表 (哪些处理器订阅了此事件) |
 | **连接管理** | 主通道/健身通道客户端独立跟踪，线程安全锁保护，服务停止时 code 1001 优雅关闭 |
 | **健身 WS 命令** | /ws/fitness 客户端可发送 start_exercise/stop_exercise 命令，触发 SitupStartEvent/SitupStopEvent |
+| **事件拓扑图** | GET /api/event_flow 返回 modules/events/edges 拓扑数据, 前端 renderEventFlowGraph() 绘制 SVG: 模块节点按运行状态着色 (绿=running, 蓝=core, 灰=unknown), Bezier 曲线标注事件类型 |
+| **事件详情检查器** | 点击事件流中任意事件弹出模态框, 显示完整字段 (type/source/timestamp/event_id/handlers/自定义字段), 支持一键复制 JSON 数据、以模板重新发布到控制面板表单 |
+| **增强动态表单** | 事件类型按 10+ 分类分组 (lifecycle/hardware/ai/workflow/behavior 等) 显示为 optgroup, 支持实时搜索过滤; 字段附带描述/范围提示/必填标记; 范围校验 (speed -1~1, angle -180~180, duration 0~300) |
+| **工作流面板** | 浏览/可视化/执行/中止工作流; DAG 拓扑分层布局 SVG, 步骤节点按类型着色; 支持 REST + WebSocket 双通道控制 |
+| **工作流 WS 命令** | /ws 客户端发送 `{"command":"workflow_execute","workflow_id":"..."}` 或 `{"command":"workflow_abort"}` 触发工作流执行/中止 |
 
 ### 访问方式
 

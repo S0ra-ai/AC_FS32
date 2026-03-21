@@ -1,6 +1,14 @@
 /**
- * AC_FS32 Monitor — Frontend Application v4.0
- * Premium glassmorphic dashboard with enhanced monitoring
+ * AC_FS32 Monitor -- Frontend Application v5.0
+ * Premium glassmorphic dashboard with workflow engine + event topology
+ *
+ * v5.0 Changes:
+ *   - Event topology page (SVG module-event flow graph)
+ *   - Workflow panel (list, DAG visualization, execute/abort)
+ *   - Enhanced event type selector (category groups, search filter)
+ *   - Enhanced form fields (descriptions, ranges, required markers)
+ *   - Event detail inspector modal (click event -> full details)
+ *   - Workflow API integration (REST + WS)
  *
  * v4.0 Changes:
  *   - Toast notification system (replaces console.warn/alert)
@@ -9,12 +17,6 @@
  *   - Confirmation dialogs for destructive actions
  *   - Form validation for event publisher
  *   - WebSocket heartbeat (ping/pong)
- *
- * v3.0 Changes:
- *   - Form-based event publisher (auto-generated fields, no manual JSON)
- *   - Pipeline visualization (DataBuffer + StreamChannel details)
- *   - Enhanced subscriber relationship view
- *   - Fixed D-Pad: steering_angle -> angular_speed
  */
 (function () {
     'use strict';
@@ -33,6 +35,10 @@
     let eventTypes = null;
     let eventStream = [];
     let halData = null;
+    let eventFlowData = null;
+    let workflowList = [];
+    let selectedWorkflowId = null;
+    let currentEventDetail = null;
 
     // ============ DOM Refs ============
     const $ = (sel) => document.querySelector(sel);
@@ -104,6 +110,7 @@
             wsReconnectCount = 0;
             fetchEventTypes();
             fetchHalStatus();
+            fetchWorkflows();
             showToast('已连接到监控服务', 'success', 2000);
         };
 
@@ -210,6 +217,10 @@
             if (item.dataset.page === 'hardware') fetchHalStatus();
             // Refresh pipeline data
             if (item.dataset.page === 'pipeline') refreshPipeline();
+            // Refresh event flow
+            if (item.dataset.page === 'eventflow') refreshEventFlow();
+            // Refresh workflows
+            if (item.dataset.page === 'workflows') fetchWorkflows();
         });
     });
 
@@ -329,16 +340,20 @@
         const detail = buildEventDetail(e);
 
         const div = document.createElement('div');
-        div.className = 'event-item';
+        div.className = 'event-item clickable';
         div.innerHTML = `
             <span class="event-time">${formatTime(e.timestamp)}</span>
             <div style="flex:1">
                 <span class="event-badge">${esc(e.type)}</span>
                 <span class="event-source">${esc(e.source || '')}</span>
                 ${detail ? `<div class="event-detail">${esc(detail)}</div>` : ''}
-                ${handlers ? `<div class="event-handlers">→ ${esc(handlers)}</div>` : ''}
+                ${handlers ? `<div class="event-handlers">-> ${esc(handlers)}</div>` : ''}
             </div>
         `;
+        // Click to open detail modal
+        div.addEventListener('click', function () {
+            showEventDetail(e);
+        });
         container.appendChild(div);
 
         // Auto-scroll
@@ -623,63 +638,152 @@
 
     // ============ Form-Based Event Publisher ============
 
-    function renderEventTypeSelect() {
+    function renderEventTypeSelect(filter) {
         const select = $('#event-type-select');
+        const countBadge = $('#event-type-count');
         if (!eventTypes || eventTypes.length === 0) {
             select.innerHTML = '<option value="">无可用事件类型</option>';
+            if (countBadge) countBadge.textContent = '0';
             return;
         }
-        let html = '<option value="">选择事件类型...</option>';
-        for (const et of eventTypes) {
-            const sub = et.has_subscribers ? '' : ' (无订阅者)';
-            html += `<option value="${esc(et.name)}">${esc(et.name)}${sub}</option>`;
+
+        filter = (filter || '').toLowerCase();
+        var filtered = eventTypes;
+        if (filter) {
+            filtered = eventTypes.filter(function (et) {
+                return et.name.toLowerCase().indexOf(filter) >= 0 ||
+                    (et.category || '').toLowerCase().indexOf(filter) >= 0 ||
+                    (et.description || '').toLowerCase().indexOf(filter) >= 0;
+            });
+        }
+        if (countBadge) countBadge.textContent = String(filtered.length);
+
+        // Group by category
+        var groups = {};
+        var categoryLabels = {
+            lifecycle: '生命周期', hardware: '硬件', error: '错误',
+            workflow: '工作流', behavior: '行为', ai: 'AI/语音',
+            vision: '视觉', navigation: '导航', interaction: '交互',
+            general: '通用'
+        };
+        for (var i = 0; i < filtered.length; i++) {
+            var cat = filtered[i].category || 'general';
+            if (!groups[cat]) groups[cat] = [];
+            groups[cat].push(filtered[i]);
+        }
+
+        var html = '<option value="">选择事件类型...</option>';
+        var sortedCats = Object.keys(groups).sort();
+        for (var c = 0; c < sortedCats.length; c++) {
+            var cat = sortedCats[c];
+            var label = categoryLabels[cat] || cat;
+            html += '<optgroup label="' + esc(label) + '">';
+            for (var j = 0; j < groups[cat].length; j++) {
+                var et = groups[cat][j];
+                var sub = et.has_subscribers ? '' : ' (无订阅者)';
+                html += '<option value="' + esc(et.name) + '">' + esc(et.name) + sub + '</option>';
+            }
+            html += '</optgroup>';
         }
         select.innerHTML = html;
+    }
+
+    // Search filter for event types
+    var searchEl = $('#event-type-search');
+    if (searchEl) {
+        searchEl.addEventListener('input', function () {
+            renderEventTypeSelect(this.value);
+        });
     }
 
     $('#event-type-select').addEventListener('change', function () {
         const name = this.value;
         const container = $('#event-fields-container');
+        const infoEl = $('#event-type-info');
 
         if (!name || !eventTypes) {
             container.innerHTML = '';
+            if (infoEl) infoEl.innerHTML = '';
             return;
         }
 
         const et = eventTypes.find(t => t.name === name);
-        if (!et || et.fields.length === 0) {
+        if (!et) {
+            container.innerHTML = '';
+            if (infoEl) infoEl.innerHTML = '';
+            return;
+        }
+
+        // Show event type info card
+        if (infoEl) {
+            var infoHtml = '<div class="event-info-card">';
+            infoHtml += '<div class="event-info-name">' + esc(et.name) + '</div>';
+            if (et.description) {
+                infoHtml += '<div class="event-info-desc">' + esc(et.description) + '</div>';
+            }
+            infoHtml += '<div class="event-info-meta">';
+            infoHtml += '<span class="badge badge-' + (et.category || 'general') + '">' + esc(et.category || 'general') + '</span>';
+            if (et.subscriber_count > 0) {
+                infoHtml += ' <span class="badge">' + et.subscriber_count + ' 个订阅者</span>';
+            }
+            if (et.parents && et.parents.length > 0) {
+                infoHtml += ' <span class="event-info-parents">继承: ' + et.parents.map(esc).join(' > ') + '</span>';
+            }
+            infoHtml += '</div></div>';
+            infoEl.innerHTML = infoHtml;
+        }
+
+        if (et.fields.length === 0) {
             container.innerHTML = '<div class="empty-state" style="padding:8px;font-size:12px">此事件无参数字段</div>';
             return;
         }
 
-        // Build form fields
+        // Build enhanced form fields
         let html = '';
         for (const f of et.fields) {
             const id = `field-${f.name}`;
             const defaultVal = f.default !== undefined ? f.default : getTypeDefault(f.type);
+            var reqMark = f.required ? ' <span class="required-mark">*</span>' : '';
 
-            html += `<div class="form-group">
-                <label>${esc(f.name)} <span class="field-type">${esc(f.type)}</span></label>`;
+            html += '<div class="form-group">';
+            html += '<label>' + esc(f.name) + reqMark +
+                ' <span class="field-type">' + esc(f.type) + '</span>';
+            if (f.raw_type && f.raw_type !== f.type) {
+                html += ' <span class="field-raw-type">(' + esc(f.raw_type) + ')</span>';
+            }
+            html += '</label>';
+
+            if (f.description) {
+                html += '<div class="field-description">' + esc(f.description) + '</div>';
+            }
 
             if (f.type === 'bool') {
-                html += `<label class="toggle-label compact">
-                    <input type="checkbox" id="${id}" data-field="${esc(f.name)}" data-type="bool" ${defaultVal ? 'checked' : ''}>
-                    <span>${defaultVal ? '开启' : '关闭'}</span>
-                </label>`;
+                html += '<label class="toggle-label compact">' +
+                    '<input type="checkbox" id="' + id + '" data-field="' + esc(f.name) +
+                    '" data-type="bool"' + (defaultVal ? ' checked' : '') + '>' +
+                    '<span>' + (defaultVal ? '开启' : '关闭') + '</span></label>';
             } else if (f.type === 'float' || f.type === 'int') {
-                const step = f.type === 'float' ? '0.01' : '1';
-                html += `<input type="number" id="${id}" class="form-input" step="${step}"
-                    data-field="${esc(f.name)}" data-type="${f.type}"
-                    value="${defaultVal}" placeholder="${f.type}">`;
+                var step = f.step || (f.type === 'float' ? '0.01' : '1');
+                var minAttr = f.min !== undefined ? ' min="' + f.min + '"' : '';
+                var maxAttr = f.max !== undefined ? ' max="' + f.max + '"' : '';
+                html += '<input type="number" id="' + id + '" class="form-input" step="' + step + '"' +
+                    minAttr + maxAttr +
+                    ' data-field="' + esc(f.name) + '" data-type="' + f.type + '"' +
+                    ' value="' + defaultVal + '" placeholder="' + f.type + '">';
+                if (f.min !== undefined || f.max !== undefined) {
+                    html += '<div class="field-range">范围: ' +
+                        (f.min !== undefined ? f.min : '-inf') + ' ~ ' +
+                        (f.max !== undefined ? f.max : '+inf') + '</div>';
+                }
             } else if (f.type === 'list' || f.type === 'dict') {
-                const displayVal = typeof defaultVal === 'object' ? JSON.stringify(defaultVal, null, 2) : String(defaultVal);
-                html += `<textarea id="${id}" class="form-textarea" rows="2"
-                    data-field="${esc(f.name)}" data-type="${f.type}"
-                    placeholder="${f.type} (JSON)">${esc(displayVal)}</textarea>`;
+                var displayVal = typeof defaultVal === 'object' ? JSON.stringify(defaultVal, null, 2) : String(defaultVal);
+                html += '<textarea id="' + id + '" class="form-textarea" rows="2"' +
+                    ' data-field="' + esc(f.name) + '" data-type="' + f.type + '"' +
+                    ' placeholder="' + f.type + ' (JSON)">' + esc(displayVal) + '</textarea>';
             } else {
-                html += `<input type="text" id="${id}" class="form-input"
-                    data-field="${esc(f.name)}" data-type="${f.type}"
-                    value="${esc(String(defaultVal))}" placeholder="${f.type}">`;
+                html += '<input type="text" id="' + id + '" class="form-input"' +
+                    ' data-field="' + esc(f.name) + '" data-type="' + f.type + '"' +
+                    ' value="' + esc(String(defaultVal)) + '" placeholder="' + f.type + '">';
             }
 
             html += '</div>';
@@ -924,6 +1028,467 @@
         return div.innerHTML;
     }
 
+    // ============ Event Detail Modal ============
+
+    function showEventDetail(eventData) {
+        currentEventDetail = eventData;
+        var modal = $('#event-detail-modal');
+        var title = $('#event-detail-title');
+        var body = $('#event-detail-body');
+
+        title.textContent = eventData.type || 'Event';
+
+        var html = '<table class="detail-table">';
+        html += '<tr><td class="detail-key">类型</td><td>' + esc(eventData.type || '') + '</td></tr>';
+        html += '<tr><td class="detail-key">来源</td><td>' + esc(eventData.source || '') + '</td></tr>';
+        html += '<tr><td class="detail-key">时间</td><td>' + formatTime(eventData.timestamp) + '</td></tr>';
+        html += '<tr><td class="detail-key">事件ID</td><td class="mono">' + esc(eventData.event_id || '') + '</td></tr>';
+
+        if (eventData.handlers && eventData.handlers.length > 0) {
+            html += '<tr><td class="detail-key">处理器</td><td>' +
+                eventData.handlers.map(esc).join(', ') + '</td></tr>';
+        }
+
+        var skip = ['timestamp', 'type', 'source', 'event_id', 'handlers'];
+        for (var key in eventData) {
+            if (skip.indexOf(key) >= 0) continue;
+            var val = eventData[key];
+            var displayVal = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+            html += '<tr><td class="detail-key">' + esc(key) + '</td><td>';
+            if (typeof val === 'object') {
+                html += '<pre class="detail-json">' + esc(displayVal) + '</pre>';
+            } else {
+                html += esc(displayVal);
+            }
+            html += '</td></tr>';
+        }
+        html += '</table>';
+        body.innerHTML = html;
+        modal.style.display = 'flex';
+    }
+
+    // ============ Event Flow Topology ============
+
+    function refreshEventFlow() {
+        fetch('/api/event_flow')
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                eventFlowData = data;
+                renderEventFlowGraph(data);
+                renderFlowLists(data);
+            })
+            .catch(function (e) {
+                showToast('获取事件流图失败: ' + e.message, 'warning');
+            });
+    }
+
+    function renderEventFlowGraph(data) {
+        var svg = $('#event-flow-svg');
+        var emptyEl = $('#event-flow-empty');
+        if (!data || !data.modules || data.modules.length === 0) {
+            if (emptyEl) emptyEl.style.display = '';
+            svg.innerHTML = '';
+            return;
+        }
+        if (emptyEl) emptyEl.style.display = 'none';
+
+        var modules = data.modules || [];
+        var edges = data.edges || [];
+
+        // Layout: arrange modules in a grid
+        var cols = Math.ceil(Math.sqrt(modules.length));
+        var boxW = 140, boxH = 50, padX = 180, padY = 80, marginX = 40, marginY = 40;
+        var svgW = marginX * 2 + cols * padX;
+        var rows = Math.ceil(modules.length / cols);
+        var svgH = marginY * 2 + rows * padY + 100;
+
+        svg.setAttribute('width', svgW);
+        svg.setAttribute('height', svgH);
+
+        var positions = {};
+        var svgContent = '<defs>';
+        svgContent += '<marker id="arrow" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">';
+        svgContent += '<polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />';
+        svgContent += '</marker></defs>';
+
+        // Position modules
+        for (var i = 0; i < modules.length; i++) {
+            var row = Math.floor(i / cols);
+            var col = i % cols;
+            var x = marginX + col * padX;
+            var y = marginY + row * padY;
+            positions[modules[i].name] = { x: x + boxW / 2, y: y + boxH / 2 };
+
+            var statusColor = '#1e293b';
+            var borderColor = '#334155';
+            if (modules[i].status === 'running') { statusColor = '#064e3b'; borderColor = '#10b981'; }
+            else if (modules[i].status === 'core') { statusColor = '#1e1b4b'; borderColor = '#818cf8'; }
+
+            svgContent += '<rect x="' + x + '" y="' + y + '" width="' + boxW + '" height="' + boxH +
+                '" rx="8" fill="' + statusColor + '" stroke="' + borderColor + '" stroke-width="1.5"/>';
+
+            var label = modules[i].name;
+            if (label.length > 16) label = label.substring(0, 14) + '..';
+            svgContent += '<text x="' + (x + boxW / 2) + '" y="' + (y + boxH / 2 + 4) +
+                '" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="sans-serif">' +
+                esc(label) + '</text>';
+        }
+
+        // Draw edges
+        var edgeOffsets = {};
+        for (var e = 0; e < edges.length; e++) {
+            var edge = edges[e];
+            var from = positions[edge.source];
+            var to = positions[edge.target];
+            if (!from || !to || edge.source === edge.target) continue;
+
+            var edgeKey = edge.source + '->' + edge.target;
+            edgeOffsets[edgeKey] = (edgeOffsets[edgeKey] || 0) + 1;
+            var offset = (edgeOffsets[edgeKey] - 1) * 5;
+
+            var midX = (from.x + to.x) / 2 + offset;
+            var midY = (from.y + to.y) / 2 - 15 - offset;
+
+            svgContent += '<path d="M' + from.x + ',' + from.y + ' Q' + midX + ',' + midY +
+                ' ' + to.x + ',' + to.y + '" fill="none" stroke="#475569" stroke-width="1" marker-end="url(#arrow)"/>';
+
+            // Edge label (event type)
+            var labelX = midX;
+            var labelY = midY - 4;
+            var eventLabel = edge.event_type;
+            if (eventLabel.length > 20) eventLabel = eventLabel.substring(0, 18) + '..';
+            svgContent += '<text x="' + labelX + '" y="' + labelY +
+                '" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="sans-serif">' +
+                esc(eventLabel) + '</text>';
+        }
+
+        svg.innerHTML = svgContent;
+    }
+
+    function renderFlowLists(data) {
+        var modulesList = $('#flow-modules-list');
+        var eventsStats = $('#flow-events-stats');
+
+        if (data.modules && data.modules.length > 0) {
+            var html = '';
+            for (var i = 0; i < data.modules.length; i++) {
+                var m = data.modules[i];
+                var statusClass = m.status === 'running' ? 'status-running' :
+                    (m.status === 'core' ? 'status-core' : 'status-unknown');
+                html += '<div class="flow-module-item">';
+                html += '<span class="flow-status-dot ' + statusClass + '"></span>';
+                html += '<span class="flow-module-name">' + esc(m.name) + '</span>';
+                html += '<span class="flow-module-stats">';
+                html += 'pub:' + (m.events_published || []).length +
+                    ' sub:' + (m.events_subscribed || []).length;
+                html += '</span></div>';
+            }
+            modulesList.innerHTML = html;
+        }
+
+        if (data.events && data.events.length > 0) {
+            var html2 = '';
+            var sorted = data.events.slice().sort(function (a, b) {
+                return (b.subscriber_count || 0) - (a.subscriber_count || 0);
+            });
+            for (var j = 0; j < sorted.length; j++) {
+                var ev = sorted[j];
+                html2 += '<div class="flow-event-item">';
+                html2 += '<span class="badge badge-' + (ev.category || 'general') + '">' +
+                    esc(ev.category || '') + '</span> ';
+                html2 += '<span>' + esc(ev.name) + '</span>';
+                html2 += '<span class="flow-event-subs">' + ev.subscriber_count + ' subs</span>';
+                html2 += '</div>';
+            }
+            eventsStats.innerHTML = html2;
+        }
+    }
+
+    // ============ Workflow Panel ============
+
+    function fetchWorkflows() {
+        fetch('/api/workflows')
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                workflowList = data.workflows || [];
+                renderWorkflowList();
+            })
+            .catch(function (e) {
+                showToast('获取工作流失败: ' + e.message, 'warning');
+            });
+        // Also fetch running status
+        fetchWorkflowRunning();
+    }
+
+    function fetchWorkflowRunning() {
+        fetch('/api/workflows/running')
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                renderWorkflowRunningBadge(data);
+            })
+            .catch(function () {});
+    }
+
+    function renderWorkflowList() {
+        var container = $('#workflow-list');
+        if (!workflowList || workflowList.length === 0) {
+            container.innerHTML = '<div class="empty-state">无工作流定义</div>';
+            return;
+        }
+
+        var categoryIcons = {
+            behavior: '🤖', safety: '🛡', diagnostic: '🔧', interaction: '💬',
+            navigation: '🧭', test: '🧪'
+        };
+
+        var html = '';
+        for (var i = 0; i < workflowList.length; i++) {
+            var wf = workflowList[i];
+            var icon = categoryIcons[wf.category] || '▷';
+            var selectedClass = selectedWorkflowId === wf.id ? ' wf-card-selected' : '';
+            html += '<div class="wf-card' + selectedClass + '" data-wf-id="' + esc(wf.id) + '">';
+            html += '<div class="wf-card-icon">' + icon + '</div>';
+            html += '<div class="wf-card-info">';
+            html += '<div class="wf-card-name">' + esc(wf.name) + '</div>';
+            html += '<div class="wf-card-desc">' + esc(wf.description || '') + '</div>';
+            html += '<div class="wf-card-meta">';
+            html += '<span class="badge badge-' + esc(wf.category || 'general') + '">' + esc(wf.category || '') + '</span>';
+            html += ' <span class="wf-card-steps">' + (wf.step_count || 0) + ' 步骤</span>';
+            if (wf.trigger) {
+                html += ' <span class="wf-card-trigger">触发: "' + esc(wf.trigger) + '"</span>';
+            }
+            html += '</div></div></div>';
+        }
+        container.innerHTML = html;
+
+        // Click handlers
+        container.querySelectorAll('.wf-card').forEach(function (card) {
+            card.addEventListener('click', function () {
+                var wfId = card.dataset.wfId;
+                selectWorkflow(wfId);
+            });
+        });
+    }
+
+    function selectWorkflow(wfId) {
+        selectedWorkflowId = wfId;
+
+        // Highlight selected card
+        $$('.wf-card').forEach(function (c) { c.classList.remove('wf-card-selected'); });
+        var selected = document.querySelector('.wf-card[data-wf-id="' + wfId + '"]');
+        if (selected) selected.classList.add('wf-card-selected');
+
+        // Show detail panel
+        var panel = $('#workflow-detail-panel');
+        panel.style.display = '';
+
+        // Fetch detail
+        fetch('/api/workflows/' + encodeURIComponent(wfId))
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    return;
+                }
+                renderWorkflowDetail(data);
+            })
+            .catch(function (e) {
+                showToast('获取工作流详情失败: ' + e.message, 'warning');
+            });
+    }
+
+    function renderWorkflowDetail(wf) {
+        $('#wf-detail-title').textContent = wf.name || wf.id;
+
+        // Meta info
+        var metaHtml = '<div class="wf-meta-row">' +
+            '<span>ID: ' + esc(wf.id) + '</span>' +
+            '<span>分类: ' + esc(wf.category || '') + '</span>' +
+            '</div>';
+        if (wf.description) {
+            metaHtml += '<div class="wf-meta-desc">' + esc(wf.description) + '</div>';
+        }
+        if (wf.trigger) {
+            metaHtml += '<div class="wf-meta-trigger">语音触发: "' + esc(wf.trigger) + '"</div>';
+        }
+        $('#wf-detail-meta').innerHTML = metaHtml;
+
+        // Render DAG
+        renderWorkflowDAG(wf.steps || []);
+
+        // Wire execute button
+        var execBtn = $('#btn-wf-execute');
+        execBtn.onclick = function () {
+            executeWorkflow(wf.id);
+        };
+
+        // Wire abort button
+        var abortBtn = $('#btn-wf-abort');
+        abortBtn.onclick = function () {
+            abortWorkflow();
+        };
+    }
+
+    function renderWorkflowDAG(steps) {
+        var svg = $('#wf-dag-svg');
+        if (!steps || steps.length === 0) {
+            svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#64748b">无步骤</text>';
+            return;
+        }
+
+        var stepTypeColors = {
+            publish_event: '#3b82f6', wait_event: '#f59e0b',
+            check_state: '#10b981', module_action: '#8b5cf6',
+            delay: '#6b7280', tts_notify: '#ec4899'
+        };
+        var stepTypeLabels = {
+            publish_event: '发布', wait_event: '等待',
+            check_state: '检查', module_action: '模块',
+            delay: '延时', tts_notify: 'TTS'
+        };
+
+        // Build dependency graph and topological layers
+        var stepMap = {};
+        for (var i = 0; i < steps.length; i++) stepMap[steps[i].id] = steps[i];
+
+        var layers = [];
+        var placed = {};
+        var remaining = steps.slice();
+
+        while (remaining.length > 0) {
+            var layer = [];
+            var nextRemaining = [];
+            for (var j = 0; j < remaining.length; j++) {
+                var s = remaining[j];
+                var deps = s.depends_on || [];
+                var allMet = true;
+                for (var k = 0; k < deps.length; k++) {
+                    if (!placed[deps[k]]) { allMet = false; break; }
+                }
+                if (allMet) {
+                    layer.push(s);
+                    placed[s.id] = true;
+                } else {
+                    nextRemaining.push(s);
+                }
+            }
+            if (layer.length === 0) {
+                // Cycle - just dump remaining
+                layer = nextRemaining;
+                nextRemaining = [];
+            }
+            layers.push(layer);
+            remaining = nextRemaining;
+        }
+
+        var nodeW = 110, nodeH = 40, layerPadY = 70, nodePadX = 130;
+        var marginX = 30, marginY = 30;
+        var maxCols = Math.max.apply(null, layers.map(function (l) { return l.length; }));
+        var svgW = marginX * 2 + maxCols * nodePadX;
+        var svgH = marginY * 2 + layers.length * layerPadY;
+        svg.setAttribute('width', svgW);
+        svg.setAttribute('height', svgH);
+
+        var positions = {};
+        var content = '<defs><marker id="dag-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">' +
+            '<polygon points="0 0, 8 3, 0 6" fill="#475569"/></marker></defs>';
+
+        // Draw nodes
+        for (var li = 0; li < layers.length; li++) {
+            var layerWidth = layers[li].length * nodePadX;
+            var startX = (svgW - layerWidth) / 2 + nodePadX / 2 - nodeW / 2;
+
+            for (var ni = 0; ni < layers[li].length; ni++) {
+                var node = layers[li][ni];
+                var nx = startX + ni * nodePadX;
+                var ny = marginY + li * layerPadY;
+                positions[node.id] = { x: nx + nodeW / 2, y: ny + nodeH / 2 };
+
+                var color = stepTypeColors[node.type] || '#64748b';
+                content += '<rect x="' + nx + '" y="' + ny + '" width="' + nodeW + '" height="' + nodeH +
+                    '" rx="6" fill="' + color + '22" stroke="' + color + '" stroke-width="1.5"/>';
+
+                var typeLabel = stepTypeLabels[node.type] || node.type;
+                content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 16) +
+                    '" text-anchor="middle" fill="' + color + '" font-size="9" font-weight="600">' +
+                    esc(typeLabel) + '</text>';
+                content += '<text x="' + (nx + nodeW / 2) + '" y="' + (ny + 30) +
+                    '" text-anchor="middle" fill="#cbd5e1" font-size="9">' +
+                    esc(node.id.length > 14 ? node.id.substring(0, 12) + '..' : node.id) + '</text>';
+            }
+        }
+
+        // Draw edges
+        for (var si = 0; si < steps.length; si++) {
+            var step = steps[si];
+            var deps2 = step.depends_on || [];
+            for (var di = 0; di < deps2.length; di++) {
+                var from = positions[deps2[di]];
+                var to = positions[step.id];
+                if (from && to) {
+                    content += '<line x1="' + from.x + '" y1="' + (from.y + nodeH / 2) +
+                        '" x2="' + to.x + '" y2="' + (to.y - nodeH / 2) +
+                        '" stroke="#475569" stroke-width="1" marker-end="url(#dag-arrow)"/>';
+                }
+            }
+        }
+
+        svg.innerHTML = content;
+    }
+
+    function renderWorkflowRunningBadge(status) {
+        var badge = $('#wf-running-badge');
+        if (!badge) return;
+        if (status.running) {
+            badge.innerHTML = '<span class="badge badge-running">运行中: ' +
+                esc(status.workflow_name || status.workflow_id || '') + '</span>';
+            var abortBtn = $('#btn-wf-abort');
+            if (abortBtn) abortBtn.style.display = '';
+        } else {
+            badge.innerHTML = '<span class="badge badge-idle">空闲</span>';
+            var abortBtn2 = $('#btn-wf-abort');
+            if (abortBtn2) abortBtn2.style.display = 'none';
+        }
+    }
+
+    function executeWorkflow(wfId) {
+        showConfirm('执行工作流', '确定要执行工作流 "' + wfId + '" 吗?').then(function (ok) {
+            if (!ok) return;
+            fetch('/api/workflows/' + encodeURIComponent(wfId) + '/execute', { method: 'POST' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success) {
+                        showToast('工作流已启动: ' + wfId, 'success');
+                        fetchWorkflowRunning();
+                    } else {
+                        showToast('启动失败: ' + (data.error || ''), 'error');
+                    }
+                })
+                .catch(function (e) {
+                    showToast('请求失败: ' + e.message, 'error');
+                });
+        });
+    }
+
+    function abortWorkflow() {
+        showConfirm('中止工作流', '确定要中止当前工作流吗?').then(function (ok) {
+            if (!ok) return;
+            fetch('/api/workflows/abort', { method: 'POST' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success) {
+                        showToast('工作流已中止', 'success');
+                        fetchWorkflowRunning();
+                    } else {
+                        showToast('中止失败: ' + (data.error || ''), 'error');
+                    }
+                })
+                .catch(function (e) {
+                    showToast('请求失败: ' + e.message, 'error');
+                });
+        });
+    }
+
     // ============ Global Exports ============
     window.AC = {
         connectWebSocket: connectWebSocket,
@@ -933,6 +1498,45 @@
         },
         moduleCtl: moduleCtl,
         refreshPipeline: refreshPipeline,
+        refreshEventFlow: refreshEventFlow,
+        refreshWorkflows: fetchWorkflows,
+        closeEventDetail: function () {
+            var modal = $('#event-detail-modal');
+            if (modal) modal.style.display = 'none';
+        },
+        copyEventData: function () {
+            if (currentEventDetail) {
+                var text = JSON.stringify(currentEventDetail, null, 2);
+                navigator.clipboard.writeText(text).then(function () {
+                    showToast('已复制事件数据', 'success', 1500);
+                }).catch(function () {
+                    showToast('复制失败', 'warning');
+                });
+            }
+        },
+        republishFromDetail: function () {
+            if (!currentEventDetail) return;
+            // Switch to control page and fill form
+            $$('.nav-item').forEach(function (n) { n.classList.remove('active'); });
+            $$('.page').forEach(function (p) { p.classList.remove('active'); });
+            var controlNav = document.querySelector('.nav-item[data-page="control"]');
+            if (controlNav) controlNav.classList.add('active');
+            var controlPage = $('#page-control');
+            if (controlPage) controlPage.classList.add('active');
+
+            // Set event type
+            var select = $('#event-type-select');
+            if (select) {
+                select.value = currentEventDetail.type || '';
+                select.dispatchEvent(new Event('change'));
+            }
+
+            // Close modal
+            var modal = $('#event-detail-modal');
+            if (modal) modal.style.display = 'none';
+
+            showToast('已切换到控制面板, 请修改参数后发布', 'info', 3000);
+        },
     };
 
     // ============ Start ============

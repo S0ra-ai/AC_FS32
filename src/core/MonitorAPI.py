@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/02/05
-:version 3.0.0
+:version 4.0.0
 :history
+    4.0.0 - 2026/03/21
+        :brief 工作流引擎集成, 事件流图API, 增强事件类型自省, 动态表单支持
     3.0.0 - 2026/03/21
         :brief 安全加固 (CORS/Auth/Validation/RateLimit), WS 心跳, 性能缓存
     2.0.0 - 2026/03/20
@@ -251,8 +253,31 @@ class MonitorAPI:
         
         @app.get("/api/event_types")
         async def get_event_types():
-            '''所有可用事件类型及字段定义'''
+            '''所有可用事件类型及字段定义 (增强版: 含描述/分类/枚举)'''
             return {"event_types": self._get_event_types()}
+        
+        @app.get("/api/event_flow")
+        async def get_event_flow():
+            '''模块事件订阅拓扑图数据'''
+            return self._get_event_flow()
+        
+        @app.get("/api/workflows")
+        async def get_workflows():
+            '''列出所有已注册的工作流'''
+            return {"workflows": self._get_workflows()}
+        
+        @app.get("/api/workflows/running")
+        async def get_workflow_running():
+            '''获取当前运行中的工作流状态'''
+            return self._get_workflow_running()
+        
+        @app.get("/api/workflows/{workflow_id}")
+        async def get_workflow_detail(workflow_id: str):
+            '''获取工作流详情'''
+            detail = self._get_workflow_detail(workflow_id)
+            if detail is None:
+                return JSONResponse({"error": f"Workflow '{workflow_id}' not found"}, status_code=404)
+            return detail
         
         @app.get("/api/hal")
         async def get_hal():
@@ -295,6 +320,22 @@ class MonitorAPI:
             result = self._handle_module_action(action, module_name)
             if "error" not in result:
                 logger.info(f"[API] Module {action}: {module_name} from {request.client.host if request.client else 'unknown'}")
+            return JSONResponse(result, status_code=200 if "error" not in result else 400)
+        
+        @app.post("/api/workflows/{workflow_id}/execute", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def execute_workflow(workflow_id: str, request: Request):
+            '''执行指定工作流'''
+            result = self._handle_workflow_execute(workflow_id)
+            if "error" not in result:
+                logger.info(f"[API] Workflow execute: {workflow_id} from {request.client.host if request.client else 'unknown'}")
+            return JSONResponse(result, status_code=200 if "error" not in result else 400)
+        
+        @app.post("/api/workflows/abort", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def abort_workflow(request: Request):
+            '''中止当前运行的工作流'''
+            result = self._handle_workflow_abort()
+            if "error" not in result:
+                logger.info(f"[API] Workflow abort from {request.client.host if request.client else 'unknown'}")
             return JSONResponse(result, status_code=200 if "error" not in result else 400)
         
         # --- WebSocket 端点 ---
@@ -443,6 +484,20 @@ class MonitorAPI:
                     await websocket.send_json({"type": "command_result", "command": cmd, **result})
                 except Exception as e:
                     logger.error(f"[WS] Error handling action: {e}")
+                    await websocket.send_json({"type": "error", "code": "ACTION_FAILED", "message": str(e)})
+            elif cmd == "workflow_execute":
+                try:
+                    result = self._handle_workflow_execute(msg.get("workflow_id", ""))
+                    await websocket.send_json({"type": "command_result", "command": cmd, **result})
+                except Exception as e:
+                    logger.error(f"[WS] Error executing workflow: {e}")
+                    await websocket.send_json({"type": "error", "code": "ACTION_FAILED", "message": str(e)})
+            elif cmd == "workflow_abort":
+                try:
+                    result = self._handle_workflow_abort()
+                    await websocket.send_json({"type": "command_result", "command": cmd, **result})
+                except Exception as e:
+                    logger.error(f"[WS] Error aborting workflow: {e}")
                     await websocket.send_json({"type": "error", "code": "ACTION_FAILED", "message": str(e)})
             else:
                 await websocket.send_json({"type": "error", "code": "UNKNOWN_COMMAND", "message": f"Unknown command: {cmd}"})
@@ -677,7 +732,8 @@ class MonitorAPI:
     def _get_event_types(self) -> list:
         '''
         :brief 扫描所有 Event 子类，返回类型定义和字段信息 (带 30s 缓存)
-        :desc 用于前端自动生成事件发布表单
+        :desc 增强版: 包含字段描述、分类、枚举值、范围、docstring
+              用于前端自动生成动态表单
         '''
         now = time.time()
         if self._event_types_cache is not None and (now - self._event_types_cache_time) < self._event_types_cache_ttl:
@@ -688,6 +744,80 @@ class MonitorAPI:
         result = []
         seen = set()
         base_fields = {'source', 'event_id', 'timestamp'}
+        
+        # 模块路径 -> 分类映射
+        category_map = {
+            'lifecycle': 'lifecycle',
+            'hardware': 'hardware',
+            'errors': 'error',
+            'workflow': 'workflow',
+            'controller': 'behavior',
+            'voice_recognition': 'ai',
+            'wakeup_word': 'ai',
+            'text_to_speech': 'ai',
+            'perception_fusion': 'vision',
+            'navigation': 'navigation',
+            'interaction': 'interaction',
+        }
+        
+        def infer_category(module_path: str) -> str:
+            '''从模块路径推断事件分类'''
+            for key, cat in category_map.items():
+                if key in module_path:
+                    return cat
+            if 'pub.event' in module_path or 'pub/event' in module_path:
+                parts = module_path.split('.')
+                if len(parts) > 0:
+                    last = parts[-1]
+                    if last in category_map:
+                        return category_map[last]
+            return 'general'
+        
+        def extract_field_description(cls, field_name: str) -> str:
+            '''从源码注释提取字段描述'''
+            try:
+                import inspect
+                source = inspect.getsource(cls)
+                for line in source.split('\n'):
+                    stripped = line.strip()
+                    if stripped.startswith(f'{field_name}') and '#' in stripped:
+                        comment = stripped.split('#', 1)[1].strip()
+                        return comment
+            except Exception:
+                pass
+            return ''
+        
+        def extract_field_meta(cls, field_name: str, type_str: str) -> dict:
+            '''提取字段元数据: 范围、枚举等'''
+            meta = {}
+            desc = extract_field_description(cls, field_name)
+            if desc:
+                meta['description'] = desc
+            
+            # 数值类型: 尝试从描述/命名推断范围
+            if type_str in ('float', 'int'):
+                if 'speed' in field_name.lower():
+                    meta['min'] = -1.0
+                    meta['max'] = 1.0
+                    meta['step'] = 0.1
+                elif 'angle' in field_name.lower() or 'direction' in field_name.lower():
+                    meta['min'] = -180.0
+                    meta['max'] = 180.0
+                    meta['step'] = 1.0
+                elif 'duration' in field_name.lower() or 'timeout' in field_name.lower():
+                    meta['min'] = 0
+                    meta['max'] = 300
+                    meta['step'] = 1
+                elif 'count' in field_name.lower() or 'num' in field_name.lower():
+                    meta['min'] = 0
+                    meta['max'] = 100
+                    meta['step'] = 1
+            
+            # bool 类型标记
+            if type_str == 'bool':
+                meta['widget'] = 'toggle'
+            
+            return meta
         
         def scan(cls):
             for sub in cls.__subclasses__():
@@ -700,9 +830,11 @@ class MonitorAPI:
                     for f in dataclasses.fields(sub):
                         if f.name in base_fields:
                             continue
+                        simplified_type = self._simplify_type(f.type)
                         field_info = {
                             'name': f.name,
-                            'type': self._simplify_type(f.type),
+                            'type': simplified_type,
+                            'raw_type': str(f.type),
                         }
                         if f.default is not dataclasses.MISSING:
                             try:
@@ -717,6 +849,17 @@ class MonitorAPI:
                                 field_info['default'] = val
                             except Exception:
                                 field_info['default'] = '[]'
+                        
+                        # 字段元数据 (描述/范围/枚举)
+                        meta = extract_field_meta(sub, f.name, simplified_type)
+                        field_info.update(meta)
+                        
+                        # 标记是否必填 (无默认值 = 必填)
+                        field_info['required'] = (
+                            f.default is dataclasses.MISSING and
+                            f.default_factory is dataclasses.MISSING
+                        )
+                        
                         fields.append(field_info)
                 
                 # 检查是否有订阅者
@@ -724,17 +867,40 @@ class MonitorAPI:
                 has_subscribers = any(
                     et.__name__ == sub.__name__ for et in subscribers
                 )
+                subscriber_count = sum(
+                    len(handlers) for et, handlers in subscribers.items()
+                    if et.__name__ == sub.__name__
+                )
+                
+                # 事件分类
+                module_path = sub.__module__ or ''
+                category = infer_category(module_path)
+                
+                # 提取 docstring
+                docstring = ''
+                if sub.__doc__:
+                    docstring = sub.__doc__.strip().split('\n')[0]
+                
+                # 继承链
+                parents = [
+                    c.__name__ for c in sub.__mro__[1:]
+                    if c is not object and issubclass(c, Event)
+                ]
                 
                 result.append({
                     'name': sub.__name__,
-                    'module': sub.__module__,
+                    'module': module_path,
+                    'category': category,
+                    'description': docstring,
                     'fields': fields,
                     'has_subscribers': has_subscribers,
+                    'subscriber_count': subscriber_count,
+                    'parents': parents,
                 })
                 scan(sub)
         
         scan(Event)
-        result.sort(key=lambda x: x['name'])
+        result.sort(key=lambda x: (x['category'], x['name']))
         
         # 更新缓存
         self._event_types_cache = result
@@ -849,6 +1015,213 @@ class MonitorAPI:
                 'percent': mem.percent,
             }
         return data
+    
+    # ============ 事件流图 ============
+    
+    def _get_event_flow(self) -> dict:
+        '''
+        :brief 构建模块-事件订阅拓扑图数据
+        :desc 从 EventBus 订阅者和子模块注册表构建模块间事件流图
+              用于前端可视化展示模块依赖和事件流转
+        '''
+        from core.EventBus import Event
+        
+        modules = {}  # module_name -> {events_published, events_subscribed}
+        edges = []    # [{source, target, event_type}]
+        event_nodes = {}  # event_name -> {category, subscriber_count}
+        
+        # 1. 从 EventBus 订阅者构建订阅关系
+        subscribers = self.event_bus.get_subscribers()
+        for event_cls, handlers in subscribers.items():
+            event_name = event_cls.__name__
+            if event_name == 'Event':
+                continue
+            
+            for handler in handlers:
+                # 尝试推断 handler 所属模块
+                module_name = self._infer_handler_module(handler)
+                if module_name not in modules:
+                    modules[module_name] = {
+                        'name': module_name,
+                        'events_subscribed': [],
+                        'events_published': [],
+                        'status': 'unknown',
+                    }
+                if event_name not in modules[module_name]['events_subscribed']:
+                    modules[module_name]['events_subscribed'].append(event_name)
+                
+                if event_name not in event_nodes:
+                    event_nodes[event_name] = {
+                        'name': event_name,
+                        'subscriber_count': 0,
+                        'category': self._infer_event_category(event_cls),
+                    }
+                event_nodes[event_name]['subscriber_count'] += 1
+        
+        # 2. 从子模块注册表获取模块状态
+        mc = self._main_controller
+        if mc and hasattr(mc, '_submodules'):
+            for name, mod in mc._submodules.items():
+                if name not in modules:
+                    modules[name] = {
+                        'name': name,
+                        'events_subscribed': [],
+                        'events_published': [],
+                        'status': 'running',
+                    }
+                else:
+                    modules[name]['status'] = 'running'
+        
+        # 3. 核心模块
+        core_modules = ['MainController', 'MonitorAPI', 'WorkflowEngine']
+        for cm in core_modules:
+            if cm not in modules:
+                modules[cm] = {
+                    'name': cm,
+                    'events_subscribed': [],
+                    'events_published': [],
+                    'status': 'core',
+                }
+        
+        # 4. 从事件记录推断发布关系
+        for record in list(self._event_records):
+            event_name = record.get('event_type', '')
+            source = record.get('source', '')
+            if source and event_name:
+                source_module = source.split('.')[0] if '.' in source else source
+                if source_module not in modules:
+                    modules[source_module] = {
+                        'name': source_module,
+                        'events_subscribed': [],
+                        'events_published': [],
+                        'status': 'unknown',
+                    }
+                if event_name not in modules[source_module]['events_published']:
+                    modules[source_module]['events_published'].append(event_name)
+        
+        # 5. 构建边 (发布者 -> 事件 -> 订阅者)
+        for module_name, info in modules.items():
+            for event_name in info.get('events_published', []):
+                # 找到该事件的所有订阅者
+                for other_name, other_info in modules.items():
+                    if event_name in other_info.get('events_subscribed', []):
+                        edges.append({
+                            'source': module_name,
+                            'target': other_name,
+                            'event_type': event_name,
+                        })
+        
+        return {
+            'modules': list(modules.values()),
+            'events': list(event_nodes.values()),
+            'edges': edges,
+        }
+    
+    def _infer_handler_module(self, handler) -> str:
+        '''从事件处理函数推断所属模块名'''
+        # 方法绑定到实例
+        if hasattr(handler, '__self__'):
+            obj = handler.__self__
+            cls_name = obj.__class__.__name__
+            # 子模块有 module_name 属性
+            if hasattr(obj, 'module_name'):
+                return obj.module_name
+            return cls_name
+        # 普通函数
+        if hasattr(handler, '__qualname__'):
+            parts = handler.__qualname__.split('.')
+            if len(parts) > 1:
+                return parts[0]
+        if hasattr(handler, '__module__'):
+            return handler.__module__.split('.')[-1]
+        return 'unknown'
+    
+    def _infer_event_category(self, event_cls) -> str:
+        '''从事件类推断分类'''
+        module_path = getattr(event_cls, '__module__', '') or ''
+        category_map = {
+            'lifecycle': 'lifecycle', 'hardware': 'hardware',
+            'errors': 'error', 'workflow': 'workflow',
+            'controller': 'behavior', 'voice': 'ai',
+            'wakeup': 'ai', 'tts': 'ai', 'text_to_speech': 'ai',
+            'perception': 'vision', 'navigation': 'navigation',
+        }
+        for key, cat in category_map.items():
+            if key in module_path:
+                return cat
+        return 'general'
+    
+    # ============ 工作流管理 ============
+    
+    def _get_workflow_engine(self):
+        '''获取 WorkflowEngine 实例'''
+        mc = self._main_controller
+        if mc and hasattr(mc, 'workflow_engine'):
+            return mc.workflow_engine
+        return None
+    
+    def _get_workflows(self) -> list:
+        '''列出所有已注册的工作流'''
+        engine = self._get_workflow_engine()
+        if not engine:
+            return []
+        return engine.get_workflows()
+    
+    def _get_workflow_detail(self, workflow_id: str) -> dict:
+        '''获取工作流详细定义'''
+        engine = self._get_workflow_engine()
+        if not engine:
+            return None
+        return engine.get_workflow_detail(workflow_id)
+    
+    def _get_workflow_running(self) -> dict:
+        '''获取当前运行中的工作流状态'''
+        engine = self._get_workflow_engine()
+        if not engine:
+            return {'running': False, 'status': 'unavailable'}
+        
+        status = engine.get_running_status()
+        return {
+            'running': status.get('status') == 'running',
+            'workflow_id': status.get('workflow_id', ''),
+            'workflow_name': status.get('workflow_name', ''),
+            'status': status.get('status', 'idle'),
+            'steps': status.get('steps', {}),
+            'log': status.get('log', []),
+        }
+    
+    def _handle_workflow_execute(self, workflow_id: str) -> dict:
+        '''触发执行指定工作流'''
+        if not workflow_id:
+            return {"error": "workflow_id is required"}
+        
+        engine = self._get_workflow_engine()
+        if not engine:
+            return {"error": "WorkflowEngine not available"}
+        
+        try:
+            success, message = engine.execute(workflow_id)
+            if success:
+                return {"success": True, "message": message}
+            else:
+                return {"error": message}
+        except Exception as e:
+            return {"error": str(e)}
+    
+    def _handle_workflow_abort(self) -> dict:
+        '''中止当前运行的工作流'''
+        engine = self._get_workflow_engine()
+        if not engine:
+            return {"error": "WorkflowEngine not available"}
+        
+        try:
+            success, message = engine.abort()
+            if success:
+                return {"success": True, "message": message}
+            else:
+                return {"error": message}
+        except Exception as e:
+            return {"error": str(e)}
     
     # ============ 事件发布 ============
     
