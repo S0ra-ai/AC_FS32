@@ -205,6 +205,24 @@
         </view>
       </view>
 
+      <!-- 我的勋章 -->
+      <view class="section" v-if="achievements.length > 0">
+        <tm-text label="我的勋章" :fontSize="30" fontWeight="bold" color="#333" />
+        <view class="badge-grid">
+          <view
+            v-for="(badge, i) in displayedAchievements"
+            :key="i"
+            class="badge-card"
+            :class="{ 'badge-card--locked': !badge.unlocked }"
+          >
+            <text class="badge-card__icon">{{ badge.unlocked ? (badge.icon || '🏅') : '🔒' }}</text>
+            <text class="badge-card__title">{{ badge.title }}</text>
+            <text class="badge-card__date" v-if="badge.unlocked && badge.earned_at">{{ formatBadgeDate(badge.earned_at) }}</text>
+            <text class="badge-card__date" v-else-if="!badge.unlocked">{{ badge.condition || '未解锁' }}</text>
+          </view>
+        </view>
+      </view>
+
       <!-- 性能信息 -->
       <view class="section" v-if="systemStore.connected">
         <tm-text label="系统性能" :fontSize="30" fontWeight="bold" color="#333" />
@@ -260,6 +278,20 @@ const uptimeText = computed(() => {
 // ── 运动统计卡片数据 ──
 const sessions = ref<FitnessSession[]>([])
 const achievementCount = ref(0)
+
+// ── 勋章展示 ──
+interface AchievementItem {
+  id: string
+  title: string
+  icon?: string
+  unlocked: boolean
+  earned_at?: string
+  condition?: string
+}
+
+const achievements = ref<AchievementItem[]>([])
+
+const displayedAchievements = computed(() => achievements.value.slice(0, 6))
 
 const totalDuration = computed(() => {
   const mins = sessions.value.reduce((sum, s) => sum + (s.duration || 0), 0)
@@ -456,11 +488,40 @@ async function loadFitnessData() {
 
 async function loadAchievements() {
   try {
-    const res = await achievementApi.getMyAchievements()
-    achievementCount.value = Array.isArray(res) ? res.length : 0
+    const [myRes, availableRes] = await Promise.all([
+      achievementApi.getMyAchievements(),
+      achievementApi.getAvailable(),
+    ])
+    const earned = Array.isArray(myRes) ? myRes : []
+    achievementCount.value = earned.length
+    const earnedIds = new Set(earned.map((a: any) => a.achievement_id || a.id))
+
+    const all: AchievementItem[] = []
+    const available = Array.isArray(availableRes) ? availableRes : []
+    for (const a of available) {
+      const id = a.id || a.achievement_id
+      const earnedItem = earned.find((e: any) => (e.achievement_id || e.id) === id)
+      all.push({
+        id,
+        title: a.title || a.name || '勋章',
+        icon: a.icon || '🏅',
+        unlocked: earnedIds.has(id),
+        earned_at: earnedItem?.earned_at || earnedItem?.created_at,
+        condition: a.condition || a.description || '未解锁',
+      })
+    }
+    // Sort: unlocked first
+    all.sort((a, b) => (a.unlocked === b.unlocked ? 0 : a.unlocked ? -1 : 1))
+    achievements.value = all
   } catch (_) {
     achievementCount.value = 0
+    achievements.value = []
   }
+}
+
+function formatBadgeDate(dateStr: string): string {
+  const d = new Date(dateStr)
+  return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
 async function onRefresh() {
@@ -794,6 +855,51 @@ function emergencyStop() {
 .perf-bar {
   flex: 1;
   margin: 0 16rpx;
+}
+
+/* ── 勋章 ── */
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+
+.badge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20rpx 12rpx;
+  border-radius: 12rpx;
+  background: linear-gradient(135deg, #fff8e1, #fff3cd);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+}
+
+.badge-card--locked {
+  background: #f0f0f0;
+}
+
+.badge-card__icon {
+  font-size: 40rpx;
+  margin-bottom: 8rpx;
+}
+
+.badge-card__title {
+  font-size: 22rpx;
+  color: #333;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.badge-card--locked .badge-card__title {
+  color: #999;
+}
+
+.badge-card__date {
+  font-size: 20rpx;
+  color: #999;
+  margin-top: 4rpx;
 }
 
 /* ── 桌面端响应式 ── */
