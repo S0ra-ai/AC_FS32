@@ -2,11 +2,23 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.17.3
+:version 1.17.4
 :last_update 2026/03/21
 '''
 
 :history
+    1.17.4 - 2026/03/21
+        :brief 清理过时文件和旧版遗留代码
+
+        :remove
+            src/run_monitor.bat
+                - 已弃用的 Streamlit 监控启动脚本, 现通过 MonitorAPI 直接访问
+            bak/ (214 文件, 取消 git 追踪)
+                - backend_puppyfit/ - 旧版后端
+                - frontend_puppyfit/ - 旧版前端
+                - car/deprecated/ - 旧版小车代码
+                - puppy/ - 旧版四足代码
+
     1.17.3 - 2026/03/21
         :brief 6 张架构图重绘优化 - 增大间距/简化标注/聚焦流程展示
 
