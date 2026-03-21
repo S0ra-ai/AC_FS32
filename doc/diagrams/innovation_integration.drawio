@@ -1,0 +1,67 @@
+<mxGraphModel>
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+
+<!-- Title -->
+<mxCell id="t1" value="项目整体创新能力集成示意图" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#1a237e;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="180" y="8" width="440" height="26" as="geometry"/></mxCell>
+<mxCell id="t2" value="AC_FS32 多模态智能机器人控制系统 — 十大核心创新能力" style="text;html=1;align=center;fontSize=11;fontColor=#78909C;strokeColor=none;fillColor=none;" vertex="1" parent="1"><mxGeometry x="150" y="32" width="500" height="16" as="geometry"/></mxCell>
+
+<!-- ===== CENTER HUB ===== -->
+<mxCell id="hub" value="&lt;b style=&quot;font-size:14px&quot;&gt;AC_FS32&lt;/b&gt;&lt;br&gt;事件驱动内核&lt;br&gt;EventBus + StateStore" style="ellipse;shadow=1;html=1;fillColor=#1a237e;strokeColor=#0D47A1;strokeWidth=3;fontColor=#FFFFFF;fontSize=12;fontStyle=0;" vertex="1" parent="1"><mxGeometry x="310" y="230" width="180" height="100" as="geometry"/></mxCell>
+
+<!-- ===== INNOVATION NODES (radial layout) ===== -->
+<!-- Top row -->
+<mxCell id="n1" value="&lt;b&gt;① 事件驱动架构&lt;/b&gt;&lt;br&gt;100% 松耦合&lt;br&gt;异步发布-订阅" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;strokeWidth=2;fontSize=11;fontColor=#0D47A1;shadow=1;" vertex="1" parent="1"><mxGeometry x="40" y="60" width="150" height="55" as="geometry"/></mxCell>
+
+<mxCell id="n2" value="&lt;b&gt;② HAL 硬件抽象&lt;/b&gt;&lt;br&gt;跨平台自动检测&lt;br&gt;Win/Linux/ARM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;strokeWidth=2;fontSize=11;fontColor=#1B5E20;shadow=1;" vertex="1" parent="1"><mxGeometry x="240" y="60" width="150" height="55" as="geometry"/></mxCell>
+
+<mxCell id="n3" value="&lt;b&gt;③ 动态热重载&lt;/b&gt;&lt;br&gt;零停机更新&lt;br&gt;运行时模块替换" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#6A1B9A;strokeWidth=2;fontSize=11;fontColor=#4A148C;shadow=1;" vertex="1" parent="1"><mxGeometry x="440" y="60" width="150" height="55" as="geometry"/></mxCell>
+
+<mxCell id="n4" value="&lt;b&gt;④ 双平台适配&lt;/b&gt;&lt;br&gt;小车 Ackermann&lt;br&gt;四足 Quadruped" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E65100;strokeWidth=2;fontSize=11;fontColor=#E65100;shadow=1;" vertex="1" parent="1"><mxGeometry x="630" y="60" width="150" height="55" as="geometry"/></mxCell>
+
+<!-- Middle row -->
+<mxCell id="n5" value="&lt;b&gt;⑤ 端云协同&lt;/b&gt;&lt;br&gt;MQTT + WebSocket&lt;br&gt;离线降级运行" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4EC;strokeColor=#C62828;strokeWidth=2;fontSize=11;fontColor=#C62828;shadow=1;" vertex="1" parent="1"><mxGeometry x="40" y="165" width="150" height="55" as="geometry"/></mxCell>
+
+<mxCell id="n6" value="&lt;b&gt;⑥ 多模态追踪&lt;/b&gt;&lt;br&gt;LiDAR + 视觉融合&lt;br&gt;Kalman 滤波跟踪" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F7FA;strokeColor=#00838F;strokeWidth=2;fontSize=11;fontColor=#00695C;shadow=1;" vertex="1" parent="1"><mxGeometry x="630" y="165" width="150" height="55" as="geometry"/></mxCell>
+
+<!-- Bottom-middle row -->
+<mxCell id="n7" value="&lt;b&gt;⑦ 语音全链路&lt;/b&gt;&lt;br&gt;唤醒 → ASR → LLM&lt;br&gt;→ 动作 → TTS 反馈" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9C4;strokeColor=#F9A825;strokeWidth=2;fontSize=11;fontColor=#F57F17;shadow=1;" vertex="1" parent="1"><mxGeometry x="40" y="290" width="150" height="55" as="geometry"/></mxCell>
+
+<mxCell id="n8" value="&lt;b&gt;⑧ LLM 智能调度&lt;/b&gt;&lt;br&gt;双级语义理解&lt;br&gt;配置驱动动作注册" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFCCBC;strokeColor=#FF5722;strokeWidth=2;fontSize=11;fontColor=#BF360C;shadow=1;" vertex="1" parent="1"><mxGeometry x="630" y="290" width="150" height="55" as="geometry"/></mxCell>
+
+<!-- Bottom row -->
+<mxCell id="n9" value="&lt;b&gt;⑨ 安全与容错&lt;/b&gt;&lt;br&gt;看门狗 · 语音确认&lt;br&gt;障碍物检测 · 降级" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#455A64;strokeWidth=2;fontSize=11;fontColor=#37474F;shadow=1;" vertex="1" parent="1"><mxGeometry x="240" y="395" width="150" height="55" as="geometry"/></mxCell>
+
+<mxCell id="n10" value="&lt;b&gt;⑩ Web 实时监控&lt;/b&gt;&lt;br&gt;FastAPI + WebSocket&lt;br&gt;事件流 · 模块控制" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#3949AB;strokeWidth=2;fontSize=11;fontColor=#1A237E;shadow=1;" vertex="1" parent="1"><mxGeometry x="440" y="395" width="150" height="55" as="geometry"/></mxCell>
+
+<!-- ===== CONNECTING LINES (hub ↔ nodes) ===== -->
+<!-- n1 → hub -->
+<mxCell id="l1" style="endArrow=none;strokeColor=#1565C0;strokeWidth=1.5;exitX=0.7;exitY=1;entryX=0;entryY=0;" edge="1" parent="1" source="n1" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n2 → hub -->
+<mxCell id="l2" style="endArrow=none;strokeColor=#2E7D32;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.3;entryY=0;" edge="1" parent="1" source="n2" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n3 → hub -->
+<mxCell id="l3" style="endArrow=none;strokeColor=#6A1B9A;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.7;entryY=0;" edge="1" parent="1" source="n3" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n4 → hub -->
+<mxCell id="l4" style="endArrow=none;strokeColor=#E65100;strokeWidth=1.5;exitX=0.3;exitY=1;entryX=1;entryY=0;" edge="1" parent="1" source="n4" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n5 → hub -->
+<mxCell id="l5" style="endArrow=none;strokeColor=#C62828;strokeWidth=1.5;exitX=1;exitY=0.7;entryX=0;entryY=0.3;" edge="1" parent="1" source="n5" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n6 → hub -->
+<mxCell id="l6" style="endArrow=none;strokeColor=#00838F;strokeWidth=1.5;exitX=0;exitY=0.7;entryX=1;entryY=0.3;" edge="1" parent="1" source="n6" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n7 → hub -->
+<mxCell id="l7" style="endArrow=none;strokeColor=#F9A825;strokeWidth=1.5;exitX=1;exitY=0.3;entryX=0;entryY=0.7;" edge="1" parent="1" source="n7" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n8 → hub -->
+<mxCell id="l8" style="endArrow=none;strokeColor=#FF5722;strokeWidth=1.5;exitX=0;exitY=0.3;entryX=1;entryY=0.7;" edge="1" parent="1" source="n8" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n9 → hub -->
+<mxCell id="l9" style="endArrow=none;strokeColor=#455A64;strokeWidth=1.5;exitX=0.5;exitY=0;entryX=0.3;entryY=1;" edge="1" parent="1" source="n9" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+<!-- n10 → hub -->
+<mxCell id="l10" style="endArrow=none;strokeColor=#3949AB;strokeWidth=1.5;exitX=0.5;exitY=0;entryX=0.7;entryY=1;" edge="1" parent="1" source="n10" target="hub"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+<!-- ===== COMPARISON TABLE ===== -->
+<mxCell id="tbl" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=#E0E0E0;strokeWidth=1;" vertex="1" parent="1"><mxGeometry x="40" y="470" width="740" height="75" as="geometry"/></mxCell>
+<mxCell id="tblh" value="与传统方案对比" style="text;html=1;fontSize=12;fontStyle=1;fontColor=#37474F;align=left;" vertex="1" parent="1"><mxGeometry x="50" y="475" width="120" height="18" as="geometry"/></mxCell>
+<mxCell id="tbl1" value="&lt;b&gt;传统 RPC:&lt;/b&gt; 强耦合 · 需重启&lt;br&gt;&lt;b&gt;ROS Topics:&lt;/b&gt; 松耦合 · 部分热更&lt;br&gt;&lt;b&gt;AC_FS32:&lt;/b&gt; 零耦合 · 全热重载 · 双平台" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="50" y="495" width="250" height="48" as="geometry"/></mxCell>
+<mxCell id="tbl2" value="&lt;b&gt;核心差异:&lt;/b&gt; 单一代码库同时支持 Ackermann 小车与四足机器人,&lt;br&gt;统一事件接口 + 运动学策略模式实现平台透明切换,&lt;br&gt;配置驱动的 LLM 动作注册 + 语音确认安全机制为独创设计" style="text;html=1;fontSize=11;fontColor=#37474F;align=left;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="320" y="495" width="440" height="48" as="geometry"/></mxCell>
+
+</root>
+</mxGraphModel>

@@ -4,6 +4,23 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.17.2 - 2026/03/21
+        :brief 新增 6 张系统架构与流程图 (Issue #16)
+
+        :add
+            doc/diagrams/cloud_edge_architecture.drawio + .svg
+                - 端云协同三层架构总览 (云服务/边缘内核/HAL)
+            doc/diagrams/follower_watchdog.drawio + .svg
+                - PersonFollower 6 状态机与 LOST 看门狗机制
+            doc/diagrams/obstacle_avoidance.drawio + .svg
+                - 动态避障与安全导航事件协作流程 (传感器-融合-导航-控制)
+            doc/diagrams/voice_interaction_flow.drawio + .svg
+                - 语音交互 6 阶段流水线与多轮对话循环
+            doc/diagrams/web_console_topology.drawio + .svg
+                - Web 控制台事件流拓扑与 MonitorAPI 架构
+            doc/diagrams/innovation_integration.drawio + .svg
+                - 十大核心创新能力集成示意图与传统方案对比
+
     1.17.1 - 2026/03/21
         :brief 子模块全面审计修复
 
