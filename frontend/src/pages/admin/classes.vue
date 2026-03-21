@@ -212,7 +212,9 @@ async function fetchTeachers() {
   try {
     const res: any = await adminApi.getTeachers()
     teachers.value = res.teachers || res.data || res || []
-  } catch { /* 静默 */ }
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
+  }
 }
 
 async function onRefresh() {
@@ -248,7 +250,9 @@ async function openDetail(cls: any) {
   try {
     const res: any = await adminApi.getClassStudents(cls.id)
     detailStudents.value = res.students || res.data || res || []
-  } catch { /* 静默 */ }
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
+  }
 }
 
 function onFormTeacherChange(e: any) {

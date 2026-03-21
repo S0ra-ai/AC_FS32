@@ -151,7 +151,9 @@ async function loadTasks() {
   try {
     const res = await teacherApi.getTasks()
     tasks.value = Array.isArray(res) ? res : (res as any)?.tasks || []
-  } catch (_) {}
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
+  }
 }
 
 async function handleSubmit() {
@@ -196,7 +198,9 @@ onMounted(async () => {
     const [s, e] = await Promise.all([teacherApi.getStudents(), teacherApi.getExerciseTypes()])
     students.value = Array.isArray(s) ? s : (s as any)?.students || []
     exercises.value = Array.isArray(e) ? e : (e as any)?.exercise_types || []
-  } catch (_) {}
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
+  }
   loadTasks()
 })
 </script>

@@ -230,8 +230,8 @@ async function fetchClasses() {
   try {
     const res = await adminApi.getClasses()
     classes.value = res.data || []
-  } catch {
-    // 班级加载失败不阻塞页面
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
   }
 }
 

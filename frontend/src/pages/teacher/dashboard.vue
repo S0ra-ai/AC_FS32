@@ -114,7 +114,9 @@ onMounted(async () => {
         value: res.capabilities[i]?.value ?? c.value,
       }))
     }
-  } catch (_) {}
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
+  }
 })
 </script>
 
