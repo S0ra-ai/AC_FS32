@@ -1,0 +1,177 @@
+<mxGraphModel>
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <!-- Title -->
+    <mxCell id="2" value="项目前期原型搭建进度" style="text;align=center;fontSize=16;fontStyle=1;fontColor=#333333;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="55" y="5" width="800" height="30" as="geometry"/>
+    </mxCell>
+    <!-- Month Headers -->
+    <mxCell id="3" value="2025/12" style="text;align=center;fontSize=11;fontColor=#555555;verticalAlign=middle;fontStyle=0;" vertex="1" parent="1">
+      <mxGeometry x="55" y="38" width="200" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="4" value="2026/01" style="text;align=center;fontSize=11;fontColor=#555555;verticalAlign=middle;fontStyle=0;" vertex="1" parent="1">
+      <mxGeometry x="255" y="38" width="200" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="5" value="2026/02" style="text;align=center;fontSize=11;fontColor=#555555;verticalAlign=middle;fontStyle=0;" vertex="1" parent="1">
+      <mxGeometry x="455" y="38" width="200" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="6" value="2026/03" style="text;align=center;fontSize=11;fontColor=#555555;verticalAlign=middle;fontStyle=0;" vertex="1" parent="1">
+      <mxGeometry x="655" y="38" width="200" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Header bottom line -->
+    <mxCell id="7" style="endArrow=none;strokeColor=#CCCCCC;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="55" y="62" as="sourcePoint"/>
+        <mxPoint x="855" y="62" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <!-- Vertical grid lines (month boundaries) -->
+    <mxCell id="10" style="endArrow=none;strokeColor=#E0E0E0;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="55" y="62" as="sourcePoint"/>
+        <mxPoint x="55" y="389" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="11" style="endArrow=none;strokeColor=#E0E0E0;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="255" y="62" as="sourcePoint"/>
+        <mxPoint x="255" y="389" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="12" style="endArrow=none;strokeColor=#E0E0E0;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="455" y="62" as="sourcePoint"/>
+        <mxPoint x="455" y="389" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="13" style="endArrow=none;strokeColor=#E0E0E0;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="655" y="62" as="sourcePoint"/>
+        <mxPoint x="655" y="389" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="14" style="endArrow=none;strokeColor=#E0E0E0;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="855" y="62" as="sourcePoint"/>
+        <mxPoint x="855" y="389" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <!-- Category backgrounds (yellow alternating bands) -->
+    <mxCell id="20" value="" style="fillColor=#FFF8E1;strokeColor=none;rounded=0;opacity=50;" vertex="1" parent="1">
+      <mxGeometry x="55" y="65" width="800" height="72" as="geometry"/>
+    </mxCell>
+    <mxCell id="21" value="" style="fillColor=#FFF8E1;strokeColor=none;rounded=0;opacity=50;" vertex="1" parent="1">
+      <mxGeometry x="55" y="209" width="800" height="72" as="geometry"/>
+    </mxCell>
+    <!-- Red left border line -->
+    <mxCell id="25" style="endArrow=none;strokeColor=#E53935;strokeWidth=2.5;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="52" y="65" as="sourcePoint"/>
+        <mxPoint x="52" y="389" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <!-- Category separator lines -->
+    <mxCell id="26" style="endArrow=none;strokeColor=#EEEEEE;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="55" y="137" as="sourcePoint"/>
+        <mxPoint x="855" y="137" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="27" style="endArrow=none;strokeColor=#EEEEEE;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="55" y="209" as="sourcePoint"/>
+        <mxPoint x="855" y="209" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="28" style="endArrow=none;strokeColor=#EEEEEE;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="55" y="281" as="sourcePoint"/>
+        <mxPoint x="855" y="281" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <!-- Bottom line -->
+    <mxCell id="29" style="endArrow=none;strokeColor=#CCCCCC;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="55" y="389" as="sourcePoint"/>
+        <mxPoint x="855" y="389" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <!-- Category labels (left side) -->
+    <mxCell id="30" value="架构" style="text;align=center;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#444444;" vertex="1" parent="1">
+      <mxGeometry x="0" y="65" width="50" height="72" as="geometry"/>
+    </mxCell>
+    <mxCell id="31" value="硬件" style="text;align=center;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#444444;" vertex="1" parent="1">
+      <mxGeometry x="0" y="137" width="50" height="72" as="geometry"/>
+    </mxCell>
+    <mxCell id="32" value="交互" style="text;align=center;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#444444;" vertex="1" parent="1">
+      <mxGeometry x="0" y="209" width="50" height="72" as="geometry"/>
+    </mxCell>
+    <mxCell id="33" value="集成" style="text;align=center;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#444444;" vertex="1" parent="1">
+      <mxGeometry x="0" y="281" width="50" height="108" as="geometry"/>
+    </mxCell>
+    <!-- Purple bars with labels inside -->
+    <!-- Row 1: 基础架构设计 Dec-Jan mid -->
+    <mxCell id="60" value="基础架构设计" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="55" y="71" width="250" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Row 2: 核心框架开发 Dec late-Feb mid -->
+    <mxCell id="61" value="核心框架开发" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="200" y="107" width="310" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Row 3: 硬件抽象层 Jan-Feb late -->
+    <mxCell id="62" value="硬件抽象层" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="255" y="143" width="280" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Row 4: 底盘控制系统 Jan late-Mar mid -->
+    <mxCell id="63" value="底盘控制系统" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="400" y="179" width="340" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Row 5: 语音交互系统 Feb-Mar late -->
+    <mxCell id="64" value="语音交互系统" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="455" y="215" width="370" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Row 6: AI 智能体 Feb mid-Mar late -->
+    <mxCell id="65" value="AI 智能体" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="555" y="251" width="280" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Row 7: 视觉感知系统 Mar -->
+    <mxCell id="66" value="视觉感知系统" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="655" y="287" width="190" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Row 8: 监控与运维 Feb mid-Mar late -->
+    <mxCell id="67" value="监控与运维" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="530" y="323" width="315" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Row 9: 系统联调部署 Mar mid-end -->
+    <mxCell id="68" value="系统联调部署" style="rounded=1;fillColor=#9B8EC4;strokeColor=#7B6EA4;fontColor=#FFFFFF;fontStyle=2;fontSize=11;align=center;verticalAlign=middle;whiteSpace=wrap;arcSize=30;" vertex="1" parent="1">
+      <mxGeometry x="730" y="359" width="125" height="24" as="geometry"/>
+    </mxCell>
+    <!-- Today marker (red dashed vertical line at March 20) -->
+    <mxCell id="70" style="endArrow=none;strokeColor=#E53935;strokeWidth=2;dashed=1;dashPattern=6 4;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="784" y="62" as="sourcePoint"/>
+        <mxPoint x="784" y="395" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="71" value="当前" style="text;align=center;fontSize=10;fontColor=#E53935;fontStyle=1;verticalAlign=top;" vertex="1" parent="1">
+      <mxGeometry x="764" y="395" width="40" height="16" as="geometry"/>
+    </mxCell>
+    <!-- Bottom date labels -->
+    <mxCell id="80" value="2025-12-01" style="text;align=center;fontSize=9;fontColor=#999999;verticalAlign=top;" vertex="1" parent="1">
+      <mxGeometry x="15" y="393" width="80" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="81" value="2026-01-01" style="text;align=center;fontSize=9;fontColor=#999999;verticalAlign=top;" vertex="1" parent="1">
+      <mxGeometry x="215" y="393" width="80" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="82" value="2026-02-01" style="text;align=center;fontSize=9;fontColor=#999999;verticalAlign=top;" vertex="1" parent="1">
+      <mxGeometry x="415" y="393" width="80" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="83" value="2026-03-01" style="text;align=center;fontSize=9;fontColor=#999999;verticalAlign=top;" vertex="1" parent="1">
+      <mxGeometry x="615" y="393" width="80" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="84" value="2026-04-01" style="text;align=center;fontSize=9;fontColor=#999999;verticalAlign=top;" vertex="1" parent="1">
+      <mxGeometry x="815" y="393" width="80" height="16" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>

@@ -1,12 +1,83 @@
 # AC_FS32 完整功能列表
 
-> **版本**: v1.2.1  
-> **更新**: 2026/03/19  
-> **说明**: 本文档详尽列举系统全部功能模块、API 端点、配置项
+> **版本**: v1.7.2  
+> **更新**: 2026/03/21  
+> **说明**: 本文档详尽列举系统全部功能模块、CLI 接口、监控 API、配置项
 
 ---
 
-## 一、机器人端 — 子模块 (25 个)
+## 一、CLI 命令行接口
+
+### 启动命令
+
+```bash
+uv run python src/main.py [OPTIONS]
+```
+
+### 参数列表
+
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| (无参数) | — | — | 正常运行模式：启动硬件 → 加载子模块 → 进入事件循环 |
+| `--init` | 布尔标志 | `False` | 首次初始化模式：下载模型、检查依赖、验证环境 |
+| `--enable-reset-env` | 布尔标志 | `False` | 重置 `env_imported` 标记，从 `.env` 重新导入配置（需配合 `--init`） |
+| `--test {tts,asr,controller,all}` | 选择参数 | `None` | 硬件功能测试模式 |
+
+### 运行模式详情
+
+#### 正常模式（无参数）
+
+```bash
+uv run python src/main.py
+```
+
+**执行流程**: `MainController()` → `setup_hardware()` → `initialize_submodules()` → `start()` → `run()`  
+**信号处理**: SIGTERM / SIGINT → 优雅关闭  
+**退出码**: `0` = 正常退出
+
+#### 初始化模式 (`--init`)
+
+```bash
+uv run python src/main.py --init
+uv run python src/main.py --init --enable-reset-env
+```
+
+**执行流程**:
+1. 设置 `first_start=True` 触发完整模型下载
+2. 检查 11 个关键依赖包（PyTorch, Whisper, OpenCV, Piper, librosa, NumPy, PyAudio, pyserial, FastAPI, MediaPipe, seaborn）
+3. 验证所有已注册模型的完整性
+4. 输出汇总报告后退出
+
+**退出码**: `0` = 全部就绪, `1` = 存在模型验证失败
+
+#### 测试模式 (`--test`)
+
+```bash
+uv run python src/main.py --test tts          # 语音合成测试
+uv run python src/main.py --test asr          # 语音识别测试
+uv run python src/main.py --test controller   # 底盘运动测试
+uv run python src/main.py --test all          # 全部测试
+```
+
+| 测试项 | 测试内容 | 超时 |
+|--------|----------|------|
+| `tts` | 合成并播放测试短语，等待 `TTSSpeakEndEvent` | 15s/短语 |
+| `asr` | 录音 → 识别 → 验证结果非空 | 10s |
+| `controller` | 前进→后退→左转→右转各 1.5s | — |
+| `all` | 依次执行以上全部测试 | — |
+
+**执行流程**: `setup_hardware()` → `initialize_submodules()` → `start(skip_startup_notify=True)` → `TestRunner.run()` → `shutdown_submodules()` → `stop()`  
+**退出码**: `0` = 全部通过, `1` = 存在失败
+
+### 环境变量
+
+| 变量名 | 说明 | 取值 |
+|--------|------|------|
+| `AC_FS32_PLATFORM` | 覆盖 `system.json` 平台类型 | `test` / `car` / `dog` |
+
+---
+
+## 二、机器人端 — 子模块 (26 个)
 
 ### 1. 底盘控制 (controller)
 
@@ -134,6 +205,9 @@
 | 阿里云在线合成 | Sambert 在线 TTS |
 | 语速/音量/音调 | 可配置参数 |
 | 音频流输出 | 直接播放或存储 |
+| float32→int16 转换 | Piper 输出格式自动适配 ALSA 设备 (v1.7.1) |
+| ALSA 分块写入 | 按 period_size 分块避免缓冲区溢出 (v1.7.1) |
+| audio_output 通道 | 通过 `get_channel("audio_output")` 正确路由 (v1.7.1) |
 
 ### 15. 唤醒词 (wakeup_word)
 
@@ -143,6 +217,7 @@
 | WonderEcho Pro | 硬件唤醒词模块 |
 | 灵敏度可调 | 配置文件调节 |
 | 噪声抑制 | 环境噪声过滤 |
+| TTS 唤醒反馈 | 检测到唤醒词后自动播报"我在听" (v1.7.2) |
 
 ### 16. LLM 服务 (llm_service)
 
@@ -285,12 +360,87 @@
 | 摄像头 | OpenCV DirectShow | picamera2 + OpenCV |
 | 麦克风 | PyAudio | ALSA + PyAudio |
 | 扬声器 | PyAudio | ALSA |
-| 电机驱动 | COM 串口 | /dev/rrc 串口 |
+| 电机驱动 | COM 串口 | /dev/rrc 串口, 小狗自动探测 /dev/ttyUSB0~2 |
 | LiDAR | 模拟器 | USB 串口 |
 
 ---
 
-## 三、后端 API (FastAPI)
+## 三、嵌入式监控系统 (MonitorAPI)
+
+> 内嵌于机器人端的实时监控服务，通过 FastAPI + WebSocket 提供。  
+> 配置: `config/system.json` → `monitor.enabled = true`, 默认端口 `9090`
+
+### REST 端点 (13 个)
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/status` | 系统综合状态快照（事件/状态/缓冲/流/性能） |
+| GET | `/api/states` | StateStore 全部键值对 |
+| GET | `/api/events` | 事件历史（最近 50 条） |
+| GET | `/api/subscribers` | 事件订阅关系映射（事件类型 → 处理器列表） |
+| GET | `/api/databuffer` | DataBuffer 状态（前 50 项 + 元数据） |
+| GET | `/api/streams` | StreamChannel 统计（运行状态、订阅者数） |
+| GET | `/api/performance` | 系统性能指标（CPU、内存、运行时长, 需 psutil） |
+| GET | `/api/modules` | 子模块列表（运行状态、类名、已禁用模块） |
+| GET | `/api/event_types` | 事件类型自省（字段名/类型/默认值、是否有订阅者） |
+| GET | `/api/hal` | HAL 设备状态（摄像头/麦克风/扬声器/电机/LiDAR） |
+| GET | `/` | Web 控制面板入口 (index.html) |
+| POST | `/api/event` | 发布事件到 EventBus（`{event_type, params}`） |
+| POST | `/api/module/{action}/{name}` | 子模块控制（action: `start` / `stop` / `reload`） |
+
+### WebSocket 端点 (2 个)
+
+| 路径 | 方向 | 说明 |
+|------|------|------|
+| `/ws` | 双向 | 主监控通道：服务端推送 `system_data`（周期）+ `event`（实时）+ `ping`（心跳）；客户端发送 `pong` / `publish_event` / `module_action` 命令 |
+| `/ws/fitness` | 双向 | 健身通道：推送 `fitness_update` / `ack` / `nak`；客户端发送 `start_exercise` / `stop_exercise` |
+
+### 嵌入式 Web 控制面板 (7 页)
+
+| 页面 | 功能 |
+|------|------|
+| 仪表盘 (Dashboard) | 4 列指标卡片 (事件类型/处理器/状态键/DataBuffer)、CPU/内存进度条、StreamChannel 列表、最近 15 条事件、运行时长 HH:MM:SS、侧边栏平台类型显示 |
+| 事件流 (Events) | 实时事件流 (前端保留 500 条)、按事件类型过滤、自动滚动开关、右侧订阅关系可视化 (事件->处理器链) |
+| 数据管线 (Pipeline) | StreamChannel 卡片 (运行状态/订阅者数/每订阅者队列填充率进度条，颜色编码: <=50%正常/50-80%警告/>80%危险)、DataBuffer 条目 (ID/状态/元数据标签) |
+| 状态 (States) | StateStore 全部键值对，按键名字母排序，搜索过滤框 |
+| 模块 (Modules) | 模块卡片网格 (名称/运行状态/类名)、启动/停止/重载按钮、已禁用模块灰色标注 |
+| 控制 (Control) | D-Pad 五键方向盘 + 速度滑杆 (0.1~0.6 m/s, 持久化 localStorage)、外设控制 (蜂鸣器/LED/RGB)、6 条快捷指令 (紧急停止/跟随/追踪)、**动态事件发布表单** (根据事件类型自省自动生成字段控件) |
+| 硬件 (Hardware) | 5 个设备卡片 (摄像头/麦克风/扬声器/电机驱动/LiDAR)，在线/离线状态指示，在线设备显示全部属性 |
+
+### 关键技术特性
+
+| 特性 | 说明 |
+|------|------|
+| **实时非轮询广播** | EventBus 事件触发时即时推送到所有 WebSocket 客户端，通过 asyncio.run_coroutine_threadsafe() 跨线程安全调用 |
+| **事件类型自省** | 自动扫描 Event.__subclasses__() 提取 dataclass 字段定义 (name/type/default)，前端据此动态生成事件发布表单 |
+| **动态表单生成** | 前端根据自省数据渲染不同控件: bool->复选框, int/float->数字输入, list/dict->JSON 文本框, str->文本输入 |
+| **队列填充率可视化** | StreamChannel 每个订阅者独立显示 queue_size/max_size 进度条，颜色编码预警 |
+| **Handler 归属追踪** | 每条事件记录附带 handlers 列表 (哪些处理器订阅了此事件) |
+| **连接管理** | 主通道/健身通道客户端独立跟踪，线程安全锁保护，服务停止时 code 1001 优雅关闭 |
+| **健身 WS 命令** | /ws/fitness 客户端可发送 start_exercise/stop_exercise 命令，触发 SitupStartEvent/SitupStopEvent |
+
+### 访问方式
+
+```
+http://<robot-ip>:9090
+```
+
+### 故障排查
+
+| 问题 | 检查方法 | 解决方案 |
+|------|---------|---------|
+| 前端页面空白 | 浏览器 F12 Console | 检查 JS 加载路径，确认 `src/web/` 目录存在 |
+| WebSocket 连接失败 | 浏览器 Network 面板查看 WS | 确认端口 9090 开放，防火墙: `sudo ufw allow 9090` |
+| WebSocket 频繁断线 | 观察右上角重连次数 | 检查网络延迟 (`ping robot`)，增大 `ws_ping_interval` |
+| POST 返回 401 | 检查 Authorization 头 | 配置 `monitor.api_key` 或设为 `null` 禁用认证 |
+| POST 返回 429 | 请求过于频繁 | 降低请求频率或增大 `monitor.rate_limit` |
+| CPU/内存显示 -% | psutil 未安装 | `pip install psutil` |
+| 事件类型列表为空 | 检查子模块是否已加载 | 确认 `submodules.json` 中模块已启用 |
+| 模块控制无响应 | 检查模块 start/stop 方法 | 查看终端日志确认模块实现了 start()/stop() |
+
+---
+
+## 四、后端 API (FastAPI)
 
 ### 端点总表 (29 个)
 
@@ -346,7 +496,7 @@
 
 ---
 
-## 四、前端控制台 (Vue 3)
+## 五、前端控制台 (Vue 3)
 
 ### 页面 (8 个)
 
@@ -380,7 +530,7 @@
 
 ---
 
-## 五、配置文件索引 (26+ JSON)
+## 六、配置文件索引 (28+ JSON)
 
 | 文件 | 模块 | 关键配置 |
 |------|------|----------|
@@ -418,7 +568,7 @@
 
 ---
 
-## 六、部署支持
+## 七、部署支持
 
 | 方式 | 说明 |
 |------|------|
@@ -430,14 +580,34 @@
 
 ---
 
-## 七、bak/ 未迁移功能
+## 八、已迁移/废弃功能追踪
 
-| 功能 | 评估 |
-|------|------|
-| QR 码检测 | ⭐ 有价值，计划 v1.3.0 迁移 |
-| 自动驾驶/车道检测 | ⭐ 有价值，计划 v1.3.0 迁移 |
-| 多机器人编队 | 后续版本 (需多机通信协议) |
-| 跌倒检测 | 需 MediaPipe Pose (aarch64 不可用) |
-| Track Anything | 需 SAM 模型 (算力不足) |
-| PuppyFit 后端 | 已淘汰业务 |
-| 人脸识别 | 隐私合规风险 |
+| 功能 | 状态 | 说明 |
+|------|------|------|
+| QR 码检测 | ✅ 已迁移 (v1.3.0) | `qr_detector` 子模块 |
+| 跌倒检测 | ✅ 已迁移 (v1.3.0) | `fall_detection` 子模块 (MoveNet TFLite, aarch64 兼容) |
+| NanoTrack 追踪 | ✅ 已迁移 (v1.3.0) | `nano_tracker` 子模块 |
+| 自动驾驶/车道检测 | 🔮 后续版本 | 需集成 LiDAR + 视觉融合 |
+| 多机器人编队 | 🔮 后续版本 | 需多机通信协议 |
+| Track Anything | ❌ 不可行 | SAM 模型算力不足 |
+| PuppyFit 后端 | ❌ 已淘汰 | 被 `situp_counter` ExerciseEngine 替代 |
+| 人脸识别 | ❌ 搁置 | 隐私合规风险 |
+
+---
+
+## 九、版本路线图
+
+| 版本 | 日期 | 里程碑 | 状态 |
+|------|------|--------|------|
+| v0.1.0 | 2025/12/14 | 项目初始化、基础目录结构 | ✅ 已完成 |
+| v0.5.0 | 2026/02/05 | 底盘控制完成、Streamlit→FastAPI 监控迁移 | ✅ 已完成 |
+| v1.0.0 | 2026/03/19 | 双平台集成、语义升级、文档全面修订 | ✅ 已完成 |
+| v1.2.0 | 2026/03/19 | 预制指令、错误推送、语音对话、校准系统 | ✅ 已完成 |
+| v1.3.0 | 2026/03/19 | 安全加固、代码质量、跌倒检测/QR码/NanoTrack 迁移 | ✅ 已完成 |
+| v1.4.0 | 2026/03/19 | 健身交互系统 (仰卧起坐计数 + 运动框架) | ✅ 已完成 |
+| v1.5.0 | 2025/07/15 | LLM 服务统一化、离线管线默认 | ✅ 已完成 |
+| v1.5.2 | 2026/03/20 | `--init` 首次初始化模式 + 模型下载 | ✅ 已完成 |
+| v1.6.0 | 2026/03/20 | `--test` 硬件功能测试模式 | ✅ 已完成 |
+| v1.7.0 | 2026/03/20 | Monitor 系统扩展 + 前端全面重设计 (7 页) | ✅ 已完成 |
+| v1.7.1 | 2026/03/20 | TTS 音频通道修复、小狗串口自动探测 | ✅ 已完成 |
+| v1.7.2 | 2026/03/20 | 唤醒词 TTS 反馈 ("我在听") | ✅ 已完成 |

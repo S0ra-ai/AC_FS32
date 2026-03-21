@@ -27,6 +27,108 @@
                 - 修复: 播放完成后发布 AudioOutputStreamControlEvent(action="stop"),
                   防止 audio_out_worker 在音频播放完成后仍持续尝试打开 speaker
 
+    1.7.5 - 2026/03/21
+        v1.7.5 Monitor 文档勘误与接口校准
+
+        :fix
+            ARCHITECTURE.md
+                - 修正 REST API 端点计数 10 GET -> 11 GET (补充 GET / 根端点)
+                - 修正 /api/events 返回条数 200 -> 50 (代码实际返回最近 50 条)
+                - 修正 HAL microphone/speaker 返回字段 channels -> running
+                - 修正 HAL motor_driver 返回字段 running -> connected
+                - 补充 WebSocket 消息类型: ping, command_result, error (含 5 种错误码), ack, nak, fitness_update
+                - 补充 WebSocket 客户端命令: pong (心跳响应)
+                - 补充 /ws/fitness 通道服务端消息类型表
+
+            FEATURES.md
+                - 同步修正 REST 端点计数 12 -> 13, 事件历史 200 -> 50
+                - 补充 GET / 根端点行
+                - 更新 WebSocket 端点描述, 补充 ping/pong/fitness_update/ack/nak
+
+            src/web/README.md
+                - 修正 Bearer Token 说明 (前端当前未自动附加 Token, 需通过 URL 参数)
+
+    1.7.4 - 2026/03/21
+        v1.7.4 Monitor 安全加固与 UX 增强
+
+        :feat
+            MonitorAPI 后端 (v3.0)
+                - 新增 CORS 中间件, 支持配置 cors_origins
+                - 新增 API Key 认证 (Bearer token), POST 端点鉴权, GET 端点只读不鉴权
+                - 新增输入校验: event_type (max 100), params (max 10KB), JSON body 校验
+                - 新增内置令牌桶速率限制 (10 次/秒/IP, 不依赖外部库)
+                - 新增 WebSocket 消息大小限制 (64KB), 超限返回 error 消息
+                - 新增 WebSocket 心跳机制 (30s ping/pong)
+                - 新增 error 消息类型 {"type":"error","code":...,"message":...}
+                - 新增 fitness WS 命令 ACK/NAK 响应
+                - 新增事件类型自省结果缓存 (30s TTL)
+                - 新增事件历史内存上限估算 (~1MB 自动裁剪)
+                - 关键操作结构化日志 (event publish/module action 含客户端 IP)
+
+            前端 (v4.0)
+                - 新增 Toast 通知系统, 替代 console.warn 和 alert
+                - 新增 WebSocket 指数退避重连 (3s -> 30s max), 显示重连次数
+                - 新增 WebSocket 心跳 pong 响应
+                - 新增 Loading 状态 (按钮 spinner)
+                - 新增破坏性操作确认对话框 (模块 stop/reload, 紧急停止)
+                - 新增事件发布表单前端校验 (JSON 格式, 数字类型)
+                - 新增 disabled 按钮样式 (opacity + grayscale)
+                - 修复速度滑块页面加载时显示值
+
+        :config
+            config/system.json
+                - monitor 段新增: api_key, cors_origins, rate_limit, ws_ping_interval, ws_max_message_size
+
+        :docs
+            ARCHITECTURE.md
+                - 新增 8.10 安全配置章节 (CORS/Auth/Rate Limit/WS 安全/输入校验)
+            FEATURES.md
+                - Monitor 章节新增故障排查表 (8 个常见问题)
+            src/web/README.md
+                - 新增前端架构文档 (模块结构/数据流/变量说明)
+
+    1.7.3 - 2026/03/21
+        v1.7.3 文档全面同步至 v1.7.2
+
+        :docs
+            FEATURES.md
+                - 全面重写至 v1.7.2, 新增 CLI 命令行参考章节
+                - 新增 MonitorAPI 章节, 含 12 REST + 2 WebSocket 端点详细文档
+                - MonitorAPI 补充: 7 页前端功能详情、关键技术特性 (实时广播/事件自省/动态表单/队列可视化)
+                - 更新子模块清单至 26+ 个, 补充 TTS 音频修复、唤醒词反馈等变更
+                - 新增版本路线图, 涵盖 v1.3.0 到 v1.7.2 全部变更
+
+            README.md
+                - 版本徽章 v1.3.0 -> v1.7.2
+                - 子模块表新增 nano_tracker、fall_detection、qr_detector
+                - 路线图更新至 v1.7.2
+
+            DEPLOYMENT.md
+                - 新增 CLI 命令行参考 (三模式详解、首次部署流程、平台类型配置、监控服务启用)
+                - 章节重编号 4->5->6->7
+
+            ARCHITECTURE.md
+                - 新增 CLI 启动模式架构, 含流程图
+                - MonitorAPI 章节全面扩展: 配置参考、REST 端点返回值、WebSocket 消息格式
+                - MonitorAPI 新增: 实时广播机制、事件自省引擎、HAL 设备自省、连接管理
+                - MonitorAPI 新增: Control 页面详情 (D-Pad/外设/快捷指令/动态表单)
+                - MonitorAPI 新增: fitness WS 命令 (start_exercise/stop_exercise)
+                - 新增音频子系统修复 (v1.7.1) - float32 到 int16 转换、ALSA 分块写入、通道路由
+                - 新增唤醒词反馈机制 (v1.7.2) - TTS 反馈流程
+
+            CONTRIBUTING.md
+                - 新增 CLI 测试模式开发指南 (添加测试项方法)
+                - 新增监控 API 扩展开发 (REST 端点、Web 页面、WebSocket 事件)
+
+            INTRODUCTION.md
+                - 子模块数量 24 -> 26+
+                - 新增嵌入式监控、CLI 三模式、配置数量 26+ -> 28+ 等技术亮点
+                - 快速开始示例新增 --init 和 --test 命令
+
+            图表
+                - 新增 cli_modes_flow.drawio/.svg - CLI 三模式启动流程图
+                - 新增 monitor_api.drawio/.svg - MonitorAPI 架构与端点图
+
     1.7.2 - 2026/03/20
         v1.7.2 唤醒词语音反馈
 

@@ -135,7 +135,75 @@ git push origin feature/your-feature
 
 ---
 
-## 6. Pull Request 要求
+## 5. CLI 测试模式开发
+
+### 5.1 添加新的测试项
+
+测试模式通过 `main.py --test <name>` 触发，由 `TestRunner` 类执行。要添加新的硬件测试项：
+
+1. 在 `src/main.py` 的 `TestRunner` 类中添加测试方法：
+
+```python
+async def _test_your_module(self):
+    """你的模块测试"""
+    logger.info("Testing your_module...")
+    module = YourModule(self.event_bus, self.state_store, self.data_buffer, self.stream_channel)
+    module._set_main_controller(self.mc)
+    module.initialize()
+    # 执行测试操作
+    await asyncio.sleep(2)
+    module.shutdown()
+```
+
+2. 在 `_run_test()` 方法的分支中注册：
+
+```python
+elif test_name == "your_module":
+    await self._test_your_module()
+```
+
+3. 更新 `all` 测试组以包含新测试项。
+
+### 5.2 测试注意事项
+
+- 每步留 1.5~5 秒间隔以便观察硬件反应
+- 测试完毕必须调用模块的 `shutdown()` 释放资源
+- 支持 Ctrl+C 安全中断
+
+---
+
+## 6. 监控 API 扩展开发
+
+### 6.1 添加新的 REST 端点
+
+在 `src/core/MonitorAPI.py` 的 `MonitorAPI.setup_routes()` 方法中添加：
+
+```python
+@self.app.get("/api/your_endpoint")
+async def your_endpoint():
+    return {"data": self._collect_your_data()}
+```
+
+### 6.2 添加新的 Web 前端页面
+
+Web 前端为纯静态 HTML/JS/CSS，位于 `src/web/`：
+
+1. 在 `src/web/index.html` 中添加导航链接和页面容器
+2. 在 `src/web/app.js` 中添加页面渲染逻辑
+3. 调用 `/api/your_endpoint` 获取数据
+
+### 6.3 WebSocket 事件扩展
+
+Monitor 通过 WebSocket `/ws` 推送所有 EventBus 事件。如需推送自定义数据：
+
+```python
+# 在你的子模块中发布事件即可，Monitor 会自动捕获并推送
+self._event_bus.publish(YourCustomEvent(data=...))
+```
+
+---
+
+## 7. Pull Request 要求
 
 1. PR 标题遵循 Conventional Commits 格式
 2. 描述清楚变更内容和测试方法
@@ -144,7 +212,7 @@ git push origin feature/your-feature
 
 ---
 
-## 7. Docker 开发工作流
+## 8. Docker 开发工作流
 
 ### 本地构建与运行
 ```bash
@@ -178,6 +246,6 @@ docker compose down
 
 ---
 
-## 8. 许可证
+## 9. 许可证
 
 本项目采用 [MPL-2.0](LICENSE) 许可证。提交代码即表示你同意以相同许可证授权你的贡献。

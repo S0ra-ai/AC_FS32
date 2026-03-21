@@ -118,15 +118,30 @@ class EventBus:
 
     def find_event_class(self, class_name: str) -> Optional[Type[Event]]:
         '''
-        :brief 按名称查找已注册的事件类型
+        :brief 按名称查找事件类型
         :param class_name: 事件类名（如 "ChassisMoveEvent"）
         :return 事件类型，未找到返回 None
+        :desc
+            优先在已订阅的事件类型中查找；
+            如未命中，回退到递归扫描所有 Event 子类。
         '''
+        # 1. 优先在已订阅的类型中查找
         with self._lock:
             for et in self._subscribers.keys():
                 if et.__name__ == class_name:
                     return et
-        return None
+
+        # 2. 回退：递归扫描所有 Event 子类
+        def _scan(cls):
+            for sub in cls.__subclasses__():
+                if sub.__name__ == class_name:
+                    return sub
+                found = _scan(sub)
+                if found is not None:
+                    return found
+            return None
+
+        return _scan(Event)
 
     def publish(self, event: Event) -> None:
         '''

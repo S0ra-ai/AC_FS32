@@ -1,5 +1,6 @@
 ###
 bak/
+.pri-tools/
 *.pt
 *.onnx
 *.onnx.json

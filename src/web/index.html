@@ -6,10 +6,16 @@
     <title>AC_FS32 Monitor</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
+    <div class="ambient-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+        <div class="noise-overlay"></div>
+    </div>
     <div class="app">
         <!-- Sidebar -->
         <nav class="sidebar">
@@ -31,6 +37,10 @@
                 <a class="nav-item" data-page="events">
                     <span class="nav-icon">⚡</span>
                     <span>事件流</span>
+                </a>
+                <a class="nav-item" data-page="pipeline">
+                    <span class="nav-icon">⇌</span>
+                    <span>数据管线</span>
                 </a>
                 <a class="nav-item" data-page="states">
                     <span class="nav-icon">◉</span>
@@ -129,11 +139,34 @@
                         </div>
                     </div>
                     <div class="panel flex-1">
-                        <div class="panel-header">事件订阅关系</div>
+                        <div class="panel-header">事件订阅关系 <span class="badge" id="subscriber-count">0</span></div>
                         <div class="panel-body scroll-y" id="event-subscribers">
                             <div class="empty-state">等待数据...</div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <!-- Pipeline Page (NEW) -->
+            <section class="page" id="page-pipeline">
+                <div class="page-header">
+                    <h1>数据管线</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-sm" id="btn-refresh-pipeline" onclick="AC.refreshPipeline()">🔄 刷新</button>
+                    </div>
+                </div>
+                <div class="pipeline-section">
+                    <h2 class="section-title">StreamChannel 流通道</h2>
+                    <div class="stream-detail-grid" id="stream-detail-grid">
+                        <div class="empty-state">等待数据...</div>
+                    </div>
+                </div>
+                <div class="pipeline-section">
+                    <h2 class="section-title">DataBuffer 数据缓冲</h2>
+                    <div class="databuffer-summary" id="databuffer-summary">
+                        <div class="empty-state">等待数据...</div>
+                    </div>
+                    <div class="databuffer-items" id="databuffer-items"></div>
                 </div>
             </section>
 
@@ -220,10 +253,6 @@
                                 </select>
                             </div>
                             <div id="event-fields-container"></div>
-                            <div class="form-group">
-                                <label>参数 (JSON)</label>
-                                <textarea id="event-params" class="form-textarea" rows="3">{}</textarea>
-                            </div>
                             <button class="btn btn-primary" id="btn-publish">发布事件</button>
                             <div class="publish-result" id="publish-result"></div>
                         </div>
@@ -243,6 +272,7 @@
         </main>
     </div>
 
+    <div id="toast-container" class="toast-container"></div>
     <script src="/static/js/app.js"></script>
 </body>
 </html>
