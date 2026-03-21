@@ -1,7 +1,7 @@
 # AC_FS32 完整功能列表
 
-> **版本**: v1.7.2  
-> **更新**: 2026/03/21  
+> **版本**: v1.13.0  
+> **更新**: 2026/05/19  
 > **说明**: 本文档详尽列举系统全部功能模块、CLI 接口、监控 API、配置项
 
 ---
@@ -75,6 +75,21 @@ uv run python src/main.py --test all          # 全部测试
 |--------|------|------|
 | `AC_FS32_PLATFORM` | 覆盖 `system.json` 平台类型 | `test` / `car` / `dog` |
 
+### 模型下载工具 (v1.13.0)
+
+```bash
+python scripts/install_models.py [OPTIONS]
+```
+
+| 参数 | 说明 |
+|------|------|
+| (无参数) | 下载所有缺失模型 (Whisper/Piper/YOLOv5/NanoTrack) |
+| `--status` | 检查所有模型安装状态 |
+| `--only {whisper,piper,yolo,nanotrack}` | 仅下载指定模型 |
+| `--verify` | 下载后加载验证模型可用性 |
+
+**特性**: 绕过 HAL 导入链独立运行, 无需 pyaudio 等硬件依赖, 支持 Ctrl+C 中断
+
 ---
 
 ## 二、机器人端 — 子模块 (26 个)
@@ -98,6 +113,7 @@ uv run python src/main.py --test all          # 全部测试
 | 线速度校准 | 前进定距自动校准轮径参数 |
 | 角速度校准 | 原地旋转校准轮距参数 |
 | 舵机偏差校准 | 逐路舵机零位偏移校准 |
+| 舵机一键复位 | servo_reset_to_home() 所有舵机回初始位置 (v1.12.0) |
 | 跨平台支持 | Windows GUI + Linux 终端两种模式 |
 
 ### 3. 遥控 (teleop)

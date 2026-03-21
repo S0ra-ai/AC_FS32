@@ -839,6 +839,20 @@ if motor and motor.is_connected():
     imu_data = motor.get_imu()
 ```
 
+#### 舵机复位 (v1.12.0)
+
+```python
+motor = self.get_hal_device("motor")
+if motor and motor.is_connected():
+    # 从 hal.json 读取 home_positions 配置并复位
+    config_mgr = self.get_config_manager()
+    hal_config = config_mgr.load("hal")
+    home_pos = hal_config.get("motor", {}).get("home_positions")
+    motor.servo_reset_to_home(duration=1000, home_positions=home_pos)
+```
+
+> `home_positions` 配置在 `config/hal.json` 的 `motor` 段，预设 PWM 1-4 中位 1500、总线 1-8 中位 500。
+
 ### 平台检测
 
 ```python

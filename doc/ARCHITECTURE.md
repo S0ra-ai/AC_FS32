@@ -87,6 +87,8 @@ main.py
 2. 通过 ModelManager 下载/验证 AI 模型
 3. 完成后直接退出，不启动事件循环
 
+> **独立模型工具** (v1.13.0)：`scripts/install_models.py` 提供统一的模型下载/验证 CLI，支持 `--status`、`--only`、`--verify` 参数，绕过 HAL 导入链独立运行。
+
 **测试模式 (`--test`)**：
 1. 启动最小核心组件（EventBus, StateStore, DataBuffer, StreamChannel）
 2. 初始化 Logger + HAL
@@ -242,6 +244,21 @@ speaker = self.get_hal_device("speaker")   # AudioOutputDevice
 - 协议格式：`0xAA 0x55 Length FuncID Data CRC8`
 - 波特率：1,000,000
 - 功能：电机控制、PWM/总线舵机、IMU、电池电压、蜂鸣器、LED、RGB、OLED
+
+### 6.5 舵机复位 (v1.12.0)
+
+```python
+motor = self.get_hal_device("motor")
+if motor and motor.is_connected():
+    motor.servo_reset_to_home(duration=1000, home_positions={
+        "pwm": [[1, 1500], [2, 1500], [3, 1500], [4, 1500]],
+        "bus": [[1, 500], [2, 500], [3, 500], [4, 500]]
+    })
+```
+
+- `servo_reset_to_home()` 定义在 `MotorDriverBase`，同时复位 PWM 和总线舵机
+- `home_positions` 配置位于 `config/hal.json` 的 `motor.home_positions` 字段
+- 默认值：PWM 中位 1500us，总线中位 500
 
 ---
 

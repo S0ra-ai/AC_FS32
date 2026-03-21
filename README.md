@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/Version-1.7.2-green)
+![Version](https://img.shields.io/badge/Version-1.13.0-green)
 ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi%20%7C%20Windows-orange)
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
@@ -29,6 +29,8 @@ AC_FS32 是一个**端云协同、事件驱动、模块化**的智能机器人�
 - 🐳 **Docker 部署** — docker compose 一键启动后端 + MQTT Broker + Nginx
 - 🏋️ **健身互动** — 仰卧起坐计数（MoveNet 姿态检测 + 角度状态机），可扩展运动引擎
 - 🛠️ **CLI 工具链** — `--init` 首次初始化 / `--test` 硬件测试模式，开箱即用
+- 🔧 **模型工具链** — `install_models.py` 统一下载/验证 AI 模型 (Whisper/Piper/YOLO/NanoTrack)
+- 🎯 **舵机校准** — 一键复位所有舵机到初始位置，atexit 安全保护
 
 ---
 
@@ -332,6 +334,12 @@ AC_FS32/
 | v1.6.0 | ✅ 完成 | `--test` 硬件功能测试模式 |
 | v1.7.0 | ✅ 完成 | Monitor 系统扩展 + 7 页 Web 控制面板重设计 |
 | v1.7.2 | ✅ 完成 | TTS 音频通道修复、唤醒词 TTS 反馈 |
+| v1.8.0 | ✅ 完成 | WorkflowEngine 工作流引擎 + Monitor v5.0 |
+| v1.9.0 | ✅ 完成 | Monitor v6.0 全面重构 (现代化UI + 完整系统可见性) |
+| v1.10.0 | ✅ 完成 | 语音Bug修复 + Monitor v7.0 UX全面优化 |
+| v1.11.0 | ✅ 完成 | 开发文档补全 (Backend README, MonitorAPI 文档) |
+| v1.12.0 | ✅ 完成 | 舵机复位功能 (HAL servo_reset_to_home) |
+| v1.13.0 | ✅ 完成 | 模型统一下载工具 (install_models.py) |
 | v2.0 | 📋 计划 | 四足深度适配、实时视频流、前端移动端适配 |
 
 ---

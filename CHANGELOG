@@ -4,6 +4,27 @@
 :desc 记录项目的重大变更和版本历史
 
 :history
+    1.13.1 - 2026/05/19
+        v1.13.1 文档同步 v1.11.0~v1.13.0 新功能
+
+        :docs
+            README.md
+                - 更新版本徽章 v1.7.2 -> v1.13.0
+                - Roadmap 补充 v1.8.0~v1.13.0 已完成条目
+                - 新增模型工具链和舵机校准功能特性描述
+
+            doc/FEATURES.md
+                - 版本更新 v1.7.2 -> v1.13.0
+                - 新增模型下载工具 install_models.py 章节 (CLI参数/特性)
+                - 校准表新增舵机一键复位功能 (v1.12.0)
+
+            doc/ARCHITECTURE.md
+                - 新增 6.5 舵机复位章节 (servo_reset_to_home API + 配置说明)
+                - 初始化模式补充 install_models.py 独立工具说明
+
+            doc/SubmoduleDevelopment.md
+                - 新增舵机复位使用示例 (MotorDriver 章节)
+
     1.13.0 - 2026/05/19
         v1.13.0 模型统一下载工具 (Closes #6, #7, #8, Ref #2)
 
