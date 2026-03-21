@@ -146,7 +146,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getStatusBarHeight } from '@/utils/platform'
-import { fitnessApi, type FitnessSession, type FitnessStats } from '@/api/modules/fitness'
+import { fitnessApi, type FitnessSession, type FitnessStats, type ExerciseTypeItem } from '@/api/modules/fitness'
 import { createFitnessWs, type WebSocketManager } from '@/utils/websocket'
 
 const statusBarHeight = getStatusBarHeight()
@@ -170,14 +170,15 @@ const leaderboard = ref<LeaderboardEntry[]>([])
 
 let fitnessWs: WebSocketManager | null = null
 
-const exerciseTypes = [
+const defaultExerciseTypes = [
   { type: 'situp', name: '仰卧起坐', icon: '🏋️' },
   { type: 'pushup', name: '俯卧撑', icon: '💪' },
   { type: 'squat', name: '深蹲', icon: '🦵' },
 ]
+const exerciseTypes = ref(defaultExerciseTypes)
 
 const exerciseName = computed(() => {
-  const ex = exerciseTypes.find((e) => e.type === currentExercise.value)
+  const ex = exerciseTypes.value.find((e) => e.type === currentExercise.value)
   return ex?.name || ''
 })
 
@@ -192,8 +193,7 @@ onMounted(async () => {
       if (msg.data.state === 'stopped') exercising.value = false
     }
   })
-  await loadSessions()
-  loadStats()
+  await Promise.all([loadSessions(), loadStats(), loadExerciseTypes()])
 })
 
 onUnmounted(() => {
@@ -234,7 +234,23 @@ async function loadSessions() {
 
 async function loadStats() {
   try {
-    stats.value = await fitnessApi.getStats('all')
+    stats.value = await fitnessApi.getStats()
+  } catch (_) {}
+}
+
+async function loadExerciseTypes() {
+  try {
+    const types = await fitnessApi.getExerciseTypes()
+    if (Array.isArray(types) && types.length > 0) {
+      exerciseTypes.value = types.map((t: ExerciseTypeItem) => ({
+        type: t.name,
+        name: t.name,
+        icon: '🏃',
+      }))
+      if (!exerciseTypes.value.find(e => e.type === currentExercise.value)) {
+        currentExercise.value = exerciseTypes.value[0].type
+      }
+    }
   } catch (_) {}
 }
 
@@ -244,7 +260,7 @@ function loadMore() {
 }
 
 function getExerciseName(type: string) {
-  const ex = exerciseTypes.find((e) => e.type === type)
+  const ex = exerciseTypes.value.find((e) => e.type === type)
   return ex?.name || type
 }
 

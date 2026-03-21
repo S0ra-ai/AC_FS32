@@ -1,7 +1,7 @@
 import http from '../request'
 
 export const conversationApi = {
-  chat: (data: { message: string; device_id?: string; user_id?: string; conversation_id?: string }) =>
+  chat: (data: { message: string; device_id?: string; conversation_id?: string }) =>
     http.post<{ reply: string; conversation_id: string; actions?: any[] }>('/api/conversation/chat', data),
 
   uploadVoice: (filePath: string, deviceId?: string) => {
@@ -26,22 +26,18 @@ export const conversationApi = {
     })
   },
 
-  listConversations: (userId: string, limit: number = 20) =>
+  listConversations: (limit: number = 20) =>
     http.get<{ conversations: any[]; total: number }>('/api/conversation/history/list', {
-      user_id: userId,
       limit,
     }),
 
-  getHistory: (conversationId: string, userId?: string, page: number = 1, limit: number = 50) =>
+  getHistory: (conversationId: string, page: number = 1, limit: number = 50) =>
     http.get('/api/conversation/history', {
       conversation_id: conversationId,
-      user_id: userId,
       page,
       limit,
     }),
 
-  deleteConversation: (conversationId: string, userId?: string) =>
-    http.del(`/api/conversation/history/${conversationId}`, {
-      user_id: userId,
-    }),
+  deleteConversation: (conversationId: string) =>
+    http.del(`/api/conversation/history/${conversationId}`),
 }

@@ -134,7 +134,9 @@ onMounted(async () => {
   try {
     const res = await teacherApi.getStudents()
     students.value = Array.isArray(res) ? res : (res as any)?.students || []
-  } catch (_) {}
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加载失败', icon: 'none' })
+  }
 })
 </script>
 

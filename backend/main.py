@@ -4,8 +4,10 @@
 
 :author AC_FS32
 :date 2026/03/19
-:version 1.0.0
+:version 2.0.0
 :history
+    2.0.0 - 2026/07/22
+        :brief 新增 /ws 和 /ws/fitness 广播端点; WebSocketDisconnect 处理
     1.0.0 - 2026/03/19
         :brief Initial creation
 '''
@@ -13,7 +15,7 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query as WsQuery
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import settings
@@ -138,10 +140,85 @@ _mount_routers()
 
 # ── WebSocket 端点 ──────────────────────────────────────────
 
+# 通用广播管理器（供 /ws 和 /ws/fitness 使用）
+class _BroadcastManager:
+    '''
+    :brief 轻量广播管理器
+    :desc 管理 WebSocket 连接并支持按频道广播消息。
+    '''
+
+    def __init__(self):
+        self._channels: dict[str, set[WebSocket]] = {}
+
+    async def connect(self, ws: WebSocket, channel: str = "default"):
+        await ws.accept()
+        self._channels.setdefault(channel, set()).add(ws)
+
+    def disconnect(self, ws: WebSocket, channel: str = "default"):
+        ch = self._channels.get(channel)
+        if ch:
+            ch.discard(ws)
+
+    async def broadcast(self, data: dict, channel: str = "default"):
+        import json
+        msg = json.dumps(data)
+        for ws in list(self._channels.get(channel, [])):
+            try:
+                await ws.send_text(msg)
+            except Exception:
+                self.disconnect(ws, channel)
+
+
+_broadcast = _BroadcastManager()
+
+
 def _mount_websockets() -> None:
     '''
     :brief 挂载 WebSocket 端点
     '''
+    # /ws — 通用系统监控广播
+    @app.websocket("/ws")
+    async def ws_system_monitor(websocket: WebSocket, token: str = WsQuery(None)):
+        '''前端通用系统监控 WebSocket'''
+        await _broadcast.connect(websocket, "monitor")
+        logger.info("[WebSocket] 监控客户端已连接 /ws")
+        try:
+            while True:
+                data = await websocket.receive_text()
+                if data:
+                    import json
+                    try:
+                        msg = json.loads(data)
+                        if msg.get("command") == "pong":
+                            continue
+                    except (json.JSONDecodeError, AttributeError):
+                        pass
+        except (WebSocketDisconnect, Exception):
+            _broadcast.disconnect(websocket, "monitor")
+            logger.info("[WebSocket] 监控客户端已断开 /ws")
+
+    # /ws/fitness — 健身实时数据广播
+    @app.websocket("/ws/fitness")
+    async def ws_fitness(websocket: WebSocket, token: str = WsQuery(None)):
+        '''健身模块实时数据推送'''
+        await _broadcast.connect(websocket, "fitness")
+        logger.info("[WebSocket] 健身客户端已连接 /ws/fitness")
+        try:
+            while True:
+                data = await websocket.receive_text()
+                if data:
+                    import json
+                    try:
+                        msg = json.loads(data)
+                        if msg.get("command") == "pong":
+                            continue
+                    except (json.JSONDecodeError, AttributeError):
+                        pass
+        except (WebSocketDisconnect, Exception):
+            _broadcast.disconnect(websocket, "fitness")
+            logger.info("[WebSocket] 健身客户端已断开 /ws/fitness")
+
+    # 设备级 WebSocket（需要 streaming 模块）
     try:
         from backend.streaming.lidar_receiver import lidar_receiver
         from backend.streaming.ws_server import connection_manager
@@ -161,8 +238,9 @@ def _mount_websockets() -> None:
             except Exception:
                 await connection_manager.disconnect(websocket, device_id)
 
-        logger.info("[WebSocket] 已挂载 /ws/stream, /ws/monitor")
+        logger.info("[WebSocket] 已挂载 /ws, /ws/fitness, /ws/stream, /ws/monitor")
     except ImportError as e:
+        logger.info("[WebSocket] 已挂载 /ws, /ws/fitness")
         logger.warning("[WebSocket] 流模块加载失败: %s", e)
 
     # 对话 WS 已包含在 conversation router 中，无需额外挂载

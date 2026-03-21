@@ -1,11 +1,14 @@
 '''
 :brief 对话模块路由
-:desc 提供文本对话、历史管理和 WebSocket 实时对话接口
+:desc 提供文本对话、历史管理和 WebSocket 实时对话接口。
+     所有 HTTP 端点均需认证，user_id 从 JWT token 提取。
 
 :author AC_FS32
 :date 2026/03/19
-:version 2.0.0
+:version 3.0.0
 :history
+    3.0.0 - 2026/03/21
+        :brief 所有端点强制认证 + user_id 从 JWT 取 + ownership 校验
     2.0.0 - 2026/03/21
         :brief 对话历史 DB 持久化 + 分页查询 + 会话列表
     1.1.0 - 2026/03/19
@@ -21,6 +24,8 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 
+from backend.auth.jwt_handler import get_current_user
+from backend.database.models import User
 from .schemas import ChatRequest, ChatResponse, ConversationHistory, VoiceRequest
 
 logger = logging.getLogger(__name__)
@@ -30,7 +35,6 @@ router = APIRouter()
 # 模块级引用，由 init_router() 注入
 _engine = None
 _mqtt_bridge = None
-_get_current_user = None
 
 
 def init_router(
@@ -42,40 +46,31 @@ def init_router(
     :brief 初始化路由并注入依赖
     :param engine: ConversationEngine 实例
     :param mqtt_bridge: MQTT 桥接实例
-    :param auth_dependency: 认证依赖函数（可选）
+    :param auth_dependency: 已废弃，认证直接使用 get_current_user
     :return: 配置完成的路由
     '''
-    global _engine, _mqtt_bridge, _get_current_user
+    global _engine, _mqtt_bridge
     _engine = engine
     _mqtt_bridge = mqtt_bridge
-    _get_current_user = auth_dependency
     return router
-
-
-def _auth_required():
-    '''返回认证依赖或空依赖'''
-    if _get_current_user is not None:
-        return Depends(_get_current_user)
-    return None
 
 
 # ────────────────────────── HTTP 接口 ──────────────────────────
 
 
 @router.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest):
+async def chat(request: ChatRequest, current_user: User = Depends(get_current_user)):
     '''
     :brief 文本对话接口（消息自动持久化到 DB）
     :param request: 对话请求
+    :param current_user: 当前认证用户
     :return: 对话响应
     '''
     if _engine is None:
         return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
 
-    user_id = getattr(request, "user_id", None)
-
     try:
-        response = await _engine.chat(request, _mqtt_bridge, user_id=user_id)
+        response = await _engine.chat(request, _mqtt_bridge, user_id=current_user.id)
         return response
     except Exception as e:
         logger.error("[Router] 对话处理失败: %s", e)
@@ -84,38 +79,38 @@ async def chat(request: ChatRequest):
 
 @router.get("/history/list")
 async def list_conversations(
-    user_id: str = Query(..., description="用户 ID"),
+    current_user: User = Depends(get_current_user),
     limit: int = Query(20, ge=1, le=100, description="最大返回数"),
 ):
     '''
-    :brief 获取用户的会话列表
-    :param user_id: 用户 ID
+    :brief 获取当前用户的会话列表
     :return: 会话列表（按最后消息时间倒序）
     '''
     if _engine is None:
         return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
 
-    conversations = _engine.ctx.get_user_conversations(user_id, limit=limit)
+    conversations = _engine.ctx.get_user_conversations(current_user.id, limit=limit)
     return {"conversations": conversations, "total": len(conversations)}
 
 
 @router.get("/history")
 async def get_history(
     conversation_id: str = Query(..., description="会话 ID"),
-    user_id: Optional[str] = Query(None, description="用户 ID（有则从 DB 分页查询）"),
+    current_user: User = Depends(get_current_user),
     page: int = Query(1, ge=1, description="页码"),
     limit: int = Query(50, ge=1, le=200, description="每页条数"),
 ):
     '''
     :brief 获取对话历史（DB 分页查询或内存回退）
     :param conversation_id: 会话 ID
+    :param current_user: 当前认证用户
     :return: 对话历史记录
     '''
     if _engine is None:
         return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
 
-    if user_id:
-        result = _engine.ctx.get_history_from_db(conversation_id, user_id, page, limit)
+    result = _engine.ctx.get_history_from_db(conversation_id, current_user.id, page, limit)
+    if result:
         return result
 
     messages = _engine.ctx.get_history(conversation_id)
@@ -125,33 +120,34 @@ async def get_history(
 @router.delete("/history/{conversation_id}")
 async def delete_conversation(
     conversation_id: str,
-    user_id: Optional[str] = Query(None, description="用户 ID"),
+    current_user: User = Depends(get_current_user),
 ):
     '''
-    :brief 删除整个会话
+    :brief 删除整个会话（仅限当前用户的会话）
     :param conversation_id: 会话 ID
+    :param current_user: 当前认证用户
     :return: 操作结果
     '''
     if _engine is None:
         return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
 
-    if user_id:
-        count = _engine.ctx.delete_conversation(conversation_id, user_id)
-        return {
-            "message": "对话历史已删除",
-            "conversation_id": conversation_id,
-            "deleted_count": count,
-        }
-
-    _engine.ctx.clear(conversation_id)
-    return {"message": "对话历史已清空", "conversation_id": conversation_id}
+    count = _engine.ctx.delete_conversation(conversation_id, current_user.id)
+    return {
+        "message": "对话历史已删除",
+        "conversation_id": conversation_id,
+        "deleted_count": count,
+    }
 
 
 @router.delete("/history")
-async def clear_history(conversation_id: str = Query(..., description="会话 ID")):
+async def clear_history(
+    conversation_id: str = Query(..., description="会话 ID"),
+    current_user: User = Depends(get_current_user),
+):
     '''
     :brief 清空对话历史（兼容旧接口）
     :param conversation_id: 会话 ID
+    :param current_user: 当前认证用户
     :return: 操作结果
     '''
     if _engine is None:
@@ -162,10 +158,11 @@ async def clear_history(conversation_id: str = Query(..., description="会话 ID
 
 
 @router.post("/voice", response_model=ChatResponse)
-async def voice_chat(request: VoiceRequest):
+async def voice_chat(request: VoiceRequest, current_user: User = Depends(get_current_user)):
     '''
     :brief 语音对话接口（Base64 编码音频）
     :param request: 语音请求（含 Base64 音频数据）
+    :param current_user: 当前认证用户
     :return: 对话响应
     '''
     if _engine is None:
@@ -186,11 +183,13 @@ async def voice_chat(request: VoiceRequest):
 
 @router.post("/voice/upload", response_model=ChatResponse)
 async def voice_upload(
+    current_user: User = Depends(get_current_user),
     file: UploadFile = File(..., description="音频文件（wav/mp3/webm）"),
     device_id: Optional[str] = Query(None, description="目标设备 ID"),
 ):
     '''
     :brief 语音对话接口（文件上传）
+    :param current_user: 当前认证用户
     :param file: 音频文件
     :param device_id: 目标设备 ID
     :return: 对话响应
@@ -225,14 +224,21 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
     :param websocket: WebSocket 连接
     :param device_id: 设备 ID
     '''
-    # 可选 token 认证
     token = websocket.query_params.get("token")
-    if _get_current_user is not None and not token:
+    if not token:
         await websocket.close(code=4001, reason="需要认证")
         return
 
+    # 验证 token
+    from backend.auth.jwt_handler import verify_token
+    payload = verify_token(token)
+    if payload is None:
+        await websocket.close(code=4001, reason="Token 无效或已过期")
+        return
+
     await websocket.accept()
-    logger.info("[WS] 设备 %s 已连接对话通道", device_id)
+    user_id = payload.get("sub")
+    logger.info("[WS] 用户 %s 设备 %s 已连接对话通道", user_id, device_id)
 
     conv_id: Optional[str] = None
 
@@ -261,7 +267,7 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
                 continue
 
             try:
-                response = await _engine.chat(request, _mqtt_bridge)
+                response = await _engine.chat(request, _mqtt_bridge, user_id=user_id)
                 conv_id = response.conversation_id
                 await websocket.send_json({
                     "reply": response.reply,
@@ -273,4 +279,4 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
                 await websocket.send_json({"error": "对话处理失败"})
 
     except WebSocketDisconnect:
-        logger.info("[WS] 设备 %s 已断开对话通道", device_id)
+        logger.info("[WS] 用户 %s 设备 %s 已断开对话通道", user_id, device_id)

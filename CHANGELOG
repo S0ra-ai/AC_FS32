@@ -2,11 +2,69 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.22.0
-:last_update 2026/03/21
+:version 1.24.0
+:last_update 2026/07/22
 '''
 
 :history
+    1.24.0 - 2026/07/22
+        :brief 全面安全审计修复 - 认证/授权/WebSocket/API对齐/代码质量
+
+        :update
+            backend/auth/router.py
+                - C1: 修复登录响应格式, 返回扁平化 token+user 数据
+                - C2: 注册端点移除 role 参数, 强制 role=viewer 防止权限提升
+                - 新增 _login_response_data() 统一响应构建
+            backend/auth/schemas.py
+                - 移除 RegisterRequest.role 字段(安全修复)
+            backend/conversation/router.py
+                - C3: 全部端点加 Depends(get_current_user) 认证
+                - user_id 从 JWT 获取, 不再信任客户端参数
+                - WebSocket 连接验证 token, 删除操作验证数据归属
+            backend/main.py
+                - H1: 新增 /ws 通用系统监控广播WebSocket
+                - H1: 新增 /ws/fitness 健身实时数据广播WebSocket
+                - 新增 _BroadcastManager 轻量广播管理器
+            backend/fitness/router.py
+                - H2: 新增 GET /stats 用户级聚合统计(无需device_id)
+                - 新增 GET /exercise-types 公开可用运动类型列表
+            frontend/src/api/modules/auth.ts
+                - 修复 LoginResult 接口匹配后端响应格式
+                - API 方法统一 ApiResponse.data 解包
+            frontend/src/api/modules/conversation.ts
+                - 移除 user_id 参数(服务端从JWT获取)
+            frontend/src/api/modules/fitness.ts
+                - 统一 ApiResponse.data 解包
+                - getStats 支持无参调用(用户级聚合)
+                - 新增 getExerciseTypes() 方法
+            frontend/src/pages/conversation/conversation.vue
+                - 移除所有 API 调用中的 user_id 参数
+            frontend/src/pages/fitness/fitness.vue
+                - M2: 运动类型改为从API动态获取, 保留默认值兜底
+            frontend/src/pages/admin/*.vue
+                - M1: 补充 dashboard/students/classes 静默catch为用户提示
+            frontend/src/pages/teacher/*.vue
+                - M1: 补充 dashboard/tasks/grades/profile 静默catch为用户提示
+            src/web/
+                - M4: 删除旧版监控前端遗留文件
+
+    1.23.0 - 2026/03/21
+        :brief 后端接口完善 - 路径修复/系统监控端点/代码质量
+
+        :update
+            backend/devices/router.py
+                - 修复设备注册路径: POST /register -> POST / (与前端对齐)
+            backend/system/router.py
+                - 新增 GET /performance (CPU/内存/磁盘/运行时间, 基于 psutil)
+                - 新增 GET /modules (已加载路由模块列表, 从 app.routes 动态读取)
+                - 新增 GET /hal (设备在线状态 + 最新遥测数据)
+                - 新增 POST /shutdown (admin-only 优雅关机)
+                - 修复版本号硬编码: 改为从 CHANGELOG 动态读取
+                - 修复 DB 会话泄漏: get_config 改用 Depends(get_db)
+                - 修复裸异常: MQTT 状态查询补充日志
+            frontend/src/api/modules/system.ts
+                - 修正所有 API 路径前缀为 /api/system/
+
     1.22.0 - 2026/03/21
         :brief 对话历史数据库持久化 - localStorage 迁移至 SQLite
 

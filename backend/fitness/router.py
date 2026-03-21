@@ -4,8 +4,10 @@
 
 :author AI
 :date 2026/03/19
-:version 1.0.0
+:version 2.0.0
 :history
+    2.0.0 - 2026/07/22
+        :brief 新增用户级统计端点和公开运动类型列表
     1.0.0 - 2026/03/19
         :brief Initial creation
 '''
@@ -19,7 +21,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.auth.jwt_handler import get_current_user
-from backend.database.models import ExerciseSession, User
+from backend.database.models import ExerciseSession, ExerciseType, User
 from backend.database.session import get_db
 from backend.fitness.schemas import (
     ExerciseSessionCreate,
@@ -32,6 +34,33 @@ from backend.schemas.common import ApiResponse
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+@router.get("/exercise-types", response_model=ApiResponse)
+def api_public_exercise_types(
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    '''
+    :brief 获取可用运动类型列表(仅活跃项目)
+    :return 运动类型列表
+    '''
+    types = (
+        db.query(ExerciseType)
+        .filter(ExerciseType.status == "active")
+        .order_by(ExerciseType.created_at)
+        .all()
+    )
+    items = [
+        {
+            "id": t.id,
+            "name": t.name,
+            "unit": t.unit,
+            "description": t.description,
+        }
+        for t in types
+    ]
+    return ApiResponse(data=items)
 
 
 @router.get("/sessions", response_model=ApiResponse)
@@ -90,6 +119,49 @@ def api_query_sessions(
         for r in records
     ]
     return ApiResponse(data=items)
+
+
+@router.get("/stats", response_model=ApiResponse)
+def api_user_stats(
+    exercise_type: Optional[str] = Query(None, description="运动类型筛选"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    '''
+    :brief 获取当前用户的运动统计(聚合所有设备)
+    :param exercise_type: 可选运动类型筛选
+    :return 聚合统计数据
+    '''
+    query = db.query(ExerciseSession).filter(ExerciseSession.user_id == current_user.id)
+
+    if exercise_type is not None:
+        query = query.filter(ExerciseSession.exercise_type == exercise_type)
+
+    total_sessions = query.count()
+    if total_sessions == 0:
+        summary = ExerciseStatsResponse(
+            device_id="all",
+            exercise_type=exercise_type or "",
+        )
+        return ApiResponse(data=summary.model_dump())
+
+    agg = query.with_entities(
+        func.sum(ExerciseSession.rep_count),
+        func.sum(ExerciseSession.duration_sec),
+        func.max(ExerciseSession.rep_count),
+        func.avg(ExerciseSession.rep_count),
+    ).first()
+
+    summary = ExerciseStatsResponse(
+        device_id="all",
+        total_sessions=total_sessions,
+        total_reps=int(agg[0] or 0),
+        total_duration_sec=int(agg[1] or 0),
+        best_count=int(agg[2] or 0),
+        avg_count=round(float(agg[3] or 0), 1),
+        exercise_type=exercise_type or "",
+    )
+    return ApiResponse(data=summary.model_dump())
 
 
 @router.get("/stats/{device_id}", response_model=ApiResponse)
