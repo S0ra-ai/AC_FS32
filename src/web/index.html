@@ -478,6 +478,79 @@
             </div>
           </div>
         </div>
+
+        <!-- Server-side Teleop Mapping -->
+        <div class="panel-row">
+          <div class="card flex-2">
+            <div class="card-header">
+              <h3>🎮 服务端手柄映射</h3>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span class="badge" id="sv-teleop-status">--</span>
+                <button class="btn btn-xs" onclick="App.refreshTeleopConfig()">🔄 刷新</button>
+              </div>
+            </div>
+            <div class="card-content">
+              <!-- 状态信息 -->
+              <div class="gp-output-stats" style="margin-bottom:12px">
+                <div><span class="gp-output-label">输入源</span><strong id="sv-teleop-mode">--</strong></div>
+                <div><span class="gp-output-label">设备</span><strong id="sv-teleop-device">--</strong></div>
+                <div><span class="gp-output-label">速度档位</span><strong id="sv-teleop-scale">--</strong></div>
+              </div>
+              <!-- 预设方案 -->
+              <div class="form-group" style="margin-bottom:12px">
+                <label style="font-weight:600;font-size:13px">快速预设</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px" id="sv-preset-btns"></div>
+              </div>
+              <!-- 按钮映射表 -->
+              <h4 style="font-size:13px;color:var(--text-secondary);margin-bottom:6px">按钮映射</h4>
+              <table class="data-table" id="sv-btn-mapping-table">
+                <thead><tr><th>动作</th><th>绑定按钮</th><th>说明</th></tr></thead>
+                <tbody id="sv-btn-mapping-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card flex-1">
+            <div class="card-header"><h3>运动参数</h3></div>
+            <div class="card-content gp-settings">
+              <div class="gp-setting">
+                <label>最大线速度 <strong id="sv-maxlin-val">0.35</strong> m/s</label>
+                <input type="range" min="0.05" max="1.5" step="0.05" value="0.35" id="sv-max-linear"
+                       oninput="App.onSvSettingChange('max_linear_speed', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>最大角速度 <strong id="sv-maxang-val">1.50</strong> rad/s</label>
+                <input type="range" min="0.1" max="4.0" step="0.1" value="1.5" id="sv-max-angular"
+                       oninput="App.onSvSettingChange('max_angular_speed', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>死区 <strong id="sv-deadzone-val">0.10</strong></label>
+                <input type="range" min="0" max="0.5" step="0.01" value="0.1" id="sv-deadzone"
+                       oninput="App.onSvSettingChange('deadzone', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>初始速度 <strong id="sv-initspeed-val">0.50</strong></label>
+                <input type="range" min="0.1" max="1.0" step="0.05" value="0.5" id="sv-init-speed"
+                       oninput="App.onSvSettingChange('initial_speed_scale', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>速度步进 <strong id="sv-step-val">0.10</strong></label>
+                <input type="range" min="0.05" max="0.5" step="0.05" value="0.1" id="sv-speed-step"
+                       oninput="App.onSvSettingChange('speed_scale_step', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>轮询频率 <strong id="sv-poll-val">20</strong> Hz</label>
+                <input type="range" min="5" max="60" step="5" value="20" id="sv-poll-rate"
+                       oninput="App.onSvSettingChange('poll_rate', this.value)">
+              </div>
+              <div style="margin-top:12px;display:flex;gap:6px">
+                <button class="btn btn-accent" onclick="App.saveTeleopConfig()">💾 保存并重载</button>
+                <button class="btn btn-sm" onclick="App.resetTeleopConfig()">↩️ 恢复默认</button>
+              </div>
+              <div id="sv-save-result" class="result-box" style="margin-top:8px"></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- Debug -->
