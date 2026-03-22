@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/02/05
-:version 7.0.0
+:version 7.0.1
 :history
+    7.0.1 - 2026/03/23
+        :brief 修复仿真API stateStore属性名错误(应为state_store)
     7.0.0 - 2026/03/27
         :brief 仿真平台 API: 进入/退出仿真模式, 里程计/LiDAR/命令注入, 导航目标, SLAM地图获取,
                仿真状态聚合, teleop drive_mode 支持
@@ -2052,7 +2054,7 @@ class MonitorAPI:
         
         # 实时状态
         try:
-            ss = self._main_controller.stateStore
+            ss = self.state_store
             result["status"] = {
                 "active": ss.get("teleop.active", False),
                 "mode": ss.get("teleop.mode", "none"),
@@ -2489,7 +2491,7 @@ class MonitorAPI:
             if platform_type not in ("car", "dog", "test"):
                 platform_type = "car"
             
-            ss = self._main_controller.stateStore
+            ss = self.state_store
             if ss.get("system.simulation_mode", False):
                 return {"status": "already_active", "platform": ss.get("system.simulation_platform", "car")}
             
@@ -2513,7 +2515,7 @@ class MonitorAPI:
         try:
             from core.pub.event.simulation import SimulationModeExitEvent
             
-            ss = self._main_controller.stateStore
+            ss = self.state_store
             if not ss.get("system.simulation_mode", False):
                 return {"status": "not_active"}
             
@@ -2536,7 +2538,7 @@ class MonitorAPI:
         try:
             from core.pub.event.simulation import SimulationOdometryEvent
             
-            if not self._main_controller.stateStore.get("system.simulation_mode", False):
+            if not self.state_store.get("system.simulation_mode", False):
                 return {"error": "Simulation mode not active"}
             
             event = SimulationOdometryEvent(
@@ -2558,7 +2560,7 @@ class MonitorAPI:
         try:
             from core.pub.event.simulation import SimulationLidarEvent
             
-            if not self._main_controller.stateStore.get("system.simulation_mode", False):
+            if not self.state_store.get("system.simulation_mode", False):
                 return {"error": "Simulation mode not active"}
             
             ranges = body.get("ranges", [])
@@ -2611,7 +2613,7 @@ class MonitorAPI:
     
     def _get_simulation_state(self) -> dict:
         '''获取仿真状态聚合数据'''
-        ss = self._main_controller.stateStore
+        ss = self.state_store
         
         result = {
             "active": ss.get("system.simulation_mode", False),
@@ -2649,7 +2651,7 @@ class MonitorAPI:
     def _sim_navigate(self, body: dict) -> dict:
         '''设置仿真导航目标点'''
         try:
-            if not self._main_controller.stateStore.get("system.simulation_mode", False):
+            if not self.state_store.get("system.simulation_mode", False):
                 return {"error": "Simulation mode not active"}
             
             x = float(body.get("x", 0))
@@ -2672,7 +2674,7 @@ class MonitorAPI:
     def _get_sim_map(self) -> dict:
         '''获取 SLAM 地图数据'''
         try:
-            ss = self._main_controller.stateStore
+            ss = self.state_store
             # 尝试从 SLAM 模块获取地图数据
             map_data = ss.get("slam.map_data", None)
             if map_data is not None:

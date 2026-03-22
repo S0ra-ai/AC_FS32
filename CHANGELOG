@@ -2,11 +2,15 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.40.0.1
+:version 1.40.0.2
 :last_update 2026/03/23
 '''
 
 :history
+    1.40.0.2 - 2026/03/23 (fed9c87) [develop]
+        :brief 修复仿真API属性名错误
+        - fix(monitor): MonitorAPI仿真相关方法使用self.state_store替代错误的self._main_controller.stateStore(8处)
+
     1.40.0.1 - 2026/03/23 (655f3c7) [develop]
         :brief 模块中文别名 + 订阅事件中文化
         - feat(monitor): 新增 _MODULE_ALIASES 模块中文别名映射(26个模块)
