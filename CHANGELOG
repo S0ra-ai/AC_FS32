@@ -2,11 +2,19 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.35.0
+:version 1.36.0
 :last_update 2026/03/23
 '''
 
 :history
+    1.36.0 - 2026/03/23 (7b98e5a) [develop]
+        :brief 运动控制修复: 阿克曼差速转向 + 四足姿态遥控
+        - fix(controller): 阿克曼差速转向, 转弯时左右后轮速度差异化 (left=v-omega*track/2, right=v+omega*track/2)
+        - feat(teleop): 平台感知按键映射, 小狗平台自动切换姿态控制方案
+        - feat(teleop): 四足高度/俯仰/步态手柄控制 (B=蹲下, X=站起, Y=步态, LB=低头, RB=抬头)
+        - feat(teleop): 姿态参数可配置 (步进值/范围/初始值), 步态列表可配置
+        - feat(config): teleop.json 新增 button_mapping_dog / stance / gaits 配置节
+
     1.35.0 - 2026/03/23 (eac4ba2) [develop]
         :brief 2D 仿真环境 + 事件中文别名 + 手柄按键学习
         - feat(monitor): 新增事件中文别名 API (GET /api/event_aliases), 覆盖 153 个事件类
