@@ -34,8 +34,10 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.3.0
+:version 1.3.1
 :history
+    1.3.1 - 2026/03/23
+        :brief 修复STM32按键映射错位(顺序列表→索引字典), 补全D-pad/扳机轴映射
     1.3.0 - 2026/03/23
         :brief 多手柄类型自动检测(Xbox/ROG/PS/Switch)，GamepadConnected/Disconnected 事件，
                扳机轴(LT/RT)支持
@@ -182,12 +184,28 @@ _USB_AXIS_MAX = 32768
 # 扳机轴最大值（Xbox 风格 0-1023，部分手柄 0-255）
 _USB_TRIGGER_MAX = 1023
 
-# STM32 手柄轴索引映射
+# STM32 手柄轴索引映射（含 D-pad 和扳机）
 _STM32_AXIS_MAP = {
     0: "left_x",
     1: "left_y",
     2: "right_x",
     3: "right_y",
+    4: "rt",        # R2 扳机 (0.0 或 1.0)
+    5: "lt",        # L2 扳机 (0.0 或 1.0)
+    6: "hat_x",     # D-pad X
+    7: "hat_y",     # D-pad Y
+}
+
+# STM32 手柄按键索引映射（PS2 布局，与 motor_driver.get_gamepad() 对应）
+_STM32_BUTTON_MAP: Dict[int, str] = {
+    0: "BTN_SOUTH",    # Cross (×) / A
+    1: "BTN_EAST",     # Circle (○) / B
+    3: "BTN_WEST",     # Square (□) / X
+    4: "BTN_NORTH",    # Triangle (△) / Y
+    6: "BTN_TL",       # L1 / LB
+    7: "BTN_TR",       # R1 / RB
+    10: "BTN_SELECT",  # Select / Back
+    11: "BTN_START",   # Start / Menu
 }
 
 # RGB 预设颜色（循环切换）
@@ -707,7 +725,8 @@ class TeleopController(SubModule):
     def _poll_stm32_gamepad(self) -> None:
         '''
         :brief 读取 STM32 手柄数据
-        :desc 通过 HAL MotorDriver.get_gamepad() 获取 (axes, buttons)
+        :desc 通过 HAL MotorDriver.get_gamepad() 获取 (axes, buttons)。
+              按键使用索引映射（非顺序），与 motor_driver 的 PS2 布局对应。
         '''
         motor = self.get_hal_device("motor")
         if motor is None:
@@ -722,20 +741,15 @@ class TeleopController(SubModule):
 
         axes, buttons = data
 
-        # 映射轴
+        # 映射轴（含 D-pad 和扳机）
         for idx, name in _STM32_AXIS_MAP.items():
             if idx < len(axes):
-                # STM32 手柄轴通常归一化为 -1.0 ~ 1.0
                 self._axes[name] = float(axes[idx])
 
-        # 映射按键（STM32 按键为位掩码列表）
-        stm32_btn_names = [
-            "BTN_SOUTH", "BTN_EAST", "BTN_WEST", "BTN_NORTH",
-            "BTN_TL", "BTN_TR", "BTN_SELECT", "BTN_START",
-        ]
-        for i, btn_name in enumerate(stm32_btn_names):
-            if i < len(buttons):
-                is_pressed = bool(buttons[i])
+        # 映射按键（使用索引映射，跳过空位）
+        for idx, btn_name in _STM32_BUTTON_MAP.items():
+            if idx < len(buttons):
+                is_pressed = bool(buttons[idx])
                 self._prev_buttons[btn_name] = self._buttons.get(btn_name, False)
                 self._buttons[btn_name] = is_pressed
 
