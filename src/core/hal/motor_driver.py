@@ -488,7 +488,7 @@ class MotorDriver(MotorDriverBase):
         :return: (ax, ay, az, gx, gy, gz) 或 None
         '''
         if not self._enable_recv:
-            logger.error('get_imu: 请先启用接收功能 (enable_reception)')
+            logger.warning('get_imu: 请先启用接收功能 (enable_reception)')
             return None
         
         try:
@@ -503,7 +503,7 @@ class MotorDriver(MotorDriverBase):
         :return: 电池电量(mV) 或 None
         '''
         if not self._enable_recv:
-            logger.error('get_battery: 请先启用接收功能')
+            logger.warning('get_battery: 请先启用接收功能')
             return None
         
         try:
@@ -520,7 +520,7 @@ class MotorDriver(MotorDriverBase):
         :return: (key_id, state) 或 None，state: 0=按下, 1=松开
         '''
         if not self._enable_recv:
-            logger.error('get_button: 请先启用接收功能')
+            logger.warning('get_button: 请先启用接收功能')
             return None
         
         try:
@@ -541,7 +541,7 @@ class MotorDriver(MotorDriverBase):
         :return: (axes, buttons) 或 None
         '''
         if not self._enable_recv:
-            logger.error('get_gamepad: 请先启用接收功能')
+            logger.warning('get_gamepad: 请先启用接收功能')
             return None
         
         try:
@@ -600,7 +600,7 @@ class MotorDriver(MotorDriverBase):
         :return: 16通道数据列表 或 None
         '''
         if not self._enable_recv:
-            logger.error('get_sbus: 请先启用接收功能')
+            logger.warning('get_sbus: 请先启用接收功能')
             return None
         
         try:

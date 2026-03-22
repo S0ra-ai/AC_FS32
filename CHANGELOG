@@ -2,11 +2,18 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.31.2
+:version 1.31.3
 :last_update 2026/03/22
 '''
 
 :history
+    1.31.3 - 2026/03/22 (671c0bd) [develop]
+        :brief pyalsaaudio 依赖修复 & 传感器日志降级 & 手柄检测修复
+        - fix(pyproject.toml): pyalsaaudio 加入 dependencies (Linux platform marker)
+        - fix(install.sh): apt 改装 libasound2-dev 编译头, uv sync 自动编译安装
+        - fix(motor_driver): 传感器未启用接收时日志从 error 降为 warning
+        - fix(teleop): 手柄检测前先调用 enable_reception(True)
+
     1.31.2 - 2026/03/22 (6962ceb) [develop]
         :brief 部署脚本增强 & ARM 平台类型警告
         - fix(install.sh): 增加 apt 安装 python3-pyalsaaudio/picamera2 步骤
