@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
-import logging
 import os
 import sys
 from pathlib import Path
@@ -24,8 +23,9 @@ from typing import Dict, Optional, Type
 
 from .base import LLMProvider
 from .openai_compatible import OpenAICompatibleProvider
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("LLMService.Providers")
 
 # 内置 Provider 映射：class 名 → 类
 _BUILTIN_PROVIDERS: Dict[str, Type[LLMProvider]] = {

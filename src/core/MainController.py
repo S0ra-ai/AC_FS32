@@ -295,7 +295,7 @@ class MainController:
         self._restarting = threading.Event()  # 重启期间阻止主循环退出
         self.threads = []
         self._restart_lock = threading.Lock()
-        self._fatal_queue: "Queue[FatalSubsystemErrorEvent]" = Queue()
+        self._fatal_queue: "Queue[FatalSubsystemErrorEvent]" = Queue(maxsize=100)
         self._fatal_monitor_running = True
         self._fatal_monitor = threading.Thread(
             target=self._fatal_monitor_loop,

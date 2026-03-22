@@ -12,12 +12,13 @@
 '''
 from __future__ import annotations
 
-import logging
 import os
 import re
 from typing import Dict, List, Optional, Tuple
 
-logger = logging.getLogger(__name__)
+from sub.logger import Logger
+
+logger = Logger.get_logger("LLMService.KnowledgeBase")
 
 
 class KnowledgeBase:

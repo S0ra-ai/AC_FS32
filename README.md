@@ -6,7 +6,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/v1.28.1.1-brightgreen?style=for-the-badge&label=VERSION)](CHANGELOG)
+[![Version](https://img.shields.io/badge/v1.30.0.1-brightgreen?style=for-the-badge&label=VERSION)](CHANGELOG)
 
 <br>
 
@@ -84,13 +84,33 @@ docker compose up -d           # 后端 + MQTT + Nginx
 # → http://localhost
 ```
 
+<details>
+<summary>📋 <b>.env 关键变量说明</b>（点击展开）</summary>
+
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `AC_FS32_DEBUG` | `false` | 调试模式：自动启用 Monitor + MQTT 切换 localhost |
+| `AC_FS32_PLATFORM` | `car` | 平台类型：`test` / `car` / `dog` |
+| `AC_FS32_MQTT_BROKER` | `fs.k1d.tech` | MQTT broker 地址（DEBUG 时自动切换 localhost） |
+| `AC_FS32_LLM_PROVIDER` | `local` | LLM 提供商：`local`(Ollama) / `cloud` |
+| `AC_FS32_ASR_PROVIDER` | `whisper` | ASR 引擎：`whisper`(离线) / `aliyun`(在线) |
+| `AC_FS32_TTS_ENGINE` | `piper` | TTS 引擎：`piper`(离线) / `aliyun`(在线) |
+| `AC_FS32_MONITOR_ENABLED` | `false` | 启用 Monitor 监控面板（端口 9090） |
+| `AC_FS32_LOG_LEVEL` | `DEBUG` | 日志级别：`DEBUG`/`INFO`/`WARNING`/`ERROR` |
+
+完整变量列表见 [`.env.example`](.env.example)
+
+</details>
+
 ### 机器人端（树莓派）
 
 ```bash
 uv sync
 uv run python src/main.py --init           # 首次: 检查依赖 + COS 下载模型
 uv run python src/main.py                  # 启动系统
-uv run python src/main.py --test all       # 硬件测试
+uv run python src/main.py --test           # 集成测试（完整）
+uv run python src/main.py --test quick     # 集成测试（快速自检）
+uv run python src/main.py --debug          # 调试模式（自动启用 Monitor）
 ```
 
 ### 手动部署后端 + 前端

@@ -9,8 +9,7 @@
   "_comment_wonderecho_port": "WonderEchoPro 串口设备路径",
   "wonderecho_baudrate": 115200,
   "wakeup_word": [
-    "小车",
-    "小狗"
+    "小车"
   ],
   "enabled": true,
   "threshold": 500,

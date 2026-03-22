@@ -1,31 +1,26 @@
 {
-    "_meta": {
-        "version": "1.0.0",
-        "description": "语音识别模块配置"
-    },
-
-    "provider": "whisper",
-    "_comment_provider": "whisper(离线) 或 aliyun(在线)",
-    
-    "model_name": "base",
-    "model_size": "base",
-    "_comment_model_size": "tiny/base/small/medium/large，越大越准确但越慢",
-    "device": "cuda",
-    "_comment_device": "cuda(GPU加速) 或 cpu",
-    "language": "zh",
-    "_comment_language": "zh/en/auto",
-    
-    "sample_rate": 16000,
-    "channels": 1,
-    
-    "transcription_interval": 3.0,
-    "audio_enhancement_enabled": true,
-    "vad_enabled": true,
-    
-    "recognize_timeout": 5.0,
-    "_comment_recognize_timeout": "识别总超时(秒)，超时无语音则发出NoSpeechEvent",
-    "silence_timeout": 2.0,
-    "_comment_silence_timeout": "静音超时(秒)，检测到静音判定说完，发出CompletedEvent",
-    "min_audio_length": 1.0,
-    "max_audio_length": 30.0
+  "_meta": {
+    "version": "1.0.0",
+    "description": "语音识别模块配置"
+  },
+  "provider": "whisper",
+  "_comment_provider": "whisper(离线) 或 aliyun(在线)",
+  "model_name": "base",
+  "model_size": "base",
+  "_comment_model_size": "tiny/base/small/medium/large，越大越准确但越慢",
+  "device": "cpu",
+  "_comment_device": "cuda(GPU加速) 或 cpu",
+  "language": "zh",
+  "_comment_language": "zh/en/auto",
+  "sample_rate": 16000,
+  "channels": 1,
+  "transcription_interval": 3.0,
+  "audio_enhancement_enabled": true,
+  "vad_enabled": true,
+  "recognize_timeout": 5.0,
+  "_comment_recognize_timeout": "识别总超时(秒)，超时无语音则发出NoSpeechEvent",
+  "silence_timeout": 2.0,
+  "_comment_silence_timeout": "静音超时(秒)，检测到静音判定说完，发出CompletedEvent",
+  "min_audio_length": 1.0,
+  "max_audio_length": 30.0
 }

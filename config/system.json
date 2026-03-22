@@ -3,19 +3,16 @@
     "version": "1.0.0",
     "description": "系统级配置（平台、监控服务等）"
   },
-
   "platform": {
     "_comment": "启动平台配置: 0 = 测试平台(Windows), 1 = 小车(Ackermann), 2 = 小狗(Quadruped)",
     "type": 0
   },
-
   "server": {
     "_comment": "后端服务器地址，机器人启动后连接此服务器（连接失败不影响本地运行）",
     "host": "fs.k1d.tech",
     "api_base": "https://fs.k1d.tech/api",
     "use_tls": true
   },
-
   "monitor": {
     "_comment": "监控服务配置 (host: 0.0.0.0 允许局域网访问，127.0.0.1 仅本机)",
     "enabled": false,
@@ -25,7 +22,9 @@
     "_comment_update_interval": "数据推送间隔（秒），建议 0.5-2 秒",
     "api_key": null,
     "_comment_api_key": "API Key 认证密钥，null 表示不启用认证 (POST 端点鉴权，GET 端点不鉴权)",
-    "cors_origins": ["*"],
+    "cors_origins": [
+      "*"
+    ],
     "_comment_cors_origins": "CORS 允许的源列表，['*'] 表示允许所有源",
     "rate_limit": 10.0,
     "_comment_rate_limit": "POST 端点速率限制（次/秒/IP），默认 10",
@@ -34,18 +33,20 @@
     "ws_max_message_size": 65536,
     "_comment_ws_max_message_size": "WebSocket 单条消息最大字节数，默认 64KB"
   },
-  
   "logging": {
     "_comment": "日志配置",
-    "default_level": "INFO",
+    "default_level": "DEBUG",
     "log_dir": "logs"
   },
-  
   "hardware": {
     "_comment": "硬件设备配置",
     "auto_detect": true,
     "camera_enabled": true,
     "microphone_enabled": true,
     "speaker_enabled": true
-  }
+  },
+  "debug": {
+    "enabled": true
+  },
+  "env_imported": true
 }

@@ -2,12 +2,45 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.30.0
+:version 1.30.0.1
 :last_update 2026/03/22
 '''
 
 :history
-    1.30.0 - 2026/03/22 [develop]
+    1.30.0.1 - 2026/03/22 (a2cc696) [develop]
+        :brief 项目审计修复: 版本同步/日志一致性/安全加固/文档补全
+        :src
+            src/sub/llm_service/__init__.py
+            src/sub/llm_service/knowledge_base.py
+            src/sub/llm_service/prompt_manager.py
+            src/sub/llm_service/providers/base.py
+            src/sub/llm_service/providers/__init__.py
+            src/sub/llm_service/providers/openai_compatible.py
+            src/sub/llm_agent/action_dispatcher.py
+            src/sub/llm_agent/keyword_matcher.py
+            src/sub/teleop.py
+                - 9个文件统一日志: logging.getLogger → Logger.get_logger()
+            src/core/MonitorAPI.py
+                - 移除 query param API key 认证(仅保留 Header Bearer)
+            src/core/MainController.py
+                - fatal_queue 加 maxsize=100 防止无界增长
+        :doc
+            README.md
+                - 版本徽章 v1.28.1.1 → v1.30.0
+                - --test 命令示例更新为 quick/full
+                - 新增 .env 关键变量说明表格
+            doc/FEATURES.md
+                - --test 参数表和测试模式详情更新为6阶段集成测试
+            CONTRIBUTING.md
+                - 5 CLI测试模式开发: 重写为事件注入测试架构说明
+                - 新增 5.3 调试模式/5.4 测试注意事项
+            CHANGELOG
+                - v1.30.0 补全 commit hash (dc9bb0e)
+        :config
+            .gitignore
+                - 新增 logs/ 目录忽略规则
+
+    1.30.0 - 2026/03/22 (dc9bb0e) [develop]
         :brief --test 重写为事件注入集成测试
         :src
             src/test_runner.py (v2.0.0)

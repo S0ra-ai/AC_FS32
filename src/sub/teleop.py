@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import threading
 import time
-import logging
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, TYPE_CHECKING
 
@@ -52,12 +51,12 @@ try:
 except ImportError:
     _inputs_lib = None  # type: ignore
     HAS_INPUTS_LIB = False
-    logging.getLogger(__name__).debug("[Deps] inputs 库不可用，USB 手柄遥控将禁用")
+    Logger.get_logger("Teleop").debug("[Deps] inputs 库不可用，USB 手柄遥控将禁用")
 
 if TYPE_CHECKING:
     from core.EventBus import EventBus
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("Teleop")
 
 
 # ================================================================

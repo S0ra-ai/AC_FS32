@@ -21,7 +21,7 @@ uv run python src/main.py [OPTIONS]
 | (无参数) | — | — | 正常运行模式：启动硬件 → 加载子模块 → 进入事件循环 |
 | `--init` | 布尔标志 | `False` | 首次初始化模式：下载模型、检查依赖、验证环境 |
 | `--enable-reset-env` | 布尔标志 | `False` | 重置 `env_imported` 标记，从 `.env` 重新导入配置（需配合 `--init`） |
-| `--test {tts,asr,controller,all}` | 选择参数 | `None` | 硬件功能测试模式 |
+| `--test {quick,full}` | 可选参数 | `full` | 事件注入集成测试模式 |
 | `--upload` | 布尔标志 | `False` | 上传模型到腾讯云 COS（需配合 `--init`，仅 Windows）|
 | `--debug` | 布尔标志 | `False` | 调试模式：自动启用 Monitor 监控服务（无视 config 开关） |
 
@@ -55,18 +55,21 @@ uv run python src/main.py --init --enable-reset-env
 #### 测试模式 (`--test`)
 
 ```bash
-uv run python src/main.py --test tts          # 语音合成测试
-uv run python src/main.py --test asr          # 语音识别测试
-uv run python src/main.py --test controller   # 底盘运动测试
-uv run python src/main.py --test all          # 全部测试
+uv run python src/main.py --test           # 完整测试（Phase 1-6，默认）
+uv run python src/main.py --test quick     # 快速自检（Phase 1-3）
+uv run python src/main.py --test full      # 完整测试（Phase 1-6）
 ```
 
-| 测试项 | 测试内容 | 超时 |
-|--------|----------|------|
-| `tts` | 合成并播放测试短语，等待 `TTSSpeakEndEvent` | 15s/短语 |
-| `asr` | 录音 → 识别 → 验证结果非空 | 10s |
-| `controller` | 前进→后退→左转→右转各 1.5s | — |
-| `all` | 依次执行以上全部测试 | — |
+通过发布真实事件验证系统联通性，TTS 语音播报测试进度和结果。
+
+| 阶段 | 测试内容 | 项数 |
+|------|----------|------|
+| Phase 1: 系统自检 | 核心组件 / HAL / 子模块 / 平台验证 | 14 |
+| Phase 2: 事件总线 | 发布-订阅 / 多订阅者 / 继承链 / 取消订阅 / 字段完整性 | 5 |
+| Phase 3: 核心模块 | TTS / 唤醒词 / 底盘 / MQTT / WS / LLM / 感知融合 / 交互管理 | 8 |
+| Phase 4: 硬件外设 | 蜂鸣器 / LED / RGB / OLED / 传感器（仅实机） | 5 |
+| Phase 5: 错误恢复 | 子系统错误 / 外部错误 / 急停+恢复 / 稳定性 | 4 |
+| Phase 6: 工作流 | WorkflowEngine 状态查询与事件路由 | 2 |
 
 **执行流程**: `setup_hardware()` → `initialize_submodules()` → `start(skip_startup_notify=True)` → `TestRunner.run()` → `shutdown_submodules()` → `stop()`  
 **退出码**: `0` = 全部通过, `1` = 存在失败

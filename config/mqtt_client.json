@@ -1,28 +1,40 @@
 {
-    "_meta": {
-        "version": "1.0.0",
-        "module": "mqtt_client",
-        "description": "MQTT 客户端配置 — 机器人与服务器双向通信"
+  "_meta": {
+    "version": "1.0.0",
+    "module": "mqtt_client",
+    "description": "MQTT 客户端配置 — 机器人与服务器双向通信"
+  },
+  "enabled": false,
+  "auto_start": false,
+  "device_id": "",
+  "topic_prefix": "ac_fs32",
+  "telemetry_interval": 5.0,
+  "heartbeat_interval": 30.0,
+  "broker": {
+    "host": "fs.k1d.tech",
+    "port": 8883,
+    "keepalive": 60,
+    "username": "",
+    "password": "",
+    "use_tls": true
+  },
+  "topics": {
+    "telemetry": {
+      "qos": 0,
+      "interval": 5.0
     },
-    "enabled": false,
-    "auto_start": false,
-    "device_id": "",
-    "topic_prefix": "ac_fs32",
-    "telemetry_interval": 5.0,
-    "heartbeat_interval": 30.0,
-    "broker": {
-        "host": "fs.k1d.tech",
-        "port": 8883,
-        "keepalive": 60,
-        "username": "",
-        "password": "",
-        "use_tls": true
+    "status": {
+      "qos": 1,
+      "retain": true
     },
-    "topics": {
-        "telemetry": {"qos": 0, "interval": 5.0},
-        "status": {"qos": 1, "retain": true},
-        "events": {"qos": 1},
-        "control": {"qos": 1},
-        "config": {"qos": 1}
+    "events": {
+      "qos": 1
+    },
+    "control": {
+      "qos": 1
+    },
+    "config": {
+      "qos": 1
     }
+  }
 }

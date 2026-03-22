@@ -17,13 +17,13 @@
 '''
 from __future__ import annotations
 
-import logging
 import time
 from typing import Dict, List, Optional
 
 from .base import LLMProvider
+from sub.logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("LLMService.OpenAI")
 
 try:
     from openai import OpenAI

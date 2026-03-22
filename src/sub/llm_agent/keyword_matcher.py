@@ -16,12 +16,13 @@
 '''
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-logger = logging.getLogger(__name__)
+from sub.logger import Logger
+
+logger = Logger.get_logger("LLMAgent.KeywordMatcher")
 
 
 @dataclass

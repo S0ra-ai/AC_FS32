@@ -129,46 +129,57 @@ git push origin feature/your-feature
 
 ## 5. 测试要求
 
-- 测试脚本放在 `src/sub/test/` 目录
-- 使用 `TestMainController` 模式模拟核心组件
-- 硬件测试每步留 5 秒观察间隔
-- 支持 Ctrl+C 安全中断
+- 集成测试通过 `--test` 参数触发，由 `src/test_runner.py` 执行
+- 使用真实 `MainController` 实例，通过事件注入验证系统联通性
+- TTS 语音播报测试进度和结果
 
 ---
 
 ## 5. CLI 测试模式开发
 
-### 5.1 添加新的测试项
+### 5.1 测试架构
 
-测试模式通过 `main.py --test <name>` 触发，由 `TestRunner` 类执行。要添加新的硬件测试项：
+测试模式 (`main.py --test`) 采用**事件注入集成测试**方式，发布真实事件验证全链路联通性。
 
-1. 在 `src/test_runner.py` 的 `TestRunner` 类中添加测试方法：
+**6 个测试阶段**：
+
+| 阶段 | 内容 | quick 模式 |
+|------|------|-----------|
+| Phase 1: 系统自检 | 核心组件 / HAL / 子模块 / 平台 | ✅ 包含 |
+| Phase 2: 事件总线 | pub/sub / 继承 / 取消订阅 / 字段 | ✅ 包含 |
+| Phase 3: 核心模块 | TTS / ASR / 底盘 / MQTT 等 | ✅ 包含 |
+| Phase 4: 硬件外设 | 蜂鸣器 / LED / RGB / OLED | ❌ 仅 full |
+| Phase 5: 错误恢复 | 错误事件 / 急停+恢复 / 稳定性 | ❌ 仅 full |
+| Phase 6: 工作流 | WorkflowEngine 状态与路由 | ❌ 仅 full |
+
+### 5.2 添加新测试用例
+
+在 `src/test_runner.py` 的对应 Phase 方法中添加测试：
 
 ```python
-def _test_your_module(self):
-    """你的模块测试"""
-    logger.info("Testing your_module...")
-    module = YourModule(self.event_bus, self.state_store, self.data_buffer, self.stream_channel)
-    module._set_main_controller(self.mc)
-    module.initialize()
-    # 执行测试操作
-    time.sleep(2)
-    module.shutdown()
+# 在 _phase3_module_tests() 中添加
+result = self._test_with_event(
+    "your_module",
+    YourModuleEvent(param=value),
+    expected_response=YourResponseEvent,
+    timeout=5.0
+)
+self._results.append(result)
 ```
 
-2. 在 `run()` 方法的分支中注册：
+### 5.3 调试模式 (`--debug`)
 
-```python
-elif test_name == "your_module":
-    self._test_your_module()
+```bash
+uv run python src/main.py --debug
 ```
 
-3. 更新 `all` 测试组以包含新测试项。
+自动启用 Monitor 监控服务（无视 `system.json` 中的 `monitor.enabled` 配置），
+方便开发时通过 `http://localhost:9090` 实时查看事件流和系统状态。
 
-### 5.2 测试注意事项
+### 5.4 测试注意事项
 
-- 每步留 1.5~5 秒间隔以便观察硬件反应
-- 测试完毕必须调用模块的 `shutdown()` 释放资源
+- 测试结果以 `TestResult` / `PhaseResult` 数据类结构化存储
+- 退出码：`0` = 全部通过，`1` = 存在失败
 - 支持 Ctrl+C 安全中断
 
 ---

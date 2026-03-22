@@ -1,33 +1,33 @@
 {
-    "_meta": {
-        "version": "2.0.0",
-        "module": "llm_service",
-        "description": "LLM 接口管理服务配置 — 通用 OpenAI 兼容格式"
+  "_meta": {
+    "version": "2.0.0",
+    "module": "llm_service",
+    "description": "LLM 接口管理服务配置 — 通用 OpenAI 兼容格式"
+  },
+  "default_provider": "local",
+  "providers": {
+    "local": {
+      "class": "OpenAICompatibleProvider",
+      "enabled": true,
+      "base_url": "https://hk.uniapi.io/v1",
+      "api_key": "sk-xSZSwtU3dUA7rzL_JcYFnqy2YHUGp2_akK3lB8690Itg6lzW3QSFdHOsKrg",
+      "model": "deepseek-v3.2",
+      "vision_model": "",
+      "timeout": 30.0,
+      "max_retries": 1
     },
-    "default_provider": "local",
-    "providers": {
-        "local": {
-            "class": "OpenAICompatibleProvider",
-            "enabled": true,
-            "base_url": "http://localhost:11434/v1",
-            "api_key": "ollama",
-            "model": "qwen2.5:0.5b",
-            "vision_model": "",
-            "timeout": 30.0,
-            "max_retries": 1
-        },
-        "cloud": {
-            "class": "OpenAICompatibleProvider",
-            "enabled": false,
-            "base_url": "",
-            "api_key": "",
-            "model": "",
-            "vision_model": "",
-            "timeout": 30.0,
-            "max_retries": 2
-        }
-    },
-    "custom_providers_path": "",
-    "request_timeout": 30.0,
-    "max_retries": 2
+    "cloud": {
+      "class": "OpenAICompatibleProvider",
+      "enabled": false,
+      "base_url": "https://hk.uniapi.io/v1",
+      "api_key": "sk-xSZSwtU3dUA7rzL_JcYFnqy2YHUGp2_akK3lB8690Itg6lzW3QSFdHOsKrg",
+      "model": "deepseek-v3.2",
+      "vision_model": "",
+      "timeout": 30.0,
+      "max_retries": 2
+    }
+  },
+  "custom_providers_path": "",
+  "request_timeout": 30.0,
+  "max_retries": 2
 }

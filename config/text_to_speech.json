@@ -3,7 +3,6 @@
     "version": "1.0.0",
     "description": "语音合成模块配置"
   },
-
   "enabled": true,
   "engine": "piper",
   "_comment_engine": "piper(离线) 或 aliyun(在线)",

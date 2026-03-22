@@ -14,11 +14,12 @@
 '''
 from __future__ import annotations
 
-import logging
 from abc import ABC, abstractmethod
 from typing import Dict, List, Optional
 
-logger = logging.getLogger(__name__)
+from sub.logger import Logger
+
+logger = Logger.get_logger("LLMService.Provider")
 
 
 class LLMProvider(ABC):

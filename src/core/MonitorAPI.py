@@ -207,9 +207,6 @@ class MonitorAPI:
             auth = request.headers.get("Authorization", "")
             if auth == f"Bearer {api_key}":
                 return
-            # 允许查询参数传递 (方便调试)
-            if request.query_params.get("key") == api_key:
-                return
             raise HTTPException(status_code=401, detail="Invalid or missing API key")
         
         # 速率限制依赖（仅 POST 端点）

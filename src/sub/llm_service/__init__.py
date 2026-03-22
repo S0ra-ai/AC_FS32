@@ -21,11 +21,11 @@
 from __future__ import annotations
 
 import json
-import logging
 import threading
 from typing import Dict, List, Optional, TYPE_CHECKING
 
 from core.init.submod import SubModule
+from sub.logger import Logger
 from .providers import ProviderRegistry, LLMProvider
 from .prompt_manager import PromptManager
 from .knowledge_base import KnowledgeBase
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     from core.EventBus import EventBus
     from core.StateStore import StateStore
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("LLMService")
 
 
 class LLMService(SubModule):

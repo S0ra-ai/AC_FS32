@@ -19,16 +19,16 @@ from __future__ import annotations
 
 import importlib
 import re
-import logging
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from core.pub.event.ai import AgentActionEvent, ActionResultEvent
+from sub.logger import Logger
 
 if TYPE_CHECKING:
     from core.EventBus import EventBus
     from core.StateStore import StateStore
 
-logger = logging.getLogger(__name__)
+logger = Logger.get_logger("LLMAgent.ActionDispatcher")
 
 # 通用正则
 _PATTERN_FUNC_CALL = re.compile(r"(\w+)\((.*?)\)")

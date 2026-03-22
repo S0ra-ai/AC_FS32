@@ -1,6 +1,10 @@
 ###
 bak/
+logs/
 *.pt
+*.npy
+data/*.db
+src/maps/
 *.onnx
 *.onnx.json
 

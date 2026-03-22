@@ -12,11 +12,12 @@
 '''
 from __future__ import annotations
 
-import logging
 import os
 from typing import Dict, Optional
 
-logger = logging.getLogger(__name__)
+from sub.logger import Logger
+
+logger = Logger.get_logger("LLMService.PromptManager")
 
 
 class PromptManager:
