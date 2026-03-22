@@ -2,11 +2,18 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.36.0
+:version 1.36.0.1
 :last_update 2026/03/23
 '''
 
 :history
+    1.36.0.1 - 2026/03/23 [develop]
+        :brief 运行时修复: 仿真手柄/TTS音质/SLAM路径
+        - fix(web): 仿真页手柄无响应, 改为直接读取原始轴数据绕过 enabled 标志
+        - fix(hal): TTS音频质量异常, AudioOutput.write() 新增线性插值自动重采样 (22050->48000)
+        - fix(slam): save_map() 防御性检查, 路径存在但非目录时先移除再创建
+        - chore: data/maps 添加 .gitkeep 防止目录缺失
+
     1.36.0 - 2026/03/23 (7b98e5a) [develop]
         :brief 运动控制修复: 阿克曼差速转向 + 四足姿态遥控
         - fix(controller): 阿克曼差速转向, 转弯时左右后轮速度差异化 (left=v-omega*track/2, right=v+omega*track/2)
