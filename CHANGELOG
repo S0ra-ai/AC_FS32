@@ -2,11 +2,29 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.39.1
+:version 1.40.0
 :last_update 2026/03/23
 '''
 
 :history
+    1.40.0 - 2026/03/23 [feature/simulation-platform-upgrade]
+        :brief 仿真平台全面升级: 竞速扳机驱动 + 仿真模式隔离 + 数据注入API + 命令解析可视化
+        - feat(teleop): 新增 drive_mode 配置项(trigger竞速/stick摇杆), RT油门+LT刹车+左摇杆转向
+        - feat(teleop): teleop.json v1.2.0, 预设方案新增 drive_mode 字段
+        - feat(simulation): 新增 SimulationModeEnter/ExitEvent 系统级仿真隔离
+        - feat(simulation): 新增 SimulationOdometryEvent/SimulationLidarEvent 仿真数据注入事件
+        - feat(simulation): 新增 CommandParsing*Event 命令解析过程事件(解析开始/结果/执行步骤/完成)
+        - feat(monitor): POST /api/simulation/enter|exit 仿真模式控制
+        - feat(monitor): POST /api/simulation/odometry|lidar|command 仿真数据注入
+        - feat(monitor): POST /api/simulation/navigate 导航目标点设置
+        - feat(monitor): GET /api/simulation/state|map 仿真状态聚合+SLAM地图获取
+        - feat(monitor): WebSocket subscribe_simulation 命令, 仿真事件聚合推送
+        - feat(monitor): teleop预设方案增加 drive_mode 字段, 配置保存支持 drive_mode
+        - feat(controller): 仿真模式下底盘不发电机指令, 仅更新状态和发布事件
+        - feat(llm_agent): 命令处理流程发布 CommandParsingResultEvent (关键词匹配+LLM两级)
+        - feat(states): 新增 system.simulation_mode / system.simulation_platform 状态键
+        - feat(aliases): 8个仿真事件中文别名
+
     1.39.1 - 2026/03/23 (e97b3ab) [develop]
         :brief 修复STM32(PS2)手柄按键映射错位 + 补全D-pad和扳机轴
         - fix(teleop): STM32按键映射从顺序列表改为索引字典, 修复Square->Y/Triangle->L1等错位

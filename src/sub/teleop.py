@@ -34,8 +34,10 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.3.1
+:version 1.4.0
 :history
+    1.4.0 - 2026/03/27
+        :brief 竞速扳机驱动模式(RT=油门/LT=刹车), drive_mode 配置项(trigger|stick)
     1.3.1 - 2026/03/23
         :brief 修复STM32按键映射错位(顺序列表→索引字典), 补全D-pad/扳机轴映射
     1.3.0 - 2026/03/23
@@ -307,6 +309,7 @@ class TeleopController(SubModule):
         self._usb_gamepad = None  # inputs.InputDevice
         self._device_type: str = "unknown"  # 手柄类型
         self._device_name: str = ""  # 设备名称
+        self._drive_mode: str = "trigger"  # "trigger" | "stick"
 
     # ================================================================
     # 生命周期
@@ -349,6 +352,7 @@ class TeleopController(SubModule):
         config = self._load_config("teleop", overrides=kwargs, defaults={
             "enabled": True,
             "input_source": "auto",
+            "drive_mode": "trigger",
             "max_linear_speed": 0.35,
             "max_angular_speed": 1.5,
             "deadzone": 0.1,
@@ -377,6 +381,7 @@ class TeleopController(SubModule):
         self._poll_rate = int(config.get("poll_rate", 20))
         self._speed_scale = float(config.get("initial_speed_scale", 0.5))
         self._speed_scale_step = float(config.get("speed_scale_step", 0.1))
+        self._drive_mode = config.get("drive_mode", "trigger")
 
         # 按平台选择映射
         if self._platform == PLATFORM_DOG:
@@ -760,18 +765,27 @@ class TeleopController(SubModule):
     def _process_axes(self) -> None:
         '''
         :brief 处理摇杆轴数据，发布底盘运动事件
-        :desc 左摇杆 Y → 线速度，右摇杆 X → 角速度。应用死区和缩放。
+        :desc
+            支持两种驱动模式：
+            - trigger（竞速）: RT=前进, LT=后退/刹车, 左摇杆X=转向
+            - stick（摇杆）: 左摇杆Y=前进/后退, 右摇杆X=转向
+            D-pad 始终可作为固定速度覆盖。
         '''
-        # 左摇杆 Y → 前进/后退（轴方向通常反转：推上为负）
-        raw_linear = -self._axes.get("left_y", 0.0)
-        # 右摇杆 X → 转向
-        raw_angular = self._axes.get("right_x", 0.0)
+        if self._drive_mode == "trigger":
+            # 竞速模式：RT - LT = 线速度（0~1 各自），左摇杆 X = 转向
+            rt = self._axes.get("rt", 0.0)
+            lt = self._axes.get("lt", 0.0)
+            raw_linear = rt - lt
+            raw_angular = self._axes.get("left_x", 0.0)
+        else:
+            # 摇杆模式：左摇杆 Y → 前进/后退（推上为负），右摇杆 X → 转向
+            raw_linear = -self._axes.get("left_y", 0.0)
+            raw_angular = self._axes.get("right_x", 0.0)
 
         # D-pad 覆盖（固定速度移动）
         hat_y = self._axes.get("hat_y", 0.0)
         hat_x = self._axes.get("hat_x", 0.0)
         if abs(hat_y) > 0.5:
-            # D-pad 上/下（hat_y: 上=-1, 下=1）
             raw_linear = -hat_y
         if abs(hat_x) > 0.5:
             raw_angular = hat_x

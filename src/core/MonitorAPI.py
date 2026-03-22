@@ -12,8 +12,11 @@
 
 :author AI
 :date 2026/02/05
-:version 6.5.0
+:version 7.0.0
 :history
+    7.0.0 - 2026/03/27
+        :brief 仿真平台 API: 进入/退出仿真模式, 里程计/LiDAR/命令注入, 导航目标, SLAM地图获取,
+               仿真状态聚合, teleop drive_mode 支持
     6.5.0 - 2026/03/23
         :brief 新增音频设备选择 API (GET/POST /api/audio/devices, /api/audio/device), 支持热切换
     6.4.0 - 2026/03/23
@@ -162,6 +165,9 @@ class MonitorAPI:
         # Fitness WebSocket 连接
         self._fitness_ws_clients: Set[WebSocket] = set()
         self._fitness_ws_clients_lock = threading.Lock()
+        
+        # 仿真 WebSocket 订阅者（复用 _ws_clients_lock）
+        self._sim_ws_clients: Set[WebSocket] = set()
         
         # 事件历史（EventBus 线程写入，API 线程读取，需加锁）
         self._event_history: list = []
@@ -472,6 +478,68 @@ class MonitorAPI:
                 self._broadcast_ws({"type": "audio_device_changed", "data": result})
             return JSONResponse(result, status_code=status)
         
+        # --- 仿真平台端点 ---
+        
+        @app.post("/api/simulation/enter", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def enter_simulation(request: Request):
+            '''进入仿真模式'''
+            try:
+                body = await request.json()
+            except Exception:
+                body = {}
+            return JSONResponse(self._enter_simulation(body))
+        
+        @app.post("/api/simulation/exit", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def exit_simulation(request: Request):
+            '''退出仿真模式'''
+            return JSONResponse(self._exit_simulation())
+        
+        @app.post("/api/simulation/odometry", dependencies=[Depends(check_rate_limit)])
+        async def sim_odometry(request: Request):
+            '''注入仿真里程计数据'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON"}, status_code=400)
+            return JSONResponse(self._inject_sim_odometry(body))
+        
+        @app.post("/api/simulation/lidar", dependencies=[Depends(check_rate_limit)])
+        async def sim_lidar(request: Request):
+            '''注入仿真 LiDAR 数据'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON"}, status_code=400)
+            return JSONResponse(self._inject_sim_lidar(body))
+        
+        @app.post("/api/simulation/command", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def sim_command(request: Request):
+            '''注入文本命令（走 LLM Agent 流水线）'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON"}, status_code=400)
+            return JSONResponse(self._inject_sim_command(body))
+        
+        @app.get("/api/simulation/state")
+        async def sim_state():
+            '''获取仿真状态聚合数据'''
+            return self._get_simulation_state()
+        
+        @app.post("/api/simulation/navigate", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def sim_navigate(request: Request):
+            '''设置仿真导航目标点'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON"}, status_code=400)
+            return JSONResponse(self._sim_navigate(body))
+        
+        @app.get("/api/simulation/map")
+        async def sim_map():
+            '''获取 SLAM 地图数据'''
+            return JSONResponse(self._get_sim_map())
+        
         # --- WebSocket 端点 ---
         
         @app.websocket("/ws")
@@ -519,6 +587,7 @@ class MonitorAPI:
             finally:
                 with self._ws_clients_lock:
                     self._ws_clients.discard(ws)
+                    self._sim_ws_clients.discard(ws)
         
         @app.websocket("/ws/fitness")
         async def websocket_fitness(ws: WebSocket):
@@ -633,6 +702,17 @@ class MonitorAPI:
                 except Exception as e:
                     logger.error(f"[WS] Error aborting workflow: {e}")
                     await websocket.send_json({"type": "error", "code": "ACTION_FAILED", "message": str(e)})
+            elif cmd == "subscribe_simulation":
+                # 标记此客户端订阅仿真事件聚合推送
+                if not hasattr(websocket, '_sim_subscribed'):
+                    websocket._sim_subscribed = True
+                with self._ws_clients_lock:
+                    self._sim_ws_clients.add(websocket)
+                await websocket.send_json({"type": "command_result", "command": cmd, "status": "subscribed"})
+            elif cmd == "unsubscribe_simulation":
+                with self._ws_clients_lock:
+                    self._sim_ws_clients.discard(websocket)
+                await websocket.send_json({"type": "command_result", "command": cmd, "status": "unsubscribed"})
             else:
                 await websocket.send_json({"type": "error", "code": "UNKNOWN_COMMAND", "message": f"Unknown command: {cmd}"})
         except json.JSONDecodeError:
@@ -2018,6 +2098,7 @@ class MonitorAPI:
             "default": {
                 "label": "默认 (FPS 双摇杆)",
                 "desc": "左摇杆前后 + 右摇杆转向，主流 FPS/TPS 布局",
+                "drive_mode": "stick",
                 "button_mapping": {
                     "emergency_stop": "BTN_SOUTH",
                     "buzzer": "BTN_EAST",
@@ -2030,6 +2111,7 @@ class MonitorAPI:
             "racing": {
                 "label": "竞速 (扳机油门)",
                 "desc": "RT 前进 + LT 后退 + 左摇杆转向，类似赛车游戏",
+                "drive_mode": "trigger",
                 "button_mapping": {
                     "emergency_stop": "BTN_SOUTH",
                     "buzzer": "BTN_EAST",
@@ -2042,6 +2124,7 @@ class MonitorAPI:
             "simple": {
                 "label": "简易 (左摇杆全控)",
                 "desc": "左摇杆同时控制前后和转向，适合新手",
+                "drive_mode": "stick",
                 "button_mapping": {
                     "emergency_stop": "BTN_SOUTH",
                     "buzzer": "BTN_EAST",
@@ -2068,7 +2151,7 @@ class MonitorAPI:
             
             # 合并更新（只更新传入的字段）
             allowed_keys = {
-                "enabled", "input_source", "max_linear_speed", "max_angular_speed",
+                "enabled", "input_source", "drive_mode", "max_linear_speed", "max_angular_speed",
                 "deadzone", "poll_rate", "speed_scale_step", "initial_speed_scale",
                 "button_mapping",
             }
@@ -2094,6 +2177,9 @@ class MonitorAPI:
                 current["initial_speed_scale"] = max(0.1, min(1.0, float(current["initial_speed_scale"])))
             if "speed_scale_step" in current:
                 current["speed_scale_step"] = max(0.05, min(0.5, float(current["speed_scale_step"])))
+            if "drive_mode" in current:
+                if current["drive_mode"] not in ("trigger", "stick"):
+                    current["drive_mode"] = "trigger"
             
             # 按钮映射校验
             if "button_mapping" in body:
@@ -2339,6 +2425,15 @@ class MonitorAPI:
         "SubmoduleRestartRequestEvent": "子模块重启请求",
         "InternalStateSnapshotEvent": "内部状态快照",
         "InternalDiagnosticsEvent": "内部诊断",
+        # --- 仿真 ---
+        "SimulationModeEnterEvent": "进入仿真模式",
+        "SimulationModeExitEvent": "退出仿真模式",
+        "SimulationOdometryEvent": "仿真里程计更新",
+        "SimulationLidarEvent": "仿真LiDAR数据",
+        "CommandParsingStartEvent": "命令解析开始",
+        "CommandParsingResultEvent": "命令解析结果",
+        "CommandExecutionStepEvent": "命令执行步骤",
+        "CommandExecutionDoneEvent": "命令执行完成",
     }
     
     def _get_event_aliases(self) -> dict:
@@ -2350,6 +2445,216 @@ class MonitorAPI:
             "aliases": self._EVENT_ALIASES,
             "count": len(self._EVENT_ALIASES),
         }
+    
+    # ============ 仿真平台方法 ============
+    
+    def _enter_simulation(self, body: dict) -> dict:
+        '''进入仿真模式'''
+        try:
+            from core.pub.event.simulation import SimulationModeEnterEvent
+            platform_type = body.get("platform_type", "car")
+            if platform_type not in ("car", "dog", "test"):
+                platform_type = "car"
+            
+            ss = self._main_controller.stateStore
+            if ss.get("system.simulation_mode", False):
+                return {"status": "already_active", "platform": ss.get("system.simulation_platform", "car")}
+            
+            ss.set("system.simulation_mode", True)
+            ss.set("system.simulation_platform", platform_type)
+            
+            self._main_controller.eventBus.publish(SimulationModeEnterEvent(
+                source="MonitorAPI",
+                platform_type=platform_type,
+                reason="Web simulation entered",
+            ))
+            
+            logger.info(f"[Sim] 进入仿真模式, 平台: {platform_type}")
+            self._broadcast_ws({"type": "simulation_mode", "active": True, "platform": platform_type})
+            return {"status": "ok", "platform": platform_type}
+        except Exception as e:
+            return {"error": f"Failed to enter simulation: {e}"}
+    
+    def _exit_simulation(self) -> dict:
+        '''退出仿真模式'''
+        try:
+            from core.pub.event.simulation import SimulationModeExitEvent
+            
+            ss = self._main_controller.stateStore
+            if not ss.get("system.simulation_mode", False):
+                return {"status": "not_active"}
+            
+            ss.set("system.simulation_mode", False)
+            ss.set("system.simulation_platform", "")
+            
+            self._main_controller.eventBus.publish(SimulationModeExitEvent(
+                source="MonitorAPI",
+                reason="Web simulation exited",
+            ))
+            
+            logger.info("[Sim] 退出仿真模式")
+            self._broadcast_ws({"type": "simulation_mode", "active": False})
+            return {"status": "ok"}
+        except Exception as e:
+            return {"error": f"Failed to exit simulation: {e}"}
+    
+    def _inject_sim_odometry(self, body: dict) -> dict:
+        '''注入仿真里程计数据'''
+        try:
+            from core.pub.event.simulation import SimulationOdometryEvent
+            
+            if not self._main_controller.stateStore.get("system.simulation_mode", False):
+                return {"error": "Simulation mode not active"}
+            
+            event = SimulationOdometryEvent(
+                source="simulation",
+                x=float(body.get("x", 0)),
+                y=float(body.get("y", 0)),
+                theta=float(body.get("theta", 0)),
+                linear_speed=float(body.get("linear_speed", 0)),
+                angular_speed=float(body.get("angular_speed", 0)),
+                timestamp=body.get("timestamp", time.time()),
+            )
+            self._main_controller.eventBus.publish(event)
+            return {"status": "ok"}
+        except Exception as e:
+            return {"error": f"Odometry injection failed: {e}"}
+    
+    def _inject_sim_lidar(self, body: dict) -> dict:
+        '''注入仿真 LiDAR 数据'''
+        try:
+            from core.pub.event.simulation import SimulationLidarEvent
+            
+            if not self._main_controller.stateStore.get("system.simulation_mode", False):
+                return {"error": "Simulation mode not active"}
+            
+            ranges = body.get("ranges", [])
+            if not isinstance(ranges, list) or len(ranges) > 1000:
+                return {"error": "ranges must be a list with <= 1000 elements"}
+            
+            event = SimulationLidarEvent(
+                source="simulation",
+                ranges=[float(r) for r in ranges],
+                angle_min=float(body.get("angle_min", 0)),
+                angle_max=float(body.get("angle_max", 6.283)),
+                angle_increment=float(body.get("angle_increment", 0)),
+                range_max=float(body.get("range_max", 5.0)),
+            )
+            self._main_controller.eventBus.publish(event)
+            return {"status": "ok"}
+        except Exception as e:
+            return {"error": f"Lidar injection failed: {e}"}
+    
+    def _inject_sim_command(self, body: dict) -> dict:
+        '''注入文本命令到 LLM Agent'''
+        try:
+            from core.pub.event.simulation import CommandParsingStartEvent
+            
+            text = body.get("text", "").strip()
+            if not text:
+                return {"error": "text is required"}
+            if len(text) > 500:
+                return {"error": "text too long (max 500)"}
+            
+            # 发布命令解析开始事件
+            self._main_controller.eventBus.publish(CommandParsingStartEvent(
+                source="simulation",
+                raw_text=text,
+            ))
+            
+            # 尝试通过 LLM Agent 处理
+            try:
+                from sub.llm_agent.events import AgentRequestEvent
+                self._main_controller.eventBus.publish(AgentRequestEvent(
+                    source="simulation",
+                    text=text,
+                ))
+                logger.info(f"[Sim] 命令注入: {text}")
+                return {"status": "ok", "text": text, "routed_to": "llm_agent"}
+            except ImportError:
+                return {"status": "ok", "text": text, "routed_to": "none", "warning": "LLM Agent not available"}
+        except Exception as e:
+            return {"error": f"Command injection failed: {e}"}
+    
+    def _get_simulation_state(self) -> dict:
+        '''获取仿真状态聚合数据'''
+        ss = self._main_controller.stateStore
+        
+        result = {
+            "active": ss.get("system.simulation_mode", False),
+            "platform": ss.get("system.simulation_platform", ""),
+            "chassis": {
+                "state": ss.get("chassis.state", "idle"),
+                "linear_speed": ss.get("chassis.current_linear_speed", 0.0),
+                "angular_speed": ss.get("chassis.target_angular_speed", 0.0),
+                "target_linear": ss.get("chassis.target_linear_speed", 0.0),
+                "target_angular": ss.get("chassis.target_angular_speed", 0.0),
+            },
+            "teleop": {
+                "active": ss.get("teleop.active", False),
+                "mode": ss.get("teleop.mode", "none"),
+                "speed_scale": ss.get("teleop.speed_scale", 0.5),
+                "device": ss.get("teleop.device", ""),
+                "device_type": ss.get("teleop.device_type", "unknown"),
+            },
+            "voice": {
+                "wakeup_active": ss.get("wakeup.listening", False),
+                "asr_state": ss.get("voice_recognition.state", "idle"),
+                "tts_state": ss.get("tts.state", "idle"),
+            },
+            "navigation": {
+                "state": ss.get("navigation.state", "idle"),
+                "has_goal": ss.get("navigation.has_goal", False),
+            },
+            "slam": {
+                "state": ss.get("slam.state", "idle"),
+                "map_id": ss.get("slam.map_id", ""),
+            },
+        }
+        return result
+    
+    def _sim_navigate(self, body: dict) -> dict:
+        '''设置仿真导航目标点'''
+        try:
+            if not self._main_controller.stateStore.get("system.simulation_mode", False):
+                return {"error": "Simulation mode not active"}
+            
+            x = float(body.get("x", 0))
+            y = float(body.get("y", 0))
+            theta = float(body.get("theta", 0))
+            
+            try:
+                from sub.navigation.events import GoalPoseEvent
+                self._main_controller.eventBus.publish(GoalPoseEvent(
+                    source="simulation",
+                    x=x, y=y, theta=theta,
+                ))
+                logger.info(f"[Sim] 导航目标: ({x:.2f}, {y:.2f}, {theta:.2f})")
+                return {"status": "ok", "goal": {"x": x, "y": y, "theta": theta}}
+            except ImportError:
+                return {"error": "Navigation module not available"}
+        except Exception as e:
+            return {"error": f"Navigate failed: {e}"}
+    
+    def _get_sim_map(self) -> dict:
+        '''获取 SLAM 地图数据'''
+        try:
+            ss = self._main_controller.stateStore
+            # 尝试从 SLAM 模块获取地图数据
+            map_data = ss.get("slam.map_data", None)
+            if map_data is not None:
+                return {"status": "ok", "map": map_data}
+            
+            # 尝试从 DataBuffer 获取
+            db = self._main_controller.dataBuffer
+            if db.exists("slam_map"):
+                payload = db.get("slam_map")
+                metadata = db.get_metadata("slam_map")
+                return {"status": "ok", "map": {"data": "available", "metadata": metadata}}
+            
+            return {"status": "ok", "map": None, "info": "No map data available"}
+        except Exception as e:
+            return {"error": f"Get map failed: {e}"}
     
     def _run_server(self):
         '''服务器线程'''
