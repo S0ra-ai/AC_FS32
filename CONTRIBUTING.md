@@ -76,6 +76,13 @@ git push origin feature/your-feature
 
 常用 scope：`core` | `controller` | `hal` | `monitor` | `tts` | `asr` | `config` | `doc` | `deps`
 
+### Issue 与文档同步
+
+- 任务拆分时，使用 GitHub 原生父子 Issue / Sub-issue 关系；不要用正文中的 `#123`、`Closes #123`、任务清单链接或评论引用代替层级关系
+- 当变更影响功能行为、配置、接口、部署方式或开发流程时，在同一轮变更中同步更新相关文档（如 `README.md`、`doc/`、模块 README、`CONTRIBUTING.md`）
+- 更新 `CHANGELOG` 时，版本标题行需包含日期、7 位短 `commit hash` 和分支标记；如果当前改动尚未形成真实提交，不要先写假的 hash，提交后再回填
+- 交付默认以 Git 变更为准：在对应分支完成修改后，自行提交并推送到远端 `origin`，不要只停留在本地工作区
+
 ---
 
 ## 3. 编码规范摘要
@@ -119,7 +126,7 @@ git push origin feature/your-feature
 - [ ] 创建配置 `config/module_name.json`（可选）
 - [ ] 注册模块 `config/submodules.json`
 - [ ] 编写测试 `src/sub/test/test_module_name.py`
-- [ ] 更新 `CHANGELOG`
+- [ ] 同步更新受影响文档与 `CHANGELOG`
 
 ### 4.2 详细文档
 
@@ -218,7 +225,9 @@ self._event_bus.publish(YourCustomEvent(data=...))
 1. PR 标题遵循 Conventional Commits 格式
 2. 描述清楚变更内容和测试方法
 3. 功能分支 → `develop`（Squash merge）
-4. 确保不引入已知错误
+4. 若变更影响使用方式/配置/API/流程，同步更新相关文档与 `CHANGELOG`
+5. 提交完成后推送到远端 `origin`
+6. 确保不引入已知错误
 
 ---
 

@@ -1,6 +1,6 @@
 # AC_FS32 Git 工作流规范
 
-> 本文档定义项目的 Git 分支策略、提交规范和版本管理规则。
+> 本文档定义项目的 Git 分支策略、Issue 关系、提交规范和版本管理规则。
 
 ---
 
@@ -109,6 +109,13 @@ git merge --no-ff hotfix/bug-description
 # 5. 清理
 git branch -d hotfix/bug-description
 ```
+
+### 2.4 Issue 拆分与文档同步
+
+- 拆分任务时，必须使用 GitHub 原生父子 Issue / Sub-issue 关系建立层级
+- `#123`、`refs #123`、`Closes #123`、任务清单链接、评论互相引用只用于说明或关闭关联，不用于代替父子关系本身
+- 当变更影响功能行为、配置、接口、部署方式或开发流程时，应在同一 PR 中同步更新相关文档（如 `README.md`、`doc/`、模块 README、`CONTRIBUTING.md`）
+- 默认交付标准是：改动已在对应分支形成提交，并已推送到远端 `origin`；仅本地未提交/未推送的工作不视为完成
 
 ---
 
@@ -232,6 +239,7 @@ VERSION - DATE (COMMIT_HASH) [BRANCH]
 
 - `COMMIT_HASH`：7 位短哈希，对应该版本的主要提交
 - `[BRANCH]`：`[main]` 表示已合入生产分支，`[develop]` 表示仅在开发分支
+- 尚未形成真实提交前，不得在 `CHANGELOG` 中伪造 `COMMIT_HASH`；应在提交后回填真实短哈希
 
 ---
 
@@ -263,6 +271,8 @@ feat(controller): 添加定时运动和外设控制
 ## 关联 Issue
 Closes #XX
 ```
+
+> 说明：`Closes #XX` 用于关闭或关联议题，不用于代替父子 Issue / Sub-issue 关系。
 
 ### 5.3 合并策略
 
@@ -311,3 +321,4 @@ Closes #XX
 - 每个版本一个条目，按倒序排列（最新在前）
 - 使用 `## [Unreleased]` 记录开发中的变更
 - 发布时将 `[Unreleased]` 替换为版本号和日期
+- 版本标题行按 §4.5 追加 `COMMIT_HASH` 与 `[BRANCH]`
