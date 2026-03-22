@@ -14,7 +14,7 @@
             "default_size": "zh_CN-huayan-medium"
         },
         "model_yolo": {
-            "default_size": "yolov5s"
+            "default_size": "yolov8s"
         },
         "model_movenet": {
             "default_size": "lightning",

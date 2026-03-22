@@ -1,14 +1,16 @@
 '''
-:brief YOLOv5 目标检测子模块
+:brief YOLOv8 目标检测子模块
 :desc
-    基于 YOLOv5 的通用目标检测模块。订阅视频流通道，按可配置频率
+    基于 YOLOv8 的通用目标检测模块。订阅视频流通道，按可配置频率
     执行推理，将检测结果通过 DetectionResultEvent 发布到事件总线。
     支持 CPU 和 CUDA 设备，模型通过 ModelManager 管理。
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 2.0.0
 :history
+    2.0.0 - 2026/03/22
+        :brief YOLOv5 → YOLOv8 迁移 (issue #19)
     1.0.0 - 2026/03/18
         :brief 初始版本
 '''
@@ -94,7 +96,7 @@ KEY_YOLO_FRAME_COUNT = "yolo_detector.frame_count"
 
 class YoloDetector(SubModule):
     '''
-    :brief YOLOv5 目标检测器
+    :brief YOLOv8 目标检测器
     :desc
         接收 YoloStartEvent 启动检测，订阅 video_stream 通道，
         按 throttle 间隔执行推理并发布 DetectionResultEvent。
@@ -139,7 +141,7 @@ class YoloDetector(SubModule):
             self._throttle_interval = config.get("throttle_interval", 0.1)
 
             # 通过 ModelManager 解析模型路径，回退到配置文件路径
-            model_name = model_cfg.get("name", "yolov5s")
+            model_name = model_cfg.get("name", "yolov8s")
             model_path = self._resolve_model_path(model_cfg)
             auto_load = config.get("auto_start", False)
 
@@ -209,36 +211,22 @@ class YoloDetector(SubModule):
 
     def _load_model(self, model_name: str, model_path: str) -> bool:
         '''
-        :brief 加载 YOLOv5 模型
-        :param model_name: 模型名称 (如 "yolov5s")
+        :brief 加载 YOLOv8 模型
+        :param model_name: 模型名称 (如 "yolov8s")
         :param model_path: 模型文件路径
         :return: 是否加载成功
         '''
-        if torch is None:
-            logger.error("[YoloDetector] torch 未安装，无法加载模型")
+        try:
+            from ultralytics import YOLO
+        except ImportError:
+            logger.error("[YoloDetector] ultralytics 未安装，无法加载模型")
             return False
 
         try:
             if model_path:
-                # 从本地文件加载
-                self._model = torch.hub.load(
-                    'ultralytics/yolov5', 'custom',
-                    path=model_path, force_reload=False,
-                )
+                self._model = YOLO(model_path)
             else:
-                # 从 hub 加载预训练模型
-                self._model = torch.hub.load(
-                    'ultralytics/yolov5', model_name,
-                    force_reload=False,
-                )
-
-            self._model.to(self._device)
-            self._model.conf = self._confidence_threshold
-            self._model.iou = self._iou_threshold
-            self._model.max_det = self._max_detections
-
-            if self._filter_classes:
-                self._model.classes = self._filter_classes
+                self._model = YOLO(f"{model_name}.pt")
 
             self._model_loaded = True
             self.stateStore.set(KEY_VISION_YOLO_MODEL_LOADED, True)
@@ -286,7 +274,7 @@ class YoloDetector(SubModule):
             model_cfg = self._current_config.get("model", {})
             model_path = self._resolve_model_path(model_cfg)
             if not self._load_model(
-                model_cfg.get("name", "yolov5s"),
+                model_cfg.get("name", "yolov8s"),
                 model_path,
             ):
                 logger.error("[YoloDetector] 模型未加载，无法启动检测")
@@ -331,18 +319,30 @@ class YoloDetector(SubModule):
             h, w = frame.shape[:2]
             self._frame_count += 1
 
-            # 推理
+            # 推理 (YOLOv8 API)
             t_start = time.monotonic()
-            results = self._model(frame, size=self._input_size)
+            results = self._model.predict(
+                frame,
+                imgsz=self._input_size,
+                conf=self._confidence_threshold,
+                iou=self._iou_threshold,
+                max_det=self._max_detections,
+                classes=self._filter_classes or None,
+                device=self._device,
+                verbose=False,
+            )
             t_end = time.monotonic()
             inference_ms = (t_end - t_start) * 1000
 
-            # 解析结果
+            # 解析结果 (YOLOv8 boxes format)
             detections = []
-            if results is not None and len(results.xyxy) > 0:
-                for det in results.xyxy[0]:
-                    x1, y1, x2, y2, conf, cls_id = det.tolist()
-                    cls_name = results.names[int(cls_id)]
+            if results and len(results) > 0 and results[0].boxes is not None:
+                boxes = results[0].boxes
+                for i in range(len(boxes)):
+                    x1, y1, x2, y2 = boxes.xyxy[i].tolist()
+                    conf = boxes.conf[i].item()
+                    cls_id = int(boxes.cls[i].item())
+                    cls_name = results[0].names[cls_id]
 
                     detections.append({
                         "class_name": cls_name,

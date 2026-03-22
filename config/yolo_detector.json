@@ -1,14 +1,14 @@
 {
     "_meta": {
-        "version": "1.0.0",
+        "version": "2.0.0",
         "module": "yolo_detector",
-        "description": "YOLOv5 目标检测子模块配置"
+        "description": "YOLOv8 目标检测子模块配置"
     },
     "enabled": false,
     "auto_start": false,
     "model": {
-        "name": "yolov5s",
-        "path": "model/model_yolo/yolov5s.pt",
+        "name": "yolov8s",
+        "path": "model/model_yolo/yolov8s.pt",
         "device": "cpu",
         "confidence_threshold": 0.5,
         "iou_threshold": 0.45

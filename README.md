@@ -66,7 +66,7 @@ MQTT 遥测控制 · WebSocket 实时流 · 26+ 可插拔子模块
 | **后端** | FastAPI · SQLAlchemy · JWT · Pydantic |
 | **前端** | UniApp · Vue 3 · TMUI 3.2 · Pinia |
 | **通信** | MQTT (paho) · WebSocket · msgpack · zlib |
-| **AI / ML** | Whisper · YOLOv5 · MoveNet · Piper-TTS · NanoTrack |
+| **AI / ML** | Whisper · YOLOv8 · MoveNet · Piper-TTS · NanoTrack |
 | **LLM** | Ollama (本地) · OpenAI / Aliyun (在线) |
 | **导航** | 2D SLAM · A* · DWA · 卡尔曼滤波 |
 | **部署** | Docker Compose · Nginx · Mosquitto · uv |
