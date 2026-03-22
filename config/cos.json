@@ -1,0 +1,11 @@
+{
+    "_comment": "腾讯云 COS 公共配置 (不含密钥, 已提交到仓库供所有协作者使用)",
+    "appid": "1319009480",
+    "region": "ap-guangzhou",
+    "bucket": "ac-fs32-resource",
+    "_comment_bucket": "完整桶名 = bucket-appid, 如 ac-fs32-resource-1250000000",
+    "model_prefix": "models/",
+    "_comment_model_prefix": "模型文件在桶中的路径前缀",
+    "acl": "public-read",
+    "_comment_acl": "桶访问控制: public-read = 公有读私有写"
+}

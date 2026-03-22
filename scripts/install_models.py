@@ -22,8 +22,11 @@
 
 :author AI
 :date 2026/03/22
-:version 1.2.0
+:version 1.3.0
 :history
+    1.3.0 - 2026/03/22
+        :brief COS 配置路径迁移至 config/cos.json, 兼容旧路径
+
     1.2.0 - 2026/05/19
         :brief COS 改为默认下载源, 新增 --prefer-original 跳过 COS
 
@@ -87,8 +90,12 @@ def is_embedded_platform() -> bool:
 
 
 def load_cos_config() -> dict | None:
-    '''尝试加载 COS 配置，不存在则返回 None'''
-    config_path = project_root / ".pri-tools" / "cos_config.json"
+    '''尝试加载 COS 配置，优先 config/cos.json，兼容 .pri-tools/cos_config.json'''
+    # 优先从 config/cos.json 加载 (已提交到仓库)
+    config_path = project_root / "config" / "cos.json"
+    if not config_path.exists():
+        # 兼容旧路径
+        config_path = project_root / ".pri-tools" / "cos_config.json"
     if not config_path.exists():
         return None
 

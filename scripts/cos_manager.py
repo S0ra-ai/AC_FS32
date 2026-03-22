@@ -9,8 +9,11 @@
       - 从 COS 下载模型 (--download)
 
     凭证配置 (二选一):
-      方式A: .pri-tools/SecretKey.csv  — SecretId, SecretKey (项目所有者)
+      方式A: .pri-tools/SecretKey.csv  — SecretId, SecretKey (项目所有者, 仅上传需要)
       方式B: --secret-id / --secret-key 命令行参数 (协作者)
+
+    COS 源配置:
+      config/cos.json — 桶名/区域/APPID (已提交到仓库, 所有协作者共用)
 
     使用方法:
       python scripts/cos_manager.py --init             # 创建桶
@@ -21,9 +24,12 @@
       python scripts/cos_manager.py --download --only whisper
 
 :author AI
-:date 2026/05/19
-:version 1.3.0
+:date 2026/03/22
+:version 1.4.0
 :history
+    1.4.0 - 2026/03/22
+        :brief COS 配置迁移至 config/cos.json (提交到仓库, 协作者共用)
+
     1.3.0 - 2026/05/19
         :brief 上传前检测远端文件, 大小一致则跳过避免重复上传
 
@@ -82,10 +88,13 @@ def load_cos_config(secret_id: str = None, secret_key: str = None) -> dict:
     '''
     pri_dir = project_root / ".pri-tools"
 
-    config_path = pri_dir / "cos_config.json"
+    # COS 配置: 优先 config/cos.json (已提交到仓库), 兼容 .pri-tools/cos_config.json
+    config_path = project_root / "config" / "cos.json"
     if not config_path.exists():
-        logger.error(f"COS 配置文件不存在: {config_path}")
-        logger.error("请复制模板并填写 APPID: .pri-tools/cos_config.json")
+        config_path = pri_dir / "cos_config.json"
+    if not config_path.exists():
+        logger.error(f"COS 配置文件不存在: config/cos.json")
+        logger.error("请确认项目仓库已包含 config/cos.json")
         sys.exit(1)
 
     with open(config_path, 'r', encoding='utf-8') as f:
@@ -355,8 +364,8 @@ def main():
   python scripts/cos_manager.py --download --only whisper # 仅下载 Whisper
 
 配置文件:
-  .pri-tools/SecretKey.csv    — 腾讯云 SecretId/SecretKey
-  .pri-tools/cos_config.json  — APPID/Region/Bucket 配置
+  config/cos.json              — COS 公共配置 (桶名/区域, 已提交到仓库)
+  .pri-tools/SecretKey.csv     — 腾讯云 SecretId/SecretKey (仅项目所有者)
         """
     )
 
