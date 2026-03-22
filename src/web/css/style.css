@@ -1525,3 +1525,19 @@ td.mono {
 .sim-event-line .type {
   color: var(--accent);
 }
+
+/* Audio Device Selector */
+.audio-device-card { margin-bottom: 16px; }
+.audio-device-card .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.audio-device-card .card-header h3 { margin: 0; font-size: 14px; }
+.audio-device-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.audio-device-group { display: flex; flex-direction: column; gap: 6px; }
+.audio-device-group label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.audio-device-group select { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text-primary); font-size: 13px; cursor: pointer; }
+.audio-device-group select:hover { border-color: var(--accent); }
+.audio-device-info { font-size: 11px; color: var(--text-muted); }
+@media (max-width: 768px) { .audio-device-grid { grid-template-columns: 1fr; } }
+
+/* Simulation takeover banner */
+.sim-takeover-banner { background: var(--accent); color: white; text-align: center; padding: 6px 12px; font-size: 12px; border-radius: 6px; margin-bottom: 8px; animation: pulse-glow 2s infinite; }
+@keyframes pulse-glow { 0%, 100% { opacity: 0.9; } 50% { opacity: 1; } }

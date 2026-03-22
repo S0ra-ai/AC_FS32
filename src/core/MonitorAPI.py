@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/02/05
-:version 6.4.0
+:version 6.5.0
 :history
+    6.5.0 - 2026/03/23
+        :brief 新增音频设备选择 API (GET/POST /api/audio/devices, /api/audio/device), 支持热切换
     6.4.0 - 2026/03/23
         :brief 新增事件中文别名 API (GET /api/event_aliases), 覆盖 153 个事件类
     6.2.0 - 2026/03/23
@@ -448,6 +450,27 @@ class MonitorAPI:
         async def get_event_aliases():
             '''获取所有事件类型的中文别名映射'''
             return self._get_event_aliases()
+        
+        # --- 音频设备选择端点 ---
+        
+        @app.get("/api/audio/devices")
+        async def get_audio_devices():
+            '''列出所有可用音频输入/输出设备'''
+            return self._get_audio_devices()
+        
+        @app.post("/api/audio/device", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def set_audio_device(request: Request):
+            '''切换音频设备 body: {"type": "input"|"output", "device_id": int|str}'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
+            result = self._set_audio_device(body)
+            status = 200 if "error" not in result else 400
+            if "error" not in result:
+                logger.info(f"[API] Audio device changed: {body}")
+                self._broadcast_ws({"type": "audio_device_changed", "data": result})
+            return JSONResponse(result, status_code=status)
         
         # --- WebSocket 端点 ---
         
@@ -1727,6 +1750,183 @@ class MonitorAPI:
             return {"error": f"设置音量失败: {e}"}
         
         return self._get_system_volume()
+    
+    # ============ 音频设备选择 ============
+    
+    def _get_audio_devices(self) -> dict:
+        '''
+        :brief 列出所有可用音频输入/输出设备及当前选中设备
+        :return {"input_devices": [...], "output_devices": [...], "current_input": ..., "current_output": ...}
+        '''
+        mc = self._main_controller
+        if not mc:
+            return {"error": "MainController 不可用", "input_devices": [], "output_devices": []}
+        
+        try:
+            from core.hal.hal_win.sound import AudioDeviceManager
+        except ImportError:
+            try:
+                from core.hal.hal_linux.sound import AudioDeviceManager
+            except ImportError:
+                return {"error": "AudioDeviceManager 不可用", "input_devices": [], "output_devices": []}
+        
+        try:
+            audio_mgr = AudioDeviceManager()
+            try:
+                input_devs = audio_mgr.list_input_devices()
+                output_devs = audio_mgr.list_output_devices()
+            finally:
+                audio_mgr.terminate()
+            
+            current_input = None
+            mic = getattr(mc, 'mic', None)
+            if mic:
+                current_input = {
+                    "id": getattr(mic, '_device_id', None),
+                    "sample_rate": getattr(mic, '_sample_rate', None),
+                }
+            
+            current_output = None
+            spk = getattr(mc, 'speaker', None)
+            if spk:
+                current_output = {
+                    "id": getattr(spk, '_device_id', None),
+                    "sample_rate": getattr(spk, '_sample_rate', None),
+                    "requested_sample_rate": getattr(spk, '_requested_sample_rate', None),
+                }
+            
+            hal_config = {}
+            if mc.config_manager:
+                try:
+                    hal_config = mc.config_manager.load("hal").get("audio", {})
+                except Exception:
+                    pass
+            
+            return {
+                "input_devices": [
+                    {"id": d.id, "name": d.name, "channels": d.extra.get("channels", 1),
+                     "rate": d.extra.get("rate", 44100), "host_api": d.extra.get("host_api", "")}
+                    for d in input_devs
+                ],
+                "output_devices": [
+                    {"id": d.id, "name": d.name, "channels": d.extra.get("channels", 1),
+                     "rate": d.extra.get("rate", 44100), "host_api": d.extra.get("host_api", "")}
+                    for d in output_devs
+                ],
+                "current_input": current_input,
+                "current_output": current_output,
+                "config": {
+                    "input_device": hal_config.get("input_device", "default"),
+                    "output_device": hal_config.get("output_device", "default"),
+                    "sample_rate": hal_config.get("sample_rate", 44100),
+                    "output_sample_rate": hal_config.get("output_sample_rate", None),
+                },
+            }
+        except Exception as e:
+            return {"error": str(e), "input_devices": [], "output_devices": []}
+    
+    def _set_audio_device(self, body: dict) -> dict:
+        '''
+        :brief 切换音频设备并保存到 hal.json
+        :param body: {"type": "input"|"output", "device_id": int|str}
+        :return {"status": "ok", ...} 或 {"error": ...}
+        '''
+        dev_type = body.get("type")
+        device_id = body.get("device_id")
+        
+        if dev_type not in ("input", "output"):
+            return {"error": "type 必须是 'input' 或 'output'"}
+        if device_id is None:
+            return {"error": "缺少 device_id 参数"}
+        
+        mc = self._main_controller
+        if not mc:
+            return {"error": "MainController 不可用"}
+        
+        # 更新 hal.json
+        try:
+            from config import CONFIG_PATH
+            import json
+            hal_path = os.path.join(CONFIG_PATH, "hal.json")
+            with open(hal_path, 'r', encoding='utf-8') as f:
+                hal_config = json.load(f)
+            
+            audio_section = hal_config.setdefault("audio", {})
+            config_key = "input_device" if dev_type == "input" else "output_device"
+            audio_section[config_key] = device_id
+            
+            with open(hal_path, 'w', encoding='utf-8') as f:
+                json.dump(hal_config, f, ensure_ascii=False, indent=2)
+            
+            logger.info(f"[Audio] hal.json updated: {config_key}={device_id}")
+        except Exception as e:
+            return {"error": f"保存配置失败: {e}"}
+        
+        # 热切换设备
+        try:
+            self._hot_swap_audio_device(mc, dev_type, device_id)
+        except Exception as e:
+            logger.error(f"[Audio] 热切换失败: {e}")
+            return {"status": "config_saved", "warning": f"配置已保存但热切换失败: {e}，重启后生效"}
+        
+        return {"status": "ok", "type": dev_type, "device_id": device_id}
+    
+    def _hot_swap_audio_device(self, mc, dev_type: str, device_id) -> None:
+        '''
+        :brief 运行时热切换音频设备
+        '''
+        try:
+            from core.hal.hal_win.sound import AudioDeviceManager, AudioInput, AudioOutput
+        except ImportError:
+            from core.hal.hal_linux.sound import AudioDeviceManager, AudioInput, AudioOutput
+        
+        audio_mgr = AudioDeviceManager()
+        try:
+            devices = audio_mgr.list_input_devices() if dev_type == "input" else audio_mgr.list_output_devices()
+        finally:
+            audio_mgr.terminate()
+        
+        target = None
+        for dev in devices:
+            if dev.id == device_id or dev.name == device_id:
+                target = dev
+                break
+        if not target:
+            raise ValueError(f"设备 {device_id} 未找到")
+        
+        hal_config = {}
+        if mc.config_manager:
+            try:
+                hal_config = mc.config_manager.load("hal").get("audio", {})
+            except Exception:
+                pass
+        
+        channels = hal_config.get("channels", 1)
+        chunk_size = hal_config.get("chunk_size", 1024)
+        
+        if dev_type == "input":
+            old_mic = getattr(mc, 'mic', None)
+            if old_mic:
+                try:
+                    old_mic.close()
+                except Exception:
+                    pass
+            rate = int(target.extra.get('rate', hal_config.get("sample_rate", 44100)))
+            mc.mic = AudioInput(device_id=target.id, sample_rate=rate,
+                                channels=channels, chunk_size=chunk_size)
+            logger.info(f"[Audio] 麦克风已切换: {target.name} (id={target.id}, rate={rate})")
+        else:
+            old_spk = getattr(mc, 'speaker', None)
+            if old_spk:
+                try:
+                    old_spk.close()
+                except Exception:
+                    pass
+            output_rate = hal_config.get("output_sample_rate", None)
+            rate = int(output_rate) if output_rate else int(target.extra.get('rate', 44100))
+            mc.speaker = AudioOutput(device_id=target.id, sample_rate=rate,
+                                     channels=channels, chunk_size=chunk_size)
+            logger.info(f"[Audio] 扬声器已切换: {target.name} (id={target.id}, rate={rate})")
     
     def _broadcast_ws(self, message: dict):
         '''

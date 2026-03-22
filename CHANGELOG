@@ -2,12 +2,20 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.36.0.1
+:version 1.37.0
 :last_update 2026/03/23
 '''
 
 :history
-    1.36.0.1 - 2026/03/23 (5ae3d70) [develop]
+    1.37.0 - 2026/03/23 (b752e7a) [develop]
+        :brief 音频设备选择 + 仿真手柄接管
+        - feat(monitor): 新增 GET /api/audio/devices 列出所有音频输入/输出设备
+        - feat(monitor): 新增 POST /api/audio/device 切换音频设备, 支持热切换+hal.json持久化
+        - feat(web): HAL页音频设备选择器 (麦克风/扬声器下拉框, 实时状态显示)
+        - feat(web): 仿真页手柄接管 (进入仿真Tab发送TeleopEnableEvent禁用实体遥控, 退出自动恢复)
+        - feat(web): 仿真页接管状态横幅提示
+
+    1.36.0.1 - 2026/03/23 (ece2742) [develop]
         :brief 运行时修复: 仿真手柄/TTS音质/SLAM路径
         - fix(web): 仿真页手柄无响应, 改为直接读取原始轴数据绕过 enabled 标志
         - fix(hal): TTS音频质量异常, AudioOutput.write() 新增线性插值自动重采样 (22050->48000)
