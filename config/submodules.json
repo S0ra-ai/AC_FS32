@@ -26,7 +26,8 @@
     "nano_tracker",
     "fall_detection",
     "qr_detector",
-    "situp_counter"
+    "situp_counter",
+    "teleop"
   ],
   "modules": {
     "logger": {
@@ -147,8 +148,8 @@
       "comment": "校准工具（线速度/角速度/舵机）"
     },
     "teleop": {
-      "enabled": false,
-      "auto_start": false,
+      "enabled": true,
+      "auto_start": true,
       "class_name": "TeleopController",
       "config_file": "teleop.json",
       "comment": "手柄/遥控控制"

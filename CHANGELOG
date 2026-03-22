@@ -2,11 +2,19 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.27.0.2
+:version 1.27.0.3
 :last_update 2026/03/22
 '''
 
 :history
+    1.27.0.3 - 2026/03/22 (21e3f84) [develop]
+        :brief 启用 teleop 手柄控制子模块 (auto_start)
+
+        :config
+            config/submodules.json
+                - teleop: enabled true, auto_start true
+                - 加入 enabled_modules 列表
+
     1.27.0.2 - 2026/03/22 (66288de) [develop]
         :brief CHANGELOG 版本条目附带目标分支标记
 
