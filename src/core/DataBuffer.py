@@ -6,8 +6,10 @@
 
 :author k1d
 :date 2025/12/27
-:version 0.1.0
+:version 0.2.0
 :history
+    0.2.0 - 2026/03/22
+        :brief put() 支持自定义 data_id 参数，兼容 put(data_id, payload, metadata) 调用
     0.1.0 - 2025/12/27
         :brief First Commit
 '''
@@ -62,23 +64,40 @@ class DataBuffer:
         # 读写锁
         self._lock = threading.RLock()
 
-    def put(self, payload: Any, metadata: Optional[dict] = None) -> str:
+    def put(self, data_id_or_payload: Any, payload_or_metadata: Any = None, metadata: Optional[dict] = None) -> str:
         '''
         :brief 存储数据对象
         
-        :args
-            payload (Any): 大体量数据对象（如 numpy array, image object）
-            metadata (Optional[dict]): 数据的元信息（如 timestamp, source, format）
-            
-        :returns
-            str: 生成的唯一 data_id
+        :desc 支持两种调用方式:
+            put(payload)                    → 自动生成 data_id
+            put(payload, metadata)          → 自动生成 data_id + 元数据
+            put(data_id, payload)           → 指定 data_id
+            put(data_id, payload, metadata) → 指定 data_id + 元数据
+
+        :param data_id_or_payload: 自定义 data_id(str) 或直接传入 payload
+        :param payload_or_metadata: payload 数据 或 metadata 字典
+        :param metadata: 元数据字典(仅三参数模式)
+        :return str: data_id
         '''
+        if isinstance(data_id_or_payload, str) and payload_or_metadata is not None and not isinstance(payload_or_metadata, dict):
+            # 三参数模式: put(data_id, payload, metadata=...)
+            data_id = data_id_or_payload
+            payload = payload_or_metadata
+        elif isinstance(data_id_or_payload, str) and isinstance(payload_or_metadata, dict):
+            # put(data_id, metadata_dict) 不合理，按 put(payload, metadata) 处理
+            data_id = str(uuid.uuid4())
+            payload = data_id_or_payload
+            metadata = payload_or_metadata
+        else:
+            # 原始模式: put(payload) 或 put(payload, metadata)
+            data_id = str(uuid.uuid4())
+            payload = data_id_or_payload
+            if isinstance(payload_or_metadata, dict):
+                metadata = payload_or_metadata
+
         if metadata is None:
             metadata = {}
             
-        # 生成唯一 ID
-        data_id = str(uuid.uuid4())
-        
         # 补全基础元数据
         if "timestamp" not in metadata:
             metadata["timestamp"] = time.time()

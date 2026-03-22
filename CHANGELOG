@@ -2,11 +2,17 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.29.2.1
+:version 1.29.2.2
 :last_update 2026/03/22
 '''
 
 :history
+    1.29.2.2 - 2026/03/22 (72ccc5e) [develop]
+        :brief DataBuffer.put() 支持自定义 data_id 参数
+        :core
+            src/core/DataBuffer.py (v0.2.0)
+                - put() 兼容 put(data_id, payload, metadata) 三参数调用
+                - 修复 llm_agent/ws_streamer/navigation 实机运行 metadata 参数冲突崩溃
     1.29.2.1 - 2026/03/22 (99c8bff) [develop]
         :brief MQTT/WS_Streamer 修复与 Debug 自动切换
         :src
