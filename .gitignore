@@ -3,8 +3,7 @@ bak/
 logs/
 *.pt
 *.npy
-data/*.db
-data/maps/
+data/
 src/maps/
 maps/
 *.onnx
