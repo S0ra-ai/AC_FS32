@@ -2,11 +2,16 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.31.0
+:version 1.31.0-hotfix1
 :last_update 2026/03/22
 '''
 
 :history
+    1.31.0-hotfix1 - 2026/03/22 (404ee49) [develop]
+        :brief 修复 v1.31.0 YOLOv8 迁移遗漏
+        - fix(cos_manager): MODEL_FILES yolov5s.pt to yolov8s.pt (上传/下载路径一致)
+        - docs(CONFIGURATION): yolo_detector 配置表 yolov5 to yolov8
+
     1.31.0 - 2026/03/22 (26add89) [develop]
         :brief YOLOv5 to YOLOv8 migration (Issue #19)
         :desc 将目标检测模型从 YOLOv5 升级到 YOLOv8, 提升检测精度和推理速度
