@@ -2,11 +2,20 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.37.0
+:version 1.38.0
 :last_update 2026/03/23
 '''
 
 :history
+    1.38.0 - 2026/03/23 (a2c7a73) [develop]
+        :brief 四足运动控制修复 + 启动蜂鸣器配置化 + RGB溢出防护
+        - fix(controller): 平台感知配置加载, PLATFORM_DOG强制使用controller_quadruped.json四足运动学
+        - fix(controller): _init_kinematics安全校验, 平台类型与运动学策略不匹配时强制纠正
+        - fix(hal): set_rgb值域钳位(0-255), 防止ubyte格式溢出崩溃
+        - fix(puppy_engine): 改进puppy_kinematics导入失败日志, 显示实际异常和搜索路径
+        - feat(config): system.json新增startup_buzzer_enabled(默认false)和startup_tts_enabled配置
+        - feat(main): _notify_startup蜂鸣器/TTS播报受配置控制, 蜂鸣器默认关闭
+
     1.37.0 - 2026/03/23 (b752e7a) [develop]
         :brief 音频设备选择 + 仿真手柄接管
         - feat(monitor): 新增 GET /api/audio/devices 列出所有音频输入/输出设备

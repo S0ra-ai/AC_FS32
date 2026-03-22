@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.4.2
+:version 0.4.3
 :history
+    0.4.3 - 2026/03/23
+        :brief _notify_startup 蜂鸣器/TTS 受 system.json 配置控制，蜂鸣器默认关闭
     0.4.2 - 2026/03/22
         :brief 测试平台跳过摄像头, 视频自动启动检查摄像头可用性
     0.4.1 - 2026/03/22
@@ -1359,20 +1361,35 @@ class MainController:
     def _notify_startup(self):
         '''
         :brief 启动完成提示：蜂鸣器短响 + TTS 播报
+        :desc 受 system.json hardware.startup_buzzer_enabled / startup_tts_enabled 控制
         '''
+        # 从配置读取启动提示开关
+        buzzer_enabled = False  # 默认关闭
+        tts_enabled = True
         try:
-            if self.motor_driver:
-                self.motor_driver.set_buzzer(1000, 0.3)
-        except Exception as e:
-            self.logger.debug(f"Startup buzzer skipped: {e}")
-
-        tts = self.submodules.get("text_to_speech")
-        if tts and hasattr(tts, 'start') and hasattr(tts, 'speak'):
+            if self.config_manager:
+                sys_cfg = self.config_manager.load("system")
+                hw = sys_cfg.get("hardware", {})
+                buzzer_enabled = hw.get("startup_buzzer_enabled", False)
+                tts_enabled = hw.get("startup_tts_enabled", True)
+        except Exception:
+            pass
+        
+        if buzzer_enabled:
             try:
-                tts.start()
-                tts.speak("系统启动成功")
+                if self.motor_driver:
+                    self.motor_driver.set_buzzer(1000, 0.3)
             except Exception as e:
-                self.logger.debug(f"Startup TTS skipped: {e}")
+                self.logger.debug(f"Startup buzzer skipped: {e}")
+
+        if tts_enabled:
+            tts = self.submodules.get("text_to_speech")
+            if tts and hasattr(tts, 'start') and hasattr(tts, 'speak'):
+                try:
+                    tts.start()
+                    tts.speak("系统启动成功")
+                except Exception as e:
+                    self.logger.debug(f"Startup TTS skipped: {e}")
 
     def run(self):
         '''

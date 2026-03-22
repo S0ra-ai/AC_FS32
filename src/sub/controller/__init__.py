@@ -7,8 +7,10 @@
 
 :author yy, k1d, AI
 :date 2026/02/05
-:version 1.4.0
+:version 1.5.0
 :history
+    1.5.0 - 2026/03/23
+        :brief 平台感知配置加载: 根据 platform_type 强制选择运动学策略
     1.4.0 - 2026/03/22
         :brief 修复阿克曼差速转向（左右轮速差异化）
     1.3.1 - 2026/03/21
@@ -35,6 +37,7 @@ from dataclasses import dataclass
 from typing import Optional, Dict, Any, TYPE_CHECKING
 
 from core.init.submod import SubModule
+from core.pub.states.system import PLATFORM_DOG, PLATFORM_CAR, PLATFORM_TEST
 from sub.logger import Logger
 
 # 导入事件
@@ -327,6 +330,9 @@ class ChassisController(SubModule):
         '''
         :brief 加载底盘配置
         :desc 根据平台类型加载对应配置文件（controller 或 controller_quadruped）
+              PLATFORM_DOG(2) → controller_quadruped.json（强制四足）
+              PLATFORM_CAR(1) → controller.json（阿克曼）
+              PLATFORM_TEST(0) → 自动检测
         :param overrides: 覆盖配置
         :return: 配置字典
         '''
@@ -346,58 +352,103 @@ class ChassisController(SubModule):
             'steering_direction': 1,
         }
         
-        # 尝试从 ConfigManager 加载
+        # 获取平台类型
+        try:
+            platform = self.get_platform()
+        except Exception:
+            platform = PLATFORM_TEST
+        
         config_mgr = self.get_config_manager()
         if config_mgr:
-            # 先尝试加载四足配置
-            quadruped_loaded = False
-            try:
-                quad_cfg = config_mgr.load("controller_quadruped")
-                if quad_cfg.get('kinematics_type') == 'quadruped':
-                    # 四足配置直接使用完整结构
+            if platform == PLATFORM_DOG:
+                # 四足平台：强制加载 controller_quadruped.json
+                try:
+                    quad_cfg = config_mgr.load("controller_quadruped")
                     defaults = quad_cfg
-                    quadruped_loaded = True
-                    logger.debug("从 ConfigManager 加载四足底盘配置")
-            except FileNotFoundError:
-                pass
-            except Exception as e:
-                logger.debug(f"加载四足配置失败: {e}")
-            
-            if not quadruped_loaded:
+                    if defaults.get('kinematics_type') != 'quadruped':
+                        defaults['kinematics_type'] = 'quadruped'
+                    logger.info("四足平台: 从 controller_quadruped.json 加载配置")
+                except FileNotFoundError:
+                    logger.warning("四足平台但 controller_quadruped.json 不存在，使用默认四足配置")
+                    defaults['kinematics_type'] = 'quadruped'
+                except Exception as e:
+                    logger.warning(f"加载四足配置失败: {e}，使用默认四足配置")
+                    defaults['kinematics_type'] = 'quadruped'
+            elif platform == PLATFORM_CAR:
+                # 小车平台：加载 controller.json
                 try:
                     chassis_cfg = config_mgr.load("controller")
+                    geometry = chassis_cfg.get('geometry', {})
+                    limits = chassis_cfg.get('limits', {})
+                    motor = chassis_cfg.get('motor', {})
+                    servo = chassis_cfg.get('servo', {})
                     
-                    # 检查是否为四足类型
-                    if chassis_cfg.get('kinematics_type') == 'quadruped':
-                        defaults = chassis_cfg
-                    else:
-                        # 阿克曼：解析嵌套结构
-                        geometry = chassis_cfg.get('geometry', {})
-                        limits = chassis_cfg.get('limits', {})
-                        motor = chassis_cfg.get('motor', {})
-                        servo = chassis_cfg.get('servo', {})
-                        
-                        defaults.update({
-                            'wheelbase': geometry.get('wheelbase', defaults['wheelbase']),
-                            'track_width': geometry.get('track_width', defaults['track_width']),
-                            'wheel_diameter': geometry.get('wheel_diameter', defaults['wheel_diameter']),
-                            'max_linear_speed': limits.get('max_linear_speed', defaults['max_linear_speed']),
-                            'max_angular_speed': limits.get('max_angular_speed', defaults['max_angular_speed']),
-                            'max_steering_angle': limits.get('max_steering_angle', defaults['max_steering_angle']),
-                            'left_rear_motor_id': motor.get('left_rear_id', defaults['left_rear_motor_id']),
-                            'right_rear_motor_id': motor.get('right_rear_id', defaults['right_rear_motor_id']),
-                            'motor_speed_factor': motor.get('speed_factor', defaults['motor_speed_factor']),
-                            'steering_servo_id': servo.get('steering_id', defaults['steering_servo_id']),
-                            'servo_neutral': servo.get('steering_center', defaults['servo_neutral']),
-                            'servo_range': servo.get('steering_range', defaults['servo_range']),
-                            'steering_direction': servo.get('steering_direction', defaults['steering_direction']),
-                        })
-                    logger.debug("从 ConfigManager 加载底盘配置")
-                    
+                    defaults.update({
+                        'kinematics_type': 'ackermann',
+                        'wheelbase': geometry.get('wheelbase', defaults['wheelbase']),
+                        'track_width': geometry.get('track_width', defaults['track_width']),
+                        'wheel_diameter': geometry.get('wheel_diameter', defaults['wheel_diameter']),
+                        'max_linear_speed': limits.get('max_linear_speed', defaults['max_linear_speed']),
+                        'max_angular_speed': limits.get('max_angular_speed', defaults['max_angular_speed']),
+                        'max_steering_angle': limits.get('max_steering_angle', defaults['max_steering_angle']),
+                        'left_rear_motor_id': motor.get('left_rear_id', defaults['left_rear_motor_id']),
+                        'right_rear_motor_id': motor.get('right_rear_id', defaults['right_rear_motor_id']),
+                        'motor_speed_factor': motor.get('speed_factor', defaults['motor_speed_factor']),
+                        'steering_servo_id': servo.get('steering_id', defaults['steering_servo_id']),
+                        'servo_neutral': servo.get('steering_center', defaults['servo_neutral']),
+                        'servo_range': servo.get('steering_range', defaults['servo_range']),
+                        'steering_direction': servo.get('steering_direction', defaults['steering_direction']),
+                    })
+                    logger.info("小车平台: 从 controller.json 加载配置")
                 except FileNotFoundError:
-                    logger.debug("controller.json 不存在，使用默认配置")
+                    logger.debug("controller.json 不存在，使用默认阿克曼配置")
+                    defaults['kinematics_type'] = 'ackermann'
                 except Exception as e:
                     logger.warning(f"加载配置失败: {e}")
+                    defaults['kinematics_type'] = 'ackermann'
+            else:
+                # 测试平台：自动检测（先四足后阿克曼）
+                quadruped_loaded = False
+                try:
+                    quad_cfg = config_mgr.load("controller_quadruped")
+                    if quad_cfg.get('kinematics_type') == 'quadruped':
+                        defaults = quad_cfg
+                        quadruped_loaded = True
+                        logger.debug("测试平台: 从 controller_quadruped.json 加载四足配置")
+                except (FileNotFoundError, Exception):
+                    pass
+                
+                if not quadruped_loaded:
+                    try:
+                        chassis_cfg = config_mgr.load("controller")
+                        if chassis_cfg.get('kinematics_type') == 'quadruped':
+                            defaults = chassis_cfg
+                        else:
+                            geometry = chassis_cfg.get('geometry', {})
+                            limits = chassis_cfg.get('limits', {})
+                            motor = chassis_cfg.get('motor', {})
+                            servo = chassis_cfg.get('servo', {})
+                            
+                            defaults.update({
+                                'wheelbase': geometry.get('wheelbase', defaults['wheelbase']),
+                                'track_width': geometry.get('track_width', defaults['track_width']),
+                                'wheel_diameter': geometry.get('wheel_diameter', defaults['wheel_diameter']),
+                                'max_linear_speed': limits.get('max_linear_speed', defaults['max_linear_speed']),
+                                'max_angular_speed': limits.get('max_angular_speed', defaults['max_angular_speed']),
+                                'max_steering_angle': limits.get('max_steering_angle', defaults['max_steering_angle']),
+                                'left_rear_motor_id': motor.get('left_rear_id', defaults['left_rear_motor_id']),
+                                'right_rear_motor_id': motor.get('right_rear_id', defaults['right_rear_motor_id']),
+                                'motor_speed_factor': motor.get('speed_factor', defaults['motor_speed_factor']),
+                                'steering_servo_id': servo.get('steering_id', defaults['steering_servo_id']),
+                                'servo_neutral': servo.get('steering_center', defaults['servo_neutral']),
+                                'servo_range': servo.get('steering_range', defaults['servo_range']),
+                                'steering_direction': servo.get('steering_direction', defaults['steering_direction']),
+                            })
+                        logger.debug("测试平台: 从 controller.json 加载配置")
+                    except FileNotFoundError:
+                        logger.debug("controller.json 不存在，使用默认配置")
+                    except Exception as e:
+                        logger.warning(f"加载配置失败: {e}")
         
         # 应用覆盖
         defaults.update(overrides)
@@ -1197,6 +1248,27 @@ class ChassisController(SubModule):
         :param config_dict: 底盘配置字典
         '''
         kinematics_type = config_dict.get('kinematics_type', 'ackermann')
+        
+        # 安全校验：平台类型与运动学策略是否匹配
+        try:
+            platform = self.get_platform()
+        except Exception:
+            platform = PLATFORM_TEST
+        
+        if platform == PLATFORM_DOG and kinematics_type != 'quadruped':
+            logger.warning(
+                f"平台类型为四足(dog)但运动学策略为 {kinematics_type}，"
+                "强制切换为 quadruped"
+            )
+            kinematics_type = 'quadruped'
+            config_dict['kinematics_type'] = 'quadruped'
+        elif platform == PLATFORM_CAR and kinematics_type == 'quadruped':
+            logger.warning(
+                "平台类型为小车(car)但运动学策略为 quadruped，"
+                "强制切换为 ackermann"
+            )
+            kinematics_type = 'ackermann'
+            config_dict['kinematics_type'] = 'ackermann'
         
         # 构建运动学配置
         kinematics_config = self._build_kinematics_config(config_dict)

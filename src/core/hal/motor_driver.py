@@ -6,8 +6,10 @@
 
 :author k1d
 :date 2026/02/05
-:version 1.1.0
+:version 1.1.1
 :history
+    1.1.1 - 2026/03/23
+        :brief set_rgb 值域钳位防止 ubyte 溢出
     1.1.0 - 2026/03/21
         :brief 串口帧解析增加长度上限(200字节)防止畸形包耗尽内存; _buf_write增加异常处理
     1.0.0 - 2026/02/05
@@ -702,7 +704,13 @@ class MotorDriver(MotorDriverBase):
         try:
             data = [0x01, len(pixels)]
             for index, r, g, b in pixels:
-                data.extend(struct.pack("<BBBB", int(index - 1), int(r), int(g), int(b)))
+                idx = max(0, min(255, int(index - 1)))
+                data.extend(struct.pack(
+                    "<BBBB", idx,
+                    max(0, min(255, int(r))),
+                    max(0, min(255, int(g))),
+                    max(0, min(255, int(b))),
+                ))
             self._buf_write(PacketFunction.PACKET_FUNC_RGB, data)
             return True
         except Exception as e:
