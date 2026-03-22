@@ -152,10 +152,18 @@ class SimulationEngine {
     }
 
     _updatePhysics(dt) {
-        // 从手柄获取输入
-        if (App._gamepad && App._gamepad.enabled) {
-            this.state.linearSpeed = App._gamepad.linearSpeed;
-            this.state.angularSpeed = App._gamepad.angularSpeed;
+        // 从手柄获取输入（直接读原始轴数据，不依赖 enabled 标志）
+        if (App._gamepad && App._gamepad.polling) {
+            const m = App._gamepad.mapping.axes;
+            let rawLin = App._gamepad.axes[m.linear.axis] || 0;
+            if (m.linear.inverted) rawLin = -rawLin;
+            let rawAng = App._gamepad.axes[m.angular.axis] || 0;
+            if (m.angular.inverted) rawAng = -rawAng;
+            // 死区
+            if (Math.abs(rawLin) < App._gamepad.deadzone) rawLin = 0;
+            if (Math.abs(rawAng) < App._gamepad.deadzone) rawAng = 0;
+            this.state.linearSpeed = rawLin * App._gamepad.speedScale * App._gamepad.maxLinearSpeed;
+            this.state.angularSpeed = rawAng * App._gamepad.speedScale * App._gamepad.maxAngularSpeed;
         }
 
         const v = this.state.linearSpeed;

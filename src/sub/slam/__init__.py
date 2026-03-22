@@ -7,8 +7,10 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.2.0
+:version 1.2.1
 :history
+    1.2.1 - 2026/03/23
+        :brief save_map() 防御性检查: 路径存在但非目录时先移除再创建
     1.2.0 - 2026/03/22
         :brief 地图保存路径改用 PROJECT_ROOT/data/maps 绝对路径
     1.1.0 - 2026/03/19
@@ -402,6 +404,9 @@ class SlamModule(SubModule):
         if filename is None:
             filename = self._map_id
 
+        # 防御性检查：如果路径存在但不是目录（如被 git 跟踪的占位文件），先移除
+        if os.path.exists(self._save_path) and not os.path.isdir(self._save_path):
+            os.remove(self._save_path)
         os.makedirs(self._save_path, exist_ok=True)
         filepath = os.path.join(self._save_path, filename)
 

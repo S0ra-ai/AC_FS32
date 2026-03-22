@@ -5,8 +5,10 @@
 
 :author k1d
 :date 2025/12/28
-:version 0.6.0
+:version 0.7.0
 :history
+    0.7.0 - 2026/03/23
+        :brief AudioOutput.write() 新增自动重采样：当设备采样率与请求不一致时线性插值
     0.6.0 - 2026/03/21
         :brief 修复6处except Exception: pass静默吞错, 改为logger.warning记录异常
     0.5.0 - 2026/03/21
@@ -23,6 +25,7 @@
 '''
 import pyaudio
 import logging
+import struct
 import threading
 from typing import List, Dict, Optional, Tuple, Any
 
@@ -297,18 +300,59 @@ class AudioOutput(AudioOutputDevice):
 
     def write(self, data: bytes) -> bool:
         '''
-        :brief 写入音频数据
-        :param data: 音频数据字节
+        :brief 写入音频数据，自动重采样
+        :desc 当设备实际采样率与请求采样率不一致时，
+              通过线性插值自动重采样，确保音频音调和速度正确。
+        :param data: 音频数据字节（int16 PCM）
         :return 成功返回 True
         '''
         if not self._is_open or self.stream is None:
             return False
         try:
+            if self._sample_rate != self._requested_sample_rate:
+                data = self._resample(data, self._requested_sample_rate,
+                                      self._sample_rate, self._channels)
             self.stream.write(data)
             return True
         except Exception as e:
             logger.error(f"Error writing audio: {e}")
             return False
+
+    @staticmethod
+    def _resample(data: bytes, from_rate: int, to_rate: int, channels: int = 1) -> bytes:
+        '''
+        :brief 线性插值重采样
+        :param data: 原始 PCM int16 数据
+        :param from_rate: 源采样率
+        :param to_rate: 目标采样率
+        :param channels: 通道数
+        :return 重采样后的 PCM 数据
+        '''
+        if from_rate == to_rate:
+            return data
+        sample_width = 2  # int16
+        n_frames = len(data) // (sample_width * channels)
+        if n_frames == 0:
+            return data
+        n_samples = n_frames * channels
+        samples = struct.unpack(f'<{n_samples}h', data[:n_samples * sample_width])
+
+        ratio = from_rate / to_rate
+        new_n_frames = int(n_frames / ratio)
+        result = []
+        for i in range(new_n_frames):
+            src_idx = i * ratio
+            idx0 = int(src_idx)
+            frac = src_idx - idx0
+            idx1 = min(idx0 + 1, n_frames - 1)
+            for ch in range(channels):
+                s0 = samples[idx0 * channels + ch]
+                s1 = samples[idx1 * channels + ch]
+                val = int(s0 + (s1 - s0) * frac)
+                val = max(-32768, min(32767, val))
+                result.append(val)
+
+        return struct.pack(f'<{len(result)}h', *result)
 
     def close(self) -> None:
         '''
