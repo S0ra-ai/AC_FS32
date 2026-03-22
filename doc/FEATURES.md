@@ -114,7 +114,7 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 
 ---
 
-## 二、机器人端 — 子模块 (25 个)
+## 二、机器人端 — 子模块 (22 个)
 
 ### 1. 底盘控制 (controller)
 
@@ -686,7 +686,7 @@ http://<robot-ip>:9090
 |------|------|----------|
 | system.json | 系统 | 平台类型 (0/1/2)、监控服务、日志级别 |
 | hal.json | HAL | 设备路径、检测模式 |
-| submodules.json | 主控 | 25 个子模块启停配置 |
+| submodules.json | 主控 | 22 个子模块启停配置（全部 enabled，10 个自启动 / 12 个事件触发） |
 | controller.json | 底盘 | 轮距、轴距、最大速度 |
 | controller_quadruped.json | 四足 | 四足运动学参数 |
 | calibration.json | 校准 | 校准参数 |

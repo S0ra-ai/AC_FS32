@@ -2,11 +2,22 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.27.0.3
+:version 1.28.0
 :last_update 2026/03/22
 '''
 
 :history
+    1.28.0 - 2026/03/22 (c0c324a) [develop]
+        :brief 全部子模块启用 - 服务型自启动, 事件型按需触发
+
+        :config
+            config/submodules.json
+                - 全部 22 个子模块 enabled: true (原 17 个 disabled)
+                - 10 个服务型 auto_start: true (logger/wakeup_word/tts/controller/teleop/llm_service/interaction_manager/mqtt_client/ws_streamer/perception_fusion)
+                - 12 个事件型 auto_start: false (voice_recognition/object_tracking/line_following/yolo_detector/hand_gesture/lidar_controller/slam/navigation/llm_agent/person_follower/nano_tracker/fall_detection/qr_detector/situp_counter/calibration)
+                - enabled_modules 新增 perception_fusion, calibration
+                - 所有模块 comment 补充触发事件说明
+
     1.27.0.3 - 2026/03/22 (21e3f84) [develop]
         :brief 启用 teleop 手柄控制子模块 (auto_start)
 

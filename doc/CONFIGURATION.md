@@ -155,6 +155,19 @@
 | `calibration` | `CalibrationModule` | 校准工具 |
 | `teleop` | `TeleopController` | 手柄/遥控控制 |
 | `person_follower` | `PersonFollower` | 人员跟随 |
+| `mqtt_client` | `MqttClientModule` | MQTT 通信客户端 |
+| `ws_streamer` | `WsStreamerModule` | WebSocket 流传输 |
+| `nano_tracker` | `NanoTracker` | NanoTrack 目标追踪 |
+| `fall_detection` | `FallDetector` | 跌倒检测 |
+| `qr_detector` | `QRDetector` | QR 码检测 |
+| `situp_counter` | `SitupCounter` | 仰卧起坐计数 |
+
+### 启动模式分类
+
+| 模式 | 模块 | 说明 |
+|------|------|------|
+| `auto_start: true` | logger, wakeup_word, text_to_speech, controller, teleop, llm_service, interaction_manager, mqtt_client, ws_streamer, perception_fusion | 服务型/常驻型，初始化后自动启动 |
+| `auto_start: false` | voice_recognition, object_tracking, line_following, yolo_detector, hand_gesture, lidar_controller, slam, navigation, llm_agent, person_follower, nano_tracker, fall_detection, qr_detector, situp_counter, calibration | 事件触发型，初始化并订阅事件，收到特定事件后启动 |
 
 ---
 
