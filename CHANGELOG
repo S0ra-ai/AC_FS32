@@ -2,11 +2,20 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.31.3.1
+:version 1.32.0
 :last_update 2026/03/22
 '''
 
 :history
+    1.32.0 - 2026/03/22 (a9fea97) [develop]
+        :brief 新增 Monitor 实时监控仪表盘
+        - feat(web): 纯静态 SPA 监控仪表盘 (src/web/), 深色主题, 响应式布局
+        - feat(web): 7 个面板 - 仪表盘/子模块/事件流/状态/硬件/工作流/调试
+        - feat(web): WebSocket 实时推送 + 自动重连, REST API 轮询刷新
+        - feat(web): 子模块管理 (启动/停止/重载), 事件注入, 工作流执行
+        - feat(web): 事件统计柱状图, 可搜索状态表, HAL 设备卡片
+        - note: 仅 debug 模式启用 (system.json monitor.enabled=true)
+
     1.31.3.1 - 2026/03/22 (d005f8a) [develop]
         :brief 默认配置切换为本地联调优先
         - fix(system.json): server 默认 localhost, monitor.enabled 默认 true
