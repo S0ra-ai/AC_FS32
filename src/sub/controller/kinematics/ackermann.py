@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/22
+        :brief 修复差速：转弯时左右轮速不同（left=v-omega*track/2, right=v+omega*track/2）
     1.0.0 - 2026/03/18
         :brief 从 ChassisController 提取阿克曼运动学，实现策略模式
 '''
@@ -110,7 +112,7 @@ class AckermannKinematics(KinematicsBase):
             算法:
             1. 转向角 δ = atan(L × ω / v)，并夹限到 ±max_angle
             2. 舵机脉宽 = neutral + range × (δ / max_angle)
-            3. 电机速度 = v × speed_factor
+            3. 差速: left = v - ω × track/2, right = v + ω × track/2
 
         :param linear_speed: 线速度 (m/s)
         :param angular_speed: 角速度 (rad/s)
@@ -123,12 +125,13 @@ class AckermannKinematics(KinematicsBase):
         # 计算转向角（阿克曼几何）
         steering_angle = self._calc_steering_angle(linear, angular_speed)
 
-        # 计算电机速度值
-        motor_value = linear * self.motor_speed_factor
+        # 差速计算：内外轮速不同以匹配转弯几何
+        left_speed = (linear - angular_speed * self.track_width / 2.0) * self.motor_speed_factor
+        right_speed = (linear + angular_speed * self.track_width / 2.0) * self.motor_speed_factor
 
         motor_speeds = [
-            (self.left_rear_motor_id, motor_value),
-            (self.right_rear_motor_id, motor_value),
+            (self.left_rear_motor_id, left_speed),
+            (self.right_rear_motor_id, right_speed),
         ]
 
         # 计算舵机位置

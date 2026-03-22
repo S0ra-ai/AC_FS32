@@ -7,8 +7,10 @@
 
 :author yy, k1d, AI
 :date 2026/02/05
-:version 1.3.1
+:version 1.4.0
 :history
+    1.4.0 - 2026/03/22
+        :brief 修复阿克曼差速转向（左右轮速差异化）
     1.3.1 - 2026/03/21
         :brief 统一日志为 Logger.get_logger
     1.3.0 - 2026/03/21
@@ -533,13 +535,14 @@ class ChassisController(SubModule):
         # 计算转向角（阿克曼几何）
         steering_angle = self._calc_steering_angle(linear, angular_speed)
         
-        # 计算电机值
-        motor_value = linear * config.motor_speed_factor
+        # 差速计算：转弯时内外轮速不同（阿克曼几何）
+        left_speed = (linear - angular_speed * config.track_width / 2.0) * config.motor_speed_factor
+        right_speed = (linear + angular_speed * config.track_width / 2.0) * config.motor_speed_factor
         
         # 发送电机命令
         speeds = [
-            [config.left_rear_motor_id, motor_value],
-            [config.right_rear_motor_id, motor_value],
+            [config.left_rear_motor_id, left_speed],
+            [config.right_rear_motor_id, right_speed],
         ]
         self._motor_driver.set_motor_speed(speeds)
         
