@@ -65,7 +65,7 @@ def api_public_exercise_types(
 
 @router.get("/sessions", response_model=ApiResponse)
 def api_query_sessions(
-    device_id: str = Query(..., description="设备 ID"),
+    device_id: Optional[str] = Query(None, description="设备 ID（可选，不传则查询所有设备）"),
     user_id: Optional[str] = Query(None, description="用户 ID"),
     class_name: Optional[str] = Query(None, description="班级名称"),
     task_name: Optional[str] = Query(None, description="任务名称"),
@@ -85,7 +85,9 @@ def api_query_sessions(
     :param limit: 返回条数上限
     :return 训练会话列表
     '''
-    query = db.query(ExerciseSession).filter(ExerciseSession.device_id == device_id)
+    query = db.query(ExerciseSession)
+    if device_id is not None:
+        query = query.filter(ExerciseSession.device_id == device_id)
 
     if user_id is not None:
         query = query.filter(ExerciseSession.user_id == user_id)

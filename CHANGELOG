@@ -2,11 +2,27 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.29.0
+:version 1.29.1
 :last_update 2026/03/22
 '''
 
 :history
+    1.29.1 - 2026/03/22 (4b312f9) [develop]
+        :brief 后端MQTT TLS修复 + 健身API参数修复 + PUA Skill安装
+        :backend
+            backend/mqtt_bridge/client.py (v1.1.0)
+                - 添加 TLS 支持: 当 MQTT_USE_TLS=True 时调用 tls_set()
+                - 连续失败停止重连: 超过10次自动停止 loop, 防止日志刷屏
+                - 日志降频: 前3次 warning, 后续静默, 超限 error
+            backend/fitness/router.py
+                - GET /api/fitness/sessions: device_id 改为可选参数
+                - 修复前端无 device_id 时返回 422 的问题
+        :tooling
+            .github/instructions/pua.instructions.md [NEW]
+                - PUA 万能激励引擎 (自动生效, 覆盖所有文件)
+            .github/prompts/pua.prompt.md [NEW]
+                - PUA 手动触发 prompt (VSCode 中 /pua 命令)
+
     1.29.0 - 2026/03/22 (0008dad) [develop]
         :brief 全栈联调修复 - passlib迁移/前端API/测试平台兼容/连接容错
         :backend

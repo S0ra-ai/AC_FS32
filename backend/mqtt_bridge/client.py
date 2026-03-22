@@ -6,8 +6,10 @@
 
 :author AC_FS32
 :date 2026/03/19
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/22
+        :brief 添加 TLS 支持 + 连续失败停止重连 + 日志降频
     1.0.0 - 2026/03/19
         :brief 初始版本
 '''
@@ -51,15 +53,20 @@ class MqttBridge:
         ("ac_fs32/+/fitness", 1),
     ]
 
+    # 连续失败上限，超过后停止自动重连
+    _MAX_CONSECUTIVE_FAILURES: int = 10
+
     def __init__(self) -> None:
         self._client: Optional[Any] = None
         self._broker: str = settings.MQTT_BROKER
         self._port: int = settings.MQTT_PORT
+        self._use_tls: bool = settings.MQTT_USE_TLS
         self._username: str = settings.MQTT_USERNAME
         self._password: str = settings.MQTT_PASSWORD
         self._connected: bool = False
         self._running: bool = False
         self._lock = threading.Lock()
+        self._consecutive_failures: int = 0
 
         # topic 后缀 → 处理函数
         self._handlers: Dict[str, _HandlerFunc] = {}
@@ -92,10 +99,17 @@ class MqttBridge:
             if self._username:
                 self._client.username_pw_set(self._username, self._password)
 
+            # TLS: port 8883 需要 tls_set()
+            if self._use_tls:
+                import ssl
+                self._client.tls_set(cert_reqs=ssl.CERT_NONE)
+                self._client.tls_insecure_set(True)
+
             # 自动重连间隔：1s ~ 120s
             self._client.reconnect_delay_set(min_delay=1, max_delay=120)
 
             self._running = True
+            self._consecutive_failures = 0
 
         try:
             self._client.connect_async(self._broker, self._port, keepalive=60)
@@ -170,6 +184,7 @@ class MqttBridge:
         '''
         if reason_code == 0:
             self._connected = True
+            self._consecutive_failures = 0
             logger.info("[MQTT] 已连接 broker")
 
             for pattern, qos in self._SUBSCRIBE_PATTERNS:
@@ -182,11 +197,26 @@ class MqttBridge:
         self, client: Any, userdata: Any, flags: Any, reason_code: Any, properties: Any = None
     ) -> None:
         '''
-        :brief 断开回调：记录日志，paho 自动重连
+        :brief 断开回调：计数连续失败，超限后停止重连
         '''
         self._connected = False
         if self._running:
-            logger.warning("[MQTT] 连接断开 (reason=%s)，将自动重连", reason_code)
+            self._consecutive_failures += 1
+            if self._consecutive_failures <= 3:
+                logger.warning(
+                    "[MQTT] 连接断开 (reason=%s, %d/%d)，将自动重连",
+                    reason_code, self._consecutive_failures, self._MAX_CONSECUTIVE_FAILURES
+                )
+            elif self._consecutive_failures >= self._MAX_CONSECUTIVE_FAILURES:
+                logger.error(
+                    "[MQTT] 连续 %d 次连接失败，停止重连。需手动重启后端恢复。",
+                    self._consecutive_failures
+                )
+                self._running = False
+                try:
+                    client.loop_stop()
+                except Exception:
+                    pass
         else:
             logger.info("[MQTT] 已主动断开")
 
