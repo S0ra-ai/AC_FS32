@@ -2,11 +2,17 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.39.0
+:version 1.39.1
 :last_update 2026/03/23
 '''
 
 :history
+    1.39.1 - 2026/03/23 (e97b3ab) [develop]
+        :brief 修复STM32(PS2)手柄按键映射错位 + 补全D-pad和扳机轴
+        - fix(teleop): STM32按键映射从顺序列表改为索引字典, 修复Square->Y/Triangle->L1等错位
+        - fix(teleop): STM32轴映射补全D-pad(axes[6-7])和L2/R2扳机(axes[4-5])
+        - fix(teleop): _poll_stm32_gamepad注释更新, 明确PS2按键布局对应关系
+
     1.39.0 - 2026/03/23 (2306a1e) [develop]
         :brief TTS音频质量修复 + 多手柄类型自动检测
         - fix(audio): 消除MainController与AudioOutput之间的重复重采样, TTS音频不再被二次拉伸
