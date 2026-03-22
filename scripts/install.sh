@@ -39,9 +39,10 @@ echo ""
 echo "[2/6] Installing system packages..."
 if [ "$EUID" -eq 0 ]; then
     if command -v apt &>/dev/null; then
-        # pyalsaaudio/picamera2 仅通过 apt 提供，pip/uv 无法安装
-        apt install -y python3-pyalsaaudio python3-picamera2 2>/dev/null \
-            && echo "  Installed: python3-pyalsaaudio python3-picamera2" \
+        # libasound2-dev: pyalsaaudio 编译头文件 (uv sync 时自动编译)
+        # python3-picamera2: 仅通过 apt 提供 (libcamera 依赖)
+        apt install -y libasound2-dev python3-picamera2 2>/dev/null \
+            && echo "  Installed: libasound2-dev python3-picamera2" \
             || echo "  Warning: some system packages failed to install (non-fatal)"
     fi
 else
@@ -53,7 +54,7 @@ echo ""
 echo "[3/6] Installing Python dependencies..."
 cd "$PROJECT_DIR"
 if command -v uv &>/dev/null; then
-    # 启用 system-site-packages 以访问 apt 安装的 pyalsaaudio/picamera2
+    # picamera2 需要 system-site-packages (仅 apt 提供)
     uv venv --system-site-packages --python 3.11 2>/dev/null || true
     uv sync
 else

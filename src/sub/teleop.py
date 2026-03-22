@@ -404,6 +404,7 @@ class TeleopController(SubModule):
             self.logger.debug("[Detect] MotorDriver HAL 不可用，跳过 STM32 手柄检测")
             return False
         try:
+            motor.enable_reception(True)
             data = motor.get_gamepad()
             if data is not None:
                 self._input_mode = "stm32"

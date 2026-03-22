@@ -40,6 +40,7 @@ dependencies = [
     "python-multipart>=0.0.6",
     "tflite-runtime>=2.14.0; platform_machine == 'aarch64'",
     "cos-python-sdk-v5>=1.9.0",
+    "pyalsaaudio>=0.10.0; sys_platform == 'linux'",
 ]
 
 [project.optional-dependencies]
@@ -47,8 +48,9 @@ dev = [
     "pytest>=7.0.0",
     "ruff>=0.4.0",
 ]
-# 注意：Linux 平台特定包（picamera2, pyalsaaudio）通过系统包管理器安装：
-#   sudo apt install -y python3-picamera2 python3-pyalsaaudio
+# 注意：Linux 平台特定包 picamera2 仅通过系统包管理器安装：
+#   sudo apt install -y python3-picamera2
+# pyalsaaudio 已加入 dependencies (需要 libasound2-dev 编译头)
 
 [tool.uv]
 # PyTorch CPU-only 索引（树莓派无 CUDA）
