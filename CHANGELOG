@@ -7,7 +7,7 @@
 '''
 
 :history
-    1.27.0 - 2026/03/22 (3a7ab8d)
+    1.27.0 - 2026/03/22 (3a7ab8d) [develop]
         :brief 主控启动首行输出项目版本号
 
         :update
@@ -15,7 +15,7 @@
                 - 新增 _get_project_version() 从 CHANGELOG 动态读取版本号
                 - 启动时首行打印 "AC_FS32 vX.Y.Z"
 
-    1.26.1 - 2026/03/22 (9e44e11)
+    1.26.1 - 2026/03/22 (9e44e11) [develop]
         :brief 新增 Issue 历史留档文件
 
         :add
@@ -24,7 +24,7 @@
                 - 记录 GitHub Issues #1-#17 的提出/拆分/解决全过程
                 - 包含 16 个已关闭 Issue 和 1 个开放 Issue
 
-    1.26.0 - 2026/03/22 (7083f97)
+    1.26.0 - 2026/03/22 (7083f97) [main]
         :brief COS 配置共享 - 协作者可直接使用项目 COS 源下载模型
 
         :add
@@ -43,7 +43,7 @@
                 - .pri-tools/ 整目录忽略改为仅忽略 .pri-tools/SecretKey.csv
                 - 确保 config/cos.json 可正常提交
 
-    1.25.2 - 2026/03/22 (f8b41c8)
+    1.25.2 - 2026/03/22 (f8b41c8) [main]
         :brief 文档完整审计 - backend/frontend/doc 全量修正
 
         :docs
@@ -82,7 +82,7 @@
             doc/CONFIGURATION.md
                 - 新增 8 个配置文件文档 (fall_detection/mqtt_client/nano_tracker/qr_detector/servo_deviation/situp_counter/workflows/ws_streamer)
 
-    1.25.1 - 2026/03/21 (bce2a4a)
+    1.25.1 - 2026/03/21 (bce2a4a) [main]
         :brief 文档同步更新 - 版本对齐/错误日期修正/新增功能补全
 
         :update
@@ -104,7 +104,7 @@
             backend/main.py, backend/fitness/router.py
                 - 修正文件历史日期 (2026/07/22 -> 2026/03/21)
 
-    1.25.0 - 2026/03/21 (9e0fafa)
+    1.25.0 - 2026/03/21 (9e0fafa) [main]
         :brief src/核心代码审计修复 - 线程安全/资源泄漏/异常处理/串口健壮性
 
         :update
@@ -124,7 +124,7 @@
             src/sub/perception_fusion/__init__.py (v2.0.1)
                 - H-SUB-2: 融合线程join后增加超时警告日志
 
-    1.24.0 - 2026/03/21 (8eabd13)
+    1.24.0 - 2026/03/21 (8eabd13) [main]
         :brief 全面安全审计修复 - 认证/授权/WebSocket/API对齐/代码质量
 
         :update
@@ -165,7 +165,7 @@
             src/web/
                 - M4: 删除旧版监控前端遗留文件
 
-    1.23.0 - 2026/03/21 (8962d41)
+    1.23.0 - 2026/03/21 (8962d41) [develop]
         :brief 后端接口完善 - 路径修复/系统监控端点/代码质量
 
         :update
@@ -182,7 +182,7 @@
             frontend/src/api/modules/system.ts
                 - 修正所有 API 路径前缀为 /api/system/
 
-    1.22.0 - 2026/03/21 (9a3f2db)
+    1.22.0 - 2026/03/21 (9a3f2db) [main]
         :brief 对话历史数据库持久化 - localStorage 迁移至 SQLite
 
         :update
@@ -217,7 +217,7 @@
                 - 用户类型扩展含 id 字段
                 - 登录时解析 JWT payload 获取用户 ID
 
-    1.21.0 - 2026/03/21 (dae638c)
+    1.21.0 - 2026/03/21 (dae638c) [develop]
         :brief 管理后台/教师端/成就系统 - 三角色全功能实现
 
         :add
@@ -276,7 +276,7 @@
             backend/database/init_db.py
                 - 种子数据: 默认运动项目类型
 
-    1.20.0 - 2026/03/21 (602c023)
+    1.20.0 - 2026/03/21 (602c023) [develop]
         :brief 前端功能完善 - 注册/登录增强/对话持久化 + 桌面端响应式适配
 
         :add
@@ -310,7 +310,7 @@
             frontend/src/pages.json
                 - 新增注册路由 + desktop-sidebar easycom 注册
 
-    1.19.0 - 2026/03/21 (03c1a15)
+    1.19.0 - 2026/03/21 (03c1a15) [develop]
         :brief 前端 TMUI 3.2 组件库集成 - 全页面迁移 + 跨平台适配
 
         :add
@@ -361,7 +361,7 @@
                 - remixicon 图标: 移除多余 ri- 前缀 (tm-icon 自动添加)
                 - mic-line -> mic-2-line, lock-line -> lock-2-line (子集限制)
 
-    1.18.1 - 2026/03/21 (a49ac42)
+    1.18.1 - 2026/03/21 (a49ac42) [develop]
         :brief 前端完善 - TypeScript/路由守卫/系统状态/图标
 
         :update
@@ -386,7 +386,7 @@
             frontend/src/static/tab/*.png
                 - 生成 81x81 正式图标替换 1x1 占位符
 
-    1.18.0 - 2026/03/21 (4cb3b61)
+    1.18.0 - 2026/03/21 (4cb3b61) [develop]
         :brief 前端迁移至 UniApp + TMUI, 适配移动端 (H5/App)
 
         :remove
@@ -409,7 +409,7 @@
                 - H5 代理到 MonitorAPI :9090
                 - Android 权限配置 (网络/录音/相机/震动)
 
-    1.17.4 - 2026/03/21 (f425611)
+    1.17.4 - 2026/03/21 (f425611) [develop]
         :brief 清理过时文件和旧版遗留代码
 
         :remove
@@ -421,7 +421,7 @@
                 - car/deprecated/ - 旧版小车代码
                 - puppy/ - 旧版四足代码
 
-    1.17.3 - 2026/03/21 (48cc250)
+    1.17.3 - 2026/03/21 (48cc250) [develop]
         :brief 6 张架构图重绘优化 - 增大间距/简化标注/聚焦流程展示
 
         :update
@@ -432,7 +432,7 @@
                 - 布局重排避免元素重叠
                 - 聚焦流程展示, 面向非技术人员可读
 
-    1.17.2 - 2026/03/21 (d12a176)
+    1.17.2 - 2026/03/21 (d12a176) [develop]
         :brief 新增 6 张系统架构与流程图 (Issue #16)
 
         :add
@@ -449,7 +449,7 @@
             doc/diagrams/innovation_integration.drawio + .svg
                 - 十大核心创新能力集成示意图与传统方案对比
 
-    1.17.1 - 2026/03/21 (ec91799)
+    1.17.1 - 2026/03/21 (ec91799) [develop]
         :brief 子模块全面审计修复
 
         :fix
@@ -483,7 +483,7 @@
             config/models.json
                 - 新增 model_movenet 注册 (lightning 姿态估计模型)
 
-    1.17.0 - 2026/03/21 (06c6175)
+    1.17.0 - 2026/03/21 (06c6175) [develop]
         :brief 底盘控制器预制动作系统 + 平台感知 move/stop
 
         :feat
@@ -509,7 +509,7 @@
                 - 新增 rotate_left/rotate_right/arc_left/arc_right/speed_up/slow_down 动作
                 - 新增 9 个四足专属语音指令: lie_down/shake_hands/stretch/jump/nod/shake_head/boxing/moonwalk/kick_ball
 
-    1.16.2 - 2026/03/22 (f96437d)
+    1.16.2 - 2026/03/22 (f96437d) [main]
         :brief README 精简重构 + 版本徽章居中醒目
 
         :docs
@@ -522,7 +522,7 @@
                 - Roadmap 从 18 行逐版本合并为 7 行里程碑
                 - 整体从 367 行精简至 ~170 行
 
-    1.16.1 - 2026/03/22 (6618279)
+    1.16.1 - 2026/03/22 (6618279) [develop]
         :brief 修复人员跟随语音交互流程图文字重叠
 
         :fix
@@ -535,7 +535,7 @@
             CHANGELOG
                 - 格式统一: 移除分隔线, 使用 :brief 标签
 
-    1.16.0 - 2026/03/22 (500dae8)
+    1.16.0 - 2026/03/22 (500dae8) [develop]
         :brief 模型容错 + 核心事件接入
 
         :feat
@@ -561,7 +561,7 @@
         :docs
             README.md - 版本徽章独立行 + for-the-badge 大号样式
 
-    1.15.5 - 2026/03/21 (d85daa4)
+    1.15.5 - 2026/03/21 (d85daa4) [develop]
         :brief 修复 YOLO/NanoTrack 模型路径
 
         :fix
@@ -572,7 +572,7 @@
                 - model.path 从 model/yolov5s.pt 修正为 model/model_yolo/yolov5s.pt
                 - 修复 ModelManager 不可用时回退路径错误
 
-    1.15.4 - 2026/03/21 (0e13a5a)
+    1.15.4 - 2026/03/21 (0e13a5a) [develop]
         :brief 全量图表字体修复 + 文档导航 + 监视器集成文档
 
         :fix
@@ -603,7 +603,7 @@
                 - Roadmap 新增 v1.15.4 条目
 
 
-    1.15.3 - 2026/03/21 (050d84b)
+    1.15.3 - 2026/03/21 (050d84b) [develop]
         :brief 文档大范围重构与归档整理
 
         :docs
@@ -627,7 +627,7 @@
                 - 状态更新为 "Phase 1 已完成", 标注实现版本 v1.15.2
 
 
-    1.15.2 - 2026/03/21 (72777e7)
+    1.15.2 - 2026/03/21 (72777e7) [develop]
         :brief 上传去重
 
         :feat
@@ -637,7 +637,7 @@
                 - 上传结果统计新增 "跳过" 计数
 
 
-    1.15.1 - 2026/03/21 (63bfd78)
+    1.15.1 - 2026/03/21 (63bfd78) [develop]
         :brief COS APPID 自动检测修复 + 上传流程优化
 
         :fix
@@ -651,7 +651,7 @@
                 - 修复 upload_cmd 变量名引用错误
 
 
-    1.15.0 - 2026/03/21 (874836f)
+    1.15.0 - 2026/03/21 (874836f) [develop]
         :brief COS 默认下载源 + 认证增强 + 用户场景图
 
         :feat
@@ -697,7 +697,7 @@
                 - 文档表格新增用户场景图链接
 
 
-    1.14.1 - 2026/03/21 (6f7ad8c)
+    1.14.1 - 2026/03/21 (6f7ad8c) [develop]
         :brief 依赖修正 + SVG 图表修复
 
         :fix
@@ -714,7 +714,7 @@
                 - 同上裁剪处理, 图表现在清晰可读
 
 
-    1.14.0 - 2026/03/21 (493080c)
+    1.14.0 - 2026/03/21 (493080c) [develop]
         :brief 腾讯云 COS 模型托管
 
         :feat
@@ -742,7 +742,7 @@
                 - 预留 firmware/ (OTA热更新) 和 configs/ (远程配置) 目录
 
 
-    1.13.1 - 2026/03/21 (c0fad34)
+    1.13.1 - 2026/03/21 (c0fad34) [develop]
         :brief 文档同步 v1.11.0~v1.13.0 新功能
 
         :docs
@@ -764,7 +764,7 @@
                 - 新增舵机复位使用示例 (MotorDriver 章节)
 
 
-    1.13.0 - 2026/03/21 (2e10e1a)
+    1.13.0 - 2026/03/21 (2e10e1a) [develop]
         :brief 模型统一下载工具 (Closes #6, #7, #8, Ref #2)
 
         :feat
@@ -775,7 +775,7 @@
                 - 支持 Ctrl+C 中断, 下载进度日志, 汇总报告
 
 
-    1.12.0 - 2026/03/21 (a2d9843)
+    1.12.0 - 2026/03/21 (a2d9843) [develop]
         :brief 舵机复位功能 (Closes #9, #10, Ref #3)
 
         :feat
@@ -796,7 +796,7 @@
                 - 包含移动-复位-再复位三步测试
 
 
-    1.11.0 - 2026/03/21 (3ab728b)
+    1.11.0 - 2026/03/21 (3ab728b) [develop]
         :brief 开发文档补全 (Closes #11, Ref #12, #4)
 
         :docs
@@ -811,7 +811,7 @@
                 - 配置参考, 错误码, 速率限制说明
 
 
-    1.10.0 - 2026/03/21 (5d46fbd)
+    1.10.0 - 2026/03/21 (5d46fbd) [develop]
         :brief 语音Bug修复 + 监视器 v7.0 (稳定性 + UX全面优化)
 
         :fix
@@ -863,7 +863,7 @@
                 - 硬件页新增刷新按钮
 
 
-    1.9.0 - 2026/03/21 (981f58c)
+    1.9.0 - 2026/03/21 (981f58c) [develop]
         :brief 监视器 v6.0 - 全面重构 (现代化UI + 完整系统可见性)
 
         :feat
@@ -900,7 +900,7 @@
                 - 移除暗黑主题 ambient-bg 元素
 
 
-    1.8.2 - 2026/03/21 (97b3aef)
+    1.8.2 - 2026/03/21 (97b3aef) [develop]
         :brief 修复 AudioOutput.close() 导致 PortAudio 段错误
 
         :fix
@@ -924,7 +924,7 @@
                 - 关闭 HAL 设备时优先调用 dispose() 释放底层资源
 
 
-    1.8.1 - 2026/03/21 (0c71caa)
+    1.8.1 - 2026/03/21 (0c71caa) [develop]
         :brief 进程退出诊断与主循环健壮性增强
 
         :fix
@@ -944,7 +944,7 @@
                   新增 _restarting 标志阻止主循环在重启期间退出
 
 
-    1.8.0 - 2026/03/21 (4a7a29e)
+    1.8.0 - 2026/03/21 (4a7a29e) [develop]
         :brief 工作流引擎 + 监视器全面增强
 
         :feat
@@ -995,7 +995,7 @@
                 - 分类标签配色, 运行状态动画
 
 
-    1.7.6 - 2026/03/21 (1a6ed59)
+    1.7.6 - 2026/03/21 (1a6ed59) [develop]
         :brief 修复音频输出采样率不匹配导致日志刷屏
 
         :fix
@@ -1019,7 +1019,7 @@
                   防止 audio_out_worker 在音频播放完成后仍持续尝试打开 speaker
 
 
-    1.7.5 - 2026/03/21 (d7ad9f3)
+    1.7.5 - 2026/03/21 (d7ad9f3) [develop]
         :brief Monitor 文档勘误与接口校准
 
         :fix
@@ -1041,7 +1041,7 @@
                 - 修正 Bearer Token 说明 (前端当前未自动附加 Token, 需通过 URL 参数)
 
 
-    1.7.4 - 2026/03/21 (e074a5e)
+    1.7.4 - 2026/03/21 (e074a5e) [develop]
         :brief Monitor 安全加固与 UX 增强
 
         :feat
@@ -1081,7 +1081,7 @@
                 - 新增前端架构文档 (模块结构/数据流/变量说明)
 
 
-    1.7.3 - 2026/03/21 (856343e)
+    1.7.3 - 2026/03/21 (856343e) [develop]
         :brief 文档全面同步至 v1.7.2
 
         :docs
@@ -1124,7 +1124,7 @@
                 - 新增 monitor_api.drawio/.svg - MonitorAPI 架构与端点图
 
 
-    1.7.2 - 2026/03/20 (3be0b26)
+    1.7.2 - 2026/03/20 (3be0b26) [develop]
         :brief 唤醒词语音反馈
 
         :added
@@ -1133,7 +1133,7 @@
                 - 等待反馈播放完成后再启动 ASR 录音，避免麦克风录到反馈音
 
 
-    1.7.1 - 2026/03/20 (cc5b0d9)
+    1.7.1 - 2026/03/20 (cc5b0d9) [main]
         :brief 修复音频输出通道错误 & 小狗平台串口探测
 
         :fixed
@@ -1150,7 +1150,7 @@
                 - 候选设备依次尝试，支持开发阶段接口不固定的场景
 
 
-    1.7.0 - 2026/03/20 (dbb2626)
+    1.7.0 - 2026/03/20 (dbb2626) [develop]
         :brief 监控系统扩展与前端重设计
 
         :added
@@ -1177,7 +1177,7 @@
                 - config/system.json: monitor.host 默认改为 0.0.0.0（允许局域网访问）
 
 
-    1.6.2 - 2026/03/20 (1262adf)
+    1.6.2 - 2026/03/20 (1262adf) [develop]
         :brief 提高底盘测试驱动速度
 
         :changed
@@ -1186,7 +1186,7 @@
                 - 左转/右转线速度 0.10 → 0.25 m/s，角速度 0.5 → 0.8 rad/s
 
 
-    1.6.1 - 2026/03/20 (c17c615)
+    1.6.1 - 2026/03/20 (c17c615) [develop]
         :brief 修复 --test 模式多项竞争与启动问题
 
         :fixed
@@ -1198,7 +1198,7 @@
                 - 去除 test_runner 中冗余的 tts.start() / ctrl.start() 调用
 
 
-    1.6.0 - 2026/03/20 (0c71caa)
+    1.6.0 - 2026/03/20 (0c71caa) [develop]
         :brief 添加 --test 硬件功能测试模式
 
         :added
@@ -1215,7 +1215,7 @@
                 - controller 模块默认启用 (enabled=true, auto_start=true)
 
 
-    1.5.9 - 2026/03/20 (f95ba93)
+    1.5.9 - 2026/03/20 (f95ba93) [develop]
         :brief 修复 TTS 合成成功但无声音输出
 
         :fixed
@@ -1226,7 +1226,7 @@
                 - Speaker 采样率 44100Hz 与 TTS 输出 22050Hz 不匹配，新增 output_sample_rate 配置
 
 
-    1.5.8 - 2026/03/20 (d412934)
+    1.5.8 - 2026/03/20 (d412934) [develop]
         :brief 添加 --enable-reset-env 参数
 
         :added
@@ -1235,7 +1235,7 @@
                 - 使 EnvBootstrap 从 .env 重新导入配置到 system.json
 
 
-    1.5.7 - 2026/03/20 (d87cc92)
+    1.5.7 - 2026/03/20 (d87cc92) [develop]
         :brief 修复 MotorDriver、音频设备、日志级别三项部署问题
 
         :fixed
@@ -1248,7 +1248,7 @@
                 - .env 中设置的 AC_FS32_LOG_LEVEL 经 EnvBootstrap 写入 JSON 后被忽略
 
 
-    1.5.6 - 2026/03/20 (2a9b8a6)
+    1.5.6 - 2026/03/20 (2a9b8a6) [develop]
         :brief 修复启动提示 TTS 未触发
 
         :fixed
@@ -1257,7 +1257,7 @@
                 - 改为直接获取 TTS 实例调用 start() + speak()
 
 
-    1.5.5 - 2026/03/20 (5389d7b)
+    1.5.5 - 2026/03/20 (5389d7b) [develop]
         :brief 系统启动提示音
 
         :added
@@ -1267,7 +1267,7 @@
                 - 测试平台无电机驱动时自动跳过蜂鸣器
 
 
-    1.5.4 - 2026/03/20 (5727996)
+    1.5.4 - 2026/03/20 (5727996) [main]
         :brief YOLOv5 模型下载修复
 
         :fixed
@@ -1276,7 +1276,7 @@
                 - 旧方式 torch.hub.load + model.save() 无法正确保存权重到项目目录
 
 
-    1.5.3 - 2026/03/20 (71e77b7)
+    1.5.3 - 2026/03/20 (71e77b7) [develop]
         :brief --init 模式验证修复 + YOLOv5 依赖补充
 
         :added
@@ -1289,7 +1289,7 @@
                 - Whisper verify() 误检全部 size，改为仅检查 default_size
 
 
-    1.5.2 - 2026/03/20 (898b90f)
+    1.5.2 - 2026/03/20 (898b90f) [develop]
         :brief --init 首次初始化模式 + 启动 Bug 修复
 
         :added
@@ -1311,7 +1311,7 @@
             - 删除 sync_models.ps1 模型同步脚本（不再需要）
 
 
-    1.5.1 - 2026/03/20 (44b71a6)
+    1.5.1 - 2026/03/20 (44b71a6) [develop]
         :brief 服务器域名统一 + 硬件初始化容错
 
         :changed
@@ -1325,7 +1325,7 @@
             - InteractionManager 新增 PROCESSING 超时保护（30s），防止 LLM 离线时状态机卡死
 
 
-    1.5.0 - 2026/03/20 (f95c3f5)
+    1.5.0 - 2026/03/20 (f95c3f5) [develop]
         :brief LLM 服务通用化重构 + 离线管道默认化
 
         :changed
@@ -1342,7 +1342,7 @@
             - 删除 aliyun_provider.py、openai_provider.py、ollama_provider.py（功能已合并）
 
 
-    1.4.1 - 2026/03/19 (0e80810)
+    1.4.1 - 2026/03/19 (0e80810) [main]
         :brief Issue #1 补完 — 舵机定位 + WebSocket 实时推送 + 数据模型增强
 
         :added
@@ -1368,7 +1368,7 @@
             - Issue #1: 小狗仰卧起坐系统功能补完 (Closes #1)
 
 
-    1.4.0 - 2026/03/19 (8678a83)
+    1.4.0 - 2026/03/19 (8678a83) [main]
         :brief 健身互动系统 — 仰卧起坐计数 + 运动框架 + 前后端集成
 
         :added
@@ -1401,7 +1401,7 @@
 
 
 
-    1.3.0 - 2026/03/19 (1c9b3a3)
+    1.3.0 - 2026/03/19 (1c9b3a3) [main]
         :brief 安全加固 + 代码质量 + 新模块 (跌倒检测/目标追踪/QR码)
 
         :added
@@ -1428,7 +1428,7 @@
                 - v1_3_0_improvement.md: 标记已完成
 
 
-    1.2.1 - 2026/03/19 (b479114)
+    1.2.1 - 2026/03/19 (b479114) [main]
         :brief 系统收尾 — 前后端对接修复 + 依赖适配 + 系统 API
 
         :added
@@ -1461,7 +1461,7 @@
                 - doc/idea/ 状态字段更新
 
 
-    1.2.0 - 2026/03/19 (75f3978)
+    1.2.0 - 2026/03/19 (75f3978) [main]
         :brief 功能补全 — 预制指令 + 错误推送 + 语音对话 + 校准系统
 
         :added
@@ -1493,7 +1493,7 @@
                 - 移除 wakeup_word HAL 迁移 TODO（WonderEcho 为专用串口设备）
 
 
-    1.1.1 - 2026/03/19 (fd69ce0)
+    1.1.1 - 2026/03/19 (fd69ce0) [main]
         运行时错误修复
 
         :fixed
@@ -1508,7 +1508,7 @@
                 - model_yolo 新增 ImportError 特定处理，提示缺失依赖名称
 
 
-    1.1.0 - 2026/03/19 (c7505b3)
+    1.1.0 - 2026/03/19 (c7505b3) [main]
         系统升级 Phase 1+2: 通信模块 + 后端服务
 
         :added
@@ -1550,7 +1550,7 @@
                 - 新增 sqlalchemy, pydantic-settings, passlib, pyjwt, python-multipart
 
 
-    1.0.2 - 2026/03/19 (09df6f1)
+    1.0.2 - 2026/03/19 (09df6f1) [main]
         混合语义理解 + Ollama 本地 LLM
 
         :added
@@ -1581,7 +1581,7 @@
                 - pyproject.toml 新增 paho-mqtt>=2.0.0（MQTT 客户端预备）
 
 
-    1.0.1 - 2026/03/19 (7c31ea8)
+    1.0.1 - 2026/03/19 (7c31ea8) [main]
         事件驱动架构合规修复
 
         :changed
@@ -1605,7 +1605,7 @@
                 - 更新 doc/idea/code_standards.md 四大组件使用规范
 
 
-    1.0.0 - 2026/03/19
+    1.0.0 - 2026/03/19 [main]
         双平台集成 & 语义升级 & 文档全面改版
 
         :added
@@ -1643,7 +1643,7 @@
                 - 新增四足平台集成文档
 
 
-    0.9.5 - 2026/03/19
+    0.9.5 - 2026/03/19 [main]
         文档全面改版 — draw.io SVG 图表替代 ASCII
 
         :changed
@@ -1685,7 +1685,7 @@
             - 修正文档不一致问题
 
 
-    0.9.2 - 2026/03/18
+    0.9.2 - 2026/03/18 [main]
         最终完善 — 依赖清理、文档补全、监控改进
 
         :added
@@ -1709,7 +1709,7 @@
             - 删除 5 个冗余 requirements.txt 文件
 
 
-    0.9.1 - 2026/03/18
+    0.9.1 - 2026/03/18 [main]
         代码质量修复（48 项审计问题）
 
         :fixed
@@ -1742,7 +1742,7 @@
                 - wakeup_word: 串口泄漏修复 + 双重订阅防护 + 队列初始化
 
 
-    0.9.0 - 2026/03/18
+    0.9.0 - 2026/03/18 [main]
         LLM 智能交互架构重构
 
         :added
@@ -1778,7 +1778,7 @@
                 - 新增 config/llm_service.json（Provider 管理配置）
 
 
-    0.8.0 - 2026/03/18
+    0.8.0 - 2026/03/18 [main]
         多模态交互系统
         
         :added
@@ -1804,7 +1804,7 @@
                 - chassis.json → controller.json（匹配子模块名）
 
 
-    0.7.6 - 2026/03/18
+    0.7.6 - 2026/03/18 [main]
         文档整理与规范化
         
         :changed
@@ -1816,7 +1816,7 @@
                 - 更新 README.md 文档引用路径
 
 
-    0.7.5 - 2026/03/18
+    0.7.5 - 2026/03/18 [main]
         ROS2 硬件挂载配置平移
         
         :added
@@ -1836,7 +1836,7 @@
                 - _setup_lidar() 传递 scan_frequency 配置
 
 
-    0.7.4 - 2026/03/18
+    0.7.4 - 2026/03/18 [main]
         架构升级 & 线程安全修复
         
         :changed
@@ -1857,7 +1857,7 @@
                 - 更新文档（单文件子模块、StreamChannel 使用指南）
 
 
-    0.7.3 - 2026/03/18
+    0.7.3 - 2026/03/18 [main]
         主控优化 & 结构整理
         
         :changed
@@ -1881,7 +1881,7 @@
                 - HAL Windows Camera: 添加缺失的 is_open 公共属性
 
 
-    0.7.2 - 2026/03/18
+    0.7.2 - 2026/03/18 [main]
         :fixed
             深度审计修复
                 - 添加 SIGTERM 信号处理，支持 Docker 优雅关闭
@@ -1899,7 +1899,7 @@
                 - CONTRIBUTING.md 补充 Docker 开发工作流
 
 
-    0.7.1 - 2026/03/19
+    0.7.1 - 2026/03/19 [main]
         :fixed
             LiDAR 与感知模块
                 - 修复 LidarStreamControlEvent 未在公共事件模块导出
@@ -1930,7 +1930,7 @@
                 - README Docker 部署文档
 
 
-    0.7.0 - 2026/03/18
+    0.7.0 - 2026/03/18 [main]
         :added
             ROS2 → 事件驱动架构全能力迁移
                 - 从 bak/src/ (ROS2) 迁移全部能力到 src/ (EventBus + HAL + SubModule)
@@ -2009,7 +2009,7 @@
                 - 版本升级 0.3.0 → 0.7.0
 
 
-    0.6.0 - 2026/03/15
+    0.6.0 - 2026/03/15 [main]
         :added
             平台类型配置系统
                 - config/system.json 新增 platform.type 字段: 0=测试平台(Windows), 1=小车(Ackermann), 2=小狗(Quadruped)
@@ -2026,7 +2026,7 @@
                 - 日志输出平台名称
 
 
-    0.5.0 - 2026/02/05
+    0.5.0 - 2026/02/05 [main]
         :added
             底盘控制器完善
                 - 新增事件: BuzzerEvent, LEDEvent, RGBEvent, OLEDEvent, SensorRequestEvent, SensorDataEvent
@@ -2075,7 +2075,7 @@
             - run_monitor.py: 不再需要，系统自带 Web 界面
 
 
-    0.4.0 - 2026/01/07
+    0.4.0 - 2026/01/07 [main]
         :added
             核心架构重构
                 - 主控制器模块化：将 MainController 从 main.py 迁移到 core/MainController.py
@@ -2129,7 +2129,7 @@
                 - doc/dev/CommentStyle.txt: 代码注释规范
     
 
-    0.3.0 - 2026/01/05
+    0.3.0 - 2026/01/05 [main]
         :added
             核心架构优化
                 - 创建 core/pub/states/ 包结构，按功能模块组织公共状态键
@@ -2173,7 +2173,7 @@
                 - 修复 Logger 初始化的类型问题
     
 
-    0.2.0 - 2026/01/04
+    0.2.0 - 2026/01/04 [main]
         :added
             目录重组
                 - 创建 core/pub/ 公共模块目录
@@ -2218,7 +2218,7 @@
             - 旧的导入路径仍然有效
     
 
-    0.1.0 - 2025/12/14
+    0.1.0 - 2025/12/14 [main]
         :added
             初始版本发布
                 - 基础项目结构
