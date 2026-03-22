@@ -501,6 +501,16 @@
             <div class="card-header"><h3>系统控制</h3></div>
             <div class="card-content">
               <div class="control-group">
+                <label>🔊 系统音量</label>
+                <div style="display:flex;align-items:center;gap:8px;margin:8px 0">
+                  <button class="btn btn-sm" id="volume-mute-btn" onclick="App.toggleMute()" title="静音">🔇</button>
+                  <input type="range" id="volume-slider" min="0" max="100" value="10"
+                         style="flex:1" oninput="App.onVolumeSlide(this.value)">
+                  <span id="volume-value" style="min-width:40px;text-align:right;font-weight:bold">--%</span>
+                </div>
+                <p class="hint">控制 Pi ALSA Master 音量。仅 Linux 有效。</p>
+              </div>
+              <div class="control-group" style="margin-top:12px">
                 <button class="btn btn-danger" onclick="App.systemShutdown()">⏻ 优雅关闭</button>
                 <p class="hint">发送 SystemShutdownRequestEvent，触发主控优雅关闭流程。</p>
               </div>

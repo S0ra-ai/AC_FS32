@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/02/05
-:version 6.1.0
+:version 6.2.0
 :history
+    6.2.0 - 2026/03/23
+        :brief 新增音量控制 API (GET/POST /api/audio/volume) + WebSocket 广播
     6.1.0 - 2026/03/21
         :brief 新增 POST /api/system/shutdown 端点（发布 SystemShutdownRequestEvent）
     6.0.0 - 2026/05/19
@@ -396,6 +398,26 @@ class MonitorAPI:
             ))
             logger.info(f"[API] System shutdown requested from {request.client.host if request.client else 'unknown'}")
             return JSONResponse({"status": "shutdown_requested", "graceful": graceful})
+        
+        # --- 音量控制端点 ---
+        
+        @app.get("/api/audio/volume")
+        async def get_volume():
+            '''获取当前系统音量'''
+            return self._get_system_volume()
+        
+        @app.post("/api/audio/volume", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def set_volume(request: Request):
+            '''设置系统音量 body: {"volume": 0-100} 或 {"mute": true/false}'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
+            result = self._set_system_volume(body)
+            if "error" not in result:
+                logger.info(f"[API] Volume set to {result.get('volume', '?')}% from {request.client.host if request.client else 'unknown'}")
+                self._broadcast_ws({"type": "volume_changed", "volume": result.get("volume"), "muted": result.get("muted", False)})
+            return JSONResponse(result, status_code=200 if "error" not in result else 400)
         
         # --- WebSocket 端点 ---
         
@@ -1585,6 +1607,118 @@ class MonitorAPI:
         if self._thread:
             self._thread.join(timeout=3.0)
         logger.info("Monitor API stopped")
+    
+    # ============ 音量控制 ============
+    
+    def _get_system_volume(self) -> dict:
+        '''
+        :brief 获取系统音量
+        :return {"volume": int, "muted": bool, "supported": bool}
+        '''
+        if sys.platform != "linux":
+            return {"volume": -1, "muted": False, "supported": False, "reason": "仅支持 Linux (ALSA)"}
+        
+        import subprocess
+        try:
+            result = subprocess.run(
+                ["amixer", "get", "Master"],
+                capture_output=True, text=True, timeout=5
+            )
+            if result.returncode != 0:
+                return {"volume": -1, "muted": False, "supported": False, "reason": result.stderr.strip()}
+            
+            # 解析 amixer 输出: "Front Left: Playback 6554 [10%] [on]"
+            volume = -1
+            muted = False
+            for line in result.stdout.splitlines():
+                if "Playback" in line and "%" in line:
+                    # 提取百分比
+                    start = line.index("[") + 1
+                    end = line.index("%")
+                    volume = int(line[start:end])
+                    muted = "[off]" in line
+                    break
+            
+            return {"volume": volume, "muted": muted, "supported": True}
+        except FileNotFoundError:
+            return {"volume": -1, "muted": False, "supported": False, "reason": "amixer 未安装"}
+        except Exception as e:
+            return {"volume": -1, "muted": False, "supported": False, "reason": str(e)}
+    
+    def _set_system_volume(self, body: dict) -> dict:
+        '''
+        :brief 设置系统音量
+        :param body: {"volume": 0-100} 或 {"mute": true/false}
+        :return {"volume": int, "muted": bool}
+        '''
+        if sys.platform != "linux":
+            return {"error": "仅支持 Linux (ALSA)"}
+        
+        import subprocess
+        
+        # 处理静音
+        if "mute" in body:
+            mute_val = "mute" if body["mute"] else "unmute"
+            try:
+                subprocess.run(
+                    ["amixer", "set", "Master", mute_val],
+                    capture_output=True, text=True, timeout=5
+                )
+            except Exception as e:
+                return {"error": f"设置静音失败: {e}"}
+            return self._get_system_volume()
+        
+        # 处理音量
+        volume = body.get("volume")
+        if volume is None:
+            return {"error": "缺少 volume 参数"}
+        
+        try:
+            volume = int(volume)
+        except (TypeError, ValueError):
+            return {"error": "volume 必须是整数"}
+        
+        if not (0 <= volume <= 100):
+            return {"error": "volume 范围: 0-100"}
+        
+        try:
+            result = subprocess.run(
+                ["amixer", "set", "Master", f"{volume}%"],
+                capture_output=True, text=True, timeout=5
+            )
+            if result.returncode != 0:
+                return {"error": f"amixer 错误: {result.stderr.strip()}"}
+            
+            # 保存 ALSA 状态以持久化
+            subprocess.run(["alsactl", "store"], capture_output=True, timeout=5)
+        except FileNotFoundError:
+            return {"error": "amixer 未安装"}
+        except Exception as e:
+            return {"error": f"设置音量失败: {e}"}
+        
+        return self._get_system_volume()
+    
+    def _broadcast_ws(self, message: dict):
+        '''
+        :brief 向所有 WebSocket 客户端广播消息
+        :param message: JSON-serializable dict
+        '''
+        if not self._loop or not self._loop.is_running():
+            return
+        
+        async def _send_all():
+            with self._ws_clients_lock:
+                clients = list(self._ws_clients)
+            for ws in clients:
+                try:
+                    await ws.send_json(message)
+                except Exception:
+                    pass
+        
+        try:
+            asyncio.run_coroutine_threadsafe(_send_all(), self._loop)
+        except Exception:
+            pass
     
     def _run_server(self):
         '''服务器线程'''

@@ -180,6 +180,7 @@ const App = {
     this.refreshHAL();
     this._loadEventTypes();
     this._initGamepad();
+    this.refreshVolume();
   },
 
   // --- Navigation ---
@@ -252,6 +253,7 @@ const App = {
     this.ws.on('system_data', (msg) => this._onSystemData(msg));
     this.ws.on('event', (msg) => this._onEvent(msg));
     this.ws.on('ping', () => this.ws.send({ command: 'pong' }));
+    this.ws.on('volume_changed', (msg) => this._updateVolumeUI(msg));
 
     this.ws.connect();
   },
@@ -1019,6 +1021,67 @@ const App = {
   },
 
   // --- System ---
+  // --- Volume Control ---
+
+  _volumeDebounce: null,
+
+  async refreshVolume() {
+    try {
+      const data = await this.api.get('/api/audio/volume');
+      this._updateVolumeUI(data);
+    } catch (e) {
+      const slider = $('#volume-slider');
+      const label = $('#volume-value');
+      if (slider) slider.disabled = true;
+      if (label) label.textContent = 'N/A';
+    }
+  },
+
+  _updateVolumeUI(data) {
+    const slider = $('#volume-slider');
+    const label = $('#volume-value');
+    const muteBtn = $('#volume-mute-btn');
+    if (!slider || !label) return;
+
+    if (!data.supported) {
+      slider.disabled = true;
+      label.textContent = 'N/A';
+      return;
+    }
+
+    slider.disabled = false;
+    slider.value = data.volume;
+    label.textContent = data.muted ? '🔇' : `${data.volume}%`;
+    if (muteBtn) muteBtn.textContent = data.muted ? '🔇' : '🔊';
+  },
+
+  onVolumeSlide(val) {
+    const label = $('#volume-value');
+    if (label) label.textContent = `${val}%`;
+    clearTimeout(this._volumeDebounce);
+    this._volumeDebounce = setTimeout(() => this._setVolume(parseInt(val)), 200);
+  },
+
+  async _setVolume(vol) {
+    try {
+      const data = await this.api.post('/api/audio/volume', { volume: vol });
+      this._updateVolumeUI(data);
+    } catch (e) {
+      this.toast(`音量设置失败: ${e.message}`, 'error');
+    }
+  },
+
+  async toggleMute() {
+    const muteBtn = $('#volume-mute-btn');
+    const isMuted = muteBtn && muteBtn.textContent === '🔇';
+    try {
+      const data = await this.api.post('/api/audio/volume', { mute: !isMuted });
+      this._updateVolumeUI(data);
+    } catch (e) {
+      this.toast(`静音切换失败: ${e.message}`, 'error');
+    }
+  },
+
   async systemShutdown() {
     if (!confirm('确定要关闭系统吗？这将触发优雅关闭流程。')) return;
     try {
