@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.4.3
+:version 0.4.4
 :history
+    0.4.4 - 2026/03/23
+        :brief 移除 _play_audio_callback 中的重复重采样，由 AudioOutput 统一处理
     0.4.3 - 2026/03/23
         :brief _notify_startup 蜂鸣器/TTS 受 system.json 配置控制，蜂鸣器默认关闭
     0.4.2 - 2026/03/22
@@ -2046,8 +2048,8 @@ class MainController:
     def _play_audio_callback(self, data):
         '''
         :brief 音频播放回调（从 audio_output StreamChannel 接收数据）
-        :desc 自动检测 TTS 采样率与 speaker 实际采样率的差异,
-              必要时通过线性插值重采样。
+        :desc 直接将原始 PCM 数据传给 AudioOutput，由其统一处理重采样。
+              不在此处重采样，避免与 AudioOutput.write() 中的重采样重复。
         '''
         try:
             if not self.audio_out_enabled:
@@ -2062,11 +2064,6 @@ class MainController:
                     self.logger.error("[AudioCB] Speaker 打开失败")
                     return
 
-            src_rate = self.state_store.get("text_to_speech.sample_rate")
-            dst_rate = self.speaker.sample_rate
-            if src_rate and int(src_rate) != dst_rate:
-                data = self._resample_audio(data, int(src_rate), dst_rate)
-
             result = self.speaker.write(data)
             if not result:
                 self.logger.warning(f"[AudioCB] Speaker.write() 返回 False, 数据大小: {len(data)} bytes")
@@ -2074,21 +2071,3 @@ class MainController:
                 self.logger.debug(f"[AudioCB] 播放音频数据: {len(data)} bytes")
         except Exception as exc:
             self._publish_controller_error("play_audio_callback", exc)
-
-    @staticmethod
-    def _resample_audio(data: bytes, src_rate: int, dst_rate: int) -> bytes:
-        '''
-        :brief 线性插值重采样 (int16 mono)
-        :param data: 原始 PCM 字节 (int16)
-        :param src_rate: 原始采样率
-        :param dst_rate: 目标采样率
-        :return 重采样后的 PCM 字节
-        '''
-        import numpy as np
-        samples = np.frombuffer(data, dtype=np.int16).astype(np.float64)
-        new_length = int(len(samples) * dst_rate / src_rate)
-        if new_length == 0:
-            return data
-        indices = np.linspace(0, len(samples) - 1, new_length)
-        resampled = np.interp(indices, np.arange(len(samples)), samples)
-        return np.clip(resampled, -32768, 32767).astype(np.int16).tobytes()

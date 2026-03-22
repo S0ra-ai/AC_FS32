@@ -5,8 +5,11 @@
 
 :author k1d
 :date 2025/12/28
-:version 0.7.0
+:version 0.8.0
 :history
+    0.8.0 - 2026/03/23
+        :brief _resample() 升级为 audioop.ratecv() 多相滤波器，保留线性插值兜底；
+               消除 MainController 中的重复重采样，由 AudioOutput 统一处理
     0.7.0 - 2026/03/23
         :brief AudioOutput.write() 新增自动重采样：当设备采样率与请求不一致时线性插值
     0.6.0 - 2026/03/21
@@ -302,7 +305,7 @@ class AudioOutput(AudioOutputDevice):
         '''
         :brief 写入音频数据，自动重采样
         :desc 当设备实际采样率与请求采样率不一致时，
-              通过线性插值自动重采样，确保音频音调和速度正确。
+              通过 audioop 多相滤波器自动重采样，确保音频音调和速度正确。
         :param data: 音频数据字节（int16 PCM）
         :return 成功返回 True
         '''
@@ -321,7 +324,7 @@ class AudioOutput(AudioOutputDevice):
     @staticmethod
     def _resample(data: bytes, from_rate: int, to_rate: int, channels: int = 1) -> bytes:
         '''
-        :brief 线性插值重采样
+        :brief 高质量重采样（audioop 多相滤波器 → 线性插值兜底）
         :param data: 原始 PCM int16 数据
         :param from_rate: 源采样率
         :param to_rate: 目标采样率
@@ -330,6 +333,23 @@ class AudioOutput(AudioOutputDevice):
         '''
         if from_rate == to_rate:
             return data
+        # 优先使用 audioop（多相滤波器，音质远优于线性插值）
+        try:
+            import audioop
+            resampled, _ = audioop.ratecv(data, 2, channels, from_rate, to_rate, None)
+            return resampled
+        except ImportError:
+            pass
+        except Exception as e:
+            logger.debug(f"audioop resample failed: {e}, falling back to linear")
+        # 兜底：线性插值
+        return AudioOutput._resample_linear(data, from_rate, to_rate, channels)
+
+    @staticmethod
+    def _resample_linear(data: bytes, from_rate: int, to_rate: int, channels: int = 1) -> bytes:
+        '''
+        :brief 线性插值重采样（兜底方案）
+        '''
         sample_width = 2  # int16
         n_frames = len(data) // (sample_width * channels)
         if n_frames == 0:
