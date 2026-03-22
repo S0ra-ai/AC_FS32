@@ -14,8 +14,10 @@
 
 :author
 :date 2026/03/19
-:version 1.1.0
+:version 1.1.1
 :history
+    1.1.1 - 2026/03/22
+        :brief 修复 self.logger AttributeError (使用模块级 logger)
     1.1.0 - 2026/03/22
         :brief Debug模式MQTT自动切换到本地broker
     1.0.3 - 2026/03/22
@@ -129,7 +131,7 @@ class MqttClientModule(SubModule):
                 self._broker_host = "localhost"
                 self._broker_port = 1883
                 self._use_tls = False
-                self.logger.info("[MQTT] Debug模式: 自动切换到本地 broker localhost:1883")
+                logger.info("[MQTT] Debug模式: 自动切换到本地 broker localhost:1883")
 
             self._topic_prefix= config.get("topic_prefix", "ac_fs32")
             self._telemetry_interval = config.get("telemetry_interval", 5.0)

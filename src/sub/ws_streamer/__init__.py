@@ -7,8 +7,10 @@
 
 :author
 :date 2026/03/19
-:version 1.0.2
+:version 1.0.3
 :history
+    1.0.3 - 2026/03/22
+        :brief Debug模式自动切换到本地WebSocket
     1.0.2 - 2026/03/22
         :brief 连接容错: 最大重试10次, SSL错误立即停止, 成功后重置计数
     1.0.1 - 2026/03/21
@@ -91,7 +93,17 @@ class WsStreamerModule(SubModule):
             config = self._load_config("ws_streamer", kwargs)
 
             self._server_url = config.get("server_url", "ws://localhost:8080/ws/stream")
-            self._device_id = config.get("device_id", "")
+
+            # Debug模式: 自动切换到本地 WebSocket
+            _PROD_WS_HOSTS = ("fs.k1d.tech",)
+            if self.is_debug():
+                from urllib.parse import urlparse
+                parsed = urlparse(self._server_url)
+                if parsed.hostname in _PROD_WS_HOSTS:
+                    self._server_url = "ws://localhost:8000/ws/stream"
+                    logger.info("[WS] Debug模式: 自动切换到本地 ws://localhost:8000/ws/stream")
+
+            self._device_id= config.get("device_id", "")
             self._max_fps = config.get("max_fps", 10)
             self._stream_types = config.get("stream_types", ["lidar"])
 

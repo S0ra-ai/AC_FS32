@@ -2,11 +2,19 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.29.2
+:version 1.29.2.1
 :last_update 2026/03/22
 '''
 
 :history
+    1.29.2.1 - 2026/03/22 (99c8bff) [develop]
+        :brief MQTT/WS_Streamer 修复与 Debug 自动切换
+        :src
+            src/sub/mqtt_client/__init__.py (v1.1.1)
+                - 修复 self.logger AttributeError 导致模块初始化崩溃 (改用模块级 logger)
+            src/sub/ws_streamer/__init__.py (v1.0.3)
+                - Debug模式自动切换 WebSocket 到本地 ws://localhost:8000/ws/stream
+                - 生产地址(fs.k1d.tech)保留在配置文件中
     1.29.2 - 2026/03/22 (7dcd107) [develop]
         :brief MQTT 开发/生产环境自动切换 (DEBUG模式驱动)
         :backend
