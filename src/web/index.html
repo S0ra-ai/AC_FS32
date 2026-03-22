@@ -318,6 +318,24 @@
           </div>
         </div>
 
+        <!-- Drive Mode -->
+        <div class="drive-mode-container">
+          <div class="drive-mode-card" id="dm-trigger" onclick="App.setDriveMode('trigger')">
+            <div class="drive-mode-icon">🏎️</div>
+            <div class="drive-mode-info">
+              <h4>竞速模式</h4>
+              <p>RT油门 + LT刹车 + 左摇杆转向</p>
+            </div>
+          </div>
+          <div class="drive-mode-card" id="dm-stick" onclick="App.setDriveMode('stick')">
+            <div class="drive-mode-icon">🎮</div>
+            <div class="drive-mode-info">
+              <h4>摇杆模式</h4>
+              <p>左摇杆前后 + 右摇杆转向</p>
+            </div>
+          </div>
+        </div>
+
         <div class="panel-row">
           <!-- Visualization -->
           <div class="card flex-2">
@@ -408,8 +426,14 @@
 
           <!-- Settings -->
           <div class="card flex-1">
-            <div class="card-header"><h3>控制设置</h3></div>
+            <div class="card-header"><h3>控制配置</h3></div>
             <div class="card-content gp-settings">
+              <div class="form-group" style="margin-bottom:12px">
+                <label style="font-weight:600;font-size:13px;margin-bottom:8px;display:block">预设方案</label>
+                <div class="preset-grid" id="gp-preset-container">
+                  <!-- Preset cards injected by JS -->
+                </div>
+              </div>
               <div class="gp-setting">
                 <label>速度缩放 <strong id="gp-speed-val">0.50</strong></label>
                 <input type="range" min="0" max="1" step="0.05" value="0.5" id="gp-speed-scale"
@@ -451,22 +475,14 @@
             <div class="card-header">
               <h3>键位映射</h3>
               <div style="display:flex;gap:6px">
-                <button class="btn btn-sm btn-primary" onclick="App.toggleLearningMode(true)">🎓 按键学习</button>
-                <button class="btn btn-sm" onclick="App.resetGamepadMapping()">↩️ 默认</button>
-                <button class="btn btn-sm btn-accent" onclick="App.saveGamepadMapping()">💾 保存</button>
+                <button class="btn btn-sm" onclick="App.resetTeleopConfig()">↩️ 重置</button>
+                <button class="btn btn-sm btn-accent" onclick="App.saveTeleopConfig()">💾 保存配置</button>
               </div>
             </div>
             <div class="card-content">
-              <table class="data-table" id="gp-mapping-table">
-                <thead><tr><th>动作</th><th>输入绑定</th><th>状态</th></tr></thead>
-                <tbody id="gp-mapping-tbody"></tbody>
-              </table>
-              <div style="margin-top:8px">
-                <h4 style="font-size:13px;color:var(--text-secondary);margin-bottom:6px">摇杆映射</h4>
-                <table class="data-table">
-                  <thead><tr><th>方向</th><th>轴绑定</th><th>反转</th><th>当前值</th></tr></thead>
-                  <tbody id="gp-axis-mapping-tbody"></tbody>
-                </table>
+              <div class="mapping-table-container" id="gp-mapping-container">
+                <!-- Mappings injected by JS -->
+                <div class="empty-state">加载配置中...</div>
               </div>
             </div>
           </div>
@@ -507,140 +523,146 @@
           </div>
         </div>
 
-        <!-- Server-side Teleop Mapping -->
-        <div class="panel-row">
-          <div class="card flex-2">
-            <div class="card-header">
-              <h3>🎮 服务端手柄映射</h3>
-              <div style="display:flex;gap:6px;align-items:center">
-                <span class="badge" id="sv-teleop-status">--</span>
-                <button class="btn btn-xs" onclick="App.refreshTeleopConfig()">🔄 刷新</button>
-              </div>
-            </div>
-            <div class="card-content">
-              <!-- 状态信息 -->
-              <div class="gp-output-stats" style="margin-bottom:12px">
-                <div><span class="gp-output-label">输入源</span><strong id="sv-teleop-mode">--</strong></div>
-                <div><span class="gp-output-label">设备</span><strong id="sv-teleop-device">--</strong></div>
-                <div><span class="gp-output-label">速度档位</span><strong id="sv-teleop-scale">--</strong></div>
-              </div>
-              <!-- 预设方案 -->
-              <div class="form-group" style="margin-bottom:12px">
-                <label style="font-weight:600;font-size:13px">快速预设</label>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px" id="sv-preset-btns"></div>
-              </div>
-              <!-- 按钮映射表 -->
-              <h4 style="font-size:13px;color:var(--text-secondary);margin-bottom:6px">按钮映射</h4>
-              <table class="data-table" id="sv-btn-mapping-table">
-                <thead><tr><th>动作</th><th>绑定按钮</th><th>说明</th></tr></thead>
-                <tbody id="sv-btn-mapping-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card flex-1">
-            <div class="card-header"><h3>运动参数</h3></div>
-            <div class="card-content gp-settings">
-              <div class="gp-setting">
-                <label>最大线速度 <strong id="sv-maxlin-val">0.35</strong> m/s</label>
-                <input type="range" min="0.05" max="1.5" step="0.05" value="0.35" id="sv-max-linear"
-                       oninput="App.onSvSettingChange('max_linear_speed', this.value)">
-              </div>
-              <div class="gp-setting">
-                <label>最大角速度 <strong id="sv-maxang-val">1.50</strong> rad/s</label>
-                <input type="range" min="0.1" max="4.0" step="0.1" value="1.5" id="sv-max-angular"
-                       oninput="App.onSvSettingChange('max_angular_speed', this.value)">
-              </div>
-              <div class="gp-setting">
-                <label>死区 <strong id="sv-deadzone-val">0.10</strong></label>
-                <input type="range" min="0" max="0.5" step="0.01" value="0.1" id="sv-deadzone"
-                       oninput="App.onSvSettingChange('deadzone', this.value)">
-              </div>
-              <div class="gp-setting">
-                <label>初始速度 <strong id="sv-initspeed-val">0.50</strong></label>
-                <input type="range" min="0.1" max="1.0" step="0.05" value="0.5" id="sv-init-speed"
-                       oninput="App.onSvSettingChange('initial_speed_scale', this.value)">
-              </div>
-              <div class="gp-setting">
-                <label>速度步进 <strong id="sv-step-val">0.10</strong></label>
-                <input type="range" min="0.05" max="0.5" step="0.05" value="0.1" id="sv-speed-step"
-                       oninput="App.onSvSettingChange('speed_scale_step', this.value)">
-              </div>
-              <div class="gp-setting">
-                <label>轮询频率 <strong id="sv-poll-val">20</strong> Hz</label>
-                <input type="range" min="5" max="60" step="5" value="20" id="sv-poll-rate"
-                       oninput="App.onSvSettingChange('poll_rate', this.value)">
-              </div>
-              <div style="margin-top:12px;display:flex;gap:6px">
-                <button class="btn btn-accent" onclick="App.saveTeleopConfig()">💾 保存并重载</button>
-                <button class="btn btn-sm" onclick="App.resetTeleopConfig()">↩️ 恢复默认</button>
-              </div>
-              <div id="sv-save-result" class="result-box" style="margin-top:8px"></div>
-            </div>
+        <!-- Learning Overlay -->
+        <div id="gp-learning-overlay" class="learning-overlay" onclick="App.cancelLearning()">
+          <div class="learning-box" onclick="event.stopPropagation()">
+            <h3 id="gp-learning-title">按下要绑定的按钮...</h3>
+            <div class="learning-anim">🎮</div>
+            <p id="gp-learning-desc" style="color:var(--text-secondary)">按下手柄上的任意按钮，或拨动摇杆</p>
+            <button class="btn btn-sm btn-danger" style="margin-top:20px" onclick="App.cancelLearning()">取消</button>
           </div>
         </div>
       </section>
 
       <!-- Simulation -->
       <section id="tab-simulation" class="tab-panel">
-        <div class="sim-takeover-banner" id="sim-takeover-banner">
-          🎮 手柄已接管仿真 · 实体平台控制已暂停 · 切换其他Tab自动恢复
-        </div>
-        <div class="sim-toolbar" style="padding:12px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--border)">
-          <select id="sim-platform" class="input">
-            <option value="car">小车 (Ackermann)</option>
-            <option value="dog">小狗 (四足)</option>
-            <option value="test">测试平台</option>
-          </select>
-          <button class="btn btn-sm" id="sim-reset">重置位置</button>
-          <button class="btn btn-sm" id="sim-clear-trail">清除轨迹</button>
-          <button class="btn btn-sm" id="sim-clear-obstacles">清除障碍物</button>
-          <span style="margin:0 4px;color:var(--text-secondary)">|</span>
-          <label style="display:flex;align-items:center;gap:8px">
-            障碍物: 
-            <select id="sim-obstacle-type" class="input" style="width:auto">
-              <option value="rect">矩形</option>
-              <option value="circle">圆形</option>
+        <!-- Top Control Bar -->
+        <div class="sim-toolbar" style="padding:12px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--border);justify-content:space-between;background:var(--bg-secondary)">
+          <div style="display:flex;gap:12px;align-items:center">
+            <select id="sim-platform-select" class="input">
+              <option value="car">小车 (Ackermann)</option>
+              <option value="dog">小狗 (四足)</option>
+              <option value="test">测试平台</option>
             </select>
-          </label>
-          <label style="display:flex;align-items:center;gap:6px;margin-left:4px">
-            <input type="checkbox" id="sim-show-grid" checked> 网格
-          </label>
+            <button class="btn btn-sm btn-primary" id="sim-mode-toggle">进入仿真</button>
+            <button class="btn btn-sm" id="sim-reset-btn">重置位置</button>
+            <span class="badge" id="sim-status-badge">未连接</span>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center">
+            <label style="display:flex;align-items:center;gap:6px">
+               <input type="checkbox" id="sim-show-grid" checked> 网格
+            </label>
+             <label style="display:flex;align-items:center;gap:8px">
+              障碍物: 
+              <select id="sim-obstacle-type" class="input" style="width:auto">
+                <option value="rect">矩形</option>
+                <option value="circle">圆形</option>
+              </select>
+            </label>
+             <button class="btn btn-sm" id="sim-clear-obs-btn">清除障碍</button>
+             <button class="btn btn-sm" id="sim-clear-trail-btn">清除轨迹</button>
+          </div>
         </div>
-        
-        <div class="sim-main" style="display:flex;flex:1;overflow:hidden;height:calc(100vh - 120px)">
-          <!-- 左侧：Canvas -->
-          <div class="sim-canvas-container" style="flex:1;position:relative;background:var(--bg-secondary);overflow:hidden">
+
+        <div class="sim-layout">
+          <!-- Left: Canvas -->
+          <div class="sim-canvas-container">
             <canvas id="sim-canvas" style="width:100%;height:100%;display:block"></canvas>
-            <div class="sim-overlay-hint" style="position:absolute;bottom:10px;left:10px;color:var(--text-secondary);font-size:12px;pointer-events:none">
+            <div class="sim-overlay-hint" style="position:absolute;bottom:10px;left:10px;color:var(--text-secondary);font-size:12px;pointer-events:none;background:rgba(0,0,0,0.5);padding:4px 8px;border-radius:4px">
               左键拖拽/添加障碍物 • 右键删除
             </div>
           </div>
-          
-          <!-- 右侧面板 -->
-          <div class="sim-side-panel" style="width:300px;border-left:1px solid var(--border);padding:12px;overflow-y:auto">
-            <!-- 状态信息 -->
-            <div class="card sim-status-card" style="margin-bottom:12px">
-              <div class="card-header"><h3>机器人状态</h3></div>
-              <div class="card-content">
-                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>位置 X</span><span id="sim-pos-x" class="font-mono">0.000 m</span></div>
-                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>位置 Y</span><span id="sim-pos-y" class="font-mono">0.000 m</span></div>
-                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>航向角</span><span id="sim-heading" class="font-mono">0.0°</span></div>
-                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>线速度</span><span id="sim-lin-v" class="font-mono">0.000 m/s</span></div>
-                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>角速度</span><span id="sim-ang-v" class="font-mono">0.000 rad/s</span></div>
-                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>转弯半径</span><span id="sim-radius" class="font-mono">∞</span></div>
-                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>碰撞</span><span id="sim-collision">无</span></div>
-              </div>
+
+          <!-- Right: Control Panel -->
+          <div class="sim-panel card">
+            <div class="sim-panel-tabs">
+              <div class="sim-panel-tab active" data-tab="status">状态</div>
+              <div class="sim-panel-tab" data-tab="slam">SLAM</div>
+              <div class="sim-panel-tab" data-tab="nav">导航</div>
+              <div class="sim-panel-tab" data-tab="voice">语音/命令</div>
+              <div class="sim-panel-tab" data-tab="workflow">工作流</div>
+              <div class="sim-panel-tab" data-tab="modules">模块</div>
             </div>
             
-            <!-- 迷你事件流 -->
-            <div class="card sim-events-card">
-              <div class="card-header"><h3>事件流</h3></div>
-              <div class="card-content" id="sim-event-stream" style="min-height:200px;max-height:400px;overflow-y:auto;font-size:12px">
-                <div class="empty-state" style="color:var(--text-secondary);text-align:center;padding:20px">等待事件...</div>
+            <div class="sim-panel-content">
+              <!-- Status Tab -->
+              <div id="sim-tab-status" class="sim-tab-pane active">
+                 <div class="sim-stat-group">
+                    <h4>底盘状态</h4>
+                    <div class="sim-stat-row"><span>位置 X</span><span id="st-pos-x" class="font-mono">0.00 m</span></div>
+                    <div class="sim-stat-row"><span>位置 Y</span><span id="st-pos-y" class="font-mono">0.00 m</span></div>
+                    <div class="sim-stat-row"><span>航向角</span><span id="st-heading" class="font-mono">0.0°</span></div>
+                    <div class="sim-stat-row"><span>线速度</span><span id="st-lin-v" class="font-mono">0.00 m/s</span></div>
+                    <div class="sim-stat-row"><span>角速度</span><span id="st-ang-v" class="font-mono">0.00 rad/s</span></div>
+                 </div>
+                 <div class="sim-stat-group" style="margin-top:16px">
+                    <h4>遥控状态 (Teleop)</h4>
+                    <div class="sim-stat-row"><span>活动状态</span><span id="st-teleop-active">--</span></div>
+                    <div class="sim-stat-row"><span>最后命令</span><span id="st-teleop-cmd">--</span></div>
+                 </div>
+              </div>
+
+              <!-- SLAM Tab -->
+              <div id="sim-tab-slam" class="sim-tab-pane">
+                 <div class="empty-state">SLAM 地图显示区域</div>
+                 <div style="margin-top:12px">
+                    <button class="btn btn-sm btn-block">请求地图更新</button>
+                 </div>
+              </div>
+
+              <!-- Navigation Tab -->
+              <div id="sim-tab-nav" class="sim-tab-pane">
+                 <div class="form-group">
+                    <label>目标 X (m)</label>
+                    <input type="number" step="0.1" id="nav-goal-x" class="input" value="1.0">
+                 </div>
+                 <div class="form-group">
+                    <label>目标 Y (m)</label>
+                    <input type="number" step="0.1" id="nav-goal-y" class="input" value="0.0">
+                 </div>
+                 <div class="form-group">
+                    <label>目标 Theta (rad)</label>
+                    <input type="number" step="0.1" id="nav-goal-theta" class="input" value="0.0">
+                 </div>
+                 <button class="btn btn-primary btn-block" id="nav-start-btn">开始导航</button>
+                 <hr style="border-color:var(--border);margin:16px 0">
+                 <button class="btn btn-sm btn-block">开始巡逻</button>
+              </div>
+
+              <!-- Voice/Command Tab -->
+              <div id="sim-tab-voice" class="sim-tab-pane">
+                 <div class="form-group">
+                    <label>发送文本指令</label>
+                    <div style="display:flex;gap:8px">
+                       <input type="text" id="cmd-input" class="input" placeholder="例如：前进一米">
+                       <button class="btn btn-primary" id="cmd-send-btn">发送</button>
+                    </div>
+                 </div>
+                 <div class="sim-stat-group" style="margin-top:16px">
+                    <h4>语音管线状态</h4>
+                    <div class="sim-stat-row"><span>唤醒</span><span id="voice-wakeup">--</span></div>
+                    <div class="sim-stat-row"><span>ASR</span><span id="voice-asr">--</span></div>
+                    <div class="sim-stat-row"><span>TTS</span><span id="voice-tts">--</span></div>
+                 </div>
+                 <div id="cmd-history" style="margin-top:12px;font-size:12px;color:var(--text-secondary);max-height:150px;overflow-y:auto;border-top:1px solid var(--border);padding-top:8px"></div>
+              </div>
+
+              <!-- Workflow Tab -->
+              <div id="sim-tab-workflow" class="sim-tab-pane">
+                 <div class="empty-state">工作流可视化区域</div>
+              </div>
+              
+              <!-- Modules Tab -->
+              <div id="sim-tab-modules" class="sim-tab-pane">
+                 <div id="sim-modules-list"></div>
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Bottom Event Stream -->
+        <div class="sim-event-stream" id="sim-bottom-event-stream">
+           <div class="empty-state">等待仿真事件...</div>
         </div>
       </section>
 

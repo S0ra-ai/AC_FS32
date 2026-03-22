@@ -1216,9 +1216,10 @@ const App = {
 
   // ===================== Server Teleop Config =====================
   
-  _svTeleopConfig: null,  // cached config from server
-  _svTeleopMeta: null,    // available_axes, available_buttons, presets etc.
-  _svPendingChanges: {},  // staged changes not yet saved
+  _svTeleopConfig: null,
+  _svTeleopMeta: null,
+  _svPendingChanges: {},
+  _saveTimer: null,
 
   async refreshTeleopConfig() {
     try {
@@ -1226,136 +1227,228 @@ const App = {
       this._svTeleopConfig = data.config || {};
       this._svTeleopMeta = data;
       this._svPendingChanges = {};
-      this._renderSvTeleopStatus(data.status || {});
-      this._renderSvPresets(data.presets || {});
-      this._renderSvButtonMapping(data.config?.button_mapping || {}, data.available_buttons || [], data.available_actions || []);
-      this._renderSvSliders(data.config || {});
+
+      // 1. Update GamepadManager
+      if (this._gamepad) this._gamepad.setConfig(this._svTeleopConfig);
+
+      // 2. Update Drive Mode UI
+      const mode = this._svTeleopConfig.drive_mode || 'stick';
+      const cards = document.querySelectorAll('.drive-mode-card');
+      cards.forEach(c => c.classList.remove('active'));
+      const activeCard = document.getElementById(`dm-${mode}`);
+      if (activeCard) activeCard.classList.add('active');
+
+      // 3. Render Presets
+      this._renderPresets(data.presets || {});
+
+      // 4. Render Mapping
+      this._renderMappingUI(
+        this._svTeleopConfig.button_mapping || {},
+        data.available_buttons || [],
+        data.available_actions || []
+      );
+
+      // 5. Update Sliders
+      this._renderSliders(this._svTeleopConfig);
+
     } catch (e) {
       console.warn('[Teleop] Failed to load config:', e);
+      this.toast('无法加载手柄配置', 'error');
     }
   },
 
-  _renderSvTeleopStatus(status) {
-    const modeMap = { usb_gamepad: '🎮 USB 手柄', stm32: '📡 STM32', none: '❌ 无' };
-    const el = (id) => document.getElementById(id);
-    const badge = el('sv-teleop-status');
-    if (badge) {
-      badge.textContent = status.active ? '已连接' : '未连接';
-      badge.style.background = status.active ? 'var(--accent)' : 'var(--danger, #e74c3c)';
+  async setDriveMode(mode) {
+    try {
+      await this.api.post('/api/teleop/config', { drive_mode: mode });
+      this.toast(`切换模式: ${mode === 'trigger' ? '竞速' : '摇杆'}`, 'success');
+      this.refreshTeleopConfig();
+    } catch (e) {
+      this.toast('切换模式失败: ' + e.message, 'error');
     }
-    const mode = el('sv-teleop-mode');
-    if (mode) mode.textContent = modeMap[status.mode] || status.mode || '--';
-    const device = el('sv-teleop-device');
-    if (device) device.textContent = status.device || '未检测到';
-    const scale = el('sv-teleop-scale');
-    if (scale) scale.textContent = status.speed_scale != null ? `${Math.round(status.speed_scale * 100)}%` : '--';
   },
 
-  _renderSvPresets(presets) {
-    const container = document.getElementById('sv-preset-btns');
+  _renderPresets(presets) {
+    const container = document.getElementById('gp-preset-container');
     if (!container) return;
     container.innerHTML = '';
+    
+    const currentMode = this._svTeleopConfig?.drive_mode;
+    const currentMapping = JSON.stringify(this._svTeleopConfig?.button_mapping || {});
+
     for (const [key, preset] of Object.entries(presets)) {
-      const btn = document.createElement('button');
-      btn.className = 'btn btn-sm';
-      btn.textContent = preset.label;
-      btn.title = preset.desc;
-      btn.onclick = () => this._applySvPreset(key, preset);
-      container.appendChild(btn);
+      // Simple equality check for active state
+      const isMatch = preset.drive_mode === currentMode && 
+                      JSON.stringify(preset.button_mapping) === currentMapping;
+      
+      const card = document.createElement('div');
+      card.className = `preset-card ${isMatch ? 'active' : ''}`;
+      card.onclick = () => this.applyPreset(key, preset);
+      
+      const badge = preset.drive_mode === 'trigger' ? '🏎️ 竞速' : '🎮 摇杆';
+      
+      card.innerHTML = `
+        <div class="preset-header">
+          <span class="preset-title">${preset.label}</span>
+          <span class="preset-badge">${badge}</span>
+        </div>
+        <div class="preset-desc">${preset.desc || '无描述'}</div>
+        <button class="preset-apply-btn btn btn-xs ${isMatch ? 'btn-primary' : ''}">
+          ${isMatch ? '当前使用' : '应用'}
+        </button>
+      `;
+      container.appendChild(card);
     }
   },
 
-  _applySvPreset(key, preset) {
-    if (!this._svTeleopConfig) return;
-    // Apply preset button mapping to pending changes
-    this._svPendingChanges.button_mapping = { ...preset.button_mapping };
-    // Re-render button mapping table with preset values
-    const meta = this._svTeleopMeta;
-    this._renderSvButtonMapping(
-      preset.button_mapping,
-      meta?.available_buttons || [],
-      meta?.available_actions || []
-    );
-    this.toast(`已应用预设: ${preset.label}（点击保存生效）`, 'info');
+  async applyPreset(key, preset) {
+    if (!confirm(`应用预设 "${preset.label}"？`)) return;
+    try {
+      await this.api.post('/api/teleop/config', {
+        drive_mode: preset.drive_mode,
+        button_mapping: preset.button_mapping
+      });
+      this.toast('已应用预设', 'success');
+      this.refreshTeleopConfig();
+    } catch (e) {
+      this.toast('应用预设失败: ' + e.message, 'error');
+    }
   },
 
-  _renderSvButtonMapping(mapping, availButtons, availActions) {
-    const tbody = document.getElementById('sv-btn-mapping-tbody');
-    if (!tbody) return;
-    tbody.innerHTML = '';
+  _renderMappingUI(mapping, availButtons, availActions) {
+    const container = document.getElementById('gp-mapping-container');
+    if (!container) return;
+    container.innerHTML = '';
+    
+    const getBtnLabel = (code) => {
+      const b = availButtons.find(x => x.code === code);
+      return b ? b.label : (code || '未绑定');
+    };
+
     for (const action of availActions) {
-      const tr = document.createElement('tr');
-      const currentBtn = mapping[action.id] || '';
-      // Action cell
-      const tdAction = document.createElement('td');
-      tdAction.innerHTML = `${action.icon} ${action.label}`;
-      tr.appendChild(tdAction);
-      // Button select cell
-      const tdBtn = document.createElement('td');
-      const select = document.createElement('select');
-      select.className = 'form-select form-select-sm';
-      select.style.minWidth = '180px';
-      select.innerHTML = '<option value="">(未绑定)</option>' +
-        availButtons.map(b => `<option value="${b.code}" ${b.code === currentBtn ? 'selected' : ''}>${b.label}</option>`).join('');
-      select.onchange = () => {
-        if (!this._svPendingChanges.button_mapping) {
-          this._svPendingChanges.button_mapping = { ...(this._svTeleopConfig?.button_mapping || {}) };
-        }
-        if (select.value) {
-          this._svPendingChanges.button_mapping[action.id] = select.value;
-        } else {
-          delete this._svPendingChanges.button_mapping[action.id];
-        }
-      };
-      tdBtn.appendChild(select);
-      tr.appendChild(tdBtn);
-      // Desc cell
-      const tdDesc = document.createElement('td');
-      tdDesc.textContent = action.desc;
-      tdDesc.style.color = 'var(--text-secondary)';
-      tdDesc.style.fontSize = '12px';
-      tr.appendChild(tdDesc);
-      tbody.appendChild(tr);
+      const row = document.createElement('div');
+      row.className = 'mapping-row';
+      const currentCode = mapping[action.id];
+      
+      row.innerHTML = `
+        <div class="mapping-info">
+          <div class="mapping-icon">${action.icon || '⚙️'}</div>
+          <div class="mapping-text">
+            <span class="mapping-name">${action.label}</span>
+            <span class="mapping-desc">${action.desc}</span>
+          </div>
+        </div>
+        <div class="mapping-control">
+          <span class="mapping-value">${getBtnLabel(currentCode)}</span>
+          <button class="btn btn-xs" onclick="App.startMappingLearning('${action.id}', '${action.label}')">更改</button>
+        </div>
+      `;
+      container.appendChild(row);
     }
   },
 
-  _renderSvSliders(config) {
-    const set = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.value = val;
-    };
-    const label = (id, val, fmt) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = fmt ? fmt(val) : val;
-    };
-    const ml = config.max_linear_speed ?? 0.35;
-    const ma = config.max_angular_speed ?? 1.5;
-    const dz = config.deadzone ?? 0.1;
-    const is = config.initial_speed_scale ?? 0.5;
-    const ss = config.speed_scale_step ?? 0.1;
-    const pr = config.poll_rate ?? 20;
-    set('sv-max-linear', ml);   label('sv-maxlin-val', ml.toFixed(2));
-    set('sv-max-angular', ma);  label('sv-maxang-val', ma.toFixed(2));
-    set('sv-deadzone', dz);     label('sv-deadzone-val', dz.toFixed(2));
-    set('sv-init-speed', is);   label('sv-initspeed-val', is.toFixed(2));
-    set('sv-speed-step', ss);   label('sv-step-val', ss.toFixed(2));
-    set('sv-poll-rate', pr);    label('sv-poll-val', pr);
+  startMappingLearning(actionId, actionLabel) {
+    const overlay = document.getElementById('gp-learning-overlay');
+    const title = document.getElementById('gp-learning-title');
+    if (overlay) {
+      overlay.classList.add('active');
+      if (title) title.textContent = `绑定 "${actionLabel}"`;
+    }
+    
+    if (this._gamepad) {
+      this._gamepad.startLearning((type, name, index) => {
+        const code = this._getBtnCodeFromIndex(index);
+        this._finishMappingLearning(actionId, code);
+      });
+      this._gamepad.learnButton(actionId);
+    }
   },
 
-  onSvSettingChange(key, val) {
-    const num = parseFloat(val);
-    this._svPendingChanges[key] = num;
-    // Update label
-    const labelMap = {
-      max_linear_speed: 'sv-maxlin-val',
-      max_angular_speed: 'sv-maxang-val',
-      deadzone: 'sv-deadzone-val',
-      initial_speed_scale: 'sv-initspeed-val',
-      speed_scale_step: 'sv-step-val',
-      poll_rate: 'sv-poll-val',
+  cancelLearning() {
+    const overlay = document.getElementById('gp-learning-overlay');
+    if (overlay) overlay.classList.remove('active');
+    if (this._gamepad) this._gamepad.stopLearning();
+  },
+  
+  async _finishMappingLearning(actionId, btnCode) {
+    this.cancelLearning();
+    if (!btnCode) return;
+    
+    const newMapping = { ...(this._svTeleopConfig?.button_mapping || {}) };
+    newMapping[actionId] = btnCode;
+    this._svTeleopConfig.button_mapping = newMapping;
+    if (this._gamepad) this._gamepad.setConfig(this._svTeleopConfig);
+    
+    if (this._svTeleopMeta) {
+        this._renderMappingUI(newMapping, this._svTeleopMeta.available_buttons, this._svTeleopMeta.available_actions);
+    }
+
+    try {
+      await this.api.post('/api/teleop/config', { button_mapping: newMapping });
+      this.toast('映射已更新', 'success');
+    } catch (e) {
+      this.toast('保存映射失败: ' + e.message, 'error');
+      this.refreshTeleopConfig();
+    }
+  },
+
+  _getBtnCodeFromIndex(index) {
+     const codes = GamepadManager.STANDARD_BTN_CODES;
+     const preferred = ['BTN_SOUTH', 'BTN_EAST', 'BTN_WEST', 'BTN_NORTH', 'BTN_TL', 'BTN_TR', 'BTN_TL2', 'BTN_TR2', 'BTN_SELECT', 'BTN_START', 'BTN_THUMBL', 'BTN_THUMBR', 'DPAD_UP', 'DPAD_DOWN', 'DPAD_LEFT', 'DPAD_RIGHT', 'BTN_MODE'];
+     for (const p of preferred) {
+       if (codes[p] === index) return p;
+     }
+     return null;
+  },
+
+  _renderSliders(config) {
+     const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+     const txt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+     
+     if (config.max_linear_speed !== undefined) {
+        set('gp-max-linear', config.max_linear_speed);
+        txt('gp-maxlin-val', config.max_linear_speed.toFixed(2));
+     }
+     if (config.max_angular_speed !== undefined) {
+        set('gp-max-angular', config.max_angular_speed);
+        txt('gp-maxang-val', config.max_angular_speed.toFixed(2));
+     }
+     if (config.deadzone !== undefined) {
+        set('gp-deadzone', config.deadzone);
+        txt('gp-deadzone-val', config.deadzone.toFixed(2));
+     }
+     if (config.poll_rate !== undefined) {
+        set('gp-poll-rate', config.poll_rate);
+        txt('gp-poll-val', config.poll_rate);
+     }
+  },
+
+  async updateGamepadSetting(key, value) {
+    const val = parseFloat(value);
+    const keyMap = {
+      'maxLinearSpeed': 'max_linear_speed',
+      'maxAngularSpeed': 'max_angular_speed',
+      'deadzone': 'deadzone',
+      'pollRate': 'poll_rate'
     };
-    const labelEl = document.getElementById(labelMap[key]);
-    if (labelEl) labelEl.textContent = key === 'poll_rate' ? num : num.toFixed(2);
+    
+    if (this._gamepad) {
+       if (key === 'speedScale') {
+           this._gamepad.speedScale = val;
+           $('#gp-speed-val').textContent = val.toFixed(2);
+       } else if (key === 'vibration') {
+           this._gamepad.vibrationEnabled = !!value;
+       }
+    }
+    
+    const backendKey = keyMap[key];
+    if (backendKey) {
+       this._renderSliders({ [backendKey]: val });
+       if (this._saveTimer) clearTimeout(this._saveTimer);
+       this._saveTimer = setTimeout(async () => {
+          await this.api.post('/api/teleop/config', { [backendKey]: val });
+          this.toast('设置已保存', 'success');
+       }, 500);
+    }
   },
 
   async saveTeleopConfig() {
@@ -1602,6 +1695,51 @@ const App = {
     const gp = this._gamepad;
     if (!gp) return;
 
+    // Compute reverse mapping for labels
+    const btnActionMap = {};
+    if (gp.mapping && gp.mapping.buttons) {
+      for (const [action, cfg] of Object.entries(gp.mapping.buttons)) {
+        if (cfg.btn !== undefined) {
+             // Use chinese alias if available
+             const alias = this._eventAliases ? (this._eventAliases[action] || action) : action;
+             // Or better, use the label from available_actions if possible?
+             // Since we don't have available_actions easily accessible here (it's in _svTeleopMeta),
+             // let's try to use the action key, mapped to short text.
+             // Or maybe just show the action key.
+             // Let's use a simple mapping or just the key.
+             btnActionMap[cfg.btn] = action;
+        }
+      }
+    }
+    
+    const updateBtn = (el, i) => {
+       if (!el) return;
+       el.classList.toggle('active', !!gp.buttons[i]);
+       
+       const action = btnActionMap[i];
+       let labelEl = el.querySelector('.gp-btn-label');
+       
+       if (action) {
+         if (!labelEl) {
+            labelEl = document.createElement('div');
+            labelEl.className = 'gp-btn-label';
+            el.appendChild(labelEl);
+         }
+         // Shorten action name
+         const shortName = {
+            'emergency_stop': '急停',
+            'buzzer': '鸣笛',
+            'led_toggle': 'LED',
+            'rgb_toggle': 'RGB',
+            'speed_up': '加速',
+            'speed_down': '减速'
+         }[action] || action;
+         labelEl.textContent = shortName;
+       } else if (labelEl) {
+         labelEl.remove();
+       }
+    };
+
     // Sticks — move dot within 100x100 area
     const stickL = $('#gp-stick-left');
     const stickR = $('#gp-stick-right');
@@ -1623,27 +1761,22 @@ const App = {
     if (rt) rt.style.width = `${(gp.buttonValues[7] || 0) * 100}%`;
 
     // Bumpers
-    const lb = $('#gp-bumper-4');
-    const rb = $('#gp-bumper-5');
-    if (lb) lb.classList.toggle('active', !!gp.buttons[4]);
-    if (rb) rb.classList.toggle('active', !!gp.buttons[5]);
+    updateBtn($('#gp-bumper-4'), 4);
+    updateBtn($('#gp-bumper-5'), 5);
 
     // Face buttons
     for (let i = 0; i < 4; i++) {
-      const el = $(`#gp-face-${i}`);
-      if (el) el.classList.toggle('active', !!gp.buttons[i]);
+      updateBtn($(`#gp-face-${i}`), i);
     }
 
     // D-pad (buttons 12-15)
     for (const [id, btnIdx] of [['gp-dpad-12', 12], ['gp-dpad-13', 13], ['gp-dpad-14', 14], ['gp-dpad-15', 15]]) {
-      const el = $(`#${id}`);
-      if (el) el.classList.toggle('active', !!gp.buttons[btnIdx]);
+      updateBtn($(`#${id}`), btnIdx);
     }
 
     // Center buttons
     for (const [id, btnIdx] of [['gp-btn-8', 8], ['gp-btn-9', 9], ['gp-btn-16', 16]]) {
-      const el = $(`#${id}`);
-      if (el) el.classList.toggle('active', !!gp.buttons[btnIdx]);
+      updateBtn($(`#${id}`), btnIdx);
     }
 
     // L3/R3 stick press visual

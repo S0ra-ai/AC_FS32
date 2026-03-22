@@ -235,6 +235,8 @@ class LLMAgent(SubModule):
                         f"[LLMAgent] 关键词匹配命中: {match_result.action_id} "
                         f"confidence={match_result.confidence} type={match_result.match_type}"
                     )
+                    self._emit_parsing_result(text, match_result.action_id,
+                                              {"confidence": match_result.confidence}, "keyword")
                     self._handle_keyword_match(match_result, text)
                     return
 
@@ -327,6 +329,9 @@ class LLMAgent(SubModule):
             need_confirm = result.get("need_confirm", False)
             need_vision = result.get("need_vision", False)
 
+            # 发布命令解析结果事件（用于仿真面板可视化）
+            self._emit_parsing_result(text, intent, {"actions": actions}, "llm")
+
             # 4. 发布 AgentResponseEvent
             self.eventBus.publish(AgentResponseEvent(
                 source=self.module_name,
@@ -366,6 +371,23 @@ class LLMAgent(SubModule):
             self._history.clear()
         self.stateStore.set(KEY_LLM_AGENT_HISTORY_LENGTH, 0)
         logger.info("[LLMAgent] 对话历史已清除")
+
+    def _emit_parsing_result(self, raw_text: str, intent: str, params: dict, method: str) -> None:
+        '''
+        :brief 发布命令解析结果事件（用于仿真面板可视化）
+        '''
+        try:
+            from core.pub.event.simulation import CommandParsingResultEvent
+            self.eventBus.publish(CommandParsingResultEvent(
+                source=self.module_name,
+                raw_text=raw_text,
+                parsed_intent=intent,
+                parsed_params=params,
+                confidence=params.get("confidence", 0.0),
+                method=method,
+            ))
+        except Exception:
+            pass  # 仿真事件非关键路径
 
     # ============ 视频流处理 ============
 

@@ -14,6 +14,7 @@ class GamepadManager {
     this.enabled = false;
 
     // Settings
+    this.driveMode = 'stick'; // 'stick' or 'trigger'
     this.deadzone = 0.1;
     this.speedScale = 0.5;
     this.maxLinearSpeed = 0.35;
@@ -120,6 +121,57 @@ class GamepadManager {
   learnAxis(axisName) {
     this.learningTarget = { type: 'axis', name: axisName };
   }
+
+  // --- Config ---
+
+  setConfig(config) {
+    if (config.drive_mode) this.driveMode = config.drive_mode;
+    if (config.max_linear_speed !== undefined) this.maxLinearSpeed = config.max_linear_speed;
+    if (config.max_angular_speed !== undefined) this.maxAngularSpeed = config.max_angular_speed;
+    if (config.poll_rate !== undefined) this.pollRate = config.poll_rate;
+    
+    if (config.button_mapping) {
+      const newMap = { ...this.mapping.buttons };
+      // Map server BTN_XXX to index
+      const lookup = GamepadManager.STANDARD_BTN_CODES;
+      
+      for (const [action, btnCode] of Object.entries(config.button_mapping)) {
+        let idx = -1;
+        if (typeof btnCode === 'number') idx = btnCode;
+        else if (lookup[btnCode] !== undefined) idx = lookup[btnCode];
+        
+        if (idx !== -1) {
+          if (!newMap[action]) newMap[action] = { label: action };
+          newMap[action].btn = idx;
+        }
+      }
+      this.mapping.buttons = newMap;
+    }
+  }
+
+  setDriveMode(mode) {
+    this.driveMode = mode;
+  }
+
+  static STANDARD_BTN_CODES = {
+    'BTN_SOUTH': 0, 'BTN_A': 0, 'BTN_CROSS': 0,
+    'BTN_EAST': 1, 'BTN_B': 1, 'BTN_CIRCLE': 1,
+    'BTN_WEST': 2, 'BTN_X': 2, 'BTN_SQUARE': 2,
+    'BTN_NORTH': 3, 'BTN_Y': 3, 'BTN_TRIANGLE': 3,
+    'BTN_TL': 4, 'BTN_LB': 4,
+    'BTN_TR': 5, 'BTN_RB': 5,
+    'BTN_TL2': 6, 'BTN_LT': 6,
+    'BTN_TR2': 7, 'BTN_RT': 7,
+    'BTN_SELECT': 8, 'BTN_BACK': 8,
+    'BTN_START': 9,
+    'BTN_THUMBL': 10, 'BTN_LS': 10,
+    'BTN_THUMBR': 11, 'BTN_RS': 11,
+    'DPAD_UP': 12,
+    'DPAD_DOWN': 13,
+    'DPAD_LEFT': 14,
+    'DPAD_RIGHT': 15,
+    'BTN_MODE': 16, 'BTN_HOME': 16
+  };
 
   // --- Connection Events ---
 
@@ -237,12 +289,34 @@ class GamepadManager {
   _processMovement() {
     const m = this.mapping.axes;
 
-    // Linear speed: axis value * scale * max
-    let rawLin = this.axes[m.linear.axis] || 0;
-    if (m.linear.inverted) rawLin = -rawLin;
+    let rawLin = 0;
+    let rawAng = 0;
 
-    let rawAng = this.axes[m.angular.axis] || 0;
-    if (m.angular.inverted) rawAng = -rawAng;
+    if (this.driveMode === 'trigger') {
+      // Racing Mode: RT(5) - LT(4) = Linear, Left Stick X(0) = Angular
+      const rt = (this.axes[5] !== undefined && this.axes[5] > -1) ? (this.axes[5] + 1) / 2 : 0; // -1..1 -> 0..1
+      const lt = (this.axes[4] !== undefined && this.axes[4] > -1) ? (this.axes[4] + 1) / 2 : 0;
+      rawLin = rt - lt;
+      // In trigger mode, use Left Stick X for steering
+      rawAng = this.axes[0] || 0;
+      // Invert steering if needed? Usually left is negative, right is positive.
+      // Standard: left is -1, right is 1.
+      // Angular velocity: usually + is Left (CCW), - is Right (CW)? Or vice versa?
+      // ROS/standard: +Z is CCW (Left).
+      // If stick left (-1) -> +Z angular? Yes. So default should probably be -rawAng.
+      // But let's stick to existing logic first.
+      if (m.angular && m.angular.inverted) rawAng = -rawAng;
+      else rawAng = -rawAng; // Default stick left(-1) -> angular(+1)
+    } else {
+      // Stick Mode (Default)
+      // Linear: Left Stick Y (1)
+      rawLin = this.axes[m.linear?.axis ?? 1] || 0;
+      if (m.linear?.inverted) rawLin = -rawLin;
+      
+      // Angular: Right Stick X (2)
+      rawAng = this.axes[m.angular?.axis ?? 2] || 0;
+      if (m.angular?.inverted) rawAng = -rawAng;
+    }
 
     const newLinear = rawLin * this.speedScale * this.maxLinearSpeed;
     const newAngular = rawAng * this.speedScale * this.maxAngularSpeed;

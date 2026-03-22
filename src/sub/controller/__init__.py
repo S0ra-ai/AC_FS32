@@ -781,6 +781,17 @@ class ChassisController(SubModule):
         if not self._initialized:
             return
         
+        # 仿真模式下不发送电机指令，仅更新状态
+        if self.stateStore.get("system.simulation_mode", False):
+            self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, event.linear_speed)
+            self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, event.angular_speed)
+            self.eventBus.publish(ChassisStatusEvent(
+                state="simulating",
+                linear_speed=event.linear_speed,
+                angular_speed=event.angular_speed
+            ))
+            return
+        
         result = self.move(event.linear_speed, event.angular_speed)
         if result:
             self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, event.linear_speed)

@@ -5,11 +5,12 @@
 
 'use strict';
 
-class SimulationEngine {
-    constructor(canvasId) {
+class SimulationCanvas {
+    constructor(canvasId, manager) {
         this.canvas = document.getElementById(canvasId);
         this.ctx = this.canvas.getContext('2d');
         this.running = false;
+        this.manager = manager || null;
         
         // 状态
         this.state = {
@@ -39,7 +40,7 @@ class SimulationEngine {
 
         // 配置
         this.platformKey = 'car';
-        this.platform = SimulationEngine.PLATFORMS.car;
+        this.platform = SimulationCanvas.PLATFORMS.car;
         this.showGrid = true;
         
         // 时间
@@ -115,13 +116,13 @@ class SimulationEngine {
         this.state = { x: 0, y: 0, theta: 0, linearSpeed: 0, angularSpeed: 0, steeringAngle: 0 };
         this.trail = [];
         this.draw();
-        this._updateUI();
+        if (this.manager) this.manager.updateUIFromLocalState(this.state);
     }
 
     setPlatform(key) {
-        if (SimulationEngine.PLATFORMS[key]) {
+        if (SimulationCanvas.PLATFORMS[key]) {
             this.platformKey = key;
-            this.platform = SimulationEngine.PLATFORMS[key];
+            this.platform = SimulationCanvas.PLATFORMS[key];
             this.reset();
         }
     }
@@ -140,30 +141,46 @@ class SimulationEngine {
     loop(timestamp) {
         if (!this.running) return;
         
-        const dt = (timestamp - this.lastTime) / 1000;
+        const dt = Math.min((timestamp - this.lastTime) / 1000, 0.1);
         this.lastTime = timestamp;
 
         this._updatePhysics(dt);
         this._checkCollision();
         this.draw();
-        this._updateUI();
+
+        // 通知管理器更新 UI 和发送数据
+        if (this.manager) {
+            this.manager.onPhysicsUpdate(dt, this.state, this.obstacles, this.platform);
+        }
 
         requestAnimationFrame(t => this.loop(t));
     }
 
     _updatePhysics(dt) {
-        // 从手柄获取输入（直接读原始轴数据，不依赖 enabled 标志）
-        if (App._gamepad && App._gamepad.polling) {
-            const m = App._gamepad.mapping.axes;
-            let rawLin = App._gamepad.axes[m.linear.axis] || 0;
-            if (m.linear.inverted) rawLin = -rawLin;
-            let rawAng = App._gamepad.axes[m.angular.axis] || 0;
-            if (m.angular.inverted) rawAng = -rawAng;
-            // 死区
-            if (Math.abs(rawLin) < App._gamepad.deadzone) rawLin = 0;
-            if (Math.abs(rawAng) < App._gamepad.deadzone) rawAng = 0;
-            this.state.linearSpeed = rawLin * App._gamepad.speedScale * App._gamepad.maxLinearSpeed;
-            this.state.angularSpeed = rawAng * App._gamepad.speedScale * App._gamepad.maxAngularSpeed;
+        // 从手柄获取输入
+        if (typeof App !== 'undefined' && App._gamepad && App._gamepad.polling) {
+            const gp = App._gamepad;
+            let rawLin = 0, rawAng = 0;
+
+            if (gp.driveMode === 'trigger') {
+                // 竞速模式: RT(axis5) - LT(axis4) = linear, LeftStickX(axis0) = angular
+                const rt = (gp.axes[5] !== undefined && gp.axes[5] > -1) ? (gp.axes[5] + 1) / 2 : 0;
+                const lt = (gp.axes[4] !== undefined && gp.axes[4] > -1) ? (gp.axes[4] + 1) / 2 : 0;
+                rawLin = rt - lt;
+                rawAng = -(gp.axes[0] || 0);
+            } else {
+                // 摇杆模式
+                const m = gp.mapping.axes;
+                rawLin = gp.axes[m.linear?.axis ?? 1] || 0;
+                if (m.linear?.inverted) rawLin = -rawLin;
+                rawAng = gp.axes[m.angular?.axis ?? 2] || 0;
+                if (m.angular?.inverted) rawAng = -rawAng;
+            }
+
+            if (Math.abs(rawLin) < gp.deadzone) rawLin = 0;
+            if (Math.abs(rawAng) < gp.deadzone) rawAng = 0;
+            this.state.linearSpeed = rawLin * gp.speedScale * gp.maxLinearSpeed;
+            this.state.angularSpeed = rawAng * gp.speedScale * gp.maxAngularSpeed;
         }
 
         const v = this.state.linearSpeed;
@@ -279,51 +296,18 @@ class SimulationEngine {
     }
 
     _triggerCollisionEvent() {
-        // 限频触发
         const now = Date.now();
         if (this._lastCollisionTime && now - this._lastCollisionTime < 1000) return;
         this._lastCollisionTime = now;
 
-        const eventData = {
-            x: this.state.x,
-            y: this.state.y,
-            timestamp: now / 1000
-        };
-
-        // UI 事件流
-        this._addEventLog('ObstacleDetectedEvent', '障碍物检测');
-
-        // 发送 WebSocket
-        if (App.ws && App.ws.connected) {
-            App.ws.send({
-                command: 'publish_event',
-                event_type: 'ObstacleDetectedEvent',
-                params: eventData
-            });
+        if (this.manager) {
+            this.manager.onCollision(this.state);
         }
-        
-        // 可选手柄震动
-        if (App._gamepad && App._gamepad.vibrationEnabled) {
+
+        // 手柄震动反馈
+        if (typeof App !== 'undefined' && App._gamepad && App._gamepad.vibrationEnabled) {
             App._gamepad._vibrate(300);
         }
-    }
-
-    _addEventLog(type, alias) {
-        const stream = document.getElementById('sim-event-stream');
-        if (!stream) return;
-        
-        const line = document.createElement('div');
-        line.className = 'sim-event-line';
-        line.innerHTML = `<span class="time">${new Date().toLocaleTimeString()}</span> <span class="type">${alias || type}</span>`;
-        stream.insertBefore(line, stream.firstChild);
-        
-        // 限制条数
-        if (stream.children.length > 20) {
-            stream.removeChild(stream.lastChild);
-        }
-        
-        const empty = stream.querySelector('.empty-state');
-        if (empty) empty.remove();
     }
 
     draw() {
@@ -526,52 +510,14 @@ class SimulationEngine {
         this.ctx.restore();
     }
 
-    _updateUI() {
-        const fmt = (n, d=3) => n.toFixed(d);
-        document.getElementById('sim-pos-x').textContent = fmt(this.state.x) + ' m';
-        document.getElementById('sim-pos-y').textContent = fmt(this.state.y) + ' m';
-        document.getElementById('sim-heading').textContent = fmt(this.state.theta * 180 / Math.PI, 1) + '°';
-        document.getElementById('sim-lin-v').textContent = fmt(this.state.linearSpeed) + ' m/s';
-        document.getElementById('sim-ang-v').textContent = fmt(this.state.angularSpeed) + ' rad/s';
-        
-        let r = '∞';
-        if (Math.abs(this.state.angularSpeed) > 0.001) {
-            r = fmt(Math.abs(this.state.linearSpeed / this.state.angularSpeed)) + ' m';
-        }
-        document.getElementById('sim-radius').textContent = r;
-        
-        const colEl = document.getElementById('sim-collision');
-        if (this.collided) {
-            colEl.textContent = '已碰撞';
-            colEl.style.color = '#f85149';
-        } else {
-            colEl.textContent = '无';
-            colEl.style.color = '#3fb950';
-        }
-    }
 
-    // --- 交互事件 ---
+    // --- 交互事件 (仅 Canvas 鼠标) ---
 
     _bindEvents() {
         this.canvas.addEventListener('mousedown', e => this._onMouseDown(e));
         this.canvas.addEventListener('mousemove', e => this._onMouseMove(e));
         this.canvas.addEventListener('mouseup', e => this._onMouseUp(e));
         this.canvas.addEventListener('contextmenu', e => this._onContextMenu(e));
-        
-        document.getElementById('sim-platform').addEventListener('change', e => {
-            this.setPlatform(e.target.value);
-            this.canvas.focus();
-        });
-        document.getElementById('sim-reset').addEventListener('click', () => this.reset());
-        document.getElementById('sim-clear-trail').addEventListener('click', () => this.clearTrail());
-        document.getElementById('sim-clear-obstacles').addEventListener('click', () => this.clearObstacles());
-        document.getElementById('sim-obstacle-type').addEventListener('change', e => {
-            this.obstacleType = e.target.value;
-        });
-        document.getElementById('sim-show-grid').addEventListener('change', e => {
-            this.showGrid = e.target.checked;
-            this.draw();
-        });
     }
 
     _getMousePos(e) {
@@ -672,5 +618,395 @@ class SimulationEngine {
 
     _saveObstacles() {
         localStorage.setItem('ac_sim_obstacles', JSON.stringify(this.obstacles));
+    }
+}
+
+// ==========================================
+// Part 2: Simulation Manager (UI, API, Logic)
+// ==========================================
+
+class SimulationEngine { // Exposed as SimulationEngine to App.js
+    constructor(canvasId) {
+        this.engine = new SimulationCanvas(canvasId, this);
+        this.api = App.api;
+        this.active = false;
+        
+        // Timers
+        this.timers = {
+            statePoll: null,
+            odometry: 0,
+            lidar: 0
+        };
+        
+        // Bind UI
+        this._bindUI();
+        
+        // Setup Event Stream
+        this.eventStreamEl = document.getElementById('sim-bottom-event-stream');
+        this.maxEvents = 50;
+    }
+
+    init() {
+        this.engine.init();
+        if (App.ws) {
+            this._subscribeWS();
+            // Also re-subscribe on reconnection
+            App.ws.on('status', status => {
+                if (status === 'connected') this._subscribeWS();
+            });
+            // Listen to messages
+            App.ws.on('message', msg => this._handleWSMessage(msg));
+        }
+    }
+
+    start() { this.engine.start(); }
+    stop() { this.engine.stop(); }
+    resize() { this.engine.resize(); }
+
+    _subscribeWS() {
+        if (App.ws) App.ws.send({ command: 'subscribe_simulation' });
+    }
+
+    _bindUI() {
+        // Toolbar
+        const platformSelect = document.getElementById('sim-platform-select');
+        if (platformSelect) {
+            platformSelect.addEventListener('change', e => {
+                this.engine.setPlatform(e.target.value);
+            });
+        }
+        
+        const modeToggle = document.getElementById('sim-mode-toggle');
+        if (modeToggle) modeToggle.addEventListener('click', () => this.toggleMode());
+
+        const resetBtn = document.getElementById('sim-reset-btn');
+        if (resetBtn) resetBtn.addEventListener('click', () => this.engine.reset());
+
+        const showGrid = document.getElementById('sim-show-grid');
+        if (showGrid) {
+            showGrid.addEventListener('change', e => {
+                this.engine.showGrid = e.target.checked;
+                this.engine.draw();
+            });
+        }
+
+        const obsType = document.getElementById('sim-obstacle-type');
+        if (obsType) {
+            obsType.addEventListener('change', e => {
+                this.engine.obstacleType = e.target.value;
+            });
+        }
+
+        const clearObs = document.getElementById('sim-clear-obs-btn');
+        if (clearObs) {
+            clearObs.addEventListener('click', () => {
+                this.engine.obstacles = [];
+                this.engine._saveObstacles();
+                this.engine.draw();
+            });
+        }
+
+        const clrTrail = document.getElementById('sim-clear-trail-btn');
+        if (clrTrail) clrTrail.addEventListener('click', () => { this.engine.trail = []; this.engine.draw(); });
+
+        // Tab Switching
+        const tabs = document.querySelectorAll('.sim-panel-tab');
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                // Remove active class from all tabs and panes
+                document.querySelectorAll('.sim-panel-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.sim-tab-pane').forEach(p => p.classList.remove('active'));
+                
+                // Add active to clicked
+                tab.classList.add('active');
+                const target = tab.dataset.tab;
+                const pane = document.getElementById(`sim-tab-${target}`);
+                if (pane) pane.classList.add('active');
+            });
+        });
+
+        // Navigation
+        const navBtn = document.getElementById('nav-start-btn');
+        if (navBtn) {
+            navBtn.addEventListener('click', () => {
+                const x = parseFloat(document.getElementById('nav-goal-x').value);
+                const y = parseFloat(document.getElementById('nav-goal-y').value);
+                const theta = parseFloat(document.getElementById('nav-goal-theta').value);
+                this.api.post('/api/simulation/navigate', { x, y, theta }).then(() => {
+                    App.toast('导航目标已发送', 'success');
+                }).catch(e => App.toast('导航请求失败: ' + e.message, 'error'));
+            });
+        }
+
+        // Command
+        const cmdBtn = document.getElementById('cmd-send-btn');
+        if (cmdBtn) cmdBtn.addEventListener('click', () => this._sendTextCommand());
+    }
+
+    async toggleMode() {
+        const btn = document.getElementById('sim-mode-toggle');
+        if (this.active) {
+            // Exit
+            try {
+                await this.api.post('/api/simulation/exit');
+                this.active = false;
+                this._updateModeUI(false);
+                clearInterval(this.timers.statePoll);
+                this.engine.stop();
+            } catch (e) { App.toast('退出仿真失败: ' + e.message, 'error'); }
+        } else {
+            // Enter
+            const platform = document.getElementById('sim-platform-select').value;
+            try {
+                await this.api.post('/api/simulation/enter', { platform_type: platform });
+                this.active = true;
+                this._updateModeUI(true);
+                this.engine.start();
+                this.timers.statePoll = setInterval(() => this._pollState(), 500);
+            } catch (e) { App.toast('进入仿真失败: ' + e.message, 'error'); }
+        }
+    }
+
+    _updateModeUI(active) {
+        const btn = document.getElementById('sim-mode-toggle');
+        const badge = document.getElementById('sim-status-badge');
+        if (active) {
+            btn.textContent = '退出仿真';
+            btn.classList.replace('btn-primary', 'btn-danger');
+            badge.textContent = '仿真中';
+            badge.className = 'badge success';
+        } else {
+            btn.textContent = '进入仿真';
+            btn.classList.replace('btn-danger', 'btn-primary');
+            badge.textContent = '未连接';
+            badge.className = 'badge';
+        }
+    }
+
+    async _pollState() {
+        if (!this.active) return;
+        try {
+            const res = await this.api.get('/api/simulation/state');
+            this._updateStatusTab(res);
+        } catch (e) { console.error('Poll state failed', e); }
+    }
+
+    _updateStatusTab(data) {
+        // Update Status Tab UI
+        const fmt = (n) => typeof n === 'number' ? n.toFixed(3) : '--';
+        if (data.chassis) {
+            // We use local engine state for position mainly, but can sync if needed
+            // document.getElementById('st-pos-x').textContent = fmt(data.chassis.x) + ' m';
+            // document.getElementById('st-pos-y').textContent = fmt(data.chassis.y) + ' m';
+            // ...
+        }
+        if (data.teleop) {
+            document.getElementById('st-teleop-active').textContent = data.teleop.active ? '是' : '否';
+            document.getElementById('st-teleop-cmd').textContent = data.teleop.last_command || '--';
+        }
+        if (data.voice) {
+             const wakeupEl = document.getElementById('voice-wakeup');
+             if(wakeupEl) wakeupEl.textContent = data.voice.wakeup ? '已唤醒' : '休眠';
+             // ...
+        }
+    }
+    
+    updateUIFromLocalState(state) {
+        const fmt = (n) => n.toFixed(2);
+        const elX = document.getElementById('st-pos-x');
+        if (elX) elX.textContent = fmt(state.x) + ' m';
+        const elY = document.getElementById('st-pos-y');
+        if (elY) elY.textContent = fmt(state.y) + ' m';
+        const elH = document.getElementById('st-heading');
+        if (elH) elH.textContent = (state.theta * 180 / Math.PI).toFixed(1) + '°';
+        const elLin = document.getElementById('st-lin-v');
+        if (elLin) elLin.textContent = fmt(state.linearSpeed) + ' m/s';
+        const elAng = document.getElementById('st-ang-v');
+        if (elAng) elAng.textContent = fmt(state.angularSpeed) + ' rad/s';
+    }
+
+    onPhysicsUpdate(dt, state, obstacles, platform) {
+        this.updateUIFromLocalState(state);
+        
+        if (!this.active) return;
+        
+        // Odometry 10Hz (100ms)
+        this.timers.odometry += dt * 1000;
+        if (this.timers.odometry >= 100) {
+            this.timers.odometry = 0;
+            this.api.post('/api/simulation/odometry', {
+                x: state.x, y: state.y, theta: state.theta,
+                linear_speed: state.linearSpeed, angular_speed: state.angularSpeed
+            }).catch(() => {});
+        }
+
+        // Lidar 5Hz (200ms)
+        this.timers.lidar += dt * 1000;
+        if (this.timers.lidar >= 200) {
+            this.timers.lidar = 0;
+            const ranges = this._castLidarRays(state, obstacles);
+            this.api.post('/api/simulation/lidar', {
+                ranges: ranges,
+                angle_min: 0,
+                angle_max: 2 * Math.PI,
+                angle_increment: (1 * Math.PI / 180),
+                range_max: 5.0
+            }).catch(() => {});
+        }
+    }
+
+    _castLidarRays(state, obstacles) {
+        const ranges = [];
+        const numRays = 360;
+        const maxRange = 5.0;
+        const startAngle = state.theta; // Robot heading is 0 deg for lidar usually
+        
+        for (let i = 0; i < numRays; i++) {
+            const angle = startAngle + (i * Math.PI / 180);
+            const dx = Math.cos(angle);
+            const dy = Math.sin(angle);
+            
+            let minDist = maxRange;
+            
+            // Check obstacles
+            for (const obs of obstacles) {
+                let dist = maxRange;
+                if (obs.type === 'rect') {
+                    // Simple ray casting against AABB
+                    // This is computationally expensive to do precisely for all rays in JS
+                    // We will use a simplified check: line intersection with rect borders
+                    dist = this._rayRectIntersect(state.x, state.y, dx, dy, obs);
+                } else {
+                    dist = this._rayCircleIntersect(state.x, state.y, dx, dy, obs);
+                }
+                if (dist < minDist) minDist = dist;
+            }
+            ranges.push(minDist);
+        }
+        return ranges;
+    }
+
+    _rayRectIntersect(ox, oy, dx, dy, rect) {
+        // Liang-Barsky algorithm or checking 4 segments
+        const minX = rect.x - rect.width/2;
+        const maxX = rect.x + rect.width/2;
+        const minY = rect.y - rect.height/2;
+        const maxY = rect.y + rect.height/2;
+        
+        let tmin = 0; 
+        let tmax = 5.0; 
+        
+        const check = (p, q) => {
+            if (p === 0) return q >= 0;
+            const t = q / p;
+            if (p < 0) {
+                if (t > tmin) tmin = t;
+            } else {
+                if (t < tmax) tmax = t;
+            }
+            return tmin <= tmax;
+        };
+
+        if (check(-dx, ox - minX) && check(dx, maxX - ox) &&
+            check(-dy, oy - minY) && check(dy, maxY - oy)) {
+            if (tmin > 0) return tmin;
+        }
+        return 5.0;
+    }
+
+    _rayCircleIntersect(ox, oy, dx, dy, circle) {
+        // (ox + t*dx - cx)^2 + (oy + t*dy - cy)^2 = r^2
+        // A*t^2 + B*t + C = 0
+        // A = dx^2 + dy^2 = 1
+        // B = 2*(dx*(ox-cx) + dy*(oy-cy))
+        // C = (ox-cx)^2 + (oy-cy)^2 - r^2
+        
+        const fx = ox - circle.x;
+        const fy = oy - circle.y;
+        const B = 2 * (dx * fx + dy * fy);
+        const C = (fx * fx + fy * fy) - circle.radius * circle.radius;
+        const delta = B*B - 4*C;
+        
+        if (delta < 0) return 5.0;
+        
+        const t1 = (-B - Math.sqrt(delta)) / 2;
+        const t2 = (-B + Math.sqrt(delta)) / 2;
+        
+        if (t1 > 0) return t1;
+        if (t2 > 0) return t2;
+        return 5.0;
+    }
+
+    onCollision(state) {
+        if (App.ws && App.ws.connected) {
+             App.ws.send({
+                command: 'publish_event',
+                event_type: 'ObstacleDetectedEvent',
+                params: { x: state.x, y: state.y, timestamp: Date.now()/1000 }
+            });
+        }
+        this._addEventLog({ type: 'ObstacleDetectedEvent', timestamp: Date.now()/1000 }, '障碍物检测');
+    }
+
+    _handleWSMessage(msg) {
+        if (msg.type === 'simulation_mode') {
+            this.active = msg.active;
+            this._updateModeUI(msg.active);
+            if (msg.active) {
+                if (!this.engine.running) this.engine.start();
+            } else {
+                this.engine.stop();
+            }
+        } else if (msg.type === 'event') {
+            this._addEventLog(msg, App._eventAliases[msg.event_type]);
+            // Check for command parsing events to update Voice tab
+            if (msg.event_type.startsWith('Command')) {
+                this._updateVoiceTabLog(msg);
+            }
+        }
+    }
+
+    _addEventLog(event, alias) {
+        // Filter: Simulation*, Chassis*, Command*, Navigation*, SLAM*
+        const type = event.event_type || event.type;
+        if (!/^(Simulation|Chassis|Command|Navigation|SLAM|Obstacle)/.test(type)) return;
+        
+        if (!this.eventStreamEl) return;
+        const div = document.createElement('div');
+        div.className = 'sim-event-line';
+        const timeStr = new Date((event.timestamp || Date.now()/1000) * 1000).toLocaleTimeString();
+        div.innerHTML = `<span class="time">${timeStr}</span> <span class="type">${alias || type}</span>`;
+        this.eventStreamEl.insertBefore(div, this.eventStreamEl.firstChild);
+        
+        if (this.eventStreamEl.children.length > this.maxEvents) {
+            this.eventStreamEl.removeChild(this.eventStreamEl.lastChild);
+        }
+        const empty = this.eventStreamEl.querySelector('.empty-state');
+        if (empty) empty.remove();
+    }
+
+    _sendTextCommand() {
+        const input = document.getElementById('cmd-input');
+        const text = input.value.trim();
+        if (!text) return;
+        
+        this.api.post('/api/simulation/command', { text }).then(() => {
+            input.value = '';
+            // Add to history
+            const hist = document.getElementById('cmd-history');
+            const div = document.createElement('div');
+            div.textContent = `> ${text}`;
+            div.style.color = 'var(--text-primary)';
+            hist.insertBefore(div, hist.firstChild);
+        });
+    }
+
+    _updateVoiceTabLog(msg) {
+        const hist = document.getElementById('cmd-history');
+        if (!hist) return;
+        const div = document.createElement('div');
+        const alias = App._eventAliases[msg.event_type] || msg.event_type;
+        div.innerHTML = `<span style="color:var(--accent)">[${alias}]</span> ${JSON.stringify(msg.data || msg.params || {})}`;
+        hist.insertBefore(div, hist.firstChild);
     }
 }

@@ -91,6 +91,20 @@ KEY_SYSTEM_AUDIO_IN_ENABLED = "system.audio_in_enabled"
 '''
 KEY_SYSTEM_AUDIO_OUT_ENABLED = "system.audio_out_enabled"
 
+'''
+仿真模式是否激活
+:type bool
+:values True - 仿真模式，底盘不发电机指令 | False - 正常模式
+'''
+KEY_SYSTEM_SIMULATION_MODE = "system.simulation_mode"
+
+'''
+仿真平台类型
+:type str
+:values "car" | "dog" | "test"
+'''
+KEY_SYSTEM_SIMULATION_PLATFORM = "system.simulation_platform"
+
 
 # 状态值类型定义
 SystemBoolState = Literal[True, False]

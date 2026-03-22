@@ -1,11 +1,12 @@
 {
   "_meta": {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "module": "teleop",
-    "description": "遥控控制配置（按平台区分按键映射）"
+    "description": "遥控控制配置（按平台区分按键映射，支持竞速/摇杆双驱动模式）"
   },
   "enabled": true,
   "input_source": "auto",
+  "drive_mode": "trigger",
   "max_linear_speed": 0.35,
   "max_angular_speed": 1.5,
   "deadzone": 0.1,
