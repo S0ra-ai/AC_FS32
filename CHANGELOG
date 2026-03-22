@@ -2,11 +2,24 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.33.0
-:last_update 2026/03/22
+:version 1.33.1.1
+:last_update 2026/03/23
 '''
 
 :history
+    1.33.1.1 - 2026/03/23 (d7ed1ef) [develop]
+        :brief .gitignore data/ 规则合并
+        - fix(.gitignore): 合并 data/*.db + data/maps/ 为 data/ 整目录忽略
+
+    1.33.1 - 2026/03/23 (4cb6366) [develop]
+        :brief Monitor 音量控制 + 手柄诊断脚本
+        - feat(monitor): 新增 GET/POST /api/audio/volume 端点 (Linux ALSA)
+        - feat(monitor): 音量变更通过 WebSocket 广播 volume_changed 事件
+        - feat(monitor): 支持静音切换 (mute/unmute), alsactl store 持久化
+        - feat(web): 调试页系统控制区添加音量滑块 + 静音按钮
+        - feat(web): app.js 音量控制方法 (refreshVolume/onVolumeSlide/toggleMute)
+        - feat(test): 新增 src/sub/test/test_gamepad.py 独立手柄诊断工具
+
     1.33.0 - 2026/03/22 (cc38c79) [develop]
         :brief Monitor 手柄控制面板 (Web Gamepad API)
         - feat(web): 新增手柄标签页, 支持 2.4G/USB/蓝牙手柄 (Xbox/ROG Raikiri Pro)
