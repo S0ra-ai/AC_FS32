@@ -34,8 +34,11 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.2.0
+:version 1.3.0
 :history
+    1.3.0 - 2026/03/23
+        :brief 多手柄类型自动检测(Xbox/ROG/PS/Switch)，GamepadConnected/Disconnected 事件，
+               扳机轴(LT/RT)支持
     1.2.0 - 2026/03/22
         :brief 平台感知按键映射：小狗平台增加高度/俯仰/步态控制
     1.1.0 - 2026/03/22
@@ -101,6 +104,22 @@ class TeleopSpeedScaleEvent(Event):
     scale: float = 0.5
 
 
+@dataclass
+class GamepadConnectedEvent(Event):
+    """手柄连接事件"""
+    device_name: str = ""          # 设备名称，如 "Xbox Wireless Controller"
+    device_type: str = "unknown"   # "xbox" | "ps" | "rog" | "stm32_ps2" | "generic"
+    input_mode: str = "none"       # "usb_gamepad" | "stm32" | "none"
+
+
+@dataclass
+class GamepadDisconnectedEvent(Event):
+    """手柄断开事件"""
+    device_name: str = ""
+    device_type: str = "unknown"
+    reason: str = ""               # 断开原因
+
+
 # ================================================================
 # States
 # ================================================================
@@ -133,6 +152,13 @@ KEY_TELEOP_SPEED_SCALE = "teleop.speed_scale"
 '''
 KEY_TELEOP_DEVICE = "teleop.device"
 
+'''
+手柄设备类型
+:type str
+:values "xbox" | "ps" | "rog" | "stm32_ps2" | "generic" | "unknown"
+'''
+KEY_TELEOP_DEVICE_TYPE = "teleop.device_type"
+
 
 # ================================================================
 # Constants
@@ -146,10 +172,15 @@ _USB_AXIS_MAP: Dict[str, str] = {
     "ABS_RY": "right_y",    # 右摇杆 Y
     "ABS_HAT0X": "hat_x",   # D-pad X
     "ABS_HAT0Y": "hat_y",   # D-pad Y
+    "ABS_Z": "lt",           # 左扳机 (Xbox/ROG)
+    "ABS_RZ": "rt",          # 右扳机 (Xbox/ROG)
 }
 
 # USB 手柄轴最大值（用于归一化）
 _USB_AXIS_MAX = 32768
+
+# 扳机轴最大值（Xbox 风格 0-1023，部分手柄 0-255）
+_USB_TRIGGER_MAX = 1023
 
 # STM32 手柄轴索引映射
 _STM32_AXIS_MAP = {
@@ -168,6 +199,29 @@ _RGB_COLORS = [
     [(0, 0, 255, 255), (1, 0, 255, 255)],    # 青
     [(0, 0, 0, 0), (1, 0, 0, 0)],            # 关
 ]
+
+
+# 手柄类型分类关键字（小写匹配）
+_GAMEPAD_TYPE_PATTERNS = {
+    "xbox": ["xbox", "x-box", "xinput", "microsoft"],
+    "ps": ["playstation", "dualshock", "dualsense", "ps3", "ps4", "ps5", "sony"],
+    "rog": ["rog", "asus"],
+    "switch": ["nintendo", "switch", "pro controller", "joy-con"],
+}
+
+
+def _classify_gamepad(device_name: str) -> str:
+    '''
+    :brief 根据设备名称识别手柄类型
+    :param device_name: USB HID 报告的设备名称
+    :return "xbox" | "ps" | "rog" | "switch" | "generic"
+    '''
+    name_lower = device_name.lower()
+    for gtype, keywords in _GAMEPAD_TYPE_PATTERNS.items():
+        for kw in keywords:
+            if kw in name_lower:
+                return gtype
+    return "generic"
 
 
 # ================================================================
@@ -217,6 +271,7 @@ class TeleopController(SubModule):
             "left_x": 0.0, "left_y": 0.0,
             "right_x": 0.0, "right_y": 0.0,
             "hat_x": 0.0, "hat_y": 0.0,
+            "lt": 0.0, "rt": 0.0,
         }
         self._buttons: Dict[str, bool] = {}
         self._prev_buttons: Dict[str, bool] = {}
@@ -232,6 +287,8 @@ class TeleopController(SubModule):
         # 输入模式
         self._input_mode: str = "none"  # "usb_gamepad" | "stm32" | "none"
         self._usb_gamepad = None  # inputs.InputDevice
+        self._device_type: str = "unknown"  # 手柄类型
+        self._device_name: str = ""  # 设备名称
 
     # ================================================================
     # 生命周期
@@ -467,7 +524,7 @@ class TeleopController(SubModule):
 
     def _try_usb_gamepad(self) -> bool:
         '''
-        :brief 尝试连接 USB 手柄
+        :brief 尝试连接 USB 手柄，识别类型并发布连接事件
         :return True 如果成功
         '''
         if not HAS_INPUTS_LIB:
@@ -479,8 +536,27 @@ class TeleopController(SubModule):
                 self._usb_gamepad = gamepads[0]
                 self._input_mode = "usb_gamepad"
                 device_name = getattr(self._usb_gamepad, 'name', 'Unknown')
+                device_type = _classify_gamepad(device_name)
+                self._device_name = device_name
+                self._device_type = device_type
                 self.stateStore.set(KEY_TELEOP_DEVICE, device_name)
-                self.logger.info(f"[Detect] 检测到 USB 手柄: {device_name}")
+                self.stateStore.set(KEY_TELEOP_DEVICE_TYPE, device_type)
+                self.logger.info(
+                    f"[Detect] 检测到 USB 手柄: {device_name} "
+                    f"(类型: {device_type}, 协议: USB HID)"
+                )
+                # 列出其他已连接的手柄
+                if len(gamepads) > 1:
+                    for i, gp in enumerate(gamepads[1:], 2):
+                        name = getattr(gp, 'name', 'Unknown')
+                        self.logger.info(f"[Detect]   第 {i} 个手柄: {name} (未使用)")
+                # 发布连接事件
+                self.eventBus.publish(GamepadConnectedEvent(
+                    source=self.module_name,
+                    device_name=device_name,
+                    device_type=device_type,
+                    input_mode="usb_gamepad",
+                ))
                 return True
             else:
                 self.logger.debug("[Detect] 未检测到 USB 手柄")
@@ -502,8 +578,19 @@ class TeleopController(SubModule):
             data = motor.get_gamepad()
             if data is not None:
                 self._input_mode = "stm32"
-                self.stateStore.set(KEY_TELEOP_DEVICE, "STM32 Gamepad")
-                self.logger.info("[Detect] 检测到 STM32 手柄")
+                self._device_name = "STM32 PS2 Gamepad"
+                self._device_type = "stm32_ps2"
+                self.stateStore.set(KEY_TELEOP_DEVICE, self._device_name)
+                self.stateStore.set(KEY_TELEOP_DEVICE_TYPE, self._device_type)
+                self.logger.info(
+                    "[Detect] 检测到 STM32 手柄 (类型: PS2, 协议: STM32 串口)"
+                )
+                self.eventBus.publish(GamepadConnectedEvent(
+                    source=self.module_name,
+                    device_name=self._device_name,
+                    device_type=self._device_type,
+                    input_mode="stm32",
+                ))
                 return True
             else:
                 self.logger.debug("[Detect] STM32 手柄无数据")
@@ -550,11 +637,22 @@ class TeleopController(SubModule):
                 self.logger.error(f"[Poll] 轮询异常: {e}")
                 # 输入设备断开时停止
                 if "No gamepad" in str(e) or "FileNotFoundError" in str(type(e).__name__):
-                    self.logger.warning("[Poll] 手柄连接断开，停止轮询")
+                    self.logger.warning(
+                        f"[Poll] 手柄连接断开: {self._device_name} ({self._device_type})"
+                    )
                     self._running = False
                     self.stateStore.set(KEY_TELEOP_ACTIVE, False)
                     self.stateStore.set(KEY_TELEOP_MODE, "none")
+                    self.stateStore.set(KEY_TELEOP_DEVICE_TYPE, "unknown")
                     self.eventBus.publish(ChassisStopEvent(source=self.module_name))
+                    self.eventBus.publish(GamepadDisconnectedEvent(
+                        source=self.module_name,
+                        device_name=self._device_name,
+                        device_type=self._device_type,
+                        reason=str(e),
+                    ))
+                    self._device_type = "unknown"
+                    self._device_name = ""
                     break
 
             elapsed = time.monotonic() - loop_start
@@ -589,6 +687,9 @@ class TeleopController(SubModule):
                     if event.code in ("ABS_HAT0X", "ABS_HAT0Y"):
                         # D-pad 值已经是 -1, 0, 1
                         self._axes[axis_name] = float(event.state)
+                    elif event.code in ("ABS_Z", "ABS_RZ"):
+                        # 扳机归一化到 0.0 ~ 1.0
+                        self._axes[axis_name] = event.state / _USB_TRIGGER_MAX
                     else:
                         # 摇杆归一化到 -1.0 ~ 1.0
                         self._axes[axis_name] = event.state / _USB_AXIS_MAX

@@ -2,11 +2,22 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.38.0
+:version 1.39.0
 :last_update 2026/03/23
 '''
 
 :history
+    1.39.0 - 2026/03/23 (2306a1e) [develop]
+        :brief TTS音频质量修复 + 多手柄类型自动检测
+        - fix(audio): 消除MainController与AudioOutput之间的重复重采样, TTS音频不再被二次拉伸
+        - fix(audio): AudioOutput._resample()升级为audioop.ratecv()多相滤波器, 22050->48000Hz音质显著改善
+        - fix(audio): 保留线性插值兜底(Python 3.13+ audioop移除后自动降级)
+        - feat(teleop): 手柄类型自动识别(Xbox/ROG/PS/Switch/STM32), 根据设备名关键字分类
+        - feat(teleop): 新增GamepadConnectedEvent/GamepadDisconnectedEvent事件
+        - feat(teleop): 手柄连接时发布事件并输出详细日志(设备名/类型/协议)
+        - feat(teleop): 扳机轴(LT/RT = ABS_Z/ABS_RZ)支持, Xbox/ROG手柄全轴可用
+        - feat(teleop): 多手柄检测时列出所有设备信息
+
     1.38.0 - 2026/03/23 (a2c7a73) [develop]
         :brief 四足运动控制修复 + 启动蜂鸣器配置化 + RGB溢出防护
         - fix(controller): 平台感知配置加载, PLATFORM_DOG强制使用controller_quadruped.json四足运动学
