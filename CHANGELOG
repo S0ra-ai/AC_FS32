@@ -24,6 +24,20 @@
         - feat(llm_agent): 命令处理流程发布 CommandParsingResultEvent (关键词匹配+LLM两级)
         - feat(states): 新增 system.simulation_mode / system.simulation_platform 状态键
         - feat(aliases): 8个仿真事件中文别名
+        - feat(web/simulation): 2D仿真引擎重构为 SimulationCanvas + SimulationEngine 双层架构
+        - feat(web/simulation): Ackermann运动学(轴距/轮距/转向角)+全向差速模型
+        - feat(web/simulation): Canvas 2D渲染: 网格/坐标轴/机器人(含轮子+转向)/轨迹/障碍物
+        - feat(web/simulation): LiDAR射线投射(360度Liang-Barsky+圆形), 10Hz里程计+5Hz雷达上报
+        - feat(web/simulation): 仿真模式进入/退出 + 后端API集成 + WS事件流
+        - feat(web/simulation): 右侧控制面板6个Tab: 状态/SLAM/导航/语音命令/工作流/模块
+        - feat(web/simulation): 碰撞检测(OBB四角+AABB/圆)+手柄震动反馈
+        - feat(web/simulation): 障碍物编辑(左键添加/拖拽, 右键删除, localStorage持久化)
+        - feat(web/gamepad): 竞速/摇杆驱动模式卡片切换, 实时保存到后端
+        - feat(web/gamepad): 预设方案卡片(当前使用高亮, 一键应用)
+        - feat(web/gamepad): 按键学习模式(弹出overlay, 按下实体键自动绑定)
+        - feat(web/gamepad): gamepad.js 新增 trigger 驱动模式计算, setConfig/setDriveMode
+        - feat(web/gamepad): STANDARD_BTN_CODES 标准按键码映射表
+        - refactor(web): 移除旧服务端映射面板, 统一为新配置UI
 
     1.39.1 - 2026/03/23 (e97b3ab) [develop]
         :brief 修复STM32(PS2)手柄按键映射错位 + 补全D-pad和扳机轴
