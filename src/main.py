@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2025/12/27
-:version 2.0.0
+:version 2.1.0
 :history
+    2.1.0 - 2026/03/23
+        :brief --init 依赖检查支持平台感知，区分未安装与平台不支持；增加 tflite_runtime 检查
     2.0.0 - 2026/03/22
         :brief 添加 --debug 参数, debug 模式自动启用 Monitor 服务
     1.9.0 - 2026/03/22
@@ -67,31 +69,43 @@ def _get_project_version() -> str:
         pass
     return "unknown"
 
-# 首次初始化模式需要检查的依赖包：(import 名, 显示名)
+# 首次初始化模式需要检查的依赖包：(import 名, 显示名, 平台限制)
+# 平台限制: None=全平台, "exclude_aarch64"=aarch64 排除, "aarch64_only"=仅 aarch64
 _REQUIRED_PACKAGES = [
-    ("torch",      "PyTorch"),
-    ("whisper",    "OpenAI Whisper"),
-    ("cv2",        "OpenCV"),
-    ("piper",      "Piper TTS"),
-    ("librosa",    "librosa"),
-    ("numpy",      "NumPy"),
-    ("pyaudio",    "PyAudio"),
-    ("serial",     "pyserial"),
-    ("fastapi",    "FastAPI"),
-    ("mediapipe",  "MediaPipe"),
-    ("seaborn",    "seaborn"),
+    ("torch",      "PyTorch",       None),
+    ("whisper",    "OpenAI Whisper", None),
+    ("cv2",        "OpenCV",        None),
+    ("piper",      "Piper TTS",     None),
+    ("librosa",    "librosa",       None),
+    ("numpy",      "NumPy",         None),
+    ("pyaudio",    "PyAudio",       None),
+    ("serial",     "pyserial",      None),
+    ("fastapi",    "FastAPI",       None),
+    ("mediapipe",  "MediaPipe",     "exclude_aarch64"),
+    ("tflite_runtime", "TFLite Runtime", "aarch64_only"),
+    ("seaborn",    "seaborn",       None),
 ]
 
 
 def _check_dependencies(logger) -> int:
     '''
-    :brief 检查关键依赖包是否可用
+    :brief 检查关键依赖包是否可用，区分平台不支持与真正缺失
     :param logger: Logger 实例
-    :return 缺失包数量
+    :return 缺失包数量（不含平台排除项）
     '''
+    import platform as _plat
+    arch = _plat.machine()
+    is_aarch64 = arch == "aarch64"
+
     logger.info("[Init] ===== 依赖检查 =====")
     missing = 0
-    for mod_name, display_name in _REQUIRED_PACKAGES:
+    for mod_name, display_name, constraint in _REQUIRED_PACKAGES:
+        # 平台排除判断
+        if constraint == "exclude_aarch64" and is_aarch64:
+            logger.info(f"[Init]   ⊘ {display_name} ({mod_name}) — 平台不支持 ({arch})，已跳过")
+            continue
+        if constraint == "aarch64_only" and not is_aarch64:
+            continue
         try:
             importlib.import_module(mod_name)
             logger.info(f"[Init]   ✓ {display_name} ({mod_name})")
