@@ -12,8 +12,10 @@
 
 :author AI
 :date 2026/02/05
-:version 6.3.0
+:version 6.4.0
 :history
+    6.4.0 - 2026/03/23
+        :brief 新增事件中文别名 API (GET /api/event_aliases), 覆盖 153 个事件类
     6.2.0 - 2026/03/23
         :brief 新增音量控制 API (GET/POST /api/audio/volume) + WebSocket 广播
     6.1.0 - 2026/03/21
@@ -439,6 +441,13 @@ class MonitorAPI:
                 logger.info(f"[API] Volume set to {result.get('volume', '?')}% from {request.client.host if request.client else 'unknown'}")
                 self._broadcast_ws({"type": "volume_changed", "volume": result.get("volume"), "muted": result.get("muted", False)})
             return JSONResponse(result, status_code=200 if "error" not in result else 400)
+        
+        # --- 事件中文别名端点 ---
+        
+        @app.get("/api/event_aliases")
+        async def get_event_aliases():
+            '''获取所有事件类型的中文别名映射'''
+            return self._get_event_aliases()
         
         # --- WebSocket 端点 ---
         
@@ -1916,6 +1925,231 @@ class MonitorAPI:
             }
         except Exception as e:
             return {"error": f"Failed to update teleop config: {e}"}
+    
+    # ============ 事件中文别名 ============
+    
+    _EVENT_ALIASES: Dict[str, str] = {
+        # --- Core EventBus ---
+        "RobotStartedEvent": "机器人已启动",
+        "EmergencyStopEvent": "紧急停止",
+        # --- 生命周期 ---
+        "SystemLifecycleEvent": "系统生命周期",
+        "SystemStartingEvent": "系统启动中",
+        "SystemStartedEvent": "系统已启动",
+        "SystemStoppingEvent": "系统停止中",
+        "SystemStoppedEvent": "系统已停止",
+        "SystemRestartingEvent": "系统重启中",
+        "SystemRestartedEvent": "系统已重启",
+        "SystemShutdownRequestEvent": "系统关闭请求",
+        "SubmoduleLifecycleEvent": "子模块生命周期",
+        "SubmoduleReloadRequestEvent": "子模块重载请求",
+        "SubmoduleReloadingEvent": "子模块重载中",
+        "SubmoduleReloadedEvent": "子模块已重载",
+        "SubmoduleStartedEvent": "子模块已启动",
+        "SubmoduleStoppedEvent": "子模块已停止",
+        "SubmoduleErrorEvent": "子模块错误",
+        # --- 错误 ---
+        "BaseErrorEvent": "错误基础事件",
+        "SubsystemErrorEvent": "子系统错误",
+        "FatalSubsystemErrorEvent": "致命子系统错误",
+        "ControllerErrorEvent": "主控错误",
+        "ExternalErrorEvent": "外部依赖错误",
+        # --- 硬件控制 ---
+        "HardwareControlEvent": "硬件控制",
+        "VideoStreamControlEvent": "视频流控制",
+        "AudioInputStreamControlEvent": "音频输入流控制",
+        "AudioOutputStreamControlEvent": "音频输出流控制",
+        "LidarStreamControlEvent": "LiDAR流控制",
+        "HardwareCalibrationStartEvent": "校准启动",
+        "CalibrationProgressEvent": "校准进度",
+        "CalibrationCompleteEvent": "校准完成",
+        "CalibrationErrorEvent": "校准错误",
+        "PlaySoundEvent": "播放音效",
+        # --- AI/LLM ---
+        "AgentRequestEvent": "AI代理请求",
+        "AgentResponseEvent": "AI代理响应",
+        "AgentActionEvent": "AI代理执行动作",
+        "ActionResultEvent": "动作执行结果",
+        # --- 行为 ---
+        "FollowStartEvent": "开始人员跟随",
+        "FollowStopEvent": "停止人员跟随",
+        "FollowStatusEvent": "跟随状态更新",
+        # --- 交互 ---
+        "VoiceConfirmRequestEvent": "语音确认请求",
+        "VoiceConfirmResponseEvent": "语音确认响应",
+        "InteractionStateChangeEvent": "交互状态变化",
+        # --- 导航 ---
+        "LidarScanEvent": "LiDAR扫描数据",
+        "ObstacleDetectedEvent": "障碍物检测",
+        "ObstacleClearedEvent": "障碍物清除",
+        "GoalPoseEvent": "导航目标位姿",
+        "NavigationStatusEvent": "导航状态",
+        "NavigationCancelEvent": "取消导航",
+        "MapUpdateEvent": "地图更新",
+        "WaypointReachedEvent": "到达航点",
+        "PatrolStartEvent": "开始巡逻",
+        "PatrolStopEvent": "停止巡逻",
+        # --- 视觉 ---
+        "TrackingStartEvent": "目标追踪启动",
+        "TrackingResultEvent": "追踪结果",
+        "TrackingLostEvent": "追踪丢失",
+        "TrackingStopEvent": "追踪停止",
+        "TrackingConfigUpdateEvent": "追踪配置更新",
+        "DetectionResultEvent": "目标检测结果",
+        "GestureDetectedEvent": "手势检测",
+        "GestureStartEvent": "手势识别启动",
+        "GestureStopEvent": "手势识别停止",
+        "GestureActionEvent": "手势映射动作",
+        "NanoTrackStartEvent": "NanoTrack追踪启动",
+        "NanoTrackStopEvent": "NanoTrack追踪停止",
+        # --- 工作流 ---
+        "WorkflowEvent": "工作流事件",
+        "WorkflowStartedEvent": "工作流已启动",
+        "WorkflowStepEvent": "工作流步骤",
+        "WorkflowCompletedEvent": "工作流已完成",
+        "WorkflowErrorEvent": "工作流错误",
+        "WorkflowAbortedEvent": "工作流已中止",
+        "WorkflowExecuteRequestEvent": "请求执行工作流",
+        "WorkflowAbortRequestEvent": "请求中止工作流",
+        # --- 底盘/运动 ---
+        "ChassisMoveEvent": "底盘移动",
+        "ChassisStopEvent": "底盘停止",
+        "ChassisBrakeEvent": "底盘制动",
+        "ChassisStatusEvent": "底盘状态",
+        "ChassisConfigEvent": "底盘配置",
+        "ChassisEmergencyStopEvent": "底盘紧急停止",
+        "ChassisRecoveryEvent": "底盘恢复",
+        "ChassisTeleopEvent": "底盘遥控",
+        "ChassisCommunicationEvent": "底盘通信状态",
+        "ChassisErrorEvent": "底盘错误",
+        "ChassisParameterValidationEvent": "底盘参数校验",
+        "ChassisStateChangeEvent": "底盘状态变化",
+        "ChassisPresetActionEvent": "底盘预制动作",
+        "ChassisPresetActionCompleteEvent": "预制动作完成",
+        "MotionEvent": "运动事件",
+        "MotionCompleteEvent": "运动完成",
+        "MotionErrorEvent": "运动错误",
+        "OdometryUpdateEvent": "里程计更新",
+        "OdometryResetEvent": "里程计重置",
+        # --- 四足 ---
+        "PuppyStanceEvent": "四足姿态",
+        "PuppyGaitEvent": "四足步态",
+        "PuppyActionEvent": "四足动作",
+        "PuppyActionCompleteEvent": "四足动作完成",
+        "PuppyGoHomeEvent": "四足回归站姿",
+        "PuppyArmEvent": "四足机械臂",
+        "PuppySelfBalanceEvent": "四足自平衡",
+        # --- 外设 ---
+        "BuzzerEvent": "蜂鸣器控制",
+        "LEDEvent": "LED控制",
+        "RGBEvent": "RGB灯控制",
+        "OLEDEvent": "OLED显示",
+        "SensorRequestEvent": "传感器请求",
+        "SensorDataEvent": "传感器数据",
+        # --- 校准 ---
+        "CalibrationStartEvent": "开始校准",
+        "CalibrationStopEvent": "停止校准",
+        "CalibrationResultEvent": "校准结果",
+        "ServoAdjustEvent": "舵机调整",
+        "ServoConfirmEvent": "舵机确认",
+        "HardwareCalibrationStatusEvent": "硬件校准状态",
+        # --- 跌倒检测 ---
+        "FallDetectionStartEvent": "跌倒检测启动",
+        "FallDetectionStopEvent": "跌倒检测停止",
+        "FallDetectedEvent": "检测到跌倒",
+        "FallRecoveredEvent": "跌倒已恢复",
+        # --- 巡线 ---
+        "LineFollowingStartEvent": "巡线启动",
+        "LineFollowingStopEvent": "巡线停止",
+        # --- LLM ---
+        "LLMConversationClearEvent": "清除对话历史",
+        "LLMServiceReadyEvent": "LLM服务就绪",
+        "LLMProviderSwitchEvent": "切换LLM供应商",
+        "LLMModelSwitchEvent": "切换LLM模型",
+        # --- 日志 ---
+        "LogLevelChangeEvent": "日志级别变更",
+        # --- LiDAR ---
+        "LidarModeChangeEvent": "LiDAR模式切换",
+        "LidarStatusEvent": "LiDAR状态",
+        # --- MQTT ---
+        "MqttConnectedEvent": "MQTT已连接",
+        "MqttDisconnectedEvent": "MQTT已断开",
+        "RemoteCommandEvent": "远程控制指令",
+        "RemoteConfigUpdateEvent": "远程配置更新",
+        "TelemetryPublishEvent": "遥测数据发布",
+        # --- 感知融合 ---
+        "FusedObjectEvent": "融合感知对象",
+        "FusedSceneEvent": "融合场景更新",
+        "ObstacleLayerUpdatedEvent": "避障层更新",
+        # --- QR ---
+        "QRDetectionStartEvent": "QR码检测启动",
+        "QRDetectionStopEvent": "QR码检测停止",
+        "QRCodeDetectedEvent": "检测到QR码",
+        # --- SLAM ---
+        "SlamStartEvent": "SLAM建图启动",
+        "SlamStopEvent": "SLAM建图停止",
+        "SlamSaveMapEvent": "保存地图",
+        "SlamLoadMapEvent": "加载地图",
+        "SlamResetMapEvent": "重置地图",
+        # --- 仰卧起坐 ---
+        "SitupStartEvent": "开始仰卧起坐",
+        "SitupStopEvent": "停止仰卧起坐",
+        "SitupCountUpdateEvent": "仰卧起坐计数",
+        "SitupSessionEndEvent": "仰卧起坐结束",
+        # --- 遥控 ---
+        "TeleopEnableEvent": "启用/禁用遥控",
+        "TeleopModeChangeEvent": "遥控模式切换",
+        "TeleopSpeedScaleEvent": "速度缩放变更",
+        # --- TTS ---
+        "TTSRequestEvent": "TTS语音请求",
+        "TTSStateChangeEvent": "TTS状态变化",
+        "TTSSpeakStartEvent": "TTS开始说话",
+        "TTSSpeakEndEvent": "TTS结束说话",
+        "TTSEngineConfigEvent": "TTS引擎配置",
+        # --- 语音识别 ---
+        "MicrophoneStartedEvent": "麦克风开启",
+        "MicrophoneStoppedEvent": "麦克风关闭",
+        "VoiceRecognitionResultEvent": "语音识别结果",
+        "VoiceRecognitionStopEvent": "语音识别停止",
+        "VoiceRecognitionErrorEvent": "语音识别错误",
+        "VoiceRecognitionControlEvent": "语音识别控制",
+        "ModelLoadedEvent": "模型加载完成",
+        "ModelLoadErrorEvent": "模型加载错误",
+        "ASRInterruptedEvent": "语音识别被打断",
+        "ASRTimeoutEvent": "语音识别超时",
+        "ASRTextAvailableEvent": "语音文本可用",
+        "ASRCompletedEvent": "语音识别完成",
+        "ASRNoSpeechDetectedEvent": "未检测到语音",
+        # --- 唤醒词 ---
+        "WakeupDetectedEvent": "唤醒词检测成功",
+        "WakeupStartEvent": "唤醒词检测启动",
+        "WakeupStopEvent": "唤醒词检测停止",
+        "WakeupStateChangeEvent": "唤醒词状态变更",
+        "WakeupWordChangeEvent": "唤醒词修改",
+        # --- WebSocket流 ---
+        "StreamConnectedEvent": "WS流已连接",
+        "StreamDisconnectedEvent": "WS流已断开",
+        "MapReceivedEvent": "接收地图数据",
+        # --- YOLO ---
+        "YoloStartEvent": "YOLO检测启动",
+        "YoloStopEvent": "YOLO检测停止",
+        # --- 内部 ---
+        "MainControllerShutdownEvent": "主控关闭",
+        "MainControllerRestartEvent": "主控重启",
+        "SubmoduleRestartRequestEvent": "子模块重启请求",
+        "InternalStateSnapshotEvent": "内部状态快照",
+        "InternalDiagnosticsEvent": "内部诊断",
+    }
+    
+    def _get_event_aliases(self) -> dict:
+        '''
+        :brief 获取事件中文别名映射
+        :return {"aliases": {event_type: chinese_name}, "count": int}
+        '''
+        return {
+            "aliases": self._EVENT_ALIASES,
+            "count": len(self._EVENT_ALIASES),
+        }
     
     def _run_server(self):
         '''服务器线程'''

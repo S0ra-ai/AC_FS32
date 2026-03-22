@@ -99,6 +99,28 @@ class GamepadManager {
     window.removeEventListener('gamepaddisconnected', this._bound_onDisconnected);
   }
 
+  // --- Learning ---
+
+  startLearning(callback) {
+    this.learningMode = true;
+    this.onLearningEvent = callback; // (type, name, index, value) => void
+    this.learningTarget = null;
+  }
+
+  stopLearning() {
+    this.learningMode = false;
+    this.learningTarget = null;
+    this.onLearningEvent = null;
+  }
+
+  learnButton(actionName) {
+    this.learningTarget = { type: 'button', name: actionName };
+  }
+
+  learnAxis(axisName) {
+    this.learningTarget = { type: 'axis', name: axisName };
+  }
+
   // --- Connection Events ---
 
   _onConnected(e) {
@@ -155,15 +177,48 @@ class GamepadManager {
 
         // Detect edges
         if (pressed && !this._prevButtons[i]) {
-          this._handleButtonDown(i, val);
+          if (this.learningMode && this.learningTarget && this.learningTarget.type === 'button') {
+            // Complete learning
+            const action = this.learningTarget.name;
+            this.mapping.buttons[action].btn = i;
+            this.saveMapping();
+            if (this.onLearningEvent) this.onLearningEvent('button', action, i);
+            this.learningTarget = null;
+            // Debounce to prevent immediate action trigger? 
+            // Usually fine since we consume the event here.
+          } else {
+            this._handleButtonDown(i, val);
+          }
         }
         this.buttons[i] = pressed;
         this.buttonValues[i] = val;
       }
 
       // Process movement if enabled
-      if (this.enabled) {
+      if (this.enabled && !this.learningMode) {
         this._processMovement();
+      }
+
+      // Handle Axis Learning
+      if (this.learningMode && this.learningTarget && this.learningTarget.type === 'axis') {
+        for (let i = 0; i < Math.min(gp.axes.length, 6); i++) {
+          const raw = gp.axes[i];
+          if (Math.abs(raw) > 0.5) { // Threshold
+             const action = this.learningTarget.name;
+             this.mapping.axes[action].axis = i;
+             // Determine inversion based on sign? 
+             // Default usually forward is negative on standard gamepads, but let's just capture ID.
+             // If user pushes "Forward", and raw is -1, then inverted=true.
+             // If user pushes "Right", and raw is 1, then inverted=false.
+             // But we don't know WHICH direction they pushed. We just assume they push "Positive logic"?
+             // The prompt says "Push stick to detect axis ID".
+             // Let's just capture the axis ID for now. User can toggle invert manually if needed.
+             this.saveMapping();
+             if (this.onLearningEvent) this.onLearningEvent('axis', action, i);
+             this.learningTarget = null;
+             break;
+          }
+        }
       }
 
       // Notify UI update

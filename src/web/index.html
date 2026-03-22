@@ -44,6 +44,10 @@
         <span class="nav-icon">🎮</span>
         <span class="nav-label">手柄</span>
       </li>
+      <li class="nav-item" data-tab="simulation">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">仿真</span>
+      </li>
       <li class="nav-item" data-tab="debug">
         <span class="nav-icon">🛠️</span>
         <span class="nav-label">调试</span>
@@ -424,6 +428,7 @@
             <div class="card-header">
               <h3>键位映射</h3>
               <div style="display:flex;gap:6px">
+                <button class="btn btn-sm btn-primary" onclick="App.toggleLearningMode(true)">🎓 按键学习</button>
                 <button class="btn btn-sm" onclick="App.resetGamepadMapping()">↩️ 默认</button>
                 <button class="btn btn-sm btn-accent" onclick="App.saveGamepadMapping()">💾 保存</button>
               </div>
@@ -553,6 +558,66 @@
         </div>
       </section>
 
+      <!-- Simulation -->
+      <section id="tab-simulation" class="tab-panel">
+        <div class="sim-toolbar" style="padding:12px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--border)">
+          <select id="sim-platform" class="input">
+            <option value="car">小车 (Ackermann)</option>
+            <option value="dog">小狗 (四足)</option>
+            <option value="test">测试平台</option>
+          </select>
+          <button class="btn btn-sm" id="sim-reset">重置位置</button>
+          <button class="btn btn-sm" id="sim-clear-trail">清除轨迹</button>
+          <button class="btn btn-sm" id="sim-clear-obstacles">清除障碍物</button>
+          <span style="margin:0 4px;color:var(--text-secondary)">|</span>
+          <label style="display:flex;align-items:center;gap:8px">
+            障碍物: 
+            <select id="sim-obstacle-type" class="input" style="width:auto">
+              <option value="rect">矩形</option>
+              <option value="circle">圆形</option>
+            </select>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;margin-left:4px">
+            <input type="checkbox" id="sim-show-grid" checked> 网格
+          </label>
+        </div>
+        
+        <div class="sim-main" style="display:flex;flex:1;overflow:hidden;height:calc(100vh - 120px)">
+          <!-- 左侧：Canvas -->
+          <div class="sim-canvas-container" style="flex:1;position:relative;background:var(--bg-secondary);overflow:hidden">
+            <canvas id="sim-canvas" style="width:100%;height:100%;display:block"></canvas>
+            <div class="sim-overlay-hint" style="position:absolute;bottom:10px;left:10px;color:var(--text-secondary);font-size:12px;pointer-events:none">
+              左键拖拽/添加障碍物 • 右键删除
+            </div>
+          </div>
+          
+          <!-- 右侧面板 -->
+          <div class="sim-side-panel" style="width:300px;border-left:1px solid var(--border);padding:12px;overflow-y:auto">
+            <!-- 状态信息 -->
+            <div class="card sim-status-card" style="margin-bottom:12px">
+              <div class="card-header"><h3>机器人状态</h3></div>
+              <div class="card-content">
+                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>位置 X</span><span id="sim-pos-x" class="font-mono">0.000 m</span></div>
+                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>位置 Y</span><span id="sim-pos-y" class="font-mono">0.000 m</span></div>
+                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>航向角</span><span id="sim-heading" class="font-mono">0.0°</span></div>
+                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>线速度</span><span id="sim-lin-v" class="font-mono">0.000 m/s</span></div>
+                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>角速度</span><span id="sim-ang-v" class="font-mono">0.000 rad/s</span></div>
+                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>转弯半径</span><span id="sim-radius" class="font-mono">∞</span></div>
+                <div class="sim-stat" style="display:flex;justify-content:space-between;padding:4px 0"><span>碰撞</span><span id="sim-collision">无</span></div>
+              </div>
+            </div>
+            
+            <!-- 迷你事件流 -->
+            <div class="card sim-events-card">
+              <div class="card-header"><h3>事件流</h3></div>
+              <div class="card-content" id="sim-event-stream" style="min-height:200px;max-height:400px;overflow-y:auto;font-size:12px">
+                <div class="empty-state" style="color:var(--text-secondary);text-align:center;padding:20px">等待事件...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Debug -->
       <section id="tab-debug" class="tab-panel">
         <div class="panel-row">
@@ -619,7 +684,35 @@
   <!-- Toast Container -->
   <div id="toast-container"></div>
 
+  <!-- Gamepad Learning Panel -->
+  <div id="gp-learning-panel" class="modal-overlay" style="display:none">
+    <div class="modal-content" style="max-width: 500px">
+      <div class="modal-header">
+        <h3>🎓 手柄按键学习</h3>
+        <button class="close-btn" onclick="App.toggleLearningMode(false)">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">点击下方动作按钮，然后按下手柄对应按键进行绑定。</p>
+        
+        <h4 style="margin:12px 0 8px;font-size:13px;color:var(--text-secondary)">按钮动作</h4>
+        <div class="learning-grid" id="gp-learning-buttons"></div>
+        
+        <h4 style="margin:16px 0 8px;font-size:13px;color:var(--text-secondary)">摇杆轴</h4>
+        <div class="learning-grid" id="gp-learning-axes"></div>
+
+        <div class="learning-status" id="gp-learning-status" style="margin-top:16px;padding:12px;background:var(--bg-tertiary);border-radius:4px;text-align:center;min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:600">
+            请选择要绑定的动作...
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between">
+          <span style="font-size:12px;color:var(--text-secondary)">完成后点击关闭保存</span>
+          <button class="btn btn-primary" onclick="App.toggleLearningMode(false)">完成</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/static/js/gamepad.js"></script>
+  <script src="/static/js/simulation.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

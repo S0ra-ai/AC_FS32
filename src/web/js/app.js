@@ -161,6 +161,7 @@ const App = {
   _lastAggregateType: null,
   _lastAggregateCount: 0,
   _knownEventTypes: {},  // type → count
+  _eventAliases: {},     // type → chinese name
   _gamepad: null,
   _gpLogEntries: [],
 
@@ -179,7 +180,9 @@ const App = {
     this.refreshModels();
     this.refreshHAL();
     this._loadEventTypes();
+    this._loadEventAliases();
     this._initGamepad();
+    this._initSimulation();
     this.refreshVolume();
     this.refreshTeleopConfig();
   },
@@ -201,9 +204,20 @@ const App = {
 
     const titles = {
       dashboard: '仪表盘', modules: '子模块', events: '事件流',
-      states: '状态', hal: '硬件', workflows: '工作流', gamepad: '手柄', debug: '调试'
+      states: '状态', hal: '硬件', workflows: '工作流', gamepad: '手柄',
+      simulation: '仿真', debug: '调试'
     };
     $('#page-title').textContent = titles[tab] || tab;
+
+    // Simulation lifecycle
+    if (tab === 'simulation') {
+      if (this._simulation) {
+        this._simulation.resize();
+        this._simulation.start();
+      }
+    } else {
+      if (this._simulation) this._simulation.stop();
+    }
   },
 
   _setupSidebar() {
@@ -384,10 +398,12 @@ const App = {
     const el = $('#dash-events-list');
     if (el.querySelector('.empty-state')) el.innerHTML = '';
 
+    const alias = this._eventAliases[evt.type] || '';
+    const typeLabel = alias ? `${evt.type} (${alias})` : evt.type;
     const item = document.createElement('div');
     item.className = 'event-item new';
     item.innerHTML = `<span class="event-time">${formatTime(evt.timestamp)}</span>
-      <span class="event-type">${escapeHtml(evt.type)}</span>
+      <span class="event-type">${escapeHtml(typeLabel)}</span>
       <span class="event-source">${escapeHtml(evt.source || '')}</span>`;
     el.appendChild(item);
 
@@ -433,6 +449,7 @@ const App = {
 
     item.innerHTML = `<span class="event-time">${formatTime(evt.timestamp)}</span>
       <span class="event-type">${escapeHtml(evtType)}</span>
+      <span class="event-alias">${escapeHtml(this._eventAliases[evtType] || '')}</span>
       <span class="event-source">${escapeHtml(evt.source || '')}</span>
       <span class="event-detail" title="${escapeHtml(detail)}">${escapeHtml(detail)}</span>`;
     el.appendChild(item);
@@ -701,9 +718,10 @@ const App = {
       this.eventTypes = data.event_types || [];
       const sel = $('#inject-event-type');
       this.eventTypes.forEach(et => {
+        const alias = this._eventAliases[et.name] || '';
         const opt = document.createElement('option');
         opt.value = et.name;
-        opt.textContent = `${et.name} (${et.category})`;
+        opt.textContent = alias ? `${et.name} (${alias})` : `${et.name} (${et.category})`;
         sel.appendChild(opt);
       });
 
@@ -711,6 +729,15 @@ const App = {
       this._updateEventStats();
     } catch (e) {
       console.error('Failed to load event types:', e);
+    }
+  },
+
+  async _loadEventAliases() {
+    try {
+      const data = await this.api.get('/api/event_aliases');
+      this._eventAliases = data.aliases || {};
+    } catch (e) {
+      console.error('Failed to load event aliases:', e);
     }
   },
 
@@ -1675,6 +1702,95 @@ const App = {
     this.toast('🎮 已恢复默认映射', 'info');
   },
 
+  // --- Gamepad Learning ---
+
+  toggleLearningMode(show) {
+    if (!this._gamepad) return;
+    const panel = $('#gp-learning-panel');
+    if (show) {
+      if (!this._gamepad.isConnected()) {
+        this.toast('请先连接手柄！', 'error');
+        return;
+      }
+      this._buildLearningPanel();
+      panel.style.display = 'flex';
+      this._gamepad.startLearning((type, name, index, value) => {
+        this._onLearningSuccess(type, name, index, value);
+      });
+    } else {
+      panel.style.display = 'none';
+      this._gamepad.stopLearning();
+      this._buildMappingTable();
+      this.toast('映射已保存', 'success');
+    }
+  },
+
+  _buildLearningPanel() {
+    if (!this._gamepad) return;
+    const btnGrid = $('#gp-learning-buttons');
+    const axisGrid = $('#gp-learning-axes');
+    const mapping = this._gamepad.mapping;
+
+    // Buttons
+    let html = '';
+    for (const [action, cfg] of Object.entries(mapping.buttons)) {
+       const boundBtn = cfg.btn;
+       const btnName = GamepadManager.BUTTON_NAMES[boundBtn] || `B${boundBtn}`;
+       html += `<div class="learning-item" onclick="App.startLearningAction('button', '${action}', '${cfg.label}')">
+         <span class="label">${cfg.label}</span>
+         <span class="value" id="learn-btn-${action}">${btnName}</span>
+       </div>`;
+    }
+    btnGrid.innerHTML = html;
+
+    // Axes
+    html = '';
+    for (const [name, cfg] of Object.entries(mapping.axes)) {
+       const boundAxis = cfg.axis;
+       const axisName = GamepadManager.AXIS_NAMES[boundAxis] || `Axis${boundAxis}`;
+       html += `<div class="learning-item" onclick="App.startLearningAction('axis', '${name}', '${cfg.label}')">
+         <span class="label">${cfg.label}</span>
+         <span class="value" id="learn-axis-${name}">${axisName}</span>
+       </div>`;
+    }
+    axisGrid.innerHTML = html;
+    
+    $('#gp-learning-status').innerHTML = '请选择要绑定的动作...';
+    $('#gp-learning-status').className = 'learning-status';
+  },
+
+  startLearningAction(type, name, label) {
+    if (!this._gamepad) return;
+    const status = $('#gp-learning-status');
+    status.innerHTML = `请按下/推动 <span style="color:var(--accent)">${label}</span> ...`;
+    status.className = 'learning-status active';
+    
+    // Reset visual active state
+    $$('.learning-item').forEach(el => el.classList.remove('active'));
+    // We could add active class to clicked item if we passed the element, 
+    // but simple status text is enough for now.
+
+    if (type === 'button') {
+      this._gamepad.learnButton(name);
+    } else {
+      this._gamepad.learnAxis(name);
+    }
+  },
+
+  _onLearningSuccess(type, name, index, value) {
+    const status = $('#gp-learning-status');
+    const valName = type === 'button' ? 
+        (GamepadManager.BUTTON_NAMES[index] || `B${index}`) : 
+        (GamepadManager.AXIS_NAMES[index] || `Axis${index}`);
+        
+    status.innerHTML = `✅ 已绑定: <strong>${valName}</strong>`;
+    status.className = 'learning-status success';
+    
+    const id = type === 'button' ? `learn-btn-${name}` : `learn-axis-${name}`;
+    const el = $(`#${id}`);
+    if (el) el.innerText = valName;
+  },
+
   // --- Gamepad Log ---
 
   _appendGamepadLog(action, detail) {
@@ -1698,6 +1814,14 @@ const App = {
   clearGamepadLog() {
     const log = $('#gp-event-log');
     if (log) log.innerHTML = '<div class="empty-state">等待手柄操作...</div>';
+  },
+
+  // --- Simulation ---
+
+  _initSimulation() {
+    if (typeof SimulationEngine === 'undefined') return;
+    this._simulation = new SimulationEngine('sim-canvas');
+    this._simulation.init();
   },
 };
 
