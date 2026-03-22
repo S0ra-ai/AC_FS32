@@ -2,11 +2,28 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.27.0
+:version 1.27.0.2
 :last_update 2026/03/22
 '''
 
 :history
+    1.27.0.2 - 2026/03/22 (66288de) [develop]
+        :brief CHANGELOG 版本条目附带目标分支标记
+
+        :docs
+            CHANGELOG
+                - 所有 87 个版本条目附带 [main]/[develop] 分支标记
+                - 已 release/hotfix 合入 main 的标记 [main]
+                - 仅在 develop 的标记 [develop]
+
+    1.27.0.1 - 2026/03/22 (bdbb398) [develop]
+        :brief CHANGELOG 版本条目附带提交哈希
+
+        :docs
+            CHANGELOG
+                - v1.0.1~v1.27.0 共 68 个版本附带对应 commit hash
+                - 格式: VERSION - DATE (SHORT_HASH)
+
     1.27.0 - 2026/03/22 (3a7ab8d) [develop]
         :brief 主控启动首行输出项目版本号
 

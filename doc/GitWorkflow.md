@@ -181,24 +181,57 @@ BREAKING CHANGE: MotorDriver.initialize() 现在自动调用 enable_reception(Tr
 
 ## 4. 版本号 — 语义化版本 (SemVer)
 
-格式：`MAJOR.MINOR.PATCH`
+格式：`MAJOR.MINOR.PATCH` / `MAJOR.MINOR.PATCH.SUB`
 
 | 变更类型 | 版本号递增 | 示例 |
 |----------|------------|------|
 | 不兼容的 API 变更 | MAJOR | `1.0.0 → 2.0.0` |
 | 向后兼容的新功能 | MINOR | `0.4.0 → 0.5.0` |
 | 向后兼容的 Bug 修复 | PATCH | `0.5.0 → 0.5.1` |
+| 小修（文档微调、元数据、格式） | SUB | `1.27.0 → 1.27.0.1` |
 
-### 4.1 Tag 规则
+### 4.1 四段式小修版本 (`X.Y.Z.N`)
+
+对于不影响功能行为的小幅修改（CHANGELOG 格式调整、文档拼写修正、README 徽章更新、配置微调等），使用第四段子版本号：
+
+```
+1.27.0.1    # CHANGELOG 添加 commit hash
+1.27.0.2    # CHANGELOG 添加分支标记
+```
+
+**适用场景**：文档微调、元数据变更、格式修正、徽章/注释更新
+**不适用**：新功能、Bug 修复、API 变更（这些使用 `X.Y.Z` 正式版本）
+
+### 4.2 Hotfix 版本后缀
+
+Hotfix 分支修复不新增完整版本号，使用后缀标记：
+
+```
+hotfix/cos-config-1.26.0    # 分支命名：描述-基准版本
+1.26.0-hotfix1              # CHANGELOG 版本号（如需标记）
+```
+
+### 4.3 Tag 规则
 
 - 格式：`vMAJOR.MINOR.PATCH`（如 `v0.5.0`）
 - 仅在 `main` 分支上打 tag
 - 使用 annotated tag：`git tag -a v0.5.0 -m "Release v0.5.0"`
 
-### 4.2 预发布版本
+### 4.4 预发布版本
 
 - `0.x.y`：初始开发阶段，API 可能变化
 - 达到 `1.0.0` 后即表示公共 API 稳定
+
+### 4.5 CHANGELOG 版本行格式
+
+```
+VERSION - DATE (COMMIT_HASH) [BRANCH]
+1.27.0 - 2026/03/22 (3a7ab8d) [develop]
+1.26.0 - 2026/03/22 (7083f97) [main]
+```
+
+- `COMMIT_HASH`：7 位短哈希，对应该版本的主要提交
+- `[BRANCH]`：`[main]` 表示已合入生产分支，`[develop]` 表示仅在开发分支
 
 ---
 
