@@ -2,11 +2,22 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.28.0
+:version 1.28.1
 :last_update 2026/03/22
 '''
 
 :history
+    1.28.1 - 2026/03/22 (97e6fff) [develop]
+        :brief --debug 模式自动启用 Monitor 监控服务
+
+        :src
+            src/main.py (v2.0.0)
+                - 新增 --debug CLI 参数
+                - 传递 debug 标志至 MainController
+            src/core/MainController.py (v0.4.0)
+                - __init__(debug=False) 接受调试标志
+                - _init_monitor_server: debug 模式下无视 config, 自动启用 Monitor
+
     1.28.0 - 2026/03/22 (c0c324a) [develop]
         :brief 全部子模块启用 - 服务型自启动, 事件型按需触发
 

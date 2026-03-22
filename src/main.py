@@ -1,11 +1,13 @@
 '''
 :brief 主程序入口
-:desc 实例化 MainController 并启动系统，支持 --init / --test / --upload 模式
+:desc 实例化 MainController 并启动系统，支持 --init / --test / --upload / --debug 模式
 
 :author k1d
 :date 2025/12/27
-:version 1.9.0
+:version 2.0.0
 :history
+    2.0.0 - 2026/03/22
+        :brief 添加 --debug 参数, debug 模式自动启用 Monitor 服务
     1.9.0 - 2026/03/22
         :brief 启动时首行输出项目版本号, 从 CHANGELOG 动态读取
     1.8.0 - 2026/05/19
@@ -206,6 +208,11 @@ def _parse_args() -> argparse.Namespace:
         "--secret-key", type=str, default=None,
         help="腾讯云 SecretKey（配合 --upload 使用，项目所有者可省略）",
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="调试模式：自动启用 Monitor 监控服务、设置日志级别为 DEBUG",
+    )
     return parser.parse_args()
 
 
@@ -329,7 +336,7 @@ if __name__ == "__main__":
     if args.init:
         sys.exit(_run_init_mode())
 
-    main = MainController()
+    main = MainController(debug=args.debug)
 
     # 安装退出诊断 (atexit + excepthook + threading.excepthook)
     _install_exit_diagnostics(main)

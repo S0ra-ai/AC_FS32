@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.3.5
+:version 0.4.0
 :history
+    0.4.0 - 2026/03/22
+        :brief __init__ 接受 debug 参数, debug 模式自动启用 Monitor
     0.3.5 - 2026/03/21
         :brief 子模块生命周期事件: SubmoduleStartedEvent/StoppedEvent 发布
     0.3.4 - 2026/03/21
@@ -152,8 +154,9 @@ class MainController:
     # 子模块最大重启尝试次数
     MAX_RESTART_ATTEMPTS = 3
     
-    def __init__(self):
+    def __init__(self, debug: bool = False):
         self._start_time = time.time()
+        self._debug = debug
         
         # 1. 核心基础设施
         self._init_core_infrastructure()
@@ -334,24 +337,40 @@ class MainController:
     def _init_monitor_server(self):
         '''
         :brief 初始化监控服务
-        :desc 使用 MonitorAPI (FastAPI) 提供监控服务
+        :desc 使用 MonitorAPI (FastAPI) 提供监控服务。debug 模式下自动启用。
         '''
         from config import CONFIG_PATH
         
         config_file = CONFIG_PATH / "system.json"
         if not config_file.exists():
-            self.logger.debug("System config not found, monitor server disabled")
+            if self._debug:
+                self.logger.info("Debug mode: system.json not found, using default monitor config")
+                monitor_config = {}
+            else:
+                self.logger.debug("System config not found, monitor server disabled")
+                return
+        else:
+            try:
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                monitor_config = config.get("monitor", {})
+            except Exception as e:
+                self.logger.warning(f"Failed to read system config: {e}")
+                if self._debug:
+                    monitor_config = {}
+                else:
+                    return
+        
+        enabled = monitor_config.get("enabled", False)
+        if self._debug and not enabled:
+            self.logger.info("Debug mode: auto-enabling monitor server")
+            enabled = True
+        
+        if not enabled:
+            self.logger.info("Monitor server disabled by config")
             return
         
         try:
-            with open(config_file, 'r', encoding='utf-8') as f:
-                config = json.load(f)
-            
-            monitor_config = config.get("monitor", {})
-            if not monitor_config.get("enabled", False):
-                self.logger.info("Monitor server disabled by config")
-                return
-            
             host = monitor_config.get("host", "127.0.0.1")
             port = monitor_config.get("port", 9090)
             update_interval = monitor_config.get("update_interval", 0.5)

@@ -23,6 +23,7 @@ uv run python src/main.py [OPTIONS]
 | `--enable-reset-env` | 布尔标志 | `False` | 重置 `env_imported` 标记，从 `.env` 重新导入配置（需配合 `--init`） |
 | `--test {tts,asr,controller,all}` | 选择参数 | `None` | 硬件功能测试模式 |
 | `--upload` | 布尔标志 | `False` | 上传模型到腾讯云 COS（需配合 `--init`，仅 Windows）|
+| `--debug` | 布尔标志 | `False` | 调试模式：自动启用 Monitor 监控服务（无视 config 开关） |
 
 ### 运行模式详情
 
@@ -69,6 +70,15 @@ uv run python src/main.py --test all          # 全部测试
 
 **执行流程**: `setup_hardware()` → `initialize_submodules()` → `start(skip_startup_notify=True)` → `TestRunner.run()` → `shutdown_submodules()` → `stop()`  
 **退出码**: `0` = 全部通过, `1` = 存在失败
+
+#### 调试模式 (`--debug`)
+
+```bash
+uv run python src/main.py --debug
+```
+
+自动启用 Monitor 监控服务（即使 `system.json` 中 `monitor.enabled=false`）。
+其余配置项（host/port 等）仍从 `system.json` 读取，若文件缺失则使用默认值。
 
 ### 环境变量
 
@@ -827,6 +837,7 @@ http://<robot-ip>:9090
 | `--upload` | v1.15.1 | 上传模型到腾讯云 COS |
 | `--secret-id` / `--secret-key` | v1.15.0 | COS 协作者 CLI 认证 |
 | `--prefer-original` | v1.15.0 | 跳过 COS，使用原始下载源 |
+| `--debug` | v1.28.1 | 调试模式：自动启用 Monitor 监控服务 |
 
 ---
 
