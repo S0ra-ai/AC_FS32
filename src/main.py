@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2025/12/27
-:version 1.8.0
+:version 1.9.0
 :history
+    1.9.0 - 2026/03/22
+        :brief 启动时首行输出项目版本号, 从 CHANGELOG 动态读取
     1.8.0 - 2026/05/19
         :brief --upload 支持 --secret-id/--secret-key 传递凭证
     1.7.0 - 2026/05/19
@@ -46,6 +48,22 @@ if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from core import MainController
+
+
+def _get_project_version() -> str:
+    '''
+    :brief 从 CHANGELOG 读取项目版本号
+    :return 版本号字符串, 读取失败返回 "unknown"
+    '''
+    changelog = Path(__file__).resolve().parent.parent / "CHANGELOG"
+    try:
+        for line in changelog.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line.startswith(":version"):
+                return line.split(maxsplit=1)[1].strip()
+    except Exception:
+        pass
+    return "unknown"
 
 # 首次初始化模式需要检查的依赖包：(import 名, 显示名)
 _REQUIRED_PACKAGES = [
@@ -268,6 +286,9 @@ def _install_exit_diagnostics(main_controller=None):
 
 
 if __name__ == "__main__":
+    __version__ = _get_project_version()
+    print(f"AC_FS32 v{__version__}")
+
     args = _parse_args()
 
     if args.upload:
