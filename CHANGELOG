@@ -2,11 +2,19 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.26.1
+:version 1.27.0
 :last_update 2026/03/22
 '''
 
 :history
+    1.27.0 - 2026/03/22
+        :brief 主控启动首行输出项目版本号
+
+        :update
+            src/main.py
+                - 新增 _get_project_version() 从 CHANGELOG 动态读取版本号
+                - 启动时首行打印 "AC_FS32 vX.Y.Z"
+
     1.26.1 - 2026/03/22
         :brief 新增 Issue 历史留档文件
 
