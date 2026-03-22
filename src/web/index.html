@@ -249,6 +249,29 @@
             <button class="btn btn-sm" onclick="App.refreshHAL()">🔄 刷新</button>
           </div>
         </div>
+        <!-- Audio Device Selector -->
+        <div class="card audio-device-card" id="audio-device-selector">
+          <div class="card-header">
+            <h3>🎵 音频设备选择</h3>
+            <button class="btn btn-sm" onclick="App.refreshAudioDevices()">🔄</button>
+          </div>
+          <div class="audio-device-grid">
+            <div class="audio-device-group">
+              <label>🎤 输入设备 (麦克风)</label>
+              <select id="audio-input-select" onchange="App.changeAudioDevice('input', this.value)">
+                <option value="">加载中...</option>
+              </select>
+              <span class="audio-device-info" id="audio-input-info"></span>
+            </div>
+            <div class="audio-device-group">
+              <label>🔊 输出设备 (扬声器)</label>
+              <select id="audio-output-select" onchange="App.changeAudioDevice('output', this.value)">
+                <option value="">加载中...</option>
+              </select>
+              <span class="audio-device-info" id="audio-output-info"></span>
+            </div>
+          </div>
+        </div>
         <div class="card-grid" id="hal-devices"></div>
       </section>
 
@@ -560,6 +583,9 @@
 
       <!-- Simulation -->
       <section id="tab-simulation" class="tab-panel">
+        <div class="sim-takeover-banner" id="sim-takeover-banner">
+          🎮 手柄已接管仿真 · 实体平台控制已暂停 · 切换其他Tab自动恢复
+        </div>
         <div class="sim-toolbar" style="padding:12px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--border)">
           <select id="sim-platform" class="input">
             <option value="car">小车 (Ackermann)</option>

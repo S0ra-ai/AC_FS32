@@ -209,14 +209,38 @@ const App = {
     };
     $('#page-title').textContent = titles[tab] || tab;
 
-    // Simulation lifecycle
+    // Simulation lifecycle + gamepad takeover
     if (tab === 'simulation') {
       if (this._simulation) {
         this._simulation.resize();
         this._simulation.start();
       }
+      // Disable backend teleop — gamepad controls simulation only
+      this._setTeleopForSimulation(false);
     } else {
       if (this._simulation) this._simulation.stop();
+      // Re-enable backend teleop if leaving simulation
+      if (this._prevTab === 'simulation') {
+        this._setTeleopForSimulation(true);
+      }
+    }
+    this._prevTab = tab;
+  },
+
+  _setTeleopForSimulation(enable) {
+    // Send TeleopEnableEvent to backend to pause/resume physical robot control
+    if (this.ws && this.ws.ws && this.ws.ws.readyState === 1) {
+      this.ws.send({
+        command: 'publish_event',
+        event_type: 'TeleopEnableEvent',
+        params: { enabled: enable }
+      });
+    }
+    // Show status indicator
+    if (!enable) {
+      this.toast('🎮 手柄已接管仿真，实体平台已暂停', 'info');
+    } else {
+      this.toast('🎮 手柄控制已恢复到实体平台', 'info');
     }
   },
 
@@ -641,8 +665,77 @@ const App = {
 
       $('#m-hal-online').textContent = online;
       $('#m-hal-total').textContent = `/ ${total} 总计`;
+
+      this.refreshAudioDevices();
     } catch (e) {
       this.toast(`HAL 加载失败: ${e.message}`, 'error');
+    }
+  },
+
+  async refreshAudioDevices() {
+    try {
+      const data = await this.api.get('/api/audio/devices');
+      if (data.error) {
+        $('#audio-device-selector').style.display = 'none';
+        return;
+      }
+      $('#audio-device-selector').style.display = '';
+
+      // Populate input device dropdown
+      const inputSelect = $('#audio-input-select');
+      const currentInputId = data.current_input ? data.current_input.id : null;
+      inputSelect.innerHTML = data.input_devices.map(d =>
+        `<option value="${d.id}" ${d.id === currentInputId ? 'selected' : ''}>${escapeHtml(d.name)} (${d.rate}Hz, ${d.channels}ch)</option>`
+      ).join('') || '<option value="">无可用设备</option>';
+
+      // Input info
+      const inputInfo = $('#audio-input-info');
+      if (data.current_input) {
+        inputInfo.textContent = `当前: ID ${data.current_input.id}, ${data.current_input.sample_rate}Hz`;
+      } else {
+        inputInfo.textContent = '未初始化';
+      }
+
+      // Populate output device dropdown
+      const outputSelect = $('#audio-output-select');
+      const currentOutputId = data.current_output ? data.current_output.id : null;
+      outputSelect.innerHTML = data.output_devices.map(d =>
+        `<option value="${d.id}" ${d.id === currentOutputId ? 'selected' : ''}>${escapeHtml(d.name)} (${d.rate}Hz, ${d.channels}ch)</option>`
+      ).join('') || '<option value="">无可用设备</option>';
+
+      // Output info
+      const outputInfo = $('#audio-output-info');
+      if (data.current_output) {
+        const co = data.current_output;
+        let info = `当前: ID ${co.id}, ${co.sample_rate}Hz`;
+        if (co.requested_sample_rate && co.requested_sample_rate !== co.sample_rate) {
+          info += ` (请求 ${co.requested_sample_rate}Hz, 自动重采样)`;
+        }
+        outputInfo.textContent = info;
+      } else {
+        outputInfo.textContent = '未初始化';
+      }
+    } catch (e) {
+      console.warn('Audio devices load failed:', e);
+    }
+  },
+
+  async changeAudioDevice(type, deviceId) {
+    if (!deviceId && deviceId !== 0) return;
+    try {
+      const id = parseInt(deviceId);
+      const result = await this.api.post('/api/audio/device', { type, device_id: id });
+      if (result.error) {
+        this.toast(`设备切换失败: ${result.error}`, 'error');
+      } else if (result.warning) {
+        this.toast(`⚠️ ${result.warning}`, 'warning');
+      } else {
+        this.toast(`✅ ${type === 'input' ? '输入' : '输出'}设备已切换`, 'success');
+      }
+      // Refresh to show new state
+      setTimeout(() => this.refreshAudioDevices(), 500);
+    } catch (e) {
+      this.toast(`设备切换失败: ${e.message}`, 'error');
     }
   },
 
