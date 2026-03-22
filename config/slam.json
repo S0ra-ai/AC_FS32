@@ -20,6 +20,6 @@
         "receive_processed_map": true,
         "local_preview_resolution": 0.2
     },
-    "save_path": "maps/",
+    "save_path": "data/maps",
     "auto_save_interval": 30
 }

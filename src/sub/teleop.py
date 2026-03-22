@@ -21,8 +21,10 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/22
+        :brief 修复 STM32 手柄轮询时 enable_reception 未持续调用导致实机无响应
     1.0.0 - 2025/01/15
         :brief 初始创建
 '''
@@ -517,6 +519,9 @@ class TeleopController(SubModule):
         motor = self.get_hal_device("motor")
         if motor is None:
             return
+
+        # 确保接收功能始终开启（防止标志被重置后静默失败）
+        motor.enable_reception(True)
 
         data = motor.get_gamepad()
         if data is None:
