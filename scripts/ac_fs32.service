@@ -4,13 +4,15 @@ After=network.target
 
 [Service]
 Type=simple
-User=ubuntu
-WorkingDirectory=/home/ubuntu/AC_FS32
-ExecStart=/home/ubuntu/.local/bin/uv run python src/main.py
+User={{AC_USER}}
+WorkingDirectory={{PROJECT_DIR}}
+ExecStart={{UV_BIN}} run python src/main.py
 Restart=always
 RestartSec=10
 KillMode=mixed
 Environment=PYTHONUNBUFFERED=1
+Environment=HOME={{HOME_DIR}}
+Environment=PATH={{HOME_DIR}}/.local/bin:/usr/local/bin:/usr/bin:/bin
 
 [Install]
 WantedBy=multi-user.target

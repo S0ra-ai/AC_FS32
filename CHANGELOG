@@ -2,11 +2,23 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.30.0.1
+:version 1.30.0.2
 :last_update 2026/03/22
 '''
 
 :history
+    1.30.0.2 - 2026/03/22 (26b1969) [develop]
+        :brief fix #17: systemd service 硬编码用户路径 → 动态检测
+        :src
+            scripts/ac_fs32.service
+                - 改为占位符模板(AC_USER/HOME_DIR/PROJECT_DIR/UV_BIN)
+                - 新增 HOME 和 PATH 环境变量确保 uv 可被找到
+            scripts/install.sh
+                - 动态检测运行用户($SUDO_USER/logname/whoami 降级)
+                - 自动搜索 uv 二进制路径(~/.local/bin, ~/.cargo/bin, /usr/local/bin)
+                - sed 占位符替换生成最终 service 文件
+                - 部署信息回显(用户/目录/uv路径)
+
     1.30.0.1 - 2026/03/22 (a2cc696) [develop]
         :brief 项目审计修复: 版本同步/日志一致性/安全加固/文档补全
         :src
