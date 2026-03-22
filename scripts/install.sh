@@ -34,20 +34,36 @@ else
     echo "  Skipping udev (run with sudo for hardware setup)"
 fi
 
-# Step 2: Install Python dependencies
+# Step 2: Install system packages (Linux only)
 echo ""
-echo "[2/5] Installing Python dependencies..."
+echo "[2/6] Installing system packages..."
+if [ "$EUID" -eq 0 ]; then
+    if command -v apt &>/dev/null; then
+        # pyalsaaudio/picamera2 仅通过 apt 提供，pip/uv 无法安装
+        apt install -y python3-pyalsaaudio python3-picamera2 2>/dev/null \
+            && echo "  Installed: python3-pyalsaaudio python3-picamera2" \
+            || echo "  Warning: some system packages failed to install (non-fatal)"
+    fi
+else
+    echo "  Skipping system packages (run with sudo)"
+fi
+
+# Step 3: Install Python dependencies
+echo ""
+echo "[3/6] Installing Python dependencies..."
 cd "$PROJECT_DIR"
 if command -v uv &>/dev/null; then
+    # 启用 system-site-packages 以访问 apt 安装的 pyalsaaudio/picamera2
+    uv venv --system-site-packages --python 3.11 2>/dev/null || true
     uv sync
 else
     echo "  Warning: uv not found. Install with: curl -LsSf https://astral.sh/uv/install.sh | sh"
     echo "  Then run: uv sync"
 fi
 
-# Step 3: Create .env if not exists
+# Step 4: Create .env if not exists
 echo ""
-echo "[3/5] Checking .env configuration..."
+echo "[4/6] Checking .env configuration..."
 if [ ! -f "$PROJECT_DIR/.env" ]; then
     if [ -f "$PROJECT_DIR/.env.example" ]; then
         cp "$PROJECT_DIR/.env.example" "$PROJECT_DIR/.env"
@@ -60,9 +76,9 @@ else
     echo "  .env already exists"
 fi
 
-# Step 4: Detect uv binary path
+# Step 5: Detect uv binary path
 echo ""
-echo "[4/5] Detecting uv binary..."
+echo "[5/6] Detecting uv binary..."
 UV_BIN=""
 for candidate in \
     "$HOME_DIR/.local/bin/uv" \
@@ -83,9 +99,9 @@ else
     echo "  Found: $UV_BIN"
 fi
 
-# Step 5: Install systemd service
+# Step 6: Install systemd service
 echo ""
-echo "[5/5] SystemD service setup..."
+echo "[6/6] SystemD service setup..."
 if [ "$EUID" -eq 0 ]; then
     TEMPLATE="$SCRIPT_DIR/ac_fs32.service"
     TARGET="/etc/systemd/system/ac_fs32.service"
@@ -113,6 +129,8 @@ echo "=========================================="
 echo ""
 echo "Next steps:"
 echo "  1. Edit .env with your API keys"
-echo "  2. Run: uv run python src/main.py --init"
-echo "  3. Run: uv run python src/main.py"
-echo "  4. Or enable service: sudo systemctl enable --now ac_fs32"
+echo "  2. Set platform type in config/system.json:"
+echo "       0 = Test (Windows), 1 = Car, 2 = Dog"
+echo "  3. Run: uv run python src/main.py --init"
+echo "  4. Run: uv run python src/main.py"
+echo "  5. Or enable service: sudo systemctl enable --now ac_fs32"
