@@ -2,11 +2,24 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.34.0
+:version 1.35.0
 :last_update 2026/03/23
 '''
 
 :history
+    1.35.0 - 2026/03/23 [develop]
+        :brief 2D 仿真环境 + 事件中文别名 + 手柄按键学习
+        - feat(monitor): 新增事件中文别名 API (GET /api/event_aliases), 覆盖 153 个事件类
+        - feat(web): 事件流/仪表盘显示事件中文别名
+        - feat(web): 新增仿真 Tab, Canvas 2D 渲染引擎
+        - feat(web): Ackermann 运动学模型 (真实硬件参数: 轴距0.145m, 最小转弯半径0.262m)
+        - feat(web): 四足全向简化运动学模型
+        - feat(web): 障碍物编辑器 (矩形/圆形, 拖拽/删除, localStorage 持久化)
+        - feat(web): AABB + 圆形碰撞检测, 碰撞触发 ObstacleDetectedEvent
+        - feat(web): 手柄驱动仿真机器人, 实时状态面板 (位置/航向/速度/转弯半径)
+        - feat(web): 仿真迷你事件流 (运动/避障事件 + 中文别名)
+        - feat(web): 手柄按键学习模式 (按实体键绑定动作, 轴学习, localStorage 保存)
+
     1.34.0 - 2026/03/23 (d80a931) [develop]
         :brief Monitor 服务端手柄映射配置界面
         - feat(monitor): 新增 GET/POST /api/teleop/config 端点

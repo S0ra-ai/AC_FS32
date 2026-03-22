@@ -505,6 +505,7 @@ td.mono {
 
 .event-time { color: var(--text-muted); flex-shrink: 0; }
 .event-type { color: var(--accent); font-weight: 600; }
+.event-alias { color: var(--text-secondary); font-size: 0.85em; opacity: 0.8; }
 .event-source { color: var(--text-secondary); }
 .event-detail { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1279,4 +1280,248 @@ td.mono {
   #sidebar.open { left: 0; }
   .panel-row { flex-direction: column; }
   .card-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* --- Gamepad Learning --- */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.modal-content {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: 90%;
+  max-width: 600px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  animation: modalIn 0.2s ease;
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.modal-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 24px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.close-btn:hover {
+  color: var(--text-primary);
+}
+
+.modal-body {
+  padding: 16px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Learning Grid */
+.learning-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.learning-item {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.learning-item:hover {
+  border-color: var(--accent);
+  background: rgba(88, 166, 255, 0.1);
+}
+
+.learning-item.active {
+  border-color: var(--accent);
+  background: rgba(88, 166, 255, 0.2);
+  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.3);
+}
+
+.learning-item .label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.learning-item .value {
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+/* Learning Status */
+.learning-status {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 6px;
+  text-align: center;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-tertiary);
+  border: 1px dashed var(--border);
+  transition: all 0.3s;
+}
+
+.learning-status.active {
+  border-color: var(--accent);
+  color: var(--text-primary);
+  background: rgba(88, 166, 255, 0.1);
+  animation: pulse 1.5s infinite;
+}
+
+.learning-status.success {
+  border-color: var(--success);
+  color: var(--success);
+  background: rgba(63, 185, 80, 0.1);
+}
+
+@keyframes pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.7; }
+  100% { opacity: 1; }
+}
+
+/* Simulation Tab */
+.sim-toolbar {
+  padding: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+.sim-main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  height: calc(100vh - 120px);
+}
+
+.sim-canvas-container {
+  flex: 1;
+  position: relative;
+  background: #0d1117; /* Matches bg-primary */
+  overflow: hidden;
+}
+
+#sim-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+.sim-overlay-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  background: rgba(0,0,0,0.5);
+  padding: 4px 8px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.sim-side-panel {
+  width: 320px;
+  border-left: 1px solid var(--border);
+  padding: 12px;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sim-status-card .sim-stat {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.sim-status-card .sim-stat:last-child {
+  border-bottom: none;
+}
+
+.sim-events-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#sim-event-stream {
+  flex: 1;
+  min-height: 200px;
+  max-height: 400px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 8px 0;
+}
+
+.sim-event-line {
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.5);
+  display: flex;
+  gap: 8px;
+}
+
+.sim-event-line .time {
+  color: var(--text-secondary);
+}
+
+.sim-event-line .type {
+  color: var(--accent);
 }
