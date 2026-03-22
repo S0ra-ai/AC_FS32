@@ -34,8 +34,10 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.4.0
+:version 1.5.0
 :history
+    1.5.0 - 2026/03/23
+        :brief Windows手柄支持: pygame(SDL)后端, XInput/DirectInput自动检测
     1.4.0 - 2026/03/27
         :brief 竞速扳机驱动模式(RT=油门/LT=刹车), drive_mode 配置项(trigger|stick)
     1.3.1 - 2026/03/23
@@ -71,14 +73,28 @@ from sub.controller.events import (
 )
 from core.pub.states.system import PLATFORM_DOG, PLATFORM_CAR, PLATFORM_TEST
 
-# USB 手柄库（可选依赖）
+# USB 手柄库（可选依赖 — Linux: inputs，Windows: pygame）
 try:
     import inputs as _inputs_lib
     HAS_INPUTS_LIB = True
 except ImportError:
     _inputs_lib = None  # type: ignore
     HAS_INPUTS_LIB = False
-    Logger.get_logger("Teleop").debug("[Deps] inputs 库不可用，USB 手柄遥控将禁用")
+
+# pygame 手柄库（Windows 跨平台备选）
+try:
+    import pygame as _pygame_lib
+    _pygame_lib.joystick.init()
+    HAS_PYGAME = True
+except ImportError:
+    _pygame_lib = None  # type: ignore
+    HAS_PYGAME = False
+except Exception:
+    _pygame_lib = None  # type: ignore
+    HAS_PYGAME = False
+
+if not HAS_INPUTS_LIB and not HAS_PYGAME:
+    Logger.get_logger("Teleop").debug("[Deps] inputs/pygame 库均不可用，USB 手柄遥控将禁用")
 
 if TYPE_CHECKING:
     from core.EventBus import EventBus
@@ -210,6 +226,30 @@ _STM32_BUTTON_MAP: Dict[int, str] = {
     11: "BTN_START",   # Start / Menu
 }
 
+# pygame (SDL) 手柄轴索引映射（Xbox 360/One 标准布局）
+_PYGAME_AXIS_MAP = {
+    0: "left_x",       # 左摇杆 X
+    1: "left_y",       # 左摇杆 Y（推上为负）
+    2: "lt",           # LT 扳机（-1=松开, 1=按下）
+    3: "right_x",      # 右摇杆 X
+    4: "right_y",      # 右摇杆 Y
+    5: "rt",           # RT 扳机（-1=松开, 1=按下）
+}
+
+# pygame 手柄按键索引映射（Xbox 360/One 标准布局）
+_PYGAME_BUTTON_MAP: Dict[int, str] = {
+    0: "BTN_SOUTH",    # A
+    1: "BTN_EAST",     # B
+    2: "BTN_WEST",     # X
+    3: "BTN_NORTH",    # Y
+    4: "BTN_TL",       # LB
+    5: "BTN_TR",       # RB
+    6: "BTN_SELECT",   # Back / View
+    7: "BTN_START",    # Start / Menu
+    8: "BTN_THUMBL",   # 左摇杆按下 L3
+    9: "BTN_THUMBR",   # 右摇杆按下 R3
+}
+
 # RGB 预设颜色（循环切换）
 _RGB_COLORS = [
     [(0, 255, 0, 0), (1, 255, 0, 0)],       # 红
@@ -305,8 +345,9 @@ class TeleopController(SubModule):
         self._running: bool = False
 
         # 输入模式
-        self._input_mode: str = "none"  # "usb_gamepad" | "stm32" | "none"
+        self._input_mode: str = "none"  # "usb_gamepad" | "pygame" | "stm32" | "none"
         self._usb_gamepad = None  # inputs.InputDevice
+        self._pygame_joystick = None  # pygame.joystick.Joystick
         self._device_type: str = "unknown"  # 手柄类型
         self._device_name: str = ""  # 设备名称
         self._drive_mode: str = "trigger"  # "trigger" | "stick"
@@ -444,6 +485,14 @@ class TeleopController(SubModule):
         if self._poll_thread and self._poll_thread.is_alive():
             self._poll_thread.join(timeout=2.0)
 
+        # 释放 pygame 手柄资源
+        if self._pygame_joystick is not None:
+            try:
+                self._pygame_joystick.quit()
+            except Exception:
+                pass
+            self._pygame_joystick = None
+
         # 发送停止指令确保底盘停止
         try:
             self.eventBus.publish(ChassisStopEvent(source=self.module_name))
@@ -527,12 +576,16 @@ class TeleopController(SubModule):
         '''
         :brief 检测可用的输入源
         :param preference: "auto" | "usb_gamepad" | "stm32"
+        :desc 优先级: inputs(Linux) → pygame(Windows/跨平台) → STM32
         '''
         self._usb_gamepad = None
+        self._pygame_joystick = None
         self._input_mode = "none"
 
         if preference in ("auto", "usb_gamepad"):
             if self._try_usb_gamepad():
+                return
+            if self._try_pygame_gamepad():
                 return
 
         if preference in ("auto", "stm32"):
@@ -542,6 +595,8 @@ class TeleopController(SubModule):
         if preference not in ("auto", "usb_gamepad", "stm32"):
             self.logger.warning(f"[Detect] 未知输入源: {preference}，回退到自动检测")
             if self._try_usb_gamepad():
+                return
+            if self._try_pygame_gamepad():
                 return
             self._try_stm32_gamepad()
 
@@ -585,6 +640,54 @@ class TeleopController(SubModule):
                 self.logger.debug("[Detect] 未检测到 USB 手柄")
         except Exception as e:
             self.logger.debug(f"[Detect] USB 手柄检测失败: {e}")
+        return False
+
+    def _try_pygame_gamepad(self) -> bool:
+        '''
+        :brief 尝试通过 pygame (SDL) 检测手柄（Windows/跨平台备选）
+        :return True 如果成功
+        '''
+        if not HAS_PYGAME:
+            self.logger.debug("[Detect] pygame 库未安装，跳过 SDL 手柄检测")
+            return False
+        try:
+            # 重新扫描设备
+            _pygame_lib.joystick.quit()
+            _pygame_lib.joystick.init()
+            count = _pygame_lib.joystick.get_count()
+            if count == 0:
+                self.logger.debug("[Detect] pygame 未检测到手柄设备")
+                return False
+
+            js = _pygame_lib.joystick.Joystick(0)
+            js.init()
+            self._pygame_joystick = js
+            self._input_mode = "pygame"
+            device_name = js.get_name()
+            device_type = _classify_gamepad(device_name)
+            self._device_name = device_name
+            self._device_type = device_type
+            self.stateStore.set(KEY_TELEOP_DEVICE, device_name)
+            self.stateStore.set(KEY_TELEOP_DEVICE_TYPE, device_type)
+            self.logger.info(
+                f"[Detect] 检测到手柄(SDL): {device_name} "
+                f"(类型: {device_type}, axes={js.get_numaxes()}, "
+                f"btns={js.get_numbuttons()}, hats={js.get_numhats()})"
+            )
+            # 列出其他手柄
+            for i in range(1, count):
+                other = _pygame_lib.joystick.Joystick(i)
+                self.logger.info(f"[Detect]   第 {i+1} 个手柄: {other.get_name()} (未使用)")
+            # 发布连接事件
+            self.eventBus.publish(GamepadConnectedEvent(
+                source=self.module_name,
+                device_name=device_name,
+                device_type=device_type,
+                input_mode="pygame",
+            ))
+            return True
+        except Exception as e:
+            self.logger.debug(f"[Detect] pygame 手柄检测失败: {e}")
         return False
 
     def _try_stm32_gamepad(self) -> bool:
@@ -650,6 +753,8 @@ class TeleopController(SubModule):
             try:
                 if self._input_mode == "usb_gamepad":
                     self._poll_usb_gamepad()
+                elif self._input_mode == "pygame":
+                    self._poll_pygame_gamepad()
                 elif self._input_mode == "stm32":
                     self._poll_stm32_gamepad()
 
@@ -659,7 +764,8 @@ class TeleopController(SubModule):
             except Exception as e:
                 self.logger.error(f"[Poll] 轮询异常: {e}")
                 # 输入设备断开时停止
-                if "No gamepad" in str(e) or "FileNotFoundError" in str(type(e).__name__):
+                if "No gamepad" in str(e) or "FileNotFoundError" in str(type(e).__name__) \
+                   or "disconnected" in str(e).lower() or "Joystick" in str(e):
                     self.logger.warning(
                         f"[Poll] 手柄连接断开: {self._device_name} ({self._device_type})"
                     )
@@ -722,6 +828,60 @@ class TeleopController(SubModule):
                 is_pressed = event.state == 1
                 self._prev_buttons[btn_name] = self._buttons.get(btn_name, False)
                 self._buttons[btn_name] = is_pressed
+
+    # ================================================================
+    # pygame (SDL) 手柄输入
+    # ================================================================
+
+    def _poll_pygame_gamepad(self) -> None:
+        '''
+        :brief 读取 pygame 手柄输入
+        :desc 通过 SDL 直接读取轴/按键/十字键状态，适用于 Windows XInput/DirectInput
+        '''
+        js = self._pygame_joystick
+        if js is None:
+            return
+
+        # 处理 pygame 事件队列以更新内部状态
+        try:
+            for event in _pygame_lib.event.get():
+                if event.type == _pygame_lib.JOYDEVICEREMOVED:
+                    raise RuntimeError("Joystick disconnected")
+        except _pygame_lib.error:
+            # 事件系统可能未完全初始化，尝试 pump
+            try:
+                _pygame_lib.event.pump()
+            except Exception:
+                pass
+
+        try:
+            # 读取摇杆轴
+            num_axes = js.get_numaxes()
+            for idx, axis_name in _PYGAME_AXIS_MAP.items():
+                if idx < num_axes:
+                    raw = js.get_axis(idx)
+                    if axis_name in ("lt", "rt"):
+                        # 扳机归一化: SDL 返回 -1(松开)~1(按下) → 内部 0.0~1.0
+                        self._axes[axis_name] = (raw + 1.0) / 2.0
+                    else:
+                        self._axes[axis_name] = raw
+
+            # 读取按键
+            num_buttons = js.get_numbuttons()
+            for idx, btn_name in _PYGAME_BUTTON_MAP.items():
+                if idx < num_buttons:
+                    is_pressed = bool(js.get_button(idx))
+                    self._prev_buttons[btn_name] = self._buttons.get(btn_name, False)
+                    self._buttons[btn_name] = is_pressed
+
+            # 读取十字键 (D-pad)
+            if js.get_numhats() > 0:
+                hat = js.get_hat(0)
+                self._axes["hat_x"] = float(hat[0])
+                # pygame hat Y: up=1, down=-1; 内部 hat_y: up=-1, down=1
+                self._axes["hat_y"] = float(-hat[1])
+        except _pygame_lib.error as e:
+            raise RuntimeError(f"Joystick read error: {e}")
 
     # ================================================================
     # STM32 手柄输入

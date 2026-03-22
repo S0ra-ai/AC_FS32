@@ -2,12 +2,20 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.40.0.2
+:version 1.41.0
 :last_update 2026/03/23
 '''
 
 :history
-    1.40.0.2 - 2026/03/23 (fed9c87) [develop]
+    1.41.0 - 2026/03/23 (6ef6559) [develop]
+        :brief Windows手柄支持: pygame(SDL)后端自动检测Xbox/ROG/通用手柄
+        - feat(teleop): 新增pygame(SDL)手柄后端, 支持Windows XInput/DirectInput协议
+        - feat(teleop): 检测优先级 inputs(Linux) > pygame(Windows) > STM32, 自动选择
+        - feat(teleop): pygame轴/按键/十字键映射(Xbox 360/One标准布局)
+        - feat(teleop): 扳机归一化 SDL(-1~1) > 内部(0~1), 十字键Y轴方向修正
+        - chore(deps): pyproject.toml新增 pygame>=2.5.0 (Windows平台条件依赖)
+
+    1.40.0.2 - 2026/03/23 (3fc6f6a) [develop]
         :brief 修复仿真API属性名错误
         - fix(monitor): MonitorAPI仿真相关方法使用self.state_store替代错误的self._main_controller.stateStore(8处)
 
