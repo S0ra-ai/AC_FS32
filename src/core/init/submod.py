@@ -170,7 +170,16 @@ class SubModule(ABC):
             logger.warning(f"MainController not set for {self.module_name}")
             return 0
         return self._main_controller.get_platform()
-    
+
+    def is_debug(self) -> bool:
+        '''
+        :brief 获取当前是否处于调试模式
+        :return: True 表示调试模式
+        '''
+        if self._main_controller is None:
+            return False
+        return getattr(self._main_controller, '_debug', False)
+
     @abstractmethod
     def initialize(self, **kwargs: Any) -> None:
         '''

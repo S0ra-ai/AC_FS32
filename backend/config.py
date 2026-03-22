@@ -2,11 +2,14 @@
 :brief 后端全局配置
 :desc 基于 pydantic-settings 的配置管理，从 .env 文件或环境变量加载。
      涵盖数据库、JWT 认证、MQTT 通信、LLM 服务及 CORS 策略。
+     DEBUG=true 时 MQTT 自动切换到本地 broker。
 
 :author AC_FS32
 :date 2026/03/19
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/22
+        :brief 添加 DEBUG 字段 + MQTT 开发/生产自动切换
     1.0.0 - 2026/03/19
         :brief Initial creation
 '''
@@ -14,13 +17,18 @@
 from pathlib import Path
 from typing import List
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# 生产 MQTT 默认值（用于自动切换判定）
+_PROD_MQTT_BROKER = "fs.k1d.tech"
 
 
 class Settings(BaseSettings):
     '''
     :brief 应用配置项
     :desc 所有字段均可通过环境变量或 .env 文件覆盖，字段名不区分大小写。
+         DEBUG=true 时，若 MQTT_BROKER 仍为生产默认值，则自动切换到 localhost:1883。
     '''
 
     model_config = SettingsConfigDict(
@@ -30,6 +38,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # ── 运行模式 ──
+    DEBUG: bool = False
+
     # ── 数据库 ──
     DATABASE_URL: str = "sqlite:///./data/ac_fs32.db"
 
@@ -38,7 +49,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 1440  # 24 小时
 
-    # ── MQTT 通信 ──
+    # ── MQTT 通信（默认生产环境） ──
     MQTT_BROKER: str = "fs.k1d.tech"
     MQTT_PORT: int = 8883
     MQTT_USE_TLS: bool = True
@@ -60,6 +71,20 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5174",
         "https://fs.k1d.tech",
     ]
+
+    @model_validator(mode='after')
+    def _auto_dev_mqtt(self) -> 'Settings':
+        '''
+        :brief DEBUG模式下自动切换到本地 MQTT broker
+        :desc 当 DEBUG=true 且 MQTT_BROKER 仍为生产默认值时，
+             自动切换到 localhost:1883 (无 TLS)。
+             如果用户显式设置了其他 MQTT_BROKER 地址，则保留用户设置。
+        '''
+        if self.DEBUG and self.MQTT_BROKER == _PROD_MQTT_BROKER:
+            self.MQTT_BROKER = "localhost"
+            self.MQTT_PORT = 1883
+            self.MQTT_USE_TLS = False
+        return self
 
 
 settings = Settings()

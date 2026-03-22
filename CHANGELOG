@@ -2,11 +2,33 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.29.1.1
+:version 1.29.2
 :last_update 2026/03/22
 '''
 
 :history
+    1.29.2 - 2026/03/22 (pending) [develop]
+        :brief MQTT 开发/生产环境自动切换 (DEBUG模式驱动)
+        :backend
+            backend/config.py (v1.1.0)
+                - 新增 DEBUG: bool 字段，.env 中 DEBUG=true 启用
+                - model_validator: DEBUG 时 MQTT 自动切换到 localhost:1883 (无 TLS)
+                - 用户显式设置 MQTT_BROKER 时保留用户值
+        :src
+            src/core/init/submod.py
+                - SubModule 基类新增 is_debug() 方法
+            src/sub/mqtt_client/__init__.py (v1.1.0)
+                - initialize() 中 debug 模式自动切换到本地 broker
+        :config
+            config/mqtt_client.json
+                - broker 恢复生产默认 (fs.k1d.tech:8883, TLS)
+            .env.example
+                - 新增 DEBUG=false (backend 读取)
+                - MQTT 恢复生产默认, 文档说明 DEBUG 自动切换行为
+                - 移除重复的 MQTT_* (无前缀) 变量
+            config/mosquitto/mosquitto.conf
+                - 本地 Mosquitto 开发配置保留
+
     1.29.1.1 - 2026/03/22 (5501251) [develop]
         :brief 本地MQTT Broker集成 + 后端日志可见性 + 配置同步
         :infra
