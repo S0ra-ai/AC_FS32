@@ -4,12 +4,14 @@
 
 :author k1d
 :date 2025/12/28
-:version 0.2.0
+:version 0.3.0
 :history
-    0.1.0 - 2025/12/28
-        :brief First Commit
+    0.3.0 - 2026/03/22
+        :brief 日志目录使用 PROJECT_ROOT/logs 绝对路径, 修复 CWD 不同时日志散落问题
     0.2.0 - 2026/01/04
         :brief 继承 SubModule 基类，规范化模块接口
+    0.1.0 - 2025/12/28
+        :brief First Commit
 '''
 from typing import Optional
 import logging
@@ -23,6 +25,7 @@ except ImportError:
     RichHandler = None  # type: ignore
 
 from core.init.submod import SubModule
+from config import PROJECT_ROOT
 from .events import LogLevelChangeEvent
 from .states import (
     KEY_LOGGER_LEVEL,
@@ -70,7 +73,7 @@ class Logger(SubModule):
         self.module_name = "Logger"
         self.log_dir: Optional[Path] = None
 
-    def initialize(self, log_dir: str = "logs", default_level: str = "INFO", **kwargs):
+    def initialize(self, log_dir: str = "", default_level: str = "INFO", **kwargs):
         '''
         :brief 初始化模块
         
@@ -80,15 +83,17 @@ class Logger(SubModule):
         3. 订阅所需的事件
         4. 设置 self._initialized = True
         
-        :param log_dir: 日志目录路径，默认为 "logs"
+        :param log_dir: 日志目录路径，空则使用 PROJECT_ROOT/logs
         :param default_level: 默认日志级别，默认为 "INFO"
         :param kwargs: 模块特定的初始化参数
         :raises Exception: 初始化失败时抛出异常
         '''
         try:
-            # 确保日志目录存在
-            # 如果是相对路径，则相对于当前工作目录
-            self.log_dir = Path(log_dir)
+            # 确保日志目录存在，默认使用项目根目录下的 logs/
+            if log_dir:
+                self.log_dir = Path(log_dir)
+            else:
+                self.log_dir = PROJECT_ROOT / "logs"
             try:
                 self.log_dir.mkdir(parents=True, exist_ok=True)
             except Exception as e:

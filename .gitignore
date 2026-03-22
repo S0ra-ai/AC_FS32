@@ -4,7 +4,9 @@ logs/
 *.pt
 *.npy
 data/*.db
+data/maps/
 src/maps/
+maps/
 *.onnx
 *.onnx.json
 

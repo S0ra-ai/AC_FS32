@@ -7,8 +7,10 @@
 
 :author Hiwonder
 :date 2025/01/15
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/22
+        :brief 地图保存路径改用 PROJECT_ROOT/data/maps 绝对路径
     1.1.0 - 2026/03/19
         :brief 新增 local/remote/hybrid 三种模式
     1.0.0 - 2025/01/15
@@ -22,6 +24,7 @@ import time
 from typing import Any, Dict, Optional
 
 from core.init.submod import SubModule
+from config import PROJECT_ROOT
 from sub.logger import Logger
 
 # 公共事件
@@ -104,7 +107,7 @@ class SlamModule(SubModule):
         # 自动保存线程
         self._auto_save_thread: Optional[threading.Thread] = None
         self._auto_save_interval: float = 30.0
-        self._save_path: str = "maps/"
+        self._save_path: str = str(PROJECT_ROOT / "data" / "maps")
 
         # 地图更新追踪
         self._update_count: int = 0
@@ -157,8 +160,12 @@ class SlamModule(SubModule):
         else:
             self._grid = None
 
-        # 保存配置
-        self._save_path = config.get("save_path", "maps/")
+        # 保存配置 — 相对路径基于 PROJECT_ROOT
+        raw_path = config.get("save_path", "data/maps")
+        if os.path.isabs(raw_path):
+            self._save_path = raw_path
+        else:
+            self._save_path = str(PROJECT_ROOT / raw_path)
         self._auto_save_interval = float(config.get("auto_save_interval", 30))
 
         # 生成地图 ID
