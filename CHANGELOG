@@ -2,11 +2,21 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.33.1.1
+:version 1.34.0
 :last_update 2026/03/23
 '''
 
 :history
+    1.34.0 - 2026/03/23 (d80a931) [develop]
+        :brief Monitor 服务端手柄映射配置界面
+        - feat(monitor): 新增 GET/POST /api/teleop/config 端点
+        - feat(monitor): teleop.json 在线编辑 + 热重载 TeleopController
+        - feat(monitor): 内置 3 套预设方案 (FPS双摇杆/竞速扳机/简易单摇杆)
+        - feat(web): 手柄页新增服务端映射面板 (状态/按钮映射/运动参数)
+        - feat(web): 按钮映射下拉选择, 支持全部 Xbox/PS 按钮
+        - feat(web): 运动参数滑块 (线速度/角速度/死区/初始速度/步进/轮询频率)
+        - feat(web): WebSocket teleop_config_changed 实时同步
+
     1.33.1.1 - 2026/03/23 (d7ed1ef) [develop]
         :brief .gitignore data/ 规则合并
         - fix(.gitignore): 合并 data/*.db + data/maps/ 为 data/ 整目录忽略
