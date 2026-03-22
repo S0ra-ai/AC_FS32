@@ -8,15 +8,18 @@
 
 :history
     1.29.1 - 2026/03/22 (4b312f9) [develop]
-        :brief 后端MQTT TLS修复 + 健身API参数修复 + PUA Skill安装
+        :brief 后端MQTT TLS修复 + 健身API参数修复 + PUA Skill安装 + MQTT慢速重试
         :backend
             backend/mqtt_bridge/client.py (v1.1.0)
                 - 添加 TLS 支持: 当 MQTT_USE_TLS=True 时调用 tls_set()
-                - 连续失败停止重连: 超过10次自动停止 loop, 防止日志刷屏
-                - 日志降频: 前3次 warning, 后续静默, 超限 error
+                - 连接容错: 5次快速失败后切换为每60s慢速重试
+                - 日志降频: 前3次 warning, 后续静默至超限
             backend/fitness/router.py
                 - GET /api/fitness/sessions: device_id 改为可选参数
                 - 修复前端无 device_id 时返回 422 的问题
+        :src
+            src/sub/mqtt_client/__init__.py (v1.0.3)
+                - 同步慢速重试逻辑: 5次快速失败后每60s重试
         :tooling
             .github/instructions/pua.instructions.md [NEW]
                 - PUA 万能激励引擎 (自动生效, 覆盖所有文件)

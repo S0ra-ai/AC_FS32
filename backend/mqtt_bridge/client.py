@@ -9,7 +9,7 @@
 :version 1.1.0
 :history
     1.1.0 - 2026/03/22
-        :brief 添加 TLS 支持 + 连续失败停止重连 + 日志降频
+        :brief 添加 TLS 支持 + 连续失败慢速重试(60s) + 日志降频
     1.0.0 - 2026/03/19
         :brief 初始版本
 '''
@@ -53,8 +53,10 @@ class MqttBridge:
         ("ac_fs32/+/fitness", 1),
     ]
 
-    # 连续失败上限，超过后停止自动重连
-    _MAX_CONSECUTIVE_FAILURES: int = 10
+    # 连续快速失败上限，超过后切换为慢速重试
+    _MAX_FAST_FAILURES: int = 5
+    # 慢速重试间隔（秒）
+    _SLOW_RETRY_INTERVAL: float = 60.0
 
     def __init__(self) -> None:
         self._client: Optional[Any] = None
@@ -67,6 +69,7 @@ class MqttBridge:
         self._running: bool = False
         self._lock = threading.Lock()
         self._consecutive_failures: int = 0
+        self._retry_timer: Optional[threading.Timer] = None
 
         # topic 后缀 → 处理函数
         self._handlers: Dict[str, _HandlerFunc] = {}
@@ -126,6 +129,9 @@ class MqttBridge:
         '''
         with self._lock:
             self._running = False
+            if self._retry_timer is not None:
+                self._retry_timer.cancel()
+                self._retry_timer = None
 
         if self._client is not None:
             try:
@@ -197,7 +203,7 @@ class MqttBridge:
         self, client: Any, userdata: Any, flags: Any, reason_code: Any, properties: Any = None
     ) -> None:
         '''
-        :brief 断开回调：计数连续失败，超限后停止重连
+        :brief 断开回调：快速失败超限后切换为每分钟慢速重试
         '''
         self._connected = False
         if self._running:
@@ -205,20 +211,43 @@ class MqttBridge:
             if self._consecutive_failures <= 3:
                 logger.warning(
                     "[MQTT] 连接断开 (reason=%s, %d/%d)，将自动重连",
-                    reason_code, self._consecutive_failures, self._MAX_CONSECUTIVE_FAILURES
+                    reason_code, self._consecutive_failures, self._MAX_FAST_FAILURES
                 )
-            elif self._consecutive_failures >= self._MAX_CONSECUTIVE_FAILURES:
-                logger.error(
-                    "[MQTT] 连续 %d 次连接失败，停止重连。需手动重启后端恢复。",
-                    self._consecutive_failures
+            elif self._consecutive_failures == self._MAX_FAST_FAILURES:
+                logger.warning(
+                    "[MQTT] 连续 %d 次快速重连失败，切换为每 %ds 慢速重试",
+                    self._consecutive_failures, int(self._SLOW_RETRY_INTERVAL)
                 )
-                self._running = False
                 try:
                     client.loop_stop()
                 except Exception:
                     pass
+                self._schedule_slow_retry()
         else:
             logger.info("[MQTT] 已主动断开")
+
+    def _schedule_slow_retry(self) -> None:
+        '''
+        :brief 安排一次慢速重试：60s 后重新连接
+        '''
+        if not self._running or self._client is None:
+            return
+        self._retry_timer = threading.Timer(self._SLOW_RETRY_INTERVAL, self._slow_retry)
+        self._retry_timer.daemon = True
+        self._retry_timer.start()
+
+    def _slow_retry(self) -> None:
+        '''
+        :brief 慢速重试回调：重新启动 paho loop 并尝试连接
+        '''
+        if not self._running or self._client is None:
+            return
+        self._consecutive_failures = 0
+        logger.info("[MQTT] 慢速重试：尝试重新连接 %s:%d", self._broker, self._port)
+        try:
+            self._client.loop_start()
+        except Exception as e:
+            logger.debug("[MQTT] 慢速重试失败: %s", e)
 
     def _on_message(self, client: Any, userdata: Any, msg: Any) -> None:
         '''
