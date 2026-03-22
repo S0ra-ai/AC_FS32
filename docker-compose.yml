@@ -43,7 +43,7 @@ services:
     ports:
       - "1883:1883"
     volumes:
-      - mosquitto_config:/mosquitto/config
+      - ./config/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
 
@@ -62,6 +62,5 @@ services:
       - with-nginx
 
 volumes:
-  mosquitto_config:
   mosquitto_data:
   mosquitto_log:

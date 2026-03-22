@@ -4,8 +4,10 @@
 
 :author AC_FS32
 :date 2026/03/19
-:version 2.0.0
+:version 2.0.1
 :history
+    2.0.1 - 2026/03/22
+        :brief 添加 logging.basicConfig 使 backend 模块日志可见
     2.0.0 - 2026/03/21
         :brief 新增 /ws 和 /ws/fitness 广播端点; WebSocketDisconnect 处理
     1.0.0 - 2026/03/19
@@ -20,6 +22,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import settings
 from backend.database.init_db import init_database
+
+# 配置根日志级别，使 backend.* 模块日志可见
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s")
 
 logger = logging.getLogger(__name__)
 

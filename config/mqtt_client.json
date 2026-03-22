@@ -11,12 +11,12 @@
     "telemetry_interval": 5.0,
     "heartbeat_interval": 30.0,
     "broker": {
-        "host": "fs.k1d.tech",
-        "port": 8883,
+        "host": "localhost",
+        "port": 1883,
         "keepalive": 60,
         "username": "",
         "password": "",
-        "use_tls": true
+        "use_tls": false
     },
     "topics": {
         "telemetry": {"qos": 0, "interval": 5.0},

@@ -2,12 +2,29 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.29.1
+:version 1.29.1.1
 :last_update 2026/03/22
 '''
 
 :history
-    1.29.1 - 2026/03/22 (4b312f9) [develop]
+    1.29.1.1 - 2026/03/22 (c66d156) [develop]
+        :brief 本地MQTT Broker集成 + 后端日志可见性 + 配置同步
+        :infra
+            docker-compose.yml
+                - mosquitto 服务配置优化: 挂载本地 config/mosquitto/mosquitto.conf
+            config/mosquitto/mosquitto.conf [NEW]
+                - Mosquitto 2.x 本地开发配置: port 1883, anonymous 允许
+        :backend
+            backend/main.py (v2.0.1)
+                - 添加 logging.basicConfig: backend.* 模块日志现在可见
+        :config
+            .env.example
+                - MQTT 配置改为 localhost:1883 (本地开发)
+                - 新增 backend MQTT 无前缀变量说明
+            config/mqtt_client.json
+                - broker 从 fs.k1d.tech:8883(TLS) 改为 localhost:1883(明文)
+
+    1.29.1 - 2026/03/22 (7ba9a64) [develop]
         :brief 后端MQTT TLS修复 + 健身API参数修复 + PUA Skill安装 + MQTT慢速重试
         :backend
             backend/mqtt_bridge/client.py (v1.1.0)
