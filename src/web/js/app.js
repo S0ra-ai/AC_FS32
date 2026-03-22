@@ -181,6 +181,7 @@ const App = {
     this._loadEventTypes();
     this._initGamepad();
     this.refreshVolume();
+    this.refreshTeleopConfig();
   },
 
   // --- Navigation ---
@@ -254,6 +255,7 @@ const App = {
     this.ws.on('event', (msg) => this._onEvent(msg));
     this.ws.on('ping', () => this.ws.send({ command: 'pong' }));
     this.ws.on('volume_changed', (msg) => this._updateVolumeUI(msg));
+    this.ws.on('teleop_config_changed', () => this.refreshTeleopConfig());
 
     this.ws.connect();
   },
@@ -1090,6 +1092,204 @@ const App = {
     } catch (e) {
       this.toast(`关闭失败: ${e.message}`, 'error');
     }
+  },
+
+  // ===================== Server Teleop Config =====================
+  
+  _svTeleopConfig: null,  // cached config from server
+  _svTeleopMeta: null,    // available_axes, available_buttons, presets etc.
+  _svPendingChanges: {},  // staged changes not yet saved
+
+  async refreshTeleopConfig() {
+    try {
+      const data = await this.api.get('/api/teleop/config');
+      this._svTeleopConfig = data.config || {};
+      this._svTeleopMeta = data;
+      this._svPendingChanges = {};
+      this._renderSvTeleopStatus(data.status || {});
+      this._renderSvPresets(data.presets || {});
+      this._renderSvButtonMapping(data.config?.button_mapping || {}, data.available_buttons || [], data.available_actions || []);
+      this._renderSvSliders(data.config || {});
+    } catch (e) {
+      console.warn('[Teleop] Failed to load config:', e);
+    }
+  },
+
+  _renderSvTeleopStatus(status) {
+    const modeMap = { usb_gamepad: '🎮 USB 手柄', stm32: '📡 STM32', none: '❌ 无' };
+    const el = (id) => document.getElementById(id);
+    const badge = el('sv-teleop-status');
+    if (badge) {
+      badge.textContent = status.active ? '已连接' : '未连接';
+      badge.style.background = status.active ? 'var(--accent)' : 'var(--danger, #e74c3c)';
+    }
+    const mode = el('sv-teleop-mode');
+    if (mode) mode.textContent = modeMap[status.mode] || status.mode || '--';
+    const device = el('sv-teleop-device');
+    if (device) device.textContent = status.device || '未检测到';
+    const scale = el('sv-teleop-scale');
+    if (scale) scale.textContent = status.speed_scale != null ? `${Math.round(status.speed_scale * 100)}%` : '--';
+  },
+
+  _renderSvPresets(presets) {
+    const container = document.getElementById('sv-preset-btns');
+    if (!container) return;
+    container.innerHTML = '';
+    for (const [key, preset] of Object.entries(presets)) {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm';
+      btn.textContent = preset.label;
+      btn.title = preset.desc;
+      btn.onclick = () => this._applySvPreset(key, preset);
+      container.appendChild(btn);
+    }
+  },
+
+  _applySvPreset(key, preset) {
+    if (!this._svTeleopConfig) return;
+    // Apply preset button mapping to pending changes
+    this._svPendingChanges.button_mapping = { ...preset.button_mapping };
+    // Re-render button mapping table with preset values
+    const meta = this._svTeleopMeta;
+    this._renderSvButtonMapping(
+      preset.button_mapping,
+      meta?.available_buttons || [],
+      meta?.available_actions || []
+    );
+    this.toast(`已应用预设: ${preset.label}（点击保存生效）`, 'info');
+  },
+
+  _renderSvButtonMapping(mapping, availButtons, availActions) {
+    const tbody = document.getElementById('sv-btn-mapping-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    for (const action of availActions) {
+      const tr = document.createElement('tr');
+      const currentBtn = mapping[action.id] || '';
+      // Action cell
+      const tdAction = document.createElement('td');
+      tdAction.innerHTML = `${action.icon} ${action.label}`;
+      tr.appendChild(tdAction);
+      // Button select cell
+      const tdBtn = document.createElement('td');
+      const select = document.createElement('select');
+      select.className = 'form-select form-select-sm';
+      select.style.minWidth = '180px';
+      select.innerHTML = '<option value="">(未绑定)</option>' +
+        availButtons.map(b => `<option value="${b.code}" ${b.code === currentBtn ? 'selected' : ''}>${b.label}</option>`).join('');
+      select.onchange = () => {
+        if (!this._svPendingChanges.button_mapping) {
+          this._svPendingChanges.button_mapping = { ...(this._svTeleopConfig?.button_mapping || {}) };
+        }
+        if (select.value) {
+          this._svPendingChanges.button_mapping[action.id] = select.value;
+        } else {
+          delete this._svPendingChanges.button_mapping[action.id];
+        }
+      };
+      tdBtn.appendChild(select);
+      tr.appendChild(tdBtn);
+      // Desc cell
+      const tdDesc = document.createElement('td');
+      tdDesc.textContent = action.desc;
+      tdDesc.style.color = 'var(--text-secondary)';
+      tdDesc.style.fontSize = '12px';
+      tr.appendChild(tdDesc);
+      tbody.appendChild(tr);
+    }
+  },
+
+  _renderSvSliders(config) {
+    const set = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    };
+    const label = (id, val, fmt) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = fmt ? fmt(val) : val;
+    };
+    const ml = config.max_linear_speed ?? 0.35;
+    const ma = config.max_angular_speed ?? 1.5;
+    const dz = config.deadzone ?? 0.1;
+    const is = config.initial_speed_scale ?? 0.5;
+    const ss = config.speed_scale_step ?? 0.1;
+    const pr = config.poll_rate ?? 20;
+    set('sv-max-linear', ml);   label('sv-maxlin-val', ml.toFixed(2));
+    set('sv-max-angular', ma);  label('sv-maxang-val', ma.toFixed(2));
+    set('sv-deadzone', dz);     label('sv-deadzone-val', dz.toFixed(2));
+    set('sv-init-speed', is);   label('sv-initspeed-val', is.toFixed(2));
+    set('sv-speed-step', ss);   label('sv-step-val', ss.toFixed(2));
+    set('sv-poll-rate', pr);    label('sv-poll-val', pr);
+  },
+
+  onSvSettingChange(key, val) {
+    const num = parseFloat(val);
+    this._svPendingChanges[key] = num;
+    // Update label
+    const labelMap = {
+      max_linear_speed: 'sv-maxlin-val',
+      max_angular_speed: 'sv-maxang-val',
+      deadzone: 'sv-deadzone-val',
+      initial_speed_scale: 'sv-initspeed-val',
+      speed_scale_step: 'sv-step-val',
+      poll_rate: 'sv-poll-val',
+    };
+    const labelEl = document.getElementById(labelMap[key]);
+    if (labelEl) labelEl.textContent = key === 'poll_rate' ? num : num.toFixed(2);
+  },
+
+  async saveTeleopConfig() {
+    const resultEl = document.getElementById('sv-save-result');
+    if (Object.keys(this._svPendingChanges).length === 0) {
+      if (resultEl) { resultEl.textContent = '⚠️ 无修改'; resultEl.className = 'result-box warn'; }
+      return;
+    }
+    try {
+      if (resultEl) { resultEl.textContent = '⏳ 保存中...'; resultEl.className = 'result-box'; }
+      const data = await this.api.post('/api/teleop/config', this._svPendingChanges);
+      if (data.error) {
+        if (resultEl) { resultEl.textContent = `❌ ${data.error}`; resultEl.className = 'result-box error'; }
+        return;
+      }
+      this._svPendingChanges = {};
+      if (resultEl) {
+        resultEl.textContent = `✅ 已保存 (${data.updated_keys?.join(', ')})，模块已重载`;
+        resultEl.className = 'result-box success';
+      }
+      this.toast('Teleop 配置已保存并重载', 'success');
+      // Refresh to get latest
+      setTimeout(() => this.refreshTeleopConfig(), 500);
+    } catch (e) {
+      if (resultEl) { resultEl.textContent = `❌ ${e.message}`; resultEl.className = 'result-box error'; }
+    }
+  },
+
+  resetTeleopConfig() {
+    const defaults = {
+      max_linear_speed: 0.35,
+      max_angular_speed: 1.5,
+      deadzone: 0.1,
+      initial_speed_scale: 0.5,
+      speed_scale_step: 0.1,
+      poll_rate: 20,
+      button_mapping: {
+        emergency_stop: 'BTN_SOUTH',
+        buzzer: 'BTN_EAST',
+        led_toggle: 'BTN_WEST',
+        rgb_toggle: 'BTN_NORTH',
+        speed_down: 'BTN_TL',
+        speed_up: 'BTN_TR',
+      },
+    };
+    this._svPendingChanges = { ...defaults };
+    this._renderSvSliders(defaults);
+    const meta = this._svTeleopMeta;
+    this._renderSvButtonMapping(
+      defaults.button_mapping,
+      meta?.available_buttons || [],
+      meta?.available_actions || []
+    );
+    this.toast('已恢复默认配置（点击保存生效）', 'info');
   },
 
   // --- Utilities ---

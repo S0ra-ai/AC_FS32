@@ -12,7 +12,7 @@
 
 :author AI
 :date 2026/02/05
-:version 6.2.0
+:version 6.3.0
 :history
     6.2.0 - 2026/03/23
         :brief 新增音量控制 API (GET/POST /api/audio/volume) + WebSocket 广播
@@ -37,6 +37,7 @@ import asyncio
 import dataclasses
 import json
 import logging
+import os
 import sys
 import threading
 import time
@@ -398,6 +399,26 @@ class MonitorAPI:
             ))
             logger.info(f"[API] System shutdown requested from {request.client.host if request.client else 'unknown'}")
             return JSONResponse({"status": "shutdown_requested", "graceful": graceful})
+        
+        # --- Teleop 配置端点 ---
+        
+        @app.get("/api/teleop/config")
+        async def get_teleop_config():
+            '''获取 teleop 配置 + 实时状态'''
+            return self._get_teleop_config()
+        
+        @app.post("/api/teleop/config", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def set_teleop_config(request: Request):
+            '''更新 teleop 配置并热重载模块'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
+            result = self._set_teleop_config(body)
+            if "error" not in result:
+                logger.info(f"[API] Teleop config updated from {request.client.host if request.client else 'unknown'}")
+                self._broadcast_ws({"type": "teleop_config_changed", **result})
+            return JSONResponse(result, status_code=200 if "error" not in result else 400)
         
         # --- 音量控制端点 ---
         
@@ -1719,6 +1740,182 @@ class MonitorAPI:
             asyncio.run_coroutine_threadsafe(_send_all(), self._loop)
         except Exception:
             pass
+    
+    # ============ Teleop 配置 ============
+    
+    def _get_teleop_config(self) -> dict:
+        '''获取 teleop 配置 + 实时状态'''
+        result = {"supported": True, "config": {}, "status": {}}
+        try:
+            from config import CONFIG_PATH
+            config_path = os.path.join(CONFIG_PATH, "teleop.json")
+            if os.path.exists(config_path):
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    result["config"] = json.load(f)
+            else:
+                result["config"] = {}
+                result["warning"] = "teleop.json not found"
+        except Exception as e:
+            result["config"] = {}
+            result["warning"] = f"Failed to read config: {e}"
+        
+        # 实时状态
+        try:
+            ss = self._main_controller.stateStore
+            result["status"] = {
+                "active": ss.get("teleop.active", False),
+                "mode": ss.get("teleop.mode", "none"),
+                "speed_scale": ss.get("teleop.speed_scale", 0.5),
+                "device": ss.get("teleop.device", ""),
+            }
+        except Exception:
+            pass
+        
+        # 可用的轴名和按钮名（供前端下拉框用）
+        result["available_axes"] = [
+            {"code": "ABS_Y", "label": "左摇杆 Y (Left Stick Y)"},
+            {"code": "ABS_X", "label": "左摇杆 X (Left Stick X)"},
+            {"code": "ABS_RX", "label": "右摇杆 X (Right Stick X)"},
+            {"code": "ABS_RY", "label": "右摇杆 Y (Right Stick Y)"},
+            {"code": "ABS_Z", "label": "左扳机 (LT / L2)"},
+            {"code": "ABS_RZ", "label": "右扳机 (RT / R2)"},
+            {"code": "ABS_HAT0X", "label": "D-Pad X"},
+            {"code": "ABS_HAT0Y", "label": "D-Pad Y"},
+        ]
+        result["available_buttons"] = [
+            {"code": "BTN_SOUTH", "label": "A / ✕ (Cross)"},
+            {"code": "BTN_EAST", "label": "B / ○ (Circle)"},
+            {"code": "BTN_WEST", "label": "X / □ (Square)"},
+            {"code": "BTN_NORTH", "label": "Y / △ (Triangle)"},
+            {"code": "BTN_TL", "label": "LB / L1"},
+            {"code": "BTN_TR", "label": "RB / R1"},
+            {"code": "BTN_TL2", "label": "LT / L2 (Digital)"},
+            {"code": "BTN_TR2", "label": "RT / R2 (Digital)"},
+            {"code": "BTN_SELECT", "label": "Back / Select / Share"},
+            {"code": "BTN_START", "label": "Start / Options"},
+            {"code": "BTN_THUMBL", "label": "L3 (左摇杆按下)"},
+            {"code": "BTN_THUMBR", "label": "R3 (右摇杆按下)"},
+        ]
+        result["available_actions"] = [
+            {"id": "emergency_stop", "label": "紧急停止", "icon": "🛑", "desc": "立即停止所有运动"},
+            {"id": "buzzer", "label": "蜂鸣器", "icon": "🔔", "desc": "短促蜂鸣"},
+            {"id": "led_toggle", "label": "LED 开关", "icon": "💡", "desc": "切换 LED 灯"},
+            {"id": "rgb_toggle", "label": "RGB 切换", "icon": "🌈", "desc": "循环 RGB 颜色"},
+            {"id": "speed_down", "label": "速度 -", "icon": "⏬", "desc": "降低速度档位"},
+            {"id": "speed_up", "label": "速度 +", "icon": "⏫", "desc": "提高速度档位"},
+        ]
+        # 预设方案
+        result["presets"] = {
+            "default": {
+                "label": "默认 (FPS 双摇杆)",
+                "desc": "左摇杆前后 + 右摇杆转向，主流 FPS/TPS 布局",
+                "button_mapping": {
+                    "emergency_stop": "BTN_SOUTH",
+                    "buzzer": "BTN_EAST",
+                    "led_toggle": "BTN_WEST",
+                    "rgb_toggle": "BTN_NORTH",
+                    "speed_down": "BTN_TL",
+                    "speed_up": "BTN_TR",
+                },
+            },
+            "racing": {
+                "label": "竞速 (扳机油门)",
+                "desc": "RT 前进 + LT 后退 + 左摇杆转向，类似赛车游戏",
+                "button_mapping": {
+                    "emergency_stop": "BTN_SOUTH",
+                    "buzzer": "BTN_EAST",
+                    "led_toggle": "BTN_WEST",
+                    "rgb_toggle": "BTN_NORTH",
+                    "speed_down": "BTN_SELECT",
+                    "speed_up": "BTN_START",
+                },
+            },
+            "simple": {
+                "label": "简易 (左摇杆全控)",
+                "desc": "左摇杆同时控制前后和转向，适合新手",
+                "button_mapping": {
+                    "emergency_stop": "BTN_SOUTH",
+                    "buzzer": "BTN_EAST",
+                    "led_toggle": "BTN_WEST",
+                    "rgb_toggle": "BTN_NORTH",
+                    "speed_down": "BTN_TL",
+                    "speed_up": "BTN_TR",
+                },
+            },
+        }
+        return result
+    
+    def _set_teleop_config(self, body: dict) -> dict:
+        '''更新 teleop 配置并热重载模块'''
+        try:
+            from config import CONFIG_PATH
+            config_path = os.path.join(CONFIG_PATH, "teleop.json")
+            
+            # 读取现有配置
+            current = {}
+            if os.path.exists(config_path):
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    current = json.load(f)
+            
+            # 合并更新（只更新传入的字段）
+            allowed_keys = {
+                "enabled", "input_source", "max_linear_speed", "max_angular_speed",
+                "deadzone", "poll_rate", "speed_scale_step", "initial_speed_scale",
+                "button_mapping",
+            }
+            updated_keys = []
+            for key, value in body.items():
+                if key in allowed_keys:
+                    current[key] = value
+                    updated_keys.append(key)
+            
+            if not updated_keys:
+                return {"error": "No valid fields to update"}
+            
+            # 数值校验
+            if "max_linear_speed" in current:
+                current["max_linear_speed"] = max(0.05, min(2.0, float(current["max_linear_speed"])))
+            if "max_angular_speed" in current:
+                current["max_angular_speed"] = max(0.1, min(5.0, float(current["max_angular_speed"])))
+            if "deadzone" in current:
+                current["deadzone"] = max(0.0, min(0.5, float(current["deadzone"])))
+            if "poll_rate" in current:
+                current["poll_rate"] = max(5, min(100, int(current["poll_rate"])))
+            if "initial_speed_scale" in current:
+                current["initial_speed_scale"] = max(0.1, min(1.0, float(current["initial_speed_scale"])))
+            if "speed_scale_step" in current:
+                current["speed_scale_step"] = max(0.05, min(0.5, float(current["speed_scale_step"])))
+            
+            # 按钮映射校验
+            if "button_mapping" in body:
+                bm = body["button_mapping"]
+                if not isinstance(bm, dict):
+                    return {"error": "button_mapping must be a dict"}
+                # 检查是否有重复按钮绑定
+                btn_values = list(bm.values())
+                if len(btn_values) != len(set(btn_values)):
+                    return {"error": "Duplicate button bindings detected"}
+            
+            # 写入配置文件
+            with open(config_path, 'w', encoding='utf-8') as f:
+                json.dump(current, f, ensure_ascii=False, indent=2)
+            
+            # 热重载 teleop 模块
+            reload_result = "skipped"
+            try:
+                result = self._module_action("reload", "TeleopController")
+                reload_result = result.get("status", "unknown")
+            except Exception as e:
+                reload_result = f"reload failed: {e}"
+            
+            return {
+                "status": "ok",
+                "updated_keys": updated_keys,
+                "reload": reload_result,
+                "config": current,
+            }
+        except Exception as e:
+            return {"error": f"Failed to update teleop config: {e}"}
     
     def _run_server(self):
         '''服务器线程'''
