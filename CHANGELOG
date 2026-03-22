@@ -2,11 +2,17 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.32.0
+:version 1.32.1
 :last_update 2026/03/22
 '''
 
 :history
+    1.32.1 - 2026/03/22 (082b621) [develop]
+        :brief 事件流过滤与聚合优化
+        - feat(web): 事件类型过滤下拉面板, 可隐藏高频事件 (如 FusedSceneEvent)
+        - feat(web): 聚合高频模式, 连续同类事件合并为单行 + 计数徽章
+        - feat(web): 过滤状态实时反馈 (按钮徽章/已隐藏提示/可见计数)
+
     1.32.0 - 2026/03/22 (a9fea97) [develop]
         :brief 新增 Monitor 实时监控仪表盘
         - feat(web): 纯静态 SPA 监控仪表盘 (src/web/), 深色主题, 响应式布局
