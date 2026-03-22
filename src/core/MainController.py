@@ -513,6 +513,19 @@ class MainController:
         
         platform_name = PLATFORM_NAMES.get(self._platform_type, f"未知({self._platform_type})")
         self.logger.info(f"Platform: {platform_name} (type={self._platform_type})")
+        
+        # ARM Linux 上使用测试平台 → 醒目警告
+        import platform as _platform
+        if (self._platform_type == PLATFORM_TEST
+                and _platform.machine() in ("aarch64", "armv7l")
+                and sys.platform == "linux"):
+            self.logger.warning("=" * 60)
+            self.logger.warning("[Platform] 检测到 ARM Linux 但平台类型为 测试平台(0)")
+            self.logger.warning("[Platform] 摄像头/电机/LiDAR 等硬件将被跳过!")
+            self.logger.warning("[Platform] 请修改 config/system.json → platform.type")
+            self.logger.warning("[Platform]   1 = 小车(Ackermann)  2 = 小狗(Quadruped)")
+            self.logger.warning("[Platform] 或设置环境变量: AC_FS32_PLATFORM=car|dog")
+            self.logger.warning("=" * 60)
     
     def get_platform(self) -> int:
         '''
