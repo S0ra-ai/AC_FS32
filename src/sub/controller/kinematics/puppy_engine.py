@@ -10,8 +10,10 @@
 
 :author AI
 :date 2026/03/18
-:version 1.0.0
+:version 1.0.1
 :history
+    1.0.1 - 2026/03/23
+        :brief 改进 puppy_kinematics 导入失败日志（显示实际异常和搜索路径）
     1.0.0 - 2026/03/18
         :brief 初始版本，封装 HiwonderPuppy 运动引擎
 '''
@@ -45,9 +47,10 @@ try:
     PWMServoParams = _PWMServoParams
     _PUPPY_AVAILABLE = True
     logger.info("[Puppy] puppy_kinematics 库加载成功")
-except ImportError:
+except ImportError as e:
     logger.warning(
-        "[Puppy] puppy_kinematics 库不可用（Windows 平台或库文件缺失），"
+        f"[Puppy] puppy_kinematics 库不可用: {e} "
+        f"(搜索路径: {_lib_path})，"
         "PuppyMotionEngine 将以空操作模式运行"
     )
 

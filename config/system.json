@@ -43,7 +43,9 @@
     "auto_detect": true,
     "camera_enabled": true,
     "microphone_enabled": true,
-    "speaker_enabled": true
+    "speaker_enabled": true,
+    "startup_buzzer_enabled": false,
+    "startup_tts_enabled": true
   },
   "debug": {
     "enabled": true
