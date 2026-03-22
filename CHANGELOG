@@ -7,7 +7,7 @@
 '''
 
 :history
-    1.29.1.1 - 2026/03/22 (c66d156) [develop]
+    1.29.1.1 - 2026/03/22 (5501251) [develop]
         :brief 本地MQTT Broker集成 + 后端日志可见性 + 配置同步
         :infra
             docker-compose.yml
