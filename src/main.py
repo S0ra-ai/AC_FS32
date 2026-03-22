@@ -191,9 +191,11 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--test",
-        choices=["tts", "asr", "controller", "all"],
-        metavar="{tts,asr,controller,all}",
-        help="硬件功能测试模式（tts=语音合成, asr=语音识别, controller=底盘, all=全部）",
+        nargs="?",
+        const="full",
+        choices=["quick", "full"],
+        metavar="{quick,full}",
+        help="集成测试模式（quick=快速自检, full=完整测试，默认full）",
     )
     parser.add_argument(
         "--upload",

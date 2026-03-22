@@ -2,11 +2,26 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.29.2.2
+:version 1.30.0
 :last_update 2026/03/22
 '''
 
 :history
+    1.30.0 - 2026/03/22 [develop]
+        :brief --test 重写为事件注入集成测试
+        :src
+            src/test_runner.py (v2.0.0)
+                - 完全重写: 从单模块硬件测试改为6阶段事件注入集成测试
+                - Phase 1 系统自检: 核心组件/HAL/子模块/平台验证 (14项)
+                - Phase 2 事件总线: 发布-订阅/多订阅者/继承链/取消订阅/字段完整性 (5项)
+                - Phase 3 核心模块: TTS/唤醒词/底盘/MQTT/WS/LLM/感知融合/交互管理 (8项)
+                - Phase 4 硬件外设: 蜂鸣器/LED/RGB/OLED/传感器 (仅实机执行)
+                - Phase 5 错误恢复: 子系统错误/外部错误/急停+恢复/稳定性验证
+                - Phase 6 工作流: WorkflowEngine 状态查询与事件路由
+                - TTS 语音播报每阶段开始/结果/最终总结
+                - --test quick (Phase 1-3) / --test full (Phase 1-6)
+            src/main.py
+                - --test 参数从 choices=[tts,asr,controller,all] 改为 nargs=? quick/full
     1.29.2.2 - 2026/03/22 (72ccc5e) [develop]
         :brief DataBuffer.put() 支持自定义 data_id 参数
         :core
