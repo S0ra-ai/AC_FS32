@@ -8,14 +8,14 @@
     "type": 0
   },
   "server": {
-    "_comment": "后端服务器地址，机器人启动后连接此服务器（连接失败不影响本地运行）",
-    "host": "fs.k1d.tech",
-    "api_base": "https://fs.k1d.tech/api",
-    "use_tls": true
+    "_comment": "后端服务器地址，默认本地联调；部署时改为 fs.k1d.tech + use_tls: true",
+    "host": "localhost",
+    "api_base": "http://localhost:8000/api",
+    "use_tls": false
   },
   "monitor": {
     "_comment": "监控服务配置 (host: 0.0.0.0 允许局域网访问，127.0.0.1 仅本机)",
-    "enabled": false,
+    "enabled": true,
     "host": "0.0.0.0",
     "port": 9090,
     "update_interval": 0.5,

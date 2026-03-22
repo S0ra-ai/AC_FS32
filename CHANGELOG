@@ -2,11 +2,17 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.31.3
+:version 1.31.3.1
 :last_update 2026/03/22
 '''
 
 :history
+    1.31.3.1 - 2026/03/22 (d005f8a) [develop]
+        :brief 默认配置切换为本地联调优先
+        - fix(system.json): server 默认 localhost, monitor.enabled 默认 true
+        - fix(mqtt_client.json): broker 默认 localhost:1883 (无 TLS)
+        - fix(ws_streamer.json): server_url 默认 ws://localhost:8000/ws/stream
+
     1.31.3 - 2026/03/22 (671c0bd) [develop]
         :brief pyalsaaudio 依赖修复 & 传感器日志降级 & 手柄检测修复
         - fix(pyproject.toml): pyalsaaudio 加入 dependencies (Linux platform marker)
