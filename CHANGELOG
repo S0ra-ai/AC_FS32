@@ -2,11 +2,18 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.41.0
+:version 1.41.0.1
 :last_update 2026/03/23
 '''
 
 :history
+    1.41.0.1 - 2026/03/23 (e671a1a) [develop]
+        :brief 协作规范同步: issue关系、文档更新、提交与推送要求
+        - docs(doc): 明确GitHub父子Issue/Sub-issue关系不能由引用或任务清单替代
+        - docs(doc): 明确影响行为、配置、接口、部署和流程的改动必须同步文档
+        - docs(doc): 明确CHANGELOG版本行需携带commit hash和分支，且不得伪造
+        - docs(doc): 明确交付默认要求为在对应分支提交并推送到origin
+
     1.41.0 - 2026/03/23 (6ef6559) [develop]
         :brief Windows手柄支持: pygame(SDL)后端自动检测Xbox/ROG/通用手柄
         - feat(teleop): 新增pygame(SDL)手柄后端, 支持Windows XInput/DirectInput协议
