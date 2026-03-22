@@ -1,0 +1,196 @@
+'''
+:project AC_FS32 - 智能机器人控制系统
+:author k1d (https://github.com/ZhuchenZhong)
+:desc 记录 GitHub Issue 的提出、拆分与解决历史
+:version 1.0.0
+:last_update 2026/03/22
+'''
+
+:history
+
+    #17 - 树莓派用户错误
+        :status OPEN
+        :author xiaosuen
+        :date 2026/03/22
+        :brief /etc/systemd/system/ac_fs32.service 中用户路径仍指向 /home/ubuntu/
+        :desc 树莓派实际用户目录与 systemd 服务文件中硬编码路径不一致, 导致服务启动失败
+
+    #16 - 图片生成
+        :status CLOSED
+        :author xwj-2024
+        :date 2026/03/21
+        :brief 需要生成 6 张系统架构/流程图
+        :desc
+            需要的图表:
+                - 端云协同下的多模态智能追踪小车总体架构图
+                - PersonFollower 状态机与 LOST 看门狗机制图
+                - 动态避障与安全导航事件协作机制图
+                - 语音交互与控制反馈流程图
+                - Web 控制台事件流拓扑与监控界面示意图
+                - 项目整体创新能力集成示意图
+        :fix v1.17.2 新增 6 张 .drawio 源文件 + .svg 导出至 doc/diagrams/
+            - cloud_edge_architecture (端云协同架构)
+            - follower_watchdog (跟随状态机)
+            - obstacle_avoidance (避障协作)
+            - voice_interaction_flow (语音交互流程)
+            - web_console_topology (Web 控制台拓扑)
+            - innovation_integration (创新能力集成)
+
+    #15 - 图片修改 (person_follow_voice.svg 文字重叠)
+        :status CLOSED
+        :author xwj-2024
+        :date 2026/03/21
+        :brief doc/diagrams/person_follow_voice.svg 中文字重叠
+        :fix 重绘图表, 字体统一 13-14px, 边标签简化为中文短语, 虚线加粗至 2px (commit f96437d)
+
+    #14 - 图片中的文字有重叠 (event_pipeline.svg)
+        :status CLOSED
+        :author xwj-2024
+        :date 2026/03/21
+        :brief doc/diagrams/event_pipeline.svg 文字重叠
+        :fix v1.15.4 全量图表字体提升至 11px 最小值, 文字重叠问题随字体标准化一并解决
+
+    #13 - COS model hosting
+        :status CLOSED
+        :author ZhuchenZhong
+        :label enhancement
+        :date 2026/03/21
+        :brief 将模型文件托管到腾讯云 COS, 实现国内高速下载
+        :fix v1.14.0 feature/cos-model-hosting (commit 493080c)
+            - 新增 scripts/cos_manager.py (COS 桶管理/上传/下载/状态查询)
+            - install_models.py 新增 COS 优先下载策略
+            - 公有读 ACL, 下载无需凭证
+
+    #12 - 文档: 前端监视器 README + Monitor API 文档
+        :status CLOSED
+        :author ZhuchenZhong
+        :label documentation
+        :date 2026/03/21
+        :parent #4
+        :brief 补充前端监视器和 MonitorAPI 完整文档
+        :fix 新建 doc/MONITOR_API.md (20+ GET / 4 POST / 2 WS 端点完整文档)
+
+    #11 - 文档: 后端 Backend README
+        :status CLOSED
+        :author ZhuchenZhong
+        :label documentation
+        :date 2026/03/21
+        :parent #4
+        :brief 补充后端 README 文档
+        :fix 新建 backend/README.md (目录结构/API 概览/数据库模型/MQTT/Docker)
+
+    #10 - 舵机: 测试脚本退出时自动复位
+        :status CLOSED
+        :author ZhuchenZhong
+        :label bug
+        :date 2026/03/21
+        :parent #3
+        :depends #9
+        :brief 测试脚本退出后舵机保持在最后位置, 不会自动回到初始位
+        :fix 新建 test_servo_reset.py, 包含 atexit 自动复位钩子, 处理 Ctrl+C/SIGINT 场景
+
+    #9 - 舵机: MotorDriver 添加 reset/home 方法
+        :status CLOSED
+        :author ZhuchenZhong
+        :label bug
+        :date 2026/03/21
+        :parent #3
+        :brief MotorDriver 仅有 set_position/stop 方法, 无统一复位接口
+        :fix 新增 MotorDriverBase.servo_reset_to_home() 方法
+            - PWM 舵机复位到中位 (1500us)
+            - 总线舵机复位到配置的 home_position
+            - hal.json 新增 home_positions 配置
+
+    #8 - 模型自动下载: 统一下载脚本 + 首次启动检测
+        :status CLOSED
+        :author ZhuchenZhong
+        :label enhancement
+        :date 2026/03/21
+        :parent #2
+        :brief 缺少统一的模型安装入口
+        :fix 新建 scripts/install_models.py
+            - 支持 --status / --only / --verify / --prefer-original 参数
+            - MainController 首次启动时自动检测缺失模型
+
+    #7 - 模型自动下载: YOLO/NanoTrack 视觉模型
+        :status CLOSED
+        :author ZhuchenZhong
+        :label enhancement
+        :date 2026/03/21
+        :parent #2
+        :brief YOLO 和 NanoTrack 模型加载器下载 URL 未配置
+        :fix YOLO/NanoTrack 下载实现 + scripts/install_models.py 统一管理
+
+    #6 - 模型自动下载: Piper TTS 模型
+        :status CLOSED
+        :author ZhuchenZhong
+        :label enhancement
+        :date 2026/03/21
+        :parent #2
+        :brief Piper 引擎模型文件需预先存在, 缺少自动下载逻辑
+        :fix model_piper/__init__.py install() 方法实现 HTTP 下载
+            - 支持 zh_CN-huayan-medium.onnx + .onnx.json
+            - 下载源: piper-tts GitHub Releases
+            - feature/model-download 分支提交
+
+    #5 - 图片修改 (字体过小)
+        :status CLOSED
+        :author xwj-2024
+        :date 2026/03/20
+        :brief 图片字体太小, 字体间有重叠
+        :fix commit 0119b26 (feature/monitor-workflow)
+            - 事件拓扑图: 节点 140x50->180x58, 模块名 11->14px, 边标签 8->11px
+            - 工作流 DAG: 节点 110x40->150x50, 类型标签 9->13px
+            - 间距全面增大, 文字无重叠
+
+    #4 - 我需要的开发文档要求
+        :status CLOSED
+        :author xiaosuen
+        :date 2026/03/20
+        :brief 需要使用方法/依赖/前后端网址/节点话题/功能流程等开发文档
+        :desc
+            需求清单:
+                1. 使用方法
+                2. 相关依赖, 包结构
+                3. 前后端网址信息
+                4. 相关功能订阅的节点和话题
+                5. 功能实现的流程
+        :fix 拆分为子议题 #11 (backend/README.md) + #12 (doc/MONITOR_API.md), 均已完成
+
+    #3 - 舵机相关
+        :status CLOSED
+        :author xiaosuen
+        :date 2026/03/20
+        :brief 测试代码舵机无法自动复位
+        :fix 拆分为子议题 #9 (MotorDriver reset 方法) + #10 (测试脚本自动复位), 均已完成
+
+    #2 - 自动化下载 whisper, piper 等模型
+        :status CLOSED
+        :author xiaosuen
+        :date 2026/03/20
+        :brief 模型文件缺少自动下载机制, 需手动放置
+        :fix 拆分为子议题 #6 (Piper) + #7 (YOLO/NanoTrack) + #8 (统一脚本), 均已完成
+            - v1.14.0 进一步集成 COS 公有读下载 (#13)
+
+    #1 - 小狗需要的部分
+        :status CLOSED
+        :author xiaosuen
+        :label enhancement
+        :date 2026/03/19
+        :brief 四足机器人仰卧起坐计数功能完整流程
+        :desc
+            需求清单:
+                一、运动模块
+                    1. 人体关节点检测 + 仰卧起坐次数判断
+                    2. 舵机移动到合适位置进行计数
+                二、流程
+                    - 学生端启动: 摄像头采集 + 姿态检测 + 计数初始化
+                    - 语音触发: ASR 识别"开始" -> 自动移动 -> 语音确认
+                    - 起始确认与计时: 检测起始姿态 -> 倒计时 -> TTS 播报
+                    - 训练计数: DOWN->UP 状态切换累计 + WebSocket 实时上传
+                    - 训练结束: 定时器到时 -> TTS 播报结果 -> 上传最终数据
+                    - 教师/家长端: Web/移动端查看训练记录
+        :fix 通过 situp_counter 子模块 + fall_detection + fitness 后端模块实现
+            - src/sub/situp_counter/ (仰卧起坐计数)
+            - backend/fitness/ (运动记录/统计/排行榜)
+            - frontend 健身追踪页面

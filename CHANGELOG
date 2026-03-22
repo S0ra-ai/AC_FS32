@@ -2,11 +2,20 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.26.0
+:version 1.26.1
 :last_update 2026/03/22
 '''
 
 :history
+    1.26.1 - 2026/03/22
+        :brief 新增 Issue 历史留档文件
+
+        :add
+            doc/ISSUES
+                - 新建 Issue 历史留档文件, 与 CHANGELOG 格式风格一致
+                - 记录 GitHub Issues #1-#17 的提出/拆分/解决全过程
+                - 包含 16 个已关闭 Issue 和 1 个开放 Issue
+
     1.26.0 - 2026/03/22
         :brief COS 配置共享 - 协作者可直接使用项目 COS 源下载模型
 
