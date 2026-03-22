@@ -161,6 +161,8 @@ const App = {
   _lastAggregateType: null,
   _lastAggregateCount: 0,
   _knownEventTypes: {},  // type → count
+  _gamepad: null,
+  _gpLogEntries: [],
 
   // --- Init ---
   init() {
@@ -177,6 +179,7 @@ const App = {
     this.refreshModels();
     this.refreshHAL();
     this._loadEventTypes();
+    this._initGamepad();
   },
 
   // --- Navigation ---
@@ -196,7 +199,7 @@ const App = {
 
     const titles = {
       dashboard: '仪表盘', modules: '子模块', events: '事件流',
-      states: '状态', hal: '硬件', workflows: '工作流', debug: '调试'
+      states: '状态', hal: '硬件', workflows: '工作流', gamepad: '手柄', debug: '调试'
     };
     $('#page-title').textContent = titles[tab] || tab;
   },
@@ -1048,6 +1051,390 @@ const App = {
       toast.style.transition = 'opacity 0.3s';
       setTimeout(() => toast.remove(), 300);
     }, 3000);
+  },
+
+  // ===================== Gamepad =====================
+
+  _initGamepad() {
+    if (!navigator.getGamepads) return;  // Gamepad API not supported
+    this._gamepad = new GamepadManager();
+
+    this._gamepad.onConnect = (info) => {
+      this.toast(`🎮 手柄已连接: ${info.id}`, 'success');
+      this._updateGamepadConnectionUI();
+      this._buildGamepadSelect();
+      this._buildMappingTable();
+    };
+
+    this._gamepad.onDisconnect = (index) => {
+      this.toast(`🎮 手柄已断开 (#${index})`, 'warning');
+      this._updateGamepadConnectionUI();
+      this._buildGamepadSelect();
+    };
+
+    this._gamepad.onStateUpdate = () => {
+      if (this.activeTab === 'gamepad') this._renderGamepadState();
+    };
+
+    this._gamepad.onCommand = (eventType, params) => {
+      if (this.ws && this.ws.ws && this.ws.ws.readyState === 1) {
+        this.ws.send({ command: 'publish_event', event_type: eventType, params });
+      }
+    };
+
+    this._gamepad.onButtonAction = (action, btnIndex) => {
+      this._appendGamepadLog(action, GamepadManager.BUTTON_NAMES[btnIndex] || `btn${btnIndex}`);
+    };
+
+    // Sync UI with loaded settings
+    this._syncGamepadSettingsUI();
+    this._buildMappingTable();
+
+    // Start rate counter
+    setInterval(() => {
+      this._gamepad._sendRate = this._gamepad._sendRateCounter;
+      this._gamepad._sendRateCounter = 0;
+    }, 1000);
+
+    this._gamepad.start();
+  },
+
+  // --- Gamepad UI Updates ---
+
+  _updateGamepadConnectionUI() {
+    const gp = this._gamepad;
+    const dot = $('#gp-dot');
+    const text = $('#gp-status-text');
+    const badge = $('#gp-name-badge');
+
+    if (gp.isConnected()) {
+      const info = gp.getActiveGamepad();
+      dot.className = 'gp-dot connected';
+      text.textContent = info ? info.id : '已连接';
+      badge.textContent = info ? info.id.split('(')[0].trim() : '已连接';
+    } else {
+      dot.className = 'gp-dot disconnected';
+      text.textContent = '未连接手柄 — 请插入2.4G接收器或连接蓝牙';
+      badge.textContent = '--';
+    }
+  },
+
+  _buildGamepadSelect() {
+    const sel = $('#gp-select');
+    const gp = this._gamepad;
+    sel.innerHTML = '';
+    const keys = Object.keys(gp.gamepads);
+    if (keys.length === 0) {
+      sel.innerHTML = '<option value="">无手柄</option>';
+      return;
+    }
+    for (const k of keys) {
+      const info = gp.gamepads[k];
+      const opt = document.createElement('option');
+      opt.value = k;
+      opt.textContent = `#${k}: ${info.id.split('(')[0].trim()}`;
+      if (parseInt(k) === gp.activeIndex) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  },
+
+  selectGamepad(index) {
+    if (this._gamepad && index !== '') {
+      this._gamepad.activeIndex = parseInt(index);
+    }
+  },
+
+  toggleGamepadEnabled(checked) {
+    if (!this._gamepad) return;
+    this._gamepad.enabled = checked;
+    this._gamepad.saveSettings();
+    if (checked) {
+      this.toast('🎮 手柄控制已启用', 'success');
+      this._appendGamepadLog('enabled', '控制已启用');
+    } else {
+      // Send stop when disabling
+      if (this.ws && this.ws.ws && this.ws.ws.readyState === 1) {
+        this.ws.send({ command: 'publish_event', event_type: 'ChassisStopEvent', params: {} });
+      }
+      this._gamepad.linearSpeed = 0;
+      this._gamepad.angularSpeed = 0;
+      this.toast('🎮 手柄控制已禁用', 'info');
+      this._appendGamepadLog('disabled', '控制已禁用');
+    }
+  },
+
+  updateGamepadSetting(key, value) {
+    if (!this._gamepad) return;
+    const gp = this._gamepad;
+    const v = parseFloat(value);
+
+    switch (key) {
+      case 'speedScale':
+        gp.speedScale = v;
+        $('#gp-speed-val').textContent = v.toFixed(2);
+        break;
+      case 'deadzone':
+        gp.deadzone = v;
+        $('#gp-deadzone-val').textContent = v.toFixed(2);
+        break;
+      case 'maxLinearSpeed':
+        gp.maxLinearSpeed = v;
+        $('#gp-maxlin-val').textContent = v.toFixed(2);
+        break;
+      case 'maxAngularSpeed':
+        gp.maxAngularSpeed = v;
+        $('#gp-maxang-val').textContent = v.toFixed(2);
+        break;
+      case 'pollRate':
+        gp.pollRate = v;
+        $('#gp-poll-val').textContent = v.toFixed(0);
+        break;
+      case 'vibration':
+        gp.vibrationEnabled = !!value;
+        break;
+    }
+    gp.saveSettings();
+  },
+
+  _syncGamepadSettingsUI() {
+    if (!this._gamepad) return;
+    const gp = this._gamepad;
+    $('#gp-speed-scale').value = gp.speedScale;
+    $('#gp-speed-val').textContent = gp.speedScale.toFixed(2);
+    $('#gp-deadzone').value = gp.deadzone;
+    $('#gp-deadzone-val').textContent = gp.deadzone.toFixed(2);
+    $('#gp-max-linear').value = gp.maxLinearSpeed;
+    $('#gp-maxlin-val').textContent = gp.maxLinearSpeed.toFixed(2);
+    $('#gp-max-angular').value = gp.maxAngularSpeed;
+    $('#gp-maxang-val').textContent = gp.maxAngularSpeed.toFixed(2);
+    $('#gp-poll-rate').value = gp.pollRate;
+    $('#gp-poll-val').textContent = gp.pollRate;
+    $('#gp-vibration').checked = gp.vibrationEnabled;
+    $('#gp-enabled').checked = gp.enabled;
+  },
+
+  // --- Real-time Render ---
+
+  _renderGamepadState() {
+    const gp = this._gamepad;
+    if (!gp) return;
+
+    // Sticks — move dot within 100x100 area
+    const stickL = $('#gp-stick-left');
+    const stickR = $('#gp-stick-right');
+    if (stickL) {
+      const lx = gp.axes[0] * 38;  // max offset px
+      const ly = gp.axes[1] * 38;
+      stickL.style.transform = `translate(calc(-50% + ${lx}px), calc(-50% + ${ly}px))`;
+    }
+    if (stickR) {
+      const rx = gp.axes[2] * 38;
+      const ry = gp.axes[3] * 38;
+      stickR.style.transform = `translate(calc(-50% + ${rx}px), calc(-50% + ${ry}px))`;
+    }
+
+    // Triggers
+    const lt = $('#gp-lt');
+    const rt = $('#gp-rt');
+    if (lt) lt.style.width = `${(gp.buttonValues[6] || 0) * 100}%`;
+    if (rt) rt.style.width = `${(gp.buttonValues[7] || 0) * 100}%`;
+
+    // Bumpers
+    const lb = $('#gp-bumper-4');
+    const rb = $('#gp-bumper-5');
+    if (lb) lb.classList.toggle('active', !!gp.buttons[4]);
+    if (rb) rb.classList.toggle('active', !!gp.buttons[5]);
+
+    // Face buttons
+    for (let i = 0; i < 4; i++) {
+      const el = $(`#gp-face-${i}`);
+      if (el) el.classList.toggle('active', !!gp.buttons[i]);
+    }
+
+    // D-pad (buttons 12-15)
+    for (const [id, btnIdx] of [['gp-dpad-12', 12], ['gp-dpad-13', 13], ['gp-dpad-14', 14], ['gp-dpad-15', 15]]) {
+      const el = $(`#${id}`);
+      if (el) el.classList.toggle('active', !!gp.buttons[btnIdx]);
+    }
+
+    // Center buttons
+    for (const [id, btnIdx] of [['gp-btn-8', 8], ['gp-btn-9', 9], ['gp-btn-16', 16]]) {
+      const el = $(`#${id}`);
+      if (el) el.classList.toggle('active', !!gp.buttons[btnIdx]);
+    }
+
+    // L3/R3 stick press visual
+    const stickLArea = $('#gp-stick-left-area');
+    const stickRArea = $('#gp-stick-right-area');
+    if (stickLArea) stickLArea.classList.toggle('pressed', !!gp.buttons[10]);
+    if (stickRArea) stickRArea.classList.toggle('pressed', !!gp.buttons[11]);
+
+    // Raw axes grid
+    const axesGrid = $('#gp-axes-grid');
+    if (axesGrid) {
+      let html = '';
+      for (let i = 0; i < Math.min(gp.axes.length, 6); i++) {
+        const v = gp.axes[i];
+        const active = Math.abs(v) > 0.01 ? ' active' : '';
+        html += `<div class="gp-raw-item${active}"><span class="name">${GamepadManager.AXIS_NAMES[i] || `轴${i}`}</span><span class="val">${v.toFixed(2)}</span></div>`;
+      }
+      axesGrid.innerHTML = html;
+    }
+
+    // Raw buttons grid
+    const btnsGrid = $('#gp-buttons-grid');
+    if (btnsGrid) {
+      let html = '';
+      for (let i = 0; i < Math.min(gp.buttons.length, 17); i++) {
+        const active = gp.buttons[i] ? ' active' : '';
+        html += `<div class="gp-raw-item${active}"><span class="name">${GamepadManager.BUTTON_NAMES[i] || `b${i}`}</span><span class="val">${gp.buttons[i] ? '●' : '○'}</span></div>`;
+      }
+      btnsGrid.innerHTML = html;
+    }
+
+    // Output monitor
+    this._renderGamepadOutput();
+  },
+
+  _renderGamepadOutput() {
+    const gp = this._gamepad;
+    if (!gp) return;
+
+    // Linear speed bar (bidirectional from center)
+    const linBar = $('#gp-out-linear');
+    const linVal = $('#gp-out-linear-val');
+    if (linBar && linVal) {
+      const ratio = gp.linearSpeed / gp.maxLinearSpeed;
+      const pct = Math.abs(ratio) * 50;
+      if (ratio >= 0) {
+        linBar.style.left = '50%'; linBar.style.width = `${pct}%`;
+        linBar.style.background = 'var(--success)';
+      } else {
+        linBar.style.left = `${50 - pct}%`; linBar.style.width = `${pct}%`;
+        linBar.style.background = 'var(--danger)';
+      }
+      linVal.textContent = `${gp.linearSpeed.toFixed(2)} m/s`;
+    }
+
+    // Angular speed bar
+    const angBar = $('#gp-out-angular');
+    const angVal = $('#gp-out-angular-val');
+    if (angBar && angVal) {
+      const ratio = gp.angularSpeed / gp.maxAngularSpeed;
+      const pct = Math.abs(ratio) * 50;
+      if (ratio >= 0) {
+        angBar.style.left = '50%'; angBar.style.width = `${pct}%`;
+        angBar.style.background = 'var(--warning)';
+      } else {
+        angBar.style.left = `${50 - pct}%`; angBar.style.width = `${pct}%`;
+        angBar.style.background = 'var(--info)';
+      }
+      angVal.textContent = `${gp.angularSpeed.toFixed(2)} rad/s`;
+    }
+
+    // Stats
+    const rateEl = $('#gp-out-rate');
+    const countEl = $('#gp-out-count');
+    const scaleEl = $('#gp-out-scale');
+    if (rateEl) rateEl.textContent = `${gp._sendRate} Hz`;
+    if (countEl) countEl.textContent = gp._sendCount;
+    if (scaleEl) scaleEl.textContent = `${Math.round(gp.speedScale * 100)}%`;
+  },
+
+  // --- Mapping Table ---
+
+  _buildMappingTable() {
+    if (!this._gamepad) return;
+    const gp = this._gamepad;
+
+    // Button mappings
+    const tbody = $('#gp-mapping-tbody');
+    if (tbody) {
+      let html = '';
+      for (const [action, cfg] of Object.entries(gp.mapping.buttons)) {
+        const options = GamepadManager.BUTTON_NAMES.map((name, i) =>
+          `<option value="${i}" ${i === cfg.btn ? 'selected' : ''}>${name} (${i})</option>`
+        ).join('');
+        html += `<tr>
+          <td>${cfg.label}</td>
+          <td><select class="form-select form-select-sm" onchange="App.updateButtonMapping('${action}', parseInt(this.value))">${options}</select></td>
+          <td id="gp-map-status-${action}"><span style="color:var(--text-muted)">--</span></td>
+        </tr>`;
+      }
+      tbody.innerHTML = html;
+    }
+
+    // Axis mappings
+    const atbody = $('#gp-axis-mapping-tbody');
+    if (atbody) {
+      let html = '';
+      for (const [dir, cfg] of Object.entries(gp.mapping.axes)) {
+        const options = GamepadManager.AXIS_NAMES.map((name, i) =>
+          `<option value="${i}" ${i === cfg.axis ? 'selected' : ''}>${name} (${i})</option>`
+        ).join('');
+        html += `<tr>
+          <td>${cfg.label}</td>
+          <td><select class="form-select form-select-sm" onchange="App.updateAxisMapping('${dir}', parseInt(this.value))">${options}</select></td>
+          <td><label class="toggle-label"><input type="checkbox" ${cfg.inverted ? 'checked' : ''} onchange="App.updateAxisInvert('${dir}', this.checked)"> 反转</label></td>
+          <td id="gp-axis-val-${dir}" style="font-family:var(--font-mono);font-size:11px">0.00</td>
+        </tr>`;
+      }
+      atbody.innerHTML = html;
+    }
+  },
+
+  updateButtonMapping(action, btnIndex) {
+    if (!this._gamepad) return;
+    this._gamepad.mapping.buttons[action].btn = btnIndex;
+  },
+
+  updateAxisMapping(dir, axisIndex) {
+    if (!this._gamepad) return;
+    this._gamepad.mapping.axes[dir].axis = axisIndex;
+  },
+
+  updateAxisInvert(dir, inverted) {
+    if (!this._gamepad) return;
+    this._gamepad.mapping.axes[dir].inverted = inverted;
+  },
+
+  saveGamepadMapping() {
+    if (!this._gamepad) return;
+    this._gamepad.saveMapping();
+    this._gamepad.saveSettings();
+    this.toast('🎮 映射配置已保存', 'success');
+  },
+
+  resetGamepadMapping() {
+    if (!this._gamepad) return;
+    this._gamepad.resetMapping();
+    this._buildMappingTable();
+    this.toast('🎮 已恢复默认映射', 'info');
+  },
+
+  // --- Gamepad Log ---
+
+  _appendGamepadLog(action, detail) {
+    const log = $('#gp-event-log');
+    if (!log) return;
+    // Remove empty state
+    const empty = log.querySelector('.empty-state');
+    if (empty) empty.remove();
+
+    const time = formatTime(Date.now() / 1000);
+    const entry = document.createElement('div');
+    entry.className = 'gp-log-entry';
+    entry.innerHTML = `<span class="time">${time}</span> <span class="action">${escapeHtml(action)}</span> <span class="detail">${escapeHtml(detail)}</span>`;
+    log.appendChild(entry);
+
+    // Keep max 50 entries
+    while (log.children.length > 50) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+  },
+
+  clearGamepadLog() {
+    const log = $('#gp-event-log');
+    if (log) log.innerHTML = '<div class="empty-state">等待手柄操作...</div>';
   },
 };
 

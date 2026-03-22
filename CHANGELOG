@@ -2,11 +2,21 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.32.2
+:version 1.33.0
 :last_update 2026/03/22
 '''
 
 :history
+    1.33.0 - 2026/03/22 (cc38c79) [develop]
+        :brief Monitor 手柄控制面板 (Web Gamepad API)
+        - feat(web): 新增手柄标签页, 支持 2.4G/USB/蓝牙手柄 (Xbox/ROG Raikiri Pro)
+        - feat(web/gamepad.js): GamepadManager 引擎, 轮询/死区/变化检测/多手柄支持
+        - feat(web): 手柄可视化 - 实时摇杆/触发器/按钮状态显示
+        - feat(web): 键位映射配置 - 6 按钮 + 2 轴, 可编辑并 localStorage 持久化
+        - feat(web): 控制设置面板 - 速度缩放/死区/最大速度/轮询频率/振动反馈
+        - feat(web): WebSocket 指令发送 - 摇杆发布 ChassisMoveEvent, 按钮对应事件
+        - feat(web): 输出监控 - 线速度/角速度实时条形图, 发送频率/总数统计
+
     1.32.2 - 2026/03/22 (f9c74d0) [develop]
         :brief 日志/地图路径修复 + 手柄实机无响应修复
         - fix(logger): 日志目录使用 PROJECT_ROOT/logs 绝对路径, 防止散落到 src/logs/

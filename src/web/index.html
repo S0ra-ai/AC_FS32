@@ -40,6 +40,10 @@
         <span class="nav-icon">🔄</span>
         <span class="nav-label">工作流</span>
       </li>
+      <li class="nav-item" data-tab="gamepad">
+        <span class="nav-icon">🎮</span>
+        <span class="nav-label">手柄</span>
+      </li>
       <li class="nav-item" data-tab="debug">
         <span class="nav-icon">🛠️</span>
         <span class="nav-label">调试</span>
@@ -268,6 +272,214 @@
         </div>
       </section>
 
+      <!-- Gamepad -->
+      <section id="tab-gamepad" class="tab-panel">
+        <!-- Status Bar -->
+        <div class="gp-status-bar">
+          <div class="gp-connection">
+            <span class="gp-dot disconnected" id="gp-dot"></span>
+            <span id="gp-status-text">未连接手柄 — 请插入2.4G接收器或连接蓝牙</span>
+          </div>
+          <div class="gp-toolbar">
+            <select id="gp-select" class="form-select form-select-sm" onchange="App.selectGamepad(this.value)" title="选择手柄">
+              <option value="">无手柄</option>
+            </select>
+            <label class="toggle-label gp-enable-toggle">
+              <input type="checkbox" id="gp-enabled" onchange="App.toggleGamepadEnabled(this.checked)">
+              <span>启用控制</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <!-- Visualization -->
+          <div class="card flex-2">
+            <div class="card-header">
+              <h3>手柄状态</h3>
+              <span class="badge" id="gp-name-badge">--</span>
+            </div>
+            <div class="card-content">
+              <div class="gp-visual">
+                <!-- Controller Layout -->
+                <div class="gp-controller">
+                  <!-- Triggers & Bumpers -->
+                  <div class="gp-top-row">
+                    <div class="gp-shoulder">
+                      <div class="gp-trigger-wrap">
+                        <span class="gp-trigger-label">LT</span>
+                        <div class="gp-trigger-track"><div class="gp-trigger-fill" id="gp-lt"></div></div>
+                      </div>
+                      <div class="gp-bumper" id="gp-bumper-4">LB</div>
+                    </div>
+                    <div class="gp-center-btns">
+                      <div class="gp-btn-sm" id="gp-btn-8">Back</div>
+                      <div class="gp-btn-sm gp-home" id="gp-btn-16">⏺</div>
+                      <div class="gp-btn-sm" id="gp-btn-9">Start</div>
+                    </div>
+                    <div class="gp-shoulder">
+                      <div class="gp-trigger-wrap">
+                        <span class="gp-trigger-label">RT</span>
+                        <div class="gp-trigger-track"><div class="gp-trigger-fill" id="gp-rt"></div></div>
+                      </div>
+                      <div class="gp-bumper" id="gp-bumper-5">RB</div>
+                    </div>
+                  </div>
+
+                  <!-- Main body: sticks + face buttons + dpad -->
+                  <div class="gp-body-row">
+                    <!-- Left: stick + dpad -->
+                    <div class="gp-body-left">
+                      <div class="gp-stick-area" id="gp-stick-left-area">
+                        <div class="gp-stick-ring"></div>
+                        <div class="gp-stick-dot" id="gp-stick-left"></div>
+                        <span class="gp-stick-label">L</span>
+                      </div>
+                      <div class="gp-dpad">
+                        <div class="gp-dpad-btn up" id="gp-dpad-12">▲</div>
+                        <div class="gp-dpad-mid">
+                          <div class="gp-dpad-btn left" id="gp-dpad-14">◄</div>
+                          <div class="gp-dpad-center"></div>
+                          <div class="gp-dpad-btn right" id="gp-dpad-15">►</div>
+                        </div>
+                        <div class="gp-dpad-btn down" id="gp-dpad-13">▼</div>
+                      </div>
+                    </div>
+
+                    <!-- Right: face buttons + stick -->
+                    <div class="gp-body-right">
+                      <div class="gp-face-btns">
+                        <div class="gp-face-btn y" id="gp-face-3">Y</div>
+                        <div class="gp-face-mid">
+                          <div class="gp-face-btn x" id="gp-face-2">X</div>
+                          <div class="gp-face-btn b" id="gp-face-1">B</div>
+                        </div>
+                        <div class="gp-face-btn a" id="gp-face-0">A</div>
+                      </div>
+                      <div class="gp-stick-area" id="gp-stick-right-area">
+                        <div class="gp-stick-ring"></div>
+                        <div class="gp-stick-dot" id="gp-stick-right"></div>
+                        <span class="gp-stick-label">R</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Raw Values -->
+                <div class="gp-raw">
+                  <div class="gp-raw-section">
+                    <h4>摇杆轴</h4>
+                    <div class="gp-axes-grid" id="gp-axes-grid"></div>
+                  </div>
+                  <div class="gp-raw-section">
+                    <h4>按钮</h4>
+                    <div class="gp-buttons-grid" id="gp-buttons-grid"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Settings -->
+          <div class="card flex-1">
+            <div class="card-header"><h3>控制设置</h3></div>
+            <div class="card-content gp-settings">
+              <div class="gp-setting">
+                <label>速度缩放 <strong id="gp-speed-val">0.50</strong></label>
+                <input type="range" min="0" max="1" step="0.05" value="0.5" id="gp-speed-scale"
+                       oninput="App.updateGamepadSetting('speedScale', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>死区 <strong id="gp-deadzone-val">0.10</strong></label>
+                <input type="range" min="0" max="0.5" step="0.01" value="0.1" id="gp-deadzone"
+                       oninput="App.updateGamepadSetting('deadzone', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>最大线速度 <strong id="gp-maxlin-val">0.35</strong> m/s</label>
+                <input type="range" min="0.1" max="1.0" step="0.05" value="0.35" id="gp-max-linear"
+                       oninput="App.updateGamepadSetting('maxLinearSpeed', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>最大角速度 <strong id="gp-maxang-val">1.50</strong> rad/s</label>
+                <input type="range" min="0.5" max="3.0" step="0.1" value="1.5" id="gp-max-angular"
+                       oninput="App.updateGamepadSetting('maxAngularSpeed', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label>轮询频率 <strong id="gp-poll-val">20</strong> Hz</label>
+                <input type="range" min="10" max="60" step="5" value="20" id="gp-poll-rate"
+                       oninput="App.updateGamepadSetting('pollRate', this.value)">
+              </div>
+              <div class="gp-setting">
+                <label class="toggle-label">
+                  <input type="checkbox" id="gp-vibration" onchange="App.updateGamepadSetting('vibration', this.checked)">
+                  振动反馈
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <!-- Key Mapping -->
+          <div class="card flex-1">
+            <div class="card-header">
+              <h3>键位映射</h3>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-sm" onclick="App.resetGamepadMapping()">↩️ 默认</button>
+                <button class="btn btn-sm btn-accent" onclick="App.saveGamepadMapping()">💾 保存</button>
+              </div>
+            </div>
+            <div class="card-content">
+              <table class="data-table" id="gp-mapping-table">
+                <thead><tr><th>动作</th><th>输入绑定</th><th>状态</th></tr></thead>
+                <tbody id="gp-mapping-tbody"></tbody>
+              </table>
+              <div style="margin-top:8px">
+                <h4 style="font-size:13px;color:var(--text-secondary);margin-bottom:6px">摇杆映射</h4>
+                <table class="data-table">
+                  <thead><tr><th>方向</th><th>轴绑定</th><th>反转</th><th>当前值</th></tr></thead>
+                  <tbody id="gp-axis-mapping-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Output Monitor -->
+          <div class="card flex-1">
+            <div class="card-header"><h3>输出监控</h3></div>
+            <div class="card-content">
+              <div class="gp-output">
+                <div class="gp-output-row">
+                  <span class="gp-output-label">线速度</span>
+                  <div class="gp-output-bar-wrap">
+                    <div class="gp-output-bar-track"><div class="gp-output-bar" id="gp-out-linear"></div></div>
+                  </div>
+                  <span class="gp-output-val" id="gp-out-linear-val">0.00 m/s</span>
+                </div>
+                <div class="gp-output-row">
+                  <span class="gp-output-label">角速度</span>
+                  <div class="gp-output-bar-wrap">
+                    <div class="gp-output-bar-track"><div class="gp-output-bar" id="gp-out-angular"></div></div>
+                  </div>
+                  <span class="gp-output-val" id="gp-out-angular-val">0.00 rad/s</span>
+                </div>
+                <div class="gp-output-stats">
+                  <div><span class="gp-output-label">发送频率</span><strong id="gp-out-rate">0 Hz</strong></div>
+                  <div><span class="gp-output-label">发送总数</span><strong id="gp-out-count">0</strong></div>
+                  <div><span class="gp-output-label">速度档位</span><strong id="gp-out-scale">50%</strong></div>
+                </div>
+              </div>
+              <div class="gp-log-header">
+                <h4>操作日志</h4>
+                <button class="btn btn-xs" onclick="App.clearGamepadLog()">清空</button>
+              </div>
+              <div class="gp-event-log" id="gp-event-log">
+                <div class="empty-state">等待手柄操作...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Debug -->
       <section id="tab-debug" class="tab-panel">
         <div class="panel-row">
@@ -324,6 +536,7 @@
   <!-- Toast Container -->
   <div id="toast-container"></div>
 
+  <script src="/static/js/gamepad.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>
