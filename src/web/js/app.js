@@ -154,6 +154,13 @@ const App = {
   _eventRateCounter: 0,
   _eventRateValue: 0,
   _wsEventsCount: 0,
+  // Event filter & aggregation
+  _hiddenEventTypes: new Set(),
+  _aggregateMode: false,
+  _lastAggregateEl: null,
+  _lastAggregateType: null,
+  _lastAggregateCount: 0,
+  _knownEventTypes: {},  // type → count
 
   // --- Init ---
   init() {
@@ -343,17 +350,26 @@ const App = {
     this._wsEventsCount++;
     this._eventRateCounter++;
 
+    // Track known types for filter panel
+    const evtType = evt.type || 'unknown';
+    this._knownEventTypes[evtType] = (this._knownEventTypes[evtType] || 0) + 1;
+
     this.eventStream.push(evt);
     if (this.eventStream.length > this.maxStreamEvents) {
       this.eventStream.splice(0, this.eventStream.length - this.maxStreamEvents);
     }
 
-    // Update dashboard mini-list
-    this._appendDashEvent(evt);
+    // Check if this type is hidden
+    const isHidden = this._hiddenEventTypes.has(evtType);
+
+    // Update dashboard mini-list (skip hidden)
+    if (!isHidden) {
+      this._appendDashEvent(evt);
+    }
 
     // Update events tab if active
     if (this.activeTab === 'events') {
-      this._appendStreamEvent(evt);
+      this._appendStreamEvent(evt, isHidden);
     }
   },
 
@@ -373,31 +389,72 @@ const App = {
     el.scrollTop = el.scrollHeight;
   },
 
-  _appendStreamEvent(evt) {
+  _appendStreamEvent(evt, isHidden) {
     const el = $('#event-stream');
     if (el.querySelector('.empty-state')) el.innerHTML = '';
 
-    const category = this._inferCategory(evt.type);
+    const evtType = evt.type || 'unknown';
+
+    // Aggregate mode: merge consecutive same-type events
+    if (this._aggregateMode && !isHidden && this._lastAggregateType === evtType && this._lastAggregateEl) {
+      this._lastAggregateCount++;
+      let badge = this._lastAggregateEl.querySelector('.event-aggregate-count');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'event-aggregate-count';
+        this._lastAggregateEl.appendChild(badge);
+        this._lastAggregateEl.classList.add('aggregated');
+      }
+      badge.textContent = `×${this._lastAggregateCount}`;
+      // Update timestamp to latest
+      const ts = this._lastAggregateEl.querySelector('.event-time');
+      if (ts) ts.textContent = formatTime(evt.timestamp);
+      if ($('#event-autoscroll').checked) el.scrollTop = el.scrollHeight;
+      return;
+    }
+
+    const category = this._inferCategory(evtType);
     const detail = this._eventDetail(evt);
     const item = document.createElement('div');
     item.className = 'event-item new';
     item.dataset.category = category;
+    item.dataset.eventType = evtType;
+
+    if (isHidden) {
+      item.classList.add('filtered-out');
+    }
+
     item.innerHTML = `<span class="event-time">${formatTime(evt.timestamp)}</span>
-      <span class="event-type">${escapeHtml(evt.type)}</span>
+      <span class="event-type">${escapeHtml(evtType)}</span>
       <span class="event-source">${escapeHtml(evt.source || '')}</span>
       <span class="event-detail" title="${escapeHtml(detail)}">${escapeHtml(detail)}</span>`;
     el.appendChild(item);
 
+    // Track for aggregate mode
+    if (!isHidden) {
+      this._lastAggregateType = evtType;
+      this._lastAggregateEl = item;
+      this._lastAggregateCount = 1;
+    }
+
     // Limit
-    while (el.children.length > this.maxStreamEvents) el.removeChild(el.firstChild);
+    while (el.children.length > this.maxStreamEvents) {
+      const removed = el.firstChild;
+      if (removed === this._lastAggregateEl) {
+        this._lastAggregateEl = null;
+        this._lastAggregateType = null;
+      }
+      el.removeChild(removed);
+    }
 
     // Auto-scroll
     if ($('#event-autoscroll').checked) {
       el.scrollTop = el.scrollHeight;
     }
 
-    // Count
-    $('#event-stream-count').textContent = el.children.length;
+    // Count (visible only)
+    const visible = el.querySelectorAll('.event-item:not(.filtered-out)').length;
+    $('#event-stream-count').textContent = visible;
   },
 
   _inferCategory(typeName) {
@@ -839,8 +896,103 @@ const App = {
   clearEvents() {
     this.eventStream = [];
     this._wsEventsCount = 0;
+    this._lastAggregateEl = null;
+    this._lastAggregateType = null;
+    this._lastAggregateCount = 0;
     $('#event-stream').innerHTML = '<div class="empty-state">已清空</div>';
     $('#event-stream-count').textContent = '0';
+  },
+
+  // --- Event Filter ---
+  toggleFilterPanel() {
+    const panel = $('#event-filter-panel');
+    const isOpen = panel.classList.toggle('open');
+    if (isOpen) this._buildFilterList();
+    // Close on outside click
+    if (isOpen) {
+      const closer = (e) => {
+        if (!$('#event-filter-dropdown').contains(e.target)) {
+          panel.classList.remove('open');
+          document.removeEventListener('click', closer);
+        }
+      };
+      setTimeout(() => document.addEventListener('click', closer), 0);
+    }
+  },
+
+  _buildFilterList() {
+    const list = $('#event-filter-list');
+    // Sort by count descending
+    const sorted = Object.entries(this._knownEventTypes).sort((a, b) => b[1] - a[1]);
+    if (sorted.length === 0) {
+      list.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:12px">暂无事件类型</div>';
+      return;
+    }
+    list.innerHTML = sorted.map(([type, count]) => {
+      const checked = this._hiddenEventTypes.has(type) ? '' : 'checked';
+      return `<label class="filter-item">
+        <input type="checkbox" ${checked} onchange="App.toggleEventType('${type}', this.checked)">
+        <span class="filter-name">${escapeHtml(type)}</span>
+        <span class="filter-count">${count}</span>
+      </label>`;
+    }).join('');
+  },
+
+  toggleEventType(type, show) {
+    if (show) {
+      this._hiddenEventTypes.delete(type);
+    } else {
+      this._hiddenEventTypes.add(type);
+    }
+    this._applyEventFilters();
+    this._updateFilterBadge();
+  },
+
+  clearAllFilters() {
+    this._hiddenEventTypes.clear();
+    this._applyEventFilters();
+    this._updateFilterBadge();
+    this._buildFilterList();
+  },
+
+  _applyEventFilters() {
+    $$('#event-stream .event-item').forEach(item => {
+      const type = item.dataset.eventType;
+      if (type && this._hiddenEventTypes.has(type)) {
+        item.classList.add('filtered-out');
+      } else {
+        item.classList.remove('filtered-out');
+      }
+    });
+    const el = $('#event-stream');
+    const visible = el.querySelectorAll('.event-item:not(.filtered-out)').length;
+    $('#event-stream-count').textContent = visible;
+
+    const hint = $('#event-filtered-hint');
+    if (this._hiddenEventTypes.size > 0) {
+      hint.style.display = '';
+      hint.textContent = `已隐藏 ${this._hiddenEventTypes.size} 类`;
+    } else {
+      hint.style.display = 'none';
+    }
+  },
+
+  _updateFilterBadge() {
+    const badge = $('#filter-active-count');
+    if (this._hiddenEventTypes.size > 0) {
+      badge.textContent = this._hiddenEventTypes.size;
+      badge.style.display = '';
+    } else {
+      badge.style.display = 'none';
+    }
+  },
+
+  toggleAggregate() {
+    this._aggregateMode = $('#event-aggregate').checked;
+    // Reset aggregate tracking
+    this._lastAggregateEl = null;
+    this._lastAggregateType = null;
+    this._lastAggregateCount = 0;
   },
 
   async exportEvents() {

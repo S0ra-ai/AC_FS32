@@ -166,8 +166,21 @@
       <!-- Events -->
       <section id="tab-events" class="tab-panel">
         <div class="toolbar">
-          <input type="text" class="search-input" id="event-search" placeholder="过滤事件类型...">
+          <input type="text" class="search-input" id="event-search" placeholder="搜索事件...">
           <div class="toolbar-actions">
+            <div class="filter-dropdown" id="event-filter-dropdown">
+              <button class="btn btn-sm" onclick="App.toggleFilterPanel()">🔽 过滤 <span class="badge" id="filter-active-count" style="display:none">0</span></button>
+              <div class="filter-panel" id="event-filter-panel">
+                <div class="filter-header">
+                  <span>隐藏事件类型</span>
+                  <button class="btn btn-xs" onclick="App.clearAllFilters()">全部显示</button>
+                </div>
+                <div class="filter-list" id="event-filter-list"></div>
+              </div>
+            </div>
+            <label class="toggle-label">
+              <input type="checkbox" id="event-aggregate" onchange="App.toggleAggregate()"> 聚合高频
+            </label>
             <label class="toggle-label">
               <input type="checkbox" id="event-autoscroll" checked> 自动滚动
             </label>
@@ -180,7 +193,10 @@
           <div class="card flex-2">
             <div class="card-header">
               <h3>实时事件流</h3>
-              <span class="badge accent" id="event-stream-count">0</span>
+              <div style="display:flex;gap:8px;align-items:center">
+                <span class="badge accent" id="event-stream-count">0</span>
+                <span class="badge" id="event-filtered-hint" style="display:none">已过滤</span>
+              </div>
             </div>
             <div class="event-stream" id="event-stream">
               <div class="empty-state">等待事件...</div>
