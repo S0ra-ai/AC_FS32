@@ -68,7 +68,7 @@ MODEL_FILES = {
         ("piper/zh_CN-huayan-medium.onnx.json", "model/model_piper/zh_CN-huayan-medium.onnx.json"),
     ],
     "yolo": [
-        ("yolo/yolov5s.pt", "model/model_yolo/yolov5s.pt"),
+        ("yolo/yolov8s.pt", "model/model_yolo/yolov8s.pt"),
     ],
     "nanotrack": [
         ("nanotrack/nanotrack_backbone_sim.onnx", "model/model_nanotrack/nanotrack_backbone_sim.onnx"),

@@ -18,7 +18,7 @@
         },
         "model_movenet": {
             "default_size": "lightning",
-            "_comment_size": "lightning: 轻量化姿态估计 (fall_detection/situp_counter)"
+            "_comment_size": "lightning: \u8f7b\u91cf\u5316\u59ff\u6001\u4f30\u8ba1 (fall_detection/situp_counter)"
         }
     },
     "_meta": {

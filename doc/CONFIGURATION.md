@@ -608,8 +608,8 @@ Ackermann 底盘运动学和电机控制参数。
 
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `model.name` | string | `"yolov5s"` | 模型名称（可选: yolov5n, yolov5s, yolov5m, yolov5l, yolov5x） |
-| `model.path` | string | `"model/yolov5s.pt"` | 模型文件路径（支持自动发现） |
+| `model.name` | string | `"yolov8s"` | 模型名称（可选: yolov8n, yolov8s, yolov8m, yolov8l, yolov8x） |
+| `model.path` | string | `"model/model_yolo/yolov8s.pt"` | 模型文件路径（支持自动发现） |
 | `model.device` | string | `"cpu"` | 推理设备：`cpu` 或 `cuda` |
 | `model.confidence_threshold` | float | `0.5` | 置信度阈值 |
 | `model.iou_threshold` | float | `0.45` | NMS IoU 阈值 |
