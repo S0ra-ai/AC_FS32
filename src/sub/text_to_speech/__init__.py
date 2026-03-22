@@ -7,8 +7,11 @@
 
 :author xwj
 :date 2026/01/09
-:version 1.2.0
+:version 1.3.0
 :history
+    1.3.0 - 2026/03/23
+        :brief 修复音频截断：等待播放完成后再发送 stop 事件
+        :details publish() 是非阻塞的，之前立即发送 stop 导致 MainController 丢弃队列中剩余音频
     1.2.0 - 2026/03/20
         :brief 修复音频输出通道错误
         :details 在 initialize() 中从 MainController 获取正确的 audio_output StreamChannel,
@@ -483,6 +486,14 @@ class TextToSpeechController(SubModule):
                 self.logger.info("开始播放音频...")
                 self.eventBus.publish(AudioOutputStreamControlEvent(action="start"))
                 self._play_audio(audio_data)
+                
+                # 等待音频播放完成：publish() 是非阻塞的，必须等待 ALSA 消费完数据
+                frame_count = len(audio_data) // (self._channels * 2)  # int16 = 2 bytes/frame
+                playback_time = frame_count / self._sample_rate
+                wait_time = playback_time + 0.3  # 额外 300ms 安全余量
+                self.logger.debug(f"[Audio] 等待播放完成: {playback_time:.2f}s + 0.3s 余量")
+                self._shutdown_event.wait(timeout=wait_time)
+                
                 self.eventBus.publish(AudioOutputStreamControlEvent(action="stop"))
                 self.logger.info("[Audio] 音频播放完成")
                 success = True
