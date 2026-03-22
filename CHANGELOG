@@ -2,11 +2,18 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.40.0
+:version 1.40.0.1
 :last_update 2026/03/23
 '''
 
 :history
+    1.40.0.1 - 2026/03/23 (655f3c7) [develop]
+        :brief 模块中文别名 + 订阅事件中文化
+        - feat(monitor): 新增 _MODULE_ALIASES 模块中文别名映射(26个模块)
+        - feat(monitor): /api/modules 响应增加 alias 字段和 module_aliases 字典
+        - feat(web): 模块列表显示中文别名(主) + 英文标识(副)
+        - feat(web): 订阅事件列表显示中文别名, hover显示英文原名
+
     1.40.0 - 2026/03/23 (70bde99) [develop]
         :brief 仿真平台全面升级: 竞速扳机驱动 + 仿真模式隔离 + 数据注入API + 命令解析可视化
         - feat(teleop): 新增 drive_mode 配置项(trigger竞速/stick摇杆), RT油门+LT刹车+左摇杆转向

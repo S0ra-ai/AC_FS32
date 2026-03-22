@@ -931,7 +931,7 @@ class MonitorAPI:
         return stats
     
     def _get_modules(self) -> dict:
-        '''获取全部子模块信息（含启用、禁用、事件订阅、状态键）'''
+        '''获取全部子模块信息（含启用、禁用、事件订阅、状态键、中文别名）'''
         modules = {}
         mc = self._main_controller
         
@@ -942,6 +942,7 @@ class MonitorAPI:
                 class_name = type(instance).__name__
                 module_info = {
                     'name': name,
+                    'alias': self._MODULE_ALIASES.get(name, ''),
                     'running': running,
                     'class': class_name,
                     'enabled': True,
@@ -966,6 +967,7 @@ class MonitorAPI:
                 if name not in modules:
                     modules[name] = {
                         'name': name,
+                        'alias': self._MODULE_ALIASES.get(name, ''),
                         'running': False,
                         'class': cfg.get('class', ''),
                         'enabled': cfg.get('enabled', False),
@@ -974,7 +976,7 @@ class MonitorAPI:
                         'events_subscribed': [],
                     }
         
-        return {"modules": modules}
+        return {"modules": modules, "module_aliases": self._MODULE_ALIASES}
     
     def _get_event_types(self) -> list:
         '''
@@ -2213,6 +2215,37 @@ class MonitorAPI:
             return {"error": f"Failed to update teleop config: {e}"}
     
     # ============ 事件中文别名 ============
+    
+    # ============ 模块中文别名 ============
+    
+    _MODULE_ALIASES: Dict[str, str] = {
+        "logger": "日志服务",
+        "voice_recognition": "语音识别",
+        "wakeup_word": "唤醒词检测",
+        "text_to_speech": "语音合成",
+        "controller": "底盘控制",
+        "controller_quadruped": "四足控制",
+        "object_tracking": "颜色追踪",
+        "line_following": "巡线导航",
+        "yolo_detector": "YOLO目标检测",
+        "hand_gesture": "手势识别",
+        "lidar_controller": "激光雷达",
+        "slam": "SLAM建图",
+        "navigation": "路径导航",
+        "llm_service": "LLM服务",
+        "llm_agent": "LLM智能体",
+        "interaction_manager": "交互管理",
+        "perception_fusion": "感知融合",
+        "calibration": "校准工具",
+        "teleop": "遥控操作",
+        "person_follower": "人体跟随",
+        "mqtt_client": "MQTT通信",
+        "ws_streamer": "WebSocket流",
+        "nano_tracker": "目标跟踪",
+        "fall_detection": "跌倒检测",
+        "qr_detector": "二维码识别",
+        "situp_counter": "仰卧起坐计数",
+    }
     
     _EVENT_ALIASES: Dict[str, str] = {
         # --- Core EventBus ---

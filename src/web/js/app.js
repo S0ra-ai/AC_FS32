@@ -537,6 +537,7 @@ const App = {
     try {
       const data = await this.api.get('/api/modules');
       const modules = data.modules || {};
+      this._moduleAliases = data.module_aliases || {};
       const tbody = $('#modules-tbody');
       let running = 0, total = 0;
 
@@ -548,10 +549,15 @@ const App = {
           ? '<span class="badge success">运行中</span>'
           : (info.enabled ? '<span class="badge warning">已停止</span>' : '<span class="badge">已禁用</span>');
         const autoStart = info.auto_start ? '✅' : '—';
-        const events = (info.events_subscribed || []).map(e => `<span class="badge" style="margin:1px">${escapeHtml(e)}</span>`).join('');
+        const alias = info.alias || '';
+        const displayName = alias ? `${alias} <span class="text-muted" style="font-size:11px">${escapeHtml(name)}</span>` : escapeHtml(name);
+        const events = (info.events_subscribed || []).map(e => {
+          const ea = this._eventAliases[e];
+          return `<span class="badge" style="margin:1px" title="${escapeHtml(e)}">${escapeHtml(ea || e)}</span>`;
+        }).join('');
 
         rows.push(`<tr>
-          <td class="mono">${escapeHtml(name)}</td>
+          <td>${displayName}</td>
           <td>${escapeHtml(info.class || '')}</td>
           <td>${statusBadge}</td>
           <td style="text-align:center">${autoStart}</td>
@@ -576,11 +582,12 @@ const App = {
 
   async moduleAction(action, name) {
     try {
+      const alias = (this._moduleAliases && this._moduleAliases[name]) || name;
       const result = await this.api.post(`/api/module/${action}/${name}`);
       if (result.error) {
-        this.toast(`${action} ${name}: ${result.error}`, 'error');
+        this.toast(`${action} ${alias}: ${result.error}`, 'error');
       } else {
-        this.toast(`${action} ${name}: 成功`, 'success');
+        this.toast(`${action} ${alias}: 成功`, 'success');
         setTimeout(() => this.refreshModules(), 500);
       }
     } catch (e) {
