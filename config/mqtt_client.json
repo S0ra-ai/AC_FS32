@@ -11,12 +11,13 @@
   "telemetry_interval": 5.0,
   "heartbeat_interval": 30.0,
   "broker": {
-    "host": "fs.k1d.tech",
-    "port": 8883,
+    "_comment": "默认本地联调；部署时改 host: fs.k1d.tech, port: 8883, use_tls: true",
+    "host": "localhost",
+    "port": 1883,
     "keepalive": 60,
     "username": "",
     "password": "",
-    "use_tls": true
+    "use_tls": false
   },
   "topics": {
     "telemetry": {
