@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AC_FS32 Monitor</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+</head>
+<body>
+  <!-- Sidebar -->
+  <nav id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">🤖</div>
+      <h1>AC_FS32</h1>
+      <span class="version" id="sys-version">Monitor</span>
+    </div>
+    <ul class="nav-list">
+      <li class="nav-item active" data-tab="dashboard">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">仪表盘</span>
+      </li>
+      <li class="nav-item" data-tab="modules">
+        <span class="nav-icon">🧩</span>
+        <span class="nav-label">子模块</span>
+      </li>
+      <li class="nav-item" data-tab="events">
+        <span class="nav-icon">⚡</span>
+        <span class="nav-label">事件流</span>
+      </li>
+      <li class="nav-item" data-tab="states">
+        <span class="nav-icon">💾</span>
+        <span class="nav-label">状态</span>
+      </li>
+      <li class="nav-item" data-tab="hal">
+        <span class="nav-icon">🔌</span>
+        <span class="nav-label">硬件</span>
+      </li>
+      <li class="nav-item" data-tab="workflows">
+        <span class="nav-icon">🔄</span>
+        <span class="nav-label">工作流</span>
+      </li>
+      <li class="nav-item" data-tab="debug">
+        <span class="nav-icon">🛠️</span>
+        <span class="nav-label">调试</span>
+      </li>
+    </ul>
+    <div class="sidebar-footer">
+      <div class="ws-status" id="ws-status">
+        <span class="ws-dot disconnected"></span>
+        <span>未连接</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main id="main-content">
+    <!-- Top Bar -->
+    <header id="topbar">
+      <div class="topbar-left">
+        <button id="sidebar-toggle" class="icon-btn" title="切换侧边栏">☰</button>
+        <h2 id="page-title">仪表盘</h2>
+      </div>
+      <div class="topbar-right">
+        <span class="badge" id="platform-badge">平台: --</span>
+        <span class="badge" id="uptime-badge">运行: --</span>
+        <span class="badge accent" id="event-count-badge">事件: 0</span>
+      </div>
+    </header>
+
+    <!-- Tab Panels -->
+    <div class="content-area">
+
+      <!-- Dashboard -->
+      <section id="tab-dashboard" class="tab-panel active">
+        <div class="card-grid">
+          <div class="card metric-card">
+            <div class="card-icon">🧩</div>
+            <div class="card-body">
+              <div class="metric-value" id="m-modules-running">0</div>
+              <div class="metric-label">运行中模块</div>
+              <div class="metric-sub" id="m-modules-total">/ 0 总计</div>
+            </div>
+          </div>
+          <div class="card metric-card">
+            <div class="card-icon">⚡</div>
+            <div class="card-body">
+              <div class="metric-value" id="m-events-total">0</div>
+              <div class="metric-label">事件总数</div>
+              <div class="metric-sub" id="m-events-types">0 类型</div>
+            </div>
+          </div>
+          <div class="card metric-card">
+            <div class="card-icon">🔌</div>
+            <div class="card-body">
+              <div class="metric-value" id="m-hal-online">0</div>
+              <div class="metric-label">在线设备</div>
+              <div class="metric-sub" id="m-hal-total">/ 0 总计</div>
+            </div>
+          </div>
+          <div class="card metric-card">
+            <div class="card-icon">💻</div>
+            <div class="card-body">
+              <div class="metric-value" id="m-cpu">--%</div>
+              <div class="metric-label">CPU</div>
+              <div class="metric-sub" id="m-mem">内存: --%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="card flex-2">
+            <div class="card-header">
+              <h3>最近事件</h3>
+              <span class="badge" id="dash-event-rate">0 /s</span>
+            </div>
+            <div class="card-content" id="dash-events-list">
+              <div class="empty-state">等待事件...</div>
+            </div>
+          </div>
+          <div class="card flex-1">
+            <div class="card-header"><h3>模块状态</h3></div>
+            <div class="card-content" id="dash-modules-list">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="card flex-1">
+            <div class="card-header"><h3>数据流通道</h3></div>
+            <div class="card-content" id="dash-streams"></div>
+          </div>
+          <div class="card flex-1">
+            <div class="card-header"><h3>数据缓冲区</h3></div>
+            <div class="card-content" id="dash-databuffer"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Modules -->
+      <section id="tab-modules" class="tab-panel">
+        <div class="toolbar">
+          <input type="text" class="search-input" id="module-search" placeholder="搜索模块...">
+          <div class="toolbar-actions">
+            <button class="btn btn-sm" onclick="App.refreshModules()">🔄 刷新</button>
+          </div>
+        </div>
+        <div class="card">
+          <table class="data-table" id="modules-table">
+            <thead>
+              <tr>
+                <th>模块名</th>
+                <th>类名</th>
+                <th>状态</th>
+                <th>自动启动</th>
+                <th>订阅事件</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="modules-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Events -->
+      <section id="tab-events" class="tab-panel">
+        <div class="toolbar">
+          <input type="text" class="search-input" id="event-search" placeholder="过滤事件类型...">
+          <div class="toolbar-actions">
+            <label class="toggle-label">
+              <input type="checkbox" id="event-autoscroll" checked> 自动滚动
+            </label>
+            <button class="btn btn-sm" onclick="App.clearEvents()">🗑️ 清空</button>
+            <button class="btn btn-sm" onclick="App.exportEvents()">📥 导出</button>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="card flex-2">
+            <div class="card-header">
+              <h3>实时事件流</h3>
+              <span class="badge accent" id="event-stream-count">0</span>
+            </div>
+            <div class="event-stream" id="event-stream">
+              <div class="empty-state">等待事件...</div>
+            </div>
+          </div>
+          <div class="card flex-1">
+            <div class="card-header"><h3>事件统计</h3></div>
+            <div class="card-content" id="event-stats">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- States -->
+      <section id="tab-states" class="tab-panel">
+        <div class="toolbar">
+          <input type="text" class="search-input" id="state-search" placeholder="搜索状态键...">
+          <div class="toolbar-actions">
+            <button class="btn btn-sm" onclick="App.refreshStates()">🔄 刷新</button>
+            <button class="btn btn-sm" onclick="App.exportStates()">📥 导出</button>
+          </div>
+        </div>
+        <div class="card">
+          <table class="data-table" id="states-table">
+            <thead>
+              <tr>
+                <th>键</th>
+                <th>值</th>
+                <th>类型</th>
+              </tr>
+            </thead>
+            <tbody id="states-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- HAL -->
+      <section id="tab-hal" class="tab-panel">
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button class="btn btn-sm" onclick="App.refreshHAL()">🔄 刷新</button>
+          </div>
+        </div>
+        <div class="card-grid" id="hal-devices"></div>
+      </section>
+
+      <!-- Workflows -->
+      <section id="tab-workflows" class="tab-panel">
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button class="btn btn-sm" onclick="App.refreshWorkflows()">🔄 刷新</button>
+            <button class="btn btn-sm btn-danger" onclick="App.abortWorkflow()">⏹️ 中止运行</button>
+          </div>
+        </div>
+        <div class="panel-row">
+          <div class="card flex-2">
+            <div class="card-header"><h3>已注册工作流</h3></div>
+            <div class="card-content" id="workflow-list">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+          <div class="card flex-1">
+            <div class="card-header"><h3>运行状态</h3></div>
+            <div class="card-content" id="workflow-running">
+              <div class="empty-state">无运行中工作流</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Debug -->
+      <section id="tab-debug" class="tab-panel">
+        <div class="panel-row">
+          <div class="card flex-1">
+            <div class="card-header"><h3>事件注入</h3></div>
+            <div class="card-content">
+              <div class="form-group">
+                <label>事件类型</label>
+                <select id="inject-event-type" class="form-select" onchange="App.onEventTypeChange()">
+                  <option value="">选择事件类型...</option>
+                </select>
+              </div>
+              <div id="inject-event-fields"></div>
+              <button class="btn btn-accent" onclick="App.injectEvent()">📤 发布事件</button>
+              <div id="inject-result" class="result-box"></div>
+            </div>
+          </div>
+          <div class="card flex-1">
+            <div class="card-header"><h3>系统控制</h3></div>
+            <div class="card-content">
+              <div class="control-group">
+                <button class="btn btn-danger" onclick="App.systemShutdown()">⏻ 优雅关闭</button>
+                <p class="hint">发送 SystemShutdownRequestEvent，触发主控优雅关闭流程。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="card flex-1">
+            <div class="card-header">
+              <h3>配置文件</h3>
+              <button class="btn btn-sm" onclick="App.refreshConfigs()">🔄</button>
+            </div>
+            <div class="card-content" id="config-list">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+          <div class="card flex-1">
+            <div class="card-header">
+              <h3>模型注册表</h3>
+              <button class="btn btn-sm" onclick="App.refreshModels()">🔄</button>
+            </div>
+            <div class="card-content" id="model-list">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- .content-area -->
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
