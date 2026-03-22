@@ -1,6 +1,5 @@
 ###
 bak/
-.pri-tools/
 *.pt
 *.onnx
 *.onnx.json
@@ -10,9 +9,11 @@ node_modules/
 frontend/dist/
 frontend/node_modules/
 
+# 私有工具目录 (含密钥, 禁止提交)
+.pri-tools/
+
 # 云端 API 配置（含密钥，禁止提交）
 config/cloud_api.json
-.pri-tools/
 
 ### Python ###
 # Byte-compiled / optimized / DLL files

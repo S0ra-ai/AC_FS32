@@ -2,11 +2,30 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.25.2
+:version 1.26.0
 :last_update 2026/03/22
 '''
 
 :history
+    1.26.0 - 2026/03/22
+        :brief COS 配置共享 - 协作者可直接使用项目 COS 源下载模型
+
+        :add
+            config/cos.json
+                - 将 COS 公共配置 (桶名/区域/APPID) 从 .pri-tools/ 迁移至 config/
+                - 提交到仓库, 所有协作者克隆后直接可用
+                - 下载模型无需任何凭证 (public-read ACL)
+
+        :update
+            scripts/cos_manager.py (v1.4.0)
+                - COS 配置加载路径: config/cos.json (优先) -> .pri-tools/cos_config.json (兼容)
+                - 更新帮助文档和注释
+            scripts/install_models.py (v1.3.0)
+                - COS 配置加载路径: config/cos.json (优先) -> .pri-tools/cos_config.json (兼容)
+            .gitignore
+                - .pri-tools/ 整目录忽略改为仅忽略 .pri-tools/SecretKey.csv
+                - 确保 config/cos.json 可正常提交
+
     1.25.2 - 2026/03/22
         :brief 文档完整审计 - backend/frontend/doc 全量修正
 
