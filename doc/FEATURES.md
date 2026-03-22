@@ -74,16 +74,26 @@ uv run python src/main.py --test all          # 全部测试
 #### 调试模式 (`--debug`)
 
 ```bash
-uv run python src/main.py --debug
+uv run python src/main.py --debug         # 临时：仅本次运行生效
 ```
 
 自动启用 Monitor 监控服务（即使 `system.json` 中 `monitor.enabled=false`）。
 其余配置项（host/port 等）仍从 `system.json` 读取，若文件缺失则使用默认值。
 
+**持久调试模式**：在 `.env` 中设置 `AC_FS32_DEBUG=true`，然后执行 `--init` 写入 `system.json`。
+此后每次启动均自动启用调试，无需 `--debug` 参数。
+
+```bash
+# .env 中添加 AC_FS32_DEBUG=true 后
+uv run python src/main.py --init          # 写入 system.json
+uv run python src/main.py                 # 后续启动自动启用 debug
+```
+
 ### 环境变量
 
 | 变量名 | 说明 | 取值 |
 |--------|------|------|
+| `AC_FS32_DEBUG` | 持久调试模式（`--init` 写入 `system.json`） | `true` / `false` |
 | `AC_FS32_PLATFORM` | 覆盖 `system.json` 平台类型 | `test` / `car` / `dog` |
 
 ### 模型下载工具 (v1.13.0)

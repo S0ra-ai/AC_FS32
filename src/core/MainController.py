@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.4.0
+:version 0.4.1
 :history
+    0.4.1 - 2026/03/22
+        :brief 持久 debug: 从 system.json debug.enabled 读取 (.env --init 写入)
     0.4.0 - 2026/03/22
         :brief __init__ 接受 debug 参数, debug 模式自动启用 Monitor
     0.3.5 - 2026/03/21
@@ -156,7 +158,8 @@ class MainController:
     
     def __init__(self, debug: bool = False):
         self._start_time = time.time()
-        self._debug = debug
+        # debug 优先级: --debug CLI (临时) > system.json debug.enabled (持久, 由 .env --init 写入)
+        self._debug = debug or self._check_persistent_debug()
         
         # 1. 核心基础设施
         self._init_core_infrastructure()
@@ -181,6 +184,25 @@ class MainController:
         self._init_monitor_server()
         
         self._fatal_monitor.start()
+    
+    @staticmethod
+    def _check_persistent_debug() -> bool:
+        '''
+        :brief 从 system.json 读取持久调试标志
+        :desc .env 中的 AC_FS32_DEBUG 在 --init 时由 EnvBootstrap 写入 system.json
+        :return True 表示启用持久调试模式
+        '''
+        try:
+            from config import CONFIG_PATH
+            config_file = CONFIG_PATH / "system.json"
+            if config_file.exists():
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                debug_config = config.get("debug", {})
+                return bool(debug_config.get("enabled", False))
+        except Exception:
+            pass
+        return False
     
     def _init_core_infrastructure(self):
         '''

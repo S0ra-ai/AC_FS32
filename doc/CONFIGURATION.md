@@ -61,7 +61,8 @@
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `platform.type` | int | `0` | 平台类型：`0`=测试（Windows），`1`=小车（Ackermann），`2`=小狗（Quadruped） |
-| `monitor.enabled` | bool | `false` | 是否启用 MonitorAPI 监控服务 |
+| `debug.enabled` | bool | `false` | 持久调试模式：自动启用 Monitor 等调试功能（由 `.env` `AC_FS32_DEBUG` 在 `--init` 时写入） |
+| `monitor.enabled` | bool | `false` | 是否启用 MonitorAPI 监控服务（debug 模式下自动覆盖为 `true`） |
 | `monitor.host` | string | `"0.0.0.0"` | 监控服务监听地址，`"0.0.0.0"` 局域网可访问，`"127.0.0.1"` 仅本机 |
 | `monitor.port` | int | `9090` | 监控服务端口 |
 | `monitor.update_interval` | float | `0.5` | 数据推送间隔（秒），建议 0.5-2 |

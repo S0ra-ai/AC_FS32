@@ -5,8 +5,10 @@
 
 :author Copilot
 :date 2026/03/18
-:version 2.0.0
+:version 2.1.0
 :history
+    2.1.0 - 2026/03/22
+        :brief 新增 AC_FS32_DEBUG 映射 → system.json debug.enabled
     2.0.0 - 2026/03/18
         :brief 重构 LLM 提供商映射：aliyun/openai → local/cloud 通用格式
     1.0.0 - 2026/03/18
@@ -27,6 +29,7 @@ logger = Logger.get_logger("EnvBootstrap")
 _ENV_MAPPINGS = [
     # (env_var, config_name, json_path, transform)
     # --- system.json ---
+    ("AC_FS32_DEBUG", "system", "debug.enabled", "_parse_bool"),
     ("AC_FS32_PLATFORM", "system", "platform.type", "_parse_platform"),
     ("AC_FS32_MONITOR_ENABLED", "system", "monitor.enabled", "_parse_bool"),
     ("AC_FS32_MONITOR_HOST", "system", "monitor.host", None),

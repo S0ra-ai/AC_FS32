@@ -2,11 +2,24 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.28.1
+:version 1.28.1.1
 :last_update 2026/03/22
 '''
 
 :history
+    1.28.1.1 - 2026/03/22 (bfc8274) [develop]
+        :brief .env AC_FS32_DEBUG 持久调试模式 (--init 写入 system.json)
+
+        :src
+            src/core/EnvBootstrap.py (v2.1.0)
+                - 新增 AC_FS32_DEBUG → system.json debug.enabled 映射
+            src/core/MainController.py (v0.4.1)
+                - _check_persistent_debug: 从 system.json 读取 debug.enabled
+                - debug 优先级: --debug CLI (临时) > system.json (持久)
+        :config
+            .env.example
+                - 新增 AC_FS32_DEBUG 配置项及说明
+
     1.28.1 - 2026/03/22 (97e6fff) [develop]
         :brief --debug 模式自动启用 Monitor 监控服务
 
