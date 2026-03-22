@@ -4,8 +4,12 @@
 
 :author k1d
 :date 2026/02/05
-:version 1.0.0
+:version 1.1.0
 :history
+    1.1.0 - 2026/03/22
+        :brief AudioOutput/AudioInput 自动设备回退
+        :desc 配置的设备打开失败时, 自动遍历可用 ALSA 设备尝试回退,
+              优先 plughw > hw > 其他, 解决不同硬件平台 default 解析不一致问题
     1.0.0 - 2026/02/05
         :brief 初始版本
 '''
@@ -28,6 +32,24 @@ except ImportError:
     alsaaudio = None  # type: ignore
     logger.warning("pyalsaaudio not available")
 
+# 不可用于回退的虚拟/无效 ALSA 设备名
+_EXCLUDED_DEVICES = {"null", "default", "pulse", "surround21", "surround40",
+                     "surround41", "surround50", "surround51", "surround71"}
+
+
+def _rank_alsa_device(name: str) -> int:
+    '''
+    :brief 为 ALSA 设备排优先级 (数字越小越优先)
+    :desc plughw 自动处理格式转换, 最适合回退; hw 直通但对格式严格
+    '''
+    if name.startswith("plughw:"):
+        return 0
+    if name.startswith("hw:"):
+        return 1
+    if name.startswith("dmix:"):
+        return 2
+    return 3
+
 
 class AudioInput(AudioInputDevice):
     '''
@@ -46,7 +68,8 @@ class AudioInput(AudioInputDevice):
     
     def open(self) -> bool:
         '''
-        :brief 打开音频输入设备
+        :brief 打开音频输入设备 (支持自动回退)
+        :desc 先尝试配置的设备, 失败则自动遍历可用 ALSA 捕获设备
         '''
         if self._is_open:
             return True
@@ -55,26 +78,50 @@ class AudioInput(AudioInputDevice):
             logger.error("pyalsaaudio not available")
             return False
         
+        device_name = self._device_id if isinstance(self._device_id, str) else "default"
+        
+        # 先尝试配置的设备
+        if self._try_open_capture(device_name):
+            return True
+        
+        # 回退: 遍历可用设备
+        logger.warning(f"AudioInput: '{device_name}' failed, trying fallback devices...")
         try:
-            device_name = self._device_id if isinstance(self._device_id, str) else "default"
+            candidates = [d for d in alsaaudio.pcms(alsaaudio.PCM_CAPTURE)
+                          if d != device_name and d.lower() not in _EXCLUDED_DEVICES]
+            candidates.sort(key=_rank_alsa_device)
             
-            self._pcm = alsaaudio.PCM(
+            for candidate in candidates:
+                if self._try_open_capture(candidate):
+                    logger.warning(f"AudioInput: fallback to '{candidate}' succeeded")
+                    return True
+        except Exception as e:
+            logger.error(f"AudioInput: fallback enumeration failed: {e}")
+        
+        logger.error("AudioInput: all devices failed")
+        return False
+    
+    def _try_open_capture(self, device_name: str) -> bool:
+        '''
+        :brief 尝试打开指定 ALSA 捕获设备
+        '''
+        try:
+            pcm = alsaaudio.PCM(
                 type=alsaaudio.PCM_CAPTURE,
                 mode=alsaaudio.PCM_NORMAL,
                 device=device_name
             )
+            pcm.setchannels(self._channels)
+            pcm.setrate(self._sample_rate)
+            pcm.setformat(alsaaudio.PCM_FORMAT_S16_LE)
+            pcm.setperiodsize(self._chunk_size)
             
-            self._pcm.setchannels(self._channels)
-            self._pcm.setrate(self._sample_rate)
-            self._pcm.setformat(alsaaudio.PCM_FORMAT_S16_LE)
-            self._pcm.setperiodsize(self._chunk_size)
-            
+            self._pcm = pcm
             self._is_open = True
             logger.info(f"AudioInput opened: {device_name}, rate={self._sample_rate}")
             return True
-            
         except Exception as e:
-            logger.error(f"Failed to open AudioInput: {e}")
+            logger.debug(f"AudioInput: '{device_name}' failed: {e}")
             return False
     
     def close(self) -> None:
@@ -124,7 +171,8 @@ class AudioOutput(AudioOutputDevice):
     
     def open(self) -> bool:
         '''
-        :brief 打开音频输出设备
+        :brief 打开音频输出设备 (支持自动回退)
+        :desc 先尝试配置的设备, 失败则自动遍历可用 ALSA 播放设备
         '''
         if self._is_open:
             return True
@@ -133,26 +181,50 @@ class AudioOutput(AudioOutputDevice):
             logger.error("pyalsaaudio not available")
             return False
         
+        device_name = self._device_id if isinstance(self._device_id, str) else "default"
+        
+        # 先尝试配置的设备
+        if self._try_open_playback(device_name):
+            return True
+        
+        # 回退: 遍历可用设备
+        logger.warning(f"AudioOutput: '{device_name}' failed, trying fallback devices...")
         try:
-            device_name = self._device_id if isinstance(self._device_id, str) else "default"
+            candidates = [d for d in alsaaudio.pcms(alsaaudio.PCM_PLAYBACK)
+                          if d != device_name and d.lower() not in _EXCLUDED_DEVICES]
+            candidates.sort(key=_rank_alsa_device)
             
-            self._pcm = alsaaudio.PCM(
+            for candidate in candidates:
+                if self._try_open_playback(candidate):
+                    logger.warning(f"AudioOutput: fallback to '{candidate}' succeeded")
+                    return True
+        except Exception as e:
+            logger.error(f"AudioOutput: fallback enumeration failed: {e}")
+        
+        logger.error("AudioOutput: all devices failed")
+        return False
+    
+    def _try_open_playback(self, device_name: str) -> bool:
+        '''
+        :brief 尝试打开指定 ALSA 播放设备
+        '''
+        try:
+            pcm = alsaaudio.PCM(
                 type=alsaaudio.PCM_PLAYBACK,
                 mode=alsaaudio.PCM_NORMAL,
                 device=device_name
             )
+            pcm.setchannels(self._channels)
+            pcm.setrate(self._sample_rate)
+            pcm.setformat(alsaaudio.PCM_FORMAT_S16_LE)
+            pcm.setperiodsize(self._chunk_size)
             
-            self._pcm.setchannels(self._channels)
-            self._pcm.setrate(self._sample_rate)
-            self._pcm.setformat(alsaaudio.PCM_FORMAT_S16_LE)
-            self._pcm.setperiodsize(self._chunk_size)
-            
+            self._pcm = pcm
             self._is_open = True
             logger.info(f"AudioOutput opened: {device_name}, rate={self._sample_rate}")
             return True
-            
         except Exception as e:
-            logger.error(f"Failed to open AudioOutput: {e}")
+            logger.debug(f"AudioOutput: '{device_name}' failed: {e}")
             return False
     
     def close(self) -> None:

@@ -2,11 +2,19 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.31.0-hotfix1
+:version 1.31.1
 :last_update 2026/03/22
 '''
 
 :history
+    1.31.1 - 2026/03/22 [bugfix/audio-output-fallback]
+        :brief AudioOutput/AudioInput ALSA 设备自动回退
+        :desc 配置的音频设备打开失败时自动遍历可用 ALSA 设备, 解决不同硬件平台
+              default 解析不一致导致无声音的问题 (小车 vs 小狗平台)
+        - fix(hal_linux/sound): AudioOutput.open() 自动回退, 优先 plughw > hw
+        - fix(hal_linux/sound): AudioInput.open() 同步添加回退逻辑
+        - refactor(hal_linux/sound): 提取 _try_open_playback/_try_open_capture 方法
+
     1.31.0-hotfix1 - 2026/03/22 (404ee49) [develop]
         :brief 修复 v1.31.0 YOLOv8 迁移遗漏
         - fix(cos_manager): MODEL_FILES yolov5s.pt to yolov8s.pt (上传/下载路径一致)
