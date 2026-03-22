@@ -167,7 +167,7 @@ export class WebSocketManager {
 
 /** 获取 WebSocket 基础 URL */
 export function getWsBaseUrl(): string {
-  const httpBase = uni.getStorageSync('api_base_url') || 'http://localhost:9090'
+  const httpBase = uni.getStorageSync('api_base_url') || 'http://localhost:8000'
   return httpBase.replace(/^http/, 'ws')
 }
 

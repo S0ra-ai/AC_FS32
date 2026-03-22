@@ -3,8 +3,10 @@
 
 :author k1d
 :date 2026/01/07
-:version 0.4.1
+:version 0.4.2
 :history
+    0.4.2 - 2026/03/22
+        :brief 测试平台跳过摄像头, 视频自动启动检查摄像头可用性
     0.4.1 - 2026/03/22
         :brief 持久 debug: 从 system.json debug.enabled 读取 (.env --init 写入)
     0.4.0 - 2026/03/22
@@ -1017,8 +1019,14 @@ class MainController:
     def _setup_camera(self):
         '''
         :brief 初始化摄像头设备
-        :desc 从 hal.json 读取视频配置，支持指定设备路径或自动检测
+        :desc 从 hal.json 读取视频配置，支持指定设备路径或自动检测。
+              测试平台(type=0)跳过摄像头初始化。
         '''
+        if self._platform_type == PLATFORM_TEST:
+            self.logger.info("Test platform, skipping camera initialization")
+            self.state_store.set(KEY_HAL_CAMERA_AVAILABLE, False)
+            return
+        
         # 从 hal.json 加载视频配置
         video_config = {}
         if self.config_manager:
@@ -1834,6 +1842,9 @@ class MainController:
         '''
         if channel_name == "video_stream":
             if count > 0 and not self._video_enabled.is_set():
+                if not self.state_store.get(KEY_HAL_CAMERA_AVAILABLE, False):
+                    self.logger.debug(f"[AutoStream] video_stream has {count} subscriber(s), but camera not available — skipping")
+                    return
                 self.logger.info(f"[AutoStream] video_stream has {count} subscriber(s), auto-starting camera")
                 self.video_enabled = True
                 self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, True)

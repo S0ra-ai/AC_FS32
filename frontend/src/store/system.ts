@@ -20,14 +20,14 @@ export const useSystemStore = defineStore('system', () => {
 
   async function fetchAll() {
     try {
-      const [perf, mods, hal] = await Promise.all([
+      const [perfRes, modsRes, halRes] = await Promise.all([
         systemApi.getPerformance(),
         systemApi.getModules(),
         systemApi.getHal(),
       ])
-      performance.value = perf || {}
-      modules.value = mods || []
-      halDevices.value = hal || {}
+      performance.value = perfRes?.data || perfRes || {}
+      modules.value = modsRes?.data || modsRes || []
+      halDevices.value = halRes?.data || halRes || {}
       connected.value = true
       lastUpdate.value = Date.now()
     } catch (_) {

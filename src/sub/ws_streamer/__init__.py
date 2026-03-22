@@ -7,8 +7,10 @@
 
 :author
 :date 2026/03/19
-:version 1.0.1
+:version 1.0.2
 :history
+    1.0.2 - 2026/03/22
+        :brief 连接容错: 最大重试10次, SSL错误立即停止, 成功后重置计数
     1.0.1 - 2026/03/21
         :brief 统一日志为 Logger.get_logger
     1.0.0 - 2026/03/19
@@ -228,9 +230,12 @@ class WsStreamerModule(SubModule):
     def _ws_connect_loop(self) -> None:
         '''
         :brief WebSocket 连接循环（自动重连）
+        :desc 超过 max_retries 次连续失败后停止重连，避免日志刷屏
         '''
         full_url = f"{self._server_url}/{self._device_id}"
         reconnect_delay = 1.0
+        max_retries = 10
+        consecutive_failures = 0
 
         while self._running:
             try:
@@ -243,10 +248,24 @@ class WsStreamerModule(SubModule):
                 )
                 self._ws.run_forever(ping_interval=30, ping_timeout=10)
             except Exception as e:
+                error_str = str(e).lower()
+                if "ssl" in error_str or "certificate" in error_str:
+                    logger.warning(f"[WS] SSL 连接失败: {e}，停止重连")
+                    break
                 logger.error(f"[WS] 连接异常: {e}")
 
             if self._running:
-                logger.info(f"[WS] {reconnect_delay}s 后重连...")
+                if not self._connected:
+                    consecutive_failures += 1
+                else:
+                    consecutive_failures = 0
+                    reconnect_delay = 1.0
+
+                if consecutive_failures >= max_retries:
+                    logger.warning(f"[WS] 连续 {max_retries} 次连接失败，停止重连。可手动重启模块恢复。")
+                    break
+
+                logger.info(f"[WS] {reconnect_delay:.0f}s 后重连 ({consecutive_failures}/{max_retries})...")
                 time.sleep(reconnect_delay)
                 reconnect_delay = min(reconnect_delay * 2, 30.0)
 
@@ -281,7 +300,11 @@ class WsStreamerModule(SubModule):
             logger.warning(f"[WS] 消息处理失败: {e}")
 
     def _ws_on_error(self, ws, error) -> None:
-        logger.warning(f"[WS] 连接错误: {error}")
+        error_str = str(error).lower()
+        if "ssl" in error_str or "certificate" in error_str:
+            logger.warning(f"[WS] SSL 错误: {error}")
+        else:
+            logger.warning(f"[WS] 连接错误: {error}")
 
     def _ws_on_close(self, ws, close_status_code, close_msg) -> None:
         self._connected = False

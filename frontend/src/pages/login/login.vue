@@ -85,7 +85,7 @@ import { setBaseUrl } from '@/api/request'
 const auth = useAuthStore()
 const loading = ref(false)
 const showServerConfig = ref(false)
-const serverUrl = ref(uni.getStorageSync('api_base_url') || 'http://localhost:9090')
+const serverUrl = ref(uni.getStorageSync('api_base_url') || 'http://localhost:8000')
 
 const rememberMe = ref(false)
 

@@ -16,14 +16,12 @@ import logging
 import secrets
 import string
 
-from passlib.context import CryptContext
+from backend.auth.password import hash_password
 
 from backend.database.models import ExerciseType, User
 from backend.database.session import Base, SessionLocal, engine
 
 logger = logging.getLogger(__name__)
-
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 _DEFAULT_ADMIN_USERNAME = "admin"
 
@@ -80,7 +78,7 @@ def init_database() -> None:
             password = _generate_random_password()
             admin = User(
                 username=_DEFAULT_ADMIN_USERNAME,
-                password_hash=_pwd_context.hash(password),
+                password_hash=hash_password(password),
                 role="admin",
                 is_active=True,
             )

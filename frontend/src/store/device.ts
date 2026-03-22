@@ -10,7 +10,8 @@ export const useDeviceStore = defineStore('device', () => {
   async function fetchDevices() {
     loading.value = true
     try {
-      devices.value = await deviceApi.list()
+      const res = await deviceApi.list()
+      devices.value = res?.data ?? res ?? []
     } catch (e) {
       console.error('[DeviceStore] fetchDevices failed:', e)
     } finally {
@@ -21,7 +22,8 @@ export const useDeviceStore = defineStore('device', () => {
   async function fetchDevice(id: string) {
     loading.value = true
     try {
-      currentDevice.value = await deviceApi.get(id)
+      const res = await deviceApi.get(id)
+      currentDevice.value = res?.data ?? res ?? null
     } catch (e) {
       console.error('[DeviceStore] fetchDevice failed:', e)
     } finally {
@@ -30,7 +32,8 @@ export const useDeviceStore = defineStore('device', () => {
   }
 
   async function registerDevice(data: { name: string; platform: number }) {
-    const device = await deviceApi.register(data)
+    const res = await deviceApi.register(data)
+    const device = res?.data ?? res
     devices.value.push(device)
     return device
   }

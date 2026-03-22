@@ -14,8 +14,10 @@
 
 :author
 :date 2026/03/19
-:version 1.0.1
+:version 1.0.2
 :history
+    1.0.2 - 2026/03/22
+        :brief 连接容错: 连续10次失败停止重连, 成功后重置计数
     1.0.1 - 2026/03/21
         :brief 统一日志为 Logger.get_logger
     1.0.0 - 2026/03/19
@@ -255,6 +257,7 @@ class MqttClientModule(SubModule):
         '''
         if reason_code == 0:
             self._connected = True
+            self._consecutive_failures = 0
             self.stateStore.set(KEY_MQTT_CONNECTED, True)
             logger.info(f"[MQTT] 已连接 Broker: {self._broker_host}:{self._broker_port}")
 
@@ -289,12 +292,26 @@ class MqttClientModule(SubModule):
     def _on_disconnect(self, client, userdata, flags, reason_code, properties=None) -> None:
         '''
         :brief MQTT 断开回调
+        :desc 超过 max_failures 次连续断开后停止自动重连
         '''
         self._connected = False
         self.stateStore.set(KEY_MQTT_CONNECTED, False)
 
-        will_reconnect = self._running
-        logger.warning(f"[MQTT] 连接断开 reason_code={reason_code} reconnect={will_reconnect}")
+        self._consecutive_failures = getattr(self, '_consecutive_failures', 0) + 1
+        max_failures = 10
+        will_reconnect = self._running and self._consecutive_failures < max_failures
+
+        if self._consecutive_failures >= max_failures and self._running:
+            logger.warning(
+                f"[MQTT] 连续 {max_failures} 次连接失败，停止重连。"
+                "可手动重启模块或检查 Broker 配置。"
+            )
+            try:
+                self._client.loop_stop()
+            except Exception:
+                pass
+        else:
+            logger.warning(f"[MQTT] 连接断开 reason_code={reason_code} reconnect={will_reconnect}")
 
         self.eventBus.publish(MqttDisconnectedEvent(
             source=self.module_name,

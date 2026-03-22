@@ -18,7 +18,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from passlib.context import CryptContext
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -41,6 +40,7 @@ from backend.admin.schemas import (
     UserUpdateRequest,
 )
 from backend.auth.jwt_handler import get_current_user
+from backend.auth.password import hash_password
 from backend.database.models import (
     AdminLog,
     Class,
@@ -58,10 +58,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-
-# ── 工具函数 ─────────────────────────────────────────────────
+# ── 工具函数─────────────────────────────────────────────────
 
 def _require_admin(user: User) -> None:
     '''
@@ -256,7 +254,7 @@ def api_reset_user_password(
         raise HTTPException(status_code=404, detail="用户不存在")
 
     new_password = _random_password()
-    user.password_hash = _pwd_context.hash(new_password)
+    user.password_hash = hash_password(new_password)
     _log_action(db, current_user, "重置密码", user.username)
     db.commit()
 
@@ -314,7 +312,7 @@ def api_create_teacher(
 
         user = User(
             username=body.username,
-            password_hash=_pwd_context.hash(body.password),
+            password_hash=hash_password(body.password),
             role="teacher",
             is_active=True,
         )
@@ -387,7 +385,7 @@ def api_reset_teacher_password(
         raise HTTPException(status_code=404, detail="关联用户不存在")
 
     new_password = _random_password()
-    user.password_hash = _pwd_context.hash(new_password)
+    user.password_hash = hash_password(new_password)
     _log_action(db, current_user, "重置教师密码", teacher.name)
     db.commit()
 

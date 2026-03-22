@@ -5,7 +5,7 @@ export const conversationApi = {
     http.post<{ reply: string; conversation_id: string; actions?: any[] }>('/api/conversation/chat', data),
 
   uploadVoice: (filePath: string, deviceId?: string) => {
-    const baseUrl = uni.getStorageSync('api_base_url') || 'http://localhost:9090'
+    const baseUrl = uni.getStorageSync('api_base_url') || 'http://localhost:8000'
     const token = uni.getStorageSync('token')
     return new Promise((resolve, reject) => {
       uni.uploadFile({

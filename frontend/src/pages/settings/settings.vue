@@ -157,7 +157,7 @@ import { systemApi } from '@/api/modules/system'
 const statusBarHeight = getStatusBarHeight()
 const auth = useAuthStore()
 const system = useSystemStore()
-const serverUrl = ref(uni.getStorageSync('api_base_url') || 'http://localhost:9090')
+const serverUrl = ref(uni.getStorageSync('api_base_url') || 'http://localhost:8000')
 const mqttBroker = ref('')
 const mqttStatus = ref('未知')
 const llmConfig = ref<any>({})
@@ -171,7 +171,7 @@ const memPercent = computed(() => {
 })
 
 const uptimeText = computed(() => {
-  const sec = system.performance?.uptime ?? 0
+  const sec = system.performance?.uptime_seconds ?? system.performance?.uptime ?? 0
   if (sec <= 0) return '未知'
   const d = Math.floor(sec / 86400)
   const h = Math.floor((sec % 86400) / 3600)

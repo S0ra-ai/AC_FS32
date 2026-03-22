@@ -3,38 +3,33 @@
     "version": "1.0.0",
     "description": "唤醒词检测模块配置"
   },
-
   "wakeup_method": "software",
   "_comment_wakeup_method": "software(软件VAD检测) 或 wonderecho(WonderEchoPro硬件唤醒)",
-  
   "wonderecho_port": "/dev/wonderecho",
   "_comment_wonderecho_port": "WonderEchoPro 串口设备路径",
   "wonderecho_baudrate": 115200,
-  
-  "wakeup_word": ["小车", "小狗"],
+  "wakeup_word": [
+    "小车",
+    "小狗"
+  ],
   "enabled": true,
   "threshold": 500,
   "sensitivity": 20,
   "_comment_sensitivity": "灵敏度1-100，越高越易触发，建议15-25",
-  
   "sample_rate": 16000,
   "channels": 1,
   "chunk_size": 1024,
-  
   "vad_energy_threshold": 50,
   "vad_silence_threshold": 2,
   "vad_speech_threshold": 1,
   "speech_timeout": 2.0,
-  
   "noise_frames_needed": 30,
-  
-  "min_syllables": 1,
+  "min_syllables": 2,
   "max_syllables": 4,
   "min_duration": 0.1,
   "max_duration": 2.5,
-  "min_energy": 50,
+  "min_energy": 200,
   "max_energy": 20000,
-  
   "confirmation_needed": 1,
   "cooldown": 1.0,
   "_comment_cooldown": "冷却时间(秒)，防止重复触发"

@@ -4,7 +4,7 @@
  */
 
 const BASE_URL_KEY = 'api_base_url'
-const DEFAULT_BASE_URL = 'http://localhost:9090'
+const DEFAULT_BASE_URL = 'http://localhost:8000'
 
 function getBaseUrl(): string {
   return uni.getStorageSync(BASE_URL_KEY) || DEFAULT_BASE_URL

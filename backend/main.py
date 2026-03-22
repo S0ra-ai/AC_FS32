@@ -64,7 +64,7 @@ async def lifespan(app: FastAPI):
         )
         engine = ConversationEngine(
             llm_client=llm_client,
-            workflow_planner=WorkflowPlanner(),
+            workflow_planner=WorkflowPlanner(llm_client),
             command_builder=ConversationCommandBuilder(),
             context_manager=ContextManager(session_factory=SessionLocal),
         )

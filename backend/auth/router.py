@@ -13,10 +13,10 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 from backend.auth.jwt_handler import create_access_token, get_current_user, verify_token
+from backend.auth.password import hash_password, verify_password
 from backend.auth.schemas import LoginRequest, RegisterRequest, TokenResponse, UserInfo
 from backend.config import settings
 from backend.database.models import User
@@ -26,8 +26,6 @@ from backend.schemas.common import ApiResponse
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def _build_token_response(user: User) -> TokenResponse:
@@ -85,7 +83,7 @@ async def register(req: RegisterRequest, db: Session = Depends(get_db)):
 
     user = User(
         username=req.username,
-        password_hash=_pwd_context.hash(req.password),
+        password_hash=hash_password(req.password),
         role="viewer",
         is_active=True,
     )
@@ -107,7 +105,7 @@ async def login(req: LoginRequest, db: Session = Depends(get_db)):
     :return 包含令牌的统一响应
     '''
     user = db.query(User).filter(User.username == req.username).first()
-    if user is None or not _pwd_context.verify(req.password, user.password_hash):
+    if user is None or not verify_password(req.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="用户名或密码错误",

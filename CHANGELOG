@@ -2,11 +2,64 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.28.1.1
+:version 1.29.0
 :last_update 2026/03/22
 '''
 
 :history
+    1.29.0 - 2026/03/22 (b6d7d49) [develop]
+        :brief 全栈联调修复 - passlib迁移/前端API/测试平台兼容/连接容错
+        :backend
+            backend/auth/password.py (v1.0.0) [NEW]
+                - 集中式 bcrypt 密码工具 (hash_password, verify_password)
+                - 替代 passlib 解决 bcrypt>=4.1 兼容性问题
+            backend/admin/router.py
+                - 移除 passlib 依赖, 3处 hash 调用改用 password.py
+            backend/auth/router.py
+                - 移除 passlib 依赖, 改用 password.py
+            backend/database/init_db.py
+                - 移除 passlib 依赖, 改用 password.py
+            backend/config.py
+                - SettingsConfigDict 添加 extra="ignore" 防止未知字段报错
+            backend/main.py
+                - 修复 WorkflowPlanner 构造缺少参数
+        :frontend
+            frontend/src/api/request.ts
+                - DEFAULT_BASE_URL 端口 9090->8000 (指向后端而非MonitorAPI)
+            frontend/src/api/modules/conversation.ts
+                - baseUrl 端口修正 9090->8000
+            frontend/src/api/modules/map.ts
+                - baseUrl 端口修正 9090->8000
+            frontend/src/utils/websocket.ts
+                - httpBase 端口修正 9090->8000
+            frontend/src/pages/login/login.vue
+                - serverUrl 端口修正 9090->8000
+            frontend/src/pages/settings/settings.vue
+                - serverUrl 端口修正 9090->8000
+                - uptime 字段名修正 (uptime_seconds)
+            frontend/src/manifest.json
+                - 代理目标端口修正 9090->8000
+            frontend/src/store/system.ts
+                - API响应解包: perfRes?.data || perfRes
+            frontend/src/store/device.ts
+                - API响应解包: list/get/register
+        :src
+            src/core/MainController.py (v0.4.2)
+                - _setup_camera: 测试平台(type=0)跳过摄像头初始化
+                - _on_stream_subscriber_change: 摄像头不可用时跳过视频自动启动
+            src/sub/ws_streamer/__init__.py (v1.0.2)
+                - 连接循环添加最大重试次数(10次), 超限停止重连
+                - SSL错误立即停止重连, 不无限刷日志
+                - 成功连接后重置失败计数器
+            src/sub/mqtt_client/__init__.py (v1.0.2)
+                - 断开回调添加连续失败计数(上限10次)
+                - 超限后停止 paho loop, 避免无限重连刷日志
+                - 成功连接后重置失败计数器
+        :config
+            config/wakeup_word.json
+                - min_energy 50->200 减少环境噪音误触发
+                - min_syllables 1->2 匹配"小车"/"小狗"双音节
+
     1.28.1.1 - 2026/03/22 (bfc8274) [develop]
         :brief .env AC_FS32_DEBUG 持久调试模式 (--init 写入 system.json)
 
