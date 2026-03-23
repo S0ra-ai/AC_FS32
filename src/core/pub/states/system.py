@@ -46,6 +46,18 @@ PLATFORM_NAMES = {
     PLATFORM_DOG: "小狗",
 }
 
+PLATFORM_KEY_TO_CONST = {
+    "test": PLATFORM_TEST,
+    "car": PLATFORM_CAR,
+    "dog": PLATFORM_DOG,
+}
+
+PLATFORM_CONST_TO_KEY = {
+    PLATFORM_TEST: "test",
+    PLATFORM_CAR: "car",
+    PLATFORM_DOG: "dog",
+}
+
 
 # ============ 系统状态键 ============
 
@@ -55,6 +67,20 @@ PLATFORM_NAMES = {
 :values 0 - 测试平台 | 1 - 小车 | 2 - 小狗
 '''
 KEY_SYSTEM_PLATFORM = "system.platform"
+
+'''
+物理平台类型
+:type int
+:values 0 - 测试平台 | 1 - 小车 | 2 - 小狗
+'''
+KEY_SYSTEM_PHYSICAL_PLATFORM = "system.physical_platform"
+
+'''
+当前生效的平台类型
+:type int
+:values 0 - 测试平台 | 1 - 小车 | 2 - 小狗
+'''
+KEY_SYSTEM_EFFECTIVE_PLATFORM = "system.effective_platform"
 
 '''
 系统初始化状态

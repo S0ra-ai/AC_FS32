@@ -354,7 +354,7 @@ class ChassisController(SubModule):
         
         # 获取平台类型
         try:
-            platform = self.get_platform()
+            platform = self.get_effective_platform()
         except Exception:
             platform = PLATFORM_TEST
         
@@ -545,6 +545,44 @@ class ChassisController(SubModule):
         self.eventBus.unsubscribe(ChassisPresetActionEvent, self._on_preset_action)
     
     # ============ 核心控制方法 ============
+
+    def _simulation_active(self) -> bool:
+        return bool(self.stateStore.get("system.simulation_mode", False))
+
+    def _simulate_move(self, linear_speed: float, angular_speed: float) -> bool:
+        self._current_linear_speed = linear_speed
+        self._current_angular_speed = angular_speed
+        self._current_steering_angle = 0.0
+
+        self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, linear_speed)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, angular_speed)
+        self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, linear_speed)
+        self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, angular_speed)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_STEERING_ANGLE, 0.0)
+        self.stateStore.set(KEY_CHASSIS_TARGET_STEERING_ANGLE, 0.0)
+
+        new_state = STATE_CHASSIS_IDLE
+        if abs(linear_speed) > 0.01 or abs(angular_speed) > 0.01:
+            new_state = STATE_CHASSIS_TURNING if abs(angular_speed) > 0.01 else STATE_CHASSIS_MOVING
+        self.stateStore.set(KEY_CHASSIS_STATE, new_state)
+        return True
+
+    def _simulate_stop(self, emergency: bool = False) -> bool:
+        self._current_linear_speed = 0.0
+        self._current_angular_speed = 0.0
+        self._current_steering_angle = 0.0
+
+        self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, 0.0)
+        self.stateStore.set(KEY_CHASSIS_CURRENT_STEERING_ANGLE, 0.0)
+        self.stateStore.set(KEY_CHASSIS_TARGET_STEERING_ANGLE, 0.0)
+        self.stateStore.set(
+            KEY_CHASSIS_STATE,
+            STATE_CHASSIS_EMERGENCY_STOP if emergency else STATE_CHASSIS_IDLE,
+        )
+        return True
     
     def move(self, linear_speed: float, angular_speed: float) -> bool:
         '''
@@ -555,6 +593,9 @@ class ChassisController(SubModule):
         '''
         if not self._initialized or self._emergency_stop_event.is_set():
             return False
+
+        if self._simulation_active():
+            return self._simulate_move(linear_speed, angular_speed)
         
         try:
             if isinstance(self._kinematics, QuadrupedKinematics):
@@ -658,6 +699,8 @@ class ChassisController(SubModule):
         :brief 停止底盘（自动适配平台）
         :return: 成功返回 True
         '''
+        if self._simulation_active():
+            return self._simulate_stop()
         try:
             if isinstance(self._kinematics, QuadrupedKinematics):
                 return self._stop_quadruped()
@@ -708,7 +751,9 @@ class ChassisController(SubModule):
         self._emergency_stop_event.set()
         self.stateStore.set(KEY_CHASSIS_EMERGENCY_STOP_FLAG, True)
         self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_EMERGENCY_STOP)
-        
+
+        if self._simulation_active():
+            return self._simulate_stop(emergency=True)
         return self.stop()
     
     def resume(self) -> bool:
@@ -780,18 +825,7 @@ class ChassisController(SubModule):
         '''处理移动事件'''
         if not self._initialized:
             return
-        
-        # 仿真模式下不发送电机指令，仅更新状态
-        if self.stateStore.get("system.simulation_mode", False):
-            self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, event.linear_speed)
-            self.stateStore.set(KEY_CHASSIS_TARGET_ANGULAR_SPEED, event.angular_speed)
-            self.eventBus.publish(ChassisStatusEvent(
-                state="simulating",
-                linear_speed=event.linear_speed,
-                angular_speed=event.angular_speed
-            ))
-            return
-        
+
         result = self.move(event.linear_speed, event.angular_speed)
         if result:
             self.stateStore.set(KEY_CHASSIS_TARGET_LINEAR_SPEED, event.linear_speed)
@@ -805,6 +839,14 @@ class ChassisController(SubModule):
     
     def _on_stop(self, event: ChassisStopEvent) -> None:
         '''处理停止事件'''
+        if self._simulation_active():
+            self._simulate_stop(emergency=bool(event.emergency))
+            self.eventBus.publish(ChassisStatusEvent(
+                state=self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE),
+                linear_speed=0.0,
+                angular_speed=0.0
+            ))
+            return
         if event.emergency:
             self.emergency_stop()
         else:
@@ -818,6 +860,14 @@ class ChassisController(SubModule):
     
     def _on_emergency_stop(self, event: ChassisEmergencyStopEvent) -> None:
         '''处理紧急停止事件'''
+        if self._simulation_active():
+            old_state = self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
+            self._simulate_stop(emergency=True)
+            self.eventBus.publish(ChassisStateChangeEvent(
+                old_state=old_state,
+                new_state=STATE_CHASSIS_EMERGENCY_STOP
+            ))
+            return
         logger.warning(f"紧急停止: {event.reason}")
         old_state = self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
         self.emergency_stop()
@@ -862,6 +912,8 @@ class ChassisController(SubModule):
         :desc 在独立线程中执行定时运动，运动完成后自动停止并发布 MotionCompleteEvent
         '''
         if not self._initialized or self._config is None:
+            return
+        if self._simulation_active():
             return
         
         # 取消之前的定时运动
@@ -935,6 +987,8 @@ class ChassisController(SubModule):
     
     def _on_buzzer(self, event: BuzzerEvent) -> None:
         '''处理蜂鸣器事件'''
+        if self._simulation_active():
+            return
         if self._motor_driver is None:
             return
         try:
@@ -945,6 +999,8 @@ class ChassisController(SubModule):
     
     def _on_led(self, event: LEDEvent) -> None:
         '''处理 LED 事件'''
+        if self._simulation_active():
+            return
         if self._motor_driver is None:
             return
         try:
@@ -961,6 +1017,8 @@ class ChassisController(SubModule):
     
     def _on_rgb(self, event: RGBEvent) -> None:
         '''处理 RGB 灯事件'''
+        if self._simulation_active():
+            return
         if self._motor_driver is None or event.colors is None:
             return
         try:
@@ -971,6 +1029,8 @@ class ChassisController(SubModule):
     
     def _on_oled(self, event: OLEDEvent) -> None:
         '''处理 OLED 显示事件'''
+        if self._simulation_active():
+            return
         if self._motor_driver is None:
             return
         try:
@@ -983,6 +1043,8 @@ class ChassisController(SubModule):
     
     def _on_sensor_request(self, event: SensorRequestEvent) -> None:
         '''处理传感器数据请求事件'''
+        if self._simulation_active():
+            return
         if self._motor_driver is None:
             return
         try:
@@ -1035,6 +1097,9 @@ class ChassisController(SubModule):
     def _sensor_loop_worker(self, interval: float) -> None:
         '''传感器轮询线程'''
         while not self._sensor_stop.is_set():
+            if self._simulation_active():
+                self._sensor_stop.wait(timeout=interval)
+                continue
             if self._motor_driver:
                 try:
                     imu = self._motor_driver.get_imu()
@@ -1064,6 +1129,8 @@ class ChassisController(SubModule):
     
     def _on_puppy_stance(self, event: PuppyStanceEvent) -> None:
         '''处理四足姿态控制事件'''
+        if self._simulation_active():
+            return
         kin = self._get_quadruped_kin()
         if kin is None:
             logger.debug("非四足平台，忽略 PuppyStanceEvent")
@@ -1072,6 +1139,8 @@ class ChassisController(SubModule):
     
     def _on_puppy_gait(self, event: PuppyGaitEvent) -> None:
         '''处理四足步态切换事件'''
+        if self._simulation_active():
+            return
         kin = self._get_quadruped_kin()
         if kin is None:
             return
@@ -1079,6 +1148,8 @@ class ChassisController(SubModule):
     
     def _on_puppy_action(self, event: PuppyActionEvent) -> None:
         '''处理四足动作组执行事件'''
+        if self._simulation_active():
+            return
         kin = self._get_quadruped_kin()
         if kin is None:
             return
@@ -1086,6 +1157,8 @@ class ChassisController(SubModule):
     
     def _on_puppy_go_home(self, event: PuppyGoHomeEvent) -> None:
         '''处理四足回归站姿事件'''
+        if self._simulation_active():
+            return
         kin = self._get_quadruped_kin()
         if kin is None:
             return
@@ -1093,6 +1166,8 @@ class ChassisController(SubModule):
     
     def _on_puppy_arm(self, event: PuppyArmEvent) -> None:
         '''处理四足机械臂控制事件'''
+        if self._simulation_active():
+            return
         kin = self._get_quadruped_kin()
         if kin is None:
             return
@@ -1101,6 +1176,8 @@ class ChassisController(SubModule):
     
     def _on_puppy_self_balance(self, event: PuppySelfBalanceEvent) -> None:
         '''处理 IMU 自平衡开关事件'''
+        if self._simulation_active():
+            return
         kin = self._get_quadruped_kin()
         if kin is None:
             return
@@ -1114,6 +1191,8 @@ class ChassisController(SubModule):
         :desc 将高层命名动作翻译为平台特定的 move/stop 调用
         '''
         if not self._initialized:
+            return
+        if self._simulation_active():
             return
         
         action = event.action
@@ -1262,7 +1341,7 @@ class ChassisController(SubModule):
         
         # 安全校验：平台类型与运动学策略是否匹配
         try:
-            platform = self.get_platform()
+            platform = self.get_effective_platform()
         except Exception:
             platform = PLATFORM_TEST
         
@@ -1446,6 +1525,8 @@ class ChassisController(SubModule):
         :brief 执行一次里程计更新
         :param dt: 时间步长 (秒)
         '''
+        if self._simulation_active():
+            return
         # 读取当前电机速度（使用命令速度近似，因为没有编码器反馈）
         linear = self._current_linear_speed
         angular = self._current_angular_speed

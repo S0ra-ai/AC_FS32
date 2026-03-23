@@ -1,7 +1,7 @@
 # AC_FS32 配置参考手册
 
-> **版本**: v1.25.0  
-> **更新**: 2026/03/21  
+> **版本**: v1.26.0
+> **更新**: 2026/03/23
 > 本文档详细说明 `config/` 目录下所有配置文件的字段含义和使用方法。
 
 ---
@@ -32,6 +32,7 @@
 - [slam.json — SLAM 建图配置](#slamjson--slam-建图配置)
 - [navigation.json — 自主导航配置](#navigationjson--自主导航配置)
 - [llm_service.json — LLM 接口管理配置](#llm_servicejson--llm-接口管理配置)
+- [simulation_runtime.json — 后端仿真接管配置](#simulation_runtimejson--后端仿真接管配置)
 - [teleop.json — 遥控控制配置](#teleopjson--遥控控制配置)
 - [cloud_api.json — 云端 API 配置](#cloud_apijson--云端-api-配置)
 - [fall_detection.json — 跌倒检测配置](#fall_detectionjson--跌倒检测配置)
@@ -142,6 +143,7 @@
 | `wakeup_word` | `WakeupController` | 唤醒词检测 |
 | `text_to_speech` | `TextToSpeechController` | 语音合成 |
 | `controller` | `ChassisController` | 底盘控制器 |
+| `simulation_runtime` | `SimulationRuntime` | 后端仿真运行时 / effective platform 接管 |
 | `object_tracking` | `ObjectTracker` | 颜色追踪 |
 | `line_following` | `LineFollower` | 巡线 |
 | `yolo_detector` | `YoloDetector` | YOLOv5 目标检测 |
@@ -167,8 +169,10 @@
 
 | 模式 | 模块 | 说明 |
 |------|------|------|
-| `auto_start: true` | logger, wakeup_word, text_to_speech, controller, teleop, llm_service, interaction_manager, mqtt_client, ws_streamer, perception_fusion | 服务型/常驻型，初始化后自动启动 |
+| `auto_start: true` | logger, wakeup_word, text_to_speech, controller, simulation_runtime, teleop, llm_service, interaction_manager, mqtt_client, ws_streamer, perception_fusion | 服务型/常驻型，初始化后自动启动 |
 | `auto_start: false` | voice_recognition, object_tracking, line_following, yolo_detector, hand_gesture, lidar_controller, slam, navigation, llm_agent, person_follower, nano_tracker, fall_detection, qr_detector, situp_counter, calibration | 事件触发型，初始化并订阅事件，收到特定事件后启动 |
+
+> **effective platform 语义**：`system.platform` / `system.effective_platform` 表示当前业务层应按哪个平台运行；硬件真实平台保留在 `system.physical_platform`，主要用于 HAL 初始化和诊断。进入仿真后，`simulation_runtime` 会把 effective platform 切到所选 `car` / `dog`。
 
 ---
 
@@ -876,13 +880,21 @@ LLM 返回 JSON 格式，包含以下字段：
 
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `input_source` | string | `"auto"` | 输入源：`auto`/`gamepad`/`sbus` |
+| `input_source` | string | `"auto"` | 输入源：`auto`/`usb_gamepad`/`stm32` |
+| `drive_mode` | string | `"trigger"` | 驱动模式：`trigger`(RT 前进 / LT 后退) 或 `stick`(左摇杆 Y 控速) |
 | `max_linear_speed` | float | `0.35` | 最大线速度 (m/s) |
 | `max_angular_speed` | float | `1.5` | 最大角速度 (rad/s) |
 | `deadzone` | float | `0.1` | 摇杆死区 |
 | `poll_rate` | int | `20` | 轮询频率 (Hz) |
 | `speed_scale_step` | float | `0.1` | 速度档位步长 |
 | `initial_speed_scale` | float | `0.5` | 初始速度档位 |
+| `button_mapping` | object | — | 小车 / 测试平台按键映射 |
+| `button_mapping_dog` | object | — | 小狗平台按键映射 |
+| `dog_actions` | string[] | `[]` | 小狗 `action_cycle` 循环动作列表，为空时使用默认动作 |
+| `stance` | object | — | 小狗姿态微调步长、范围和初始值 |
+| `gaits` | string[] | — | 小狗步态循环列表 |
+
+> `teleop` 会根据 effective platform 在 `button_mapping` 与 `button_mapping_dog` 之间自动切换。MonitorAPI 热重载时重启的是子模块 key `teleop`，不是类名 `TeleopController`。
 
 ### button_mapping — 按键映射
 
@@ -894,6 +906,36 @@ LLM 返回 JSON 格式，包含以下字段：
 | `BTN_NORTH` (Y) | RGB 开关 |
 | `BTN_TL` (LB) | 减速 |
 | `BTN_TR` (RB) | 加速 |
+
+### button_mapping_dog — 小狗按键映射
+
+| 按键 | 功能 |
+|------|------|
+| `BTN_SOUTH` (A) | 紧急停止 |
+| `BTN_EAST` (B) | 降低高度 |
+| `BTN_WEST` (X) | 提高高度 |
+| `BTN_NORTH` (Y) | 步态循环 |
+| `BTN_TL` (LB) | 俯仰下调 |
+| `BTN_TR` (RB) | 俯仰上调 |
+| `BTN_SELECT` | 减速 |
+| `BTN_START` | 加速 |
+| `BTN_THUMBL` | 回中 / Go Home |
+| `BTN_THUMBR` | `dog_actions` 动作循环 |
+
+## simulation_runtime.json — 后端仿真接管配置
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | `true` | 是否启用后端仿真运行时 |
+| `auto_start` | bool | `true` | 是否随系统启动 |
+| `update_rate` | float | `20.0` | 仿真主循环频率 (Hz) |
+| `lidar_rate` | float | `5.0` | 虚拟 LiDAR 发布频率 (Hz) |
+| `lidar_range_max` | float | `5.0` | 虚拟 LiDAR 最大量程 (m) |
+| `lidar_angle_increment_deg` | float | `1.0` | 虚拟 LiDAR 角分辨率 (deg) |
+| `battery_mv` | int | `7400` | 仿真电池电压 (mV) |
+| `default_obstacles` | object[] | `[]` | 默认障碍物列表，支持 `rect` / `circle` |
+
+> 仿真激活后，`simulation_runtime` 会统一接管 `ChassisMoveEvent`、`ChassisStopEvent`、`ChassisPresetActionEvent`、全部 `Puppy*` 事件以及 LED / RGB / Buzzer / OLED / 传感器请求，并发布标准 `OdometryUpdateEvent`、`LidarScanEvent`、`ChassisStatusEvent` 供导航、SLAM 和感知模块复用。
 
 ---
 

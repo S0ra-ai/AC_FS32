@@ -18,7 +18,7 @@
 
 **机器人端** (Raspberry Pi) · **云端后端** (FastAPI) · **Web 控制台** (Vue 3)
 
-MQTT 遥测控制 · WebSocket 实时流 · 26+ 可插拔子模块
+MQTT 遥测控制 · WebSocket 实时流 · 27+ 可插拔子模块
 
 </div>
 
@@ -28,7 +28,7 @@ MQTT 遥测控制 · WebSocket 实时流 · 26+ 可插拔子模块
 
 | | 特性 | 说明 |
 |--|------|------|
-| 🧩 | **模块化架构** | 26+ 可插拔子模块，JSON 配置驱动启停与热重载 |
+| 🧩 | **模块化架构** | 27+ 可插拔子模块，JSON 配置驱动启停与热重载 |
 | 📡 | **事件驱动** | EventBus 发布-订阅，松耦合，支持事件继承与多态分发 |
 | 🤖 | **双平台** | 小车 (Ackermann) / 四足机器人，`config` 一键切换 |
 | 🧠 | **混合 AI** | 三级语义：关键词 (零延迟) → Ollama 本地 LLM → 在线 LLM |
@@ -62,7 +62,7 @@ MQTT 遥测控制 · WebSocket 实时流 · 26+ 可插拔子模块
 
 | 层级 | 技术 |
 |------|------|
-| **机器人端** | Python 3.11 · asyncio · EventBus · 26 SubModules |
+| **机器人端** | Python 3.11 · asyncio · EventBus · 27 SubModules |
 | **后端** | FastAPI · SQLAlchemy · JWT · Pydantic |
 | **前端** | UniApp · Vue 3 · TMUI 3.2 · Pinia |
 | **通信** | MQTT (paho) · WebSocket · msgpack · zlib |
@@ -126,7 +126,7 @@ cd frontend && npm install && npm run build
 
 ## 🧩 子模块
 
-26 个可插拔业务模块，按 `config/submodules.json` 配置启停：
+27 个可插拔业务模块，按 `config/submodules.json` 配置启停：
 
 | 领域 | 模块 |
 |------|------|
@@ -135,8 +135,10 @@ cd frontend && npm install && npm run build
 | **导航** | LiDAR 避障 · SLAM 建图 · A*/DWA 导航 · 感知融合 |
 | **通信** | MQTT 客户端 · WebSocket 流 |
 | **LLM** | 多 Provider 管理 · 混合语义 Agent |
-| **控制** | Ackermann 底盘 · 校准 · 遥控 |
+| **控制** | Ackermann/四足底盘 · 校准 · 遥控 · 后端权威仿真接管 |
 | **其他** | 日志系统 · 仰卧起坐计数 |
+
+> 仿真模式现在由后端 `simulation_runtime` 统一接管。进入仿真后，系统按选中的 `car` / `dog` 作为 effective platform 运行，MonitorAPI 提供统一的仿真状态与场景接口，网页仿真页只负责输入、场景编辑和渲染。
 
 部分模块支持**离线/在线双方案**，通过 config 一键切换：
 

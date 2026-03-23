@@ -29,8 +29,11 @@
     "pitch_down": "BTN_TL",
     "pitch_up": "BTN_TR",
     "speed_down": "BTN_SELECT",
-    "speed_up": "BTN_START"
+    "speed_up": "BTN_START",
+    "go_home": "BTN_THUMBL",
+    "action_cycle": "BTN_THUMBR"
   },
+  "dog_actions": [],
   "stance": {
     "height_step": 1.0,
     "pitch_step": 5.0,

@@ -171,6 +171,30 @@ class SubModule(ABC):
             return 0
         return self._main_controller.get_platform()
 
+    def get_physical_platform(self) -> int:
+        '''
+        :brief 获取物理平台类型
+        :return: 平台类型常量
+        '''
+        if self._main_controller is None:
+            logger.warning(f"MainController not set for {self.module_name}")
+            return 0
+        if hasattr(self._main_controller, "get_physical_platform"):
+            return self._main_controller.get_physical_platform()
+        return self._main_controller.get_platform()
+
+    def get_effective_platform(self) -> int:
+        '''
+        :brief 获取当前生效平台类型
+        :return: 平台类型常量
+        '''
+        if self._main_controller is None:
+            logger.warning(f"MainController not set for {self.module_name}")
+            return 0
+        if hasattr(self._main_controller, "get_effective_platform"):
+            return self._main_controller.get_effective_platform()
+        return self._main_controller.get_platform()
+
     def is_debug(self) -> bool:
         '''
         :brief 获取当前是否处于调试模式

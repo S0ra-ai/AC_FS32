@@ -37,9 +37,15 @@ class GamepadManager {
     this._sendCount = 0;
     this._sendRateCounter = 0;
     this._sendRate = 0;
+    this.platformKey = 'car';
+    this._serverConfig = {};
+    this._ledOn = false;
+    this._rgbIndex = -1;
+    this._dogActionIndex = -1;
+    this.dogState = { height: -10.0, pitch: 0.0, roll: 0.0, x_shift: -0.5, gait: 'fast' };
 
     // Default mapping (matches teleop.py)
-    this.mapping = GamepadManager.defaultMapping();
+    this.mapping = GamepadManager.defaultMapping(this.platformKey);
 
     // Callbacks
     this.onConnect = null;
@@ -54,20 +60,34 @@ class GamepadManager {
     this._loadSettings();
   }
 
-  static defaultMapping() {
+  static defaultMapping(platformKey = 'car') {
+    const buttons = platformKey === 'dog'
+      ? {
+          emergency_stop: { btn: 0, label: '急停 (A)' },
+          height_down:    { btn: 1, label: '降低高度 (B)' },
+          height_up:      { btn: 2, label: '提高高度 (X)' },
+          gait_cycle:     { btn: 3, label: '步态切换 (Y)' },
+          pitch_down:     { btn: 4, label: '低头 (LB)' },
+          pitch_up:       { btn: 5, label: '抬头 (RB)' },
+          speed_down:     { btn: 8, label: '速度- (Back)' },
+          speed_up:       { btn: 9, label: '速度+ (Start)' },
+          go_home:        { btn: 10, label: '回中站姿 (L3)' },
+          action_cycle:   { btn: 11, label: '动作循环 (R3)' },
+        }
+      : {
+          emergency_stop: { btn: 0, label: '急停 (A)' },
+          buzzer:         { btn: 1, label: '蜂鸣器 (B)' },
+          led_toggle:     { btn: 2, label: 'LED开关 (X)' },
+          rgb_toggle:     { btn: 3, label: 'RGB切换 (Y)' },
+          speed_down:     { btn: 4, label: '速度- (LB)' },
+          speed_up:       { btn: 5, label: '速度+ (RB)' },
+        };
     return {
       axes: {
         linear:  { axis: 1, inverted: true, label: '前进/后退' },
         angular: { axis: 2, inverted: false, label: '左右转向' },
       },
-      buttons: {
-        emergency_stop: { btn: 0, label: '急停 (A)' },
-        buzzer:         { btn: 1, label: '蜂鸣器 (B)' },
-        led_toggle:     { btn: 2, label: 'LED开关 (X)' },
-        rgb_toggle:     { btn: 3, label: 'RGB切换 (Y)' },
-        speed_down:     { btn: 4, label: '速度- (LB)' },
-        speed_up:       { btn: 5, label: '速度+ (RB)' },
-      }
+      buttons
     };
   }
 
@@ -125,32 +145,46 @@ class GamepadManager {
   // --- Config ---
 
   setConfig(config) {
+    this._serverConfig = { ...(config || {}) };
     if (config.drive_mode) this.driveMode = config.drive_mode;
     if (config.max_linear_speed !== undefined) this.maxLinearSpeed = config.max_linear_speed;
     if (config.max_angular_speed !== undefined) this.maxAngularSpeed = config.max_angular_speed;
     if (config.poll_rate !== undefined) this.pollRate = config.poll_rate;
-    
-    if (config.button_mapping) {
-      const newMap = { ...this.mapping.buttons };
-      // Map server BTN_XXX to index
-      const lookup = GamepadManager.STANDARD_BTN_CODES;
-      
-      for (const [action, btnCode] of Object.entries(config.button_mapping)) {
-        let idx = -1;
-        if (typeof btnCode === 'number') idx = btnCode;
-        else if (lookup[btnCode] !== undefined) idx = lookup[btnCode];
-        
-        if (idx !== -1) {
-          if (!newMap[action]) newMap[action] = { label: action };
-          newMap[action].btn = idx;
-        }
-      }
-      this.mapping.buttons = newMap;
-    }
+    this._applyServerConfig();
   }
 
   setDriveMode(mode) {
     this.driveMode = mode;
+  }
+
+  setPlatform(platformKey) {
+    const next = platformKey === 'dog' ? 'dog' : 'car';
+    if (this.platformKey === next) return;
+    this.platformKey = next;
+    this.mapping = GamepadManager.defaultMapping(this.platformKey);
+    this._applyServerConfig();
+  }
+
+  _applyServerConfig() {
+    const lookup = GamepadManager.STANDARD_BTN_CODES;
+    const cfg = this._serverConfig || {};
+    const mappingKey = this.platformKey === 'dog' ? 'button_mapping_dog' : 'button_mapping';
+    const buttonMapping = cfg[mappingKey] || {};
+    const base = GamepadManager.defaultMapping(this.platformKey);
+    const newMap = { ...base.buttons };
+
+    for (const [action, btnCode] of Object.entries(buttonMapping)) {
+      let idx = -1;
+      if (typeof btnCode === 'number') idx = btnCode;
+      else if (lookup[btnCode] !== undefined) idx = lookup[btnCode];
+      if (idx !== -1) {
+        if (!newMap[action]) newMap[action] = { label: action };
+        newMap[action].btn = idx;
+      }
+    }
+
+    this.mapping.axes = base.axes;
+    this.mapping.buttons = newMap;
   }
 
   static STANDARD_BTN_CODES = {
@@ -299,14 +333,7 @@ class GamepadManager {
       rawLin = rt - lt;
       // In trigger mode, use Left Stick X for steering
       rawAng = this.axes[0] || 0;
-      // Invert steering if needed? Usually left is negative, right is positive.
-      // Standard: left is -1, right is 1.
-      // Angular velocity: usually + is Left (CCW), - is Right (CW)? Or vice versa?
-      // ROS/standard: +Z is CCW (Left).
-      // If stick left (-1) -> +Z angular? Yes. So default should probably be -rawAng.
-      // But let's stick to existing logic first.
       if (m.angular && m.angular.inverted) rawAng = -rawAng;
-      else rawAng = -rawAng; // Default stick left(-1) -> angular(+1)
     } else {
       // Stick Mode (Default)
       // Linear: Left Stick Y (1)
@@ -317,6 +344,12 @@ class GamepadManager {
       rawAng = this.axes[m.angular?.axis ?? 2] || 0;
       if (m.angular?.inverted) rawAng = -rawAng;
     }
+
+    if (this.buttons[12]) rawLin = 1;
+    else if (this.buttons[13]) rawLin = -1;
+
+    if (this.buttons[14]) rawAng = -1;
+    else if (this.buttons[15]) rawAng = 1;
 
     const newLinear = rawLin * this.speedScale * this.maxLinearSpeed;
     const newAngular = rawAng * this.speedScale * this.maxAngularSpeed;
@@ -356,6 +389,23 @@ class GamepadManager {
   }
 
   _executeButtonAction(action, btnIndex, value) {
+    const dogActions = this._serverConfig?.dog_actions || [];
+    const rgbPresets = [
+      [[0, 255, 0, 0], [1, 255, 0, 0]],
+      [[0, 0, 255, 0], [1, 0, 255, 0]],
+      [[0, 0, 0, 255], [1, 0, 0, 255]],
+      [[0, 255, 255, 0], [1, 255, 255, 0]],
+      [[0, 0, 255, 255], [1, 0, 255, 255]],
+      [[0, 0, 0, 0], [1, 0, 0, 0]],
+    ];
+    const stanceParams = () => ({
+      height: this.dogState.height,
+      pitch: this.dogState.pitch,
+      roll: this.dogState.roll,
+      x_shift: this.dogState.x_shift,
+      run_time: 300,
+    });
+
     switch (action) {
       case 'emergency_stop':
         this._sendCommand('ChassisStopEvent', { emergency: true });
@@ -369,23 +419,65 @@ class GamepadManager {
         break;
 
       case 'led_toggle':
-        this._sendCommand('LEDEvent', { on: true });
+        this._ledOn = !this._ledOn;
+        this._sendCommand('LEDEvent', { on: this._ledOn });
         break;
 
       case 'rgb_toggle':
-        this._sendCommand('RGBEvent', {
-          colors: [[0, Math.random() * 255 | 0, Math.random() * 255 | 0, Math.random() * 255 | 0]]
-        });
+        this._rgbIndex = (this._rgbIndex + 1) % rgbPresets.length;
+        this._sendCommand('RGBEvent', { colors: rgbPresets[this._rgbIndex] });
         break;
 
       case 'speed_down':
-        this.speedScale = Math.max(0, Math.round((this.speedScale - 0.1) * 10) / 10);
+        this.speedScale = Math.max(0.1, Math.round((this.speedScale - 0.1) * 10) / 10);
         if (this.vibrationEnabled) this._vibrate(50);
         break;
 
       case 'speed_up':
         this.speedScale = Math.min(1.0, Math.round((this.speedScale + 0.1) * 10) / 10);
         if (this.vibrationEnabled) this._vibrate(50);
+        break;
+
+      case 'height_down':
+        this.dogState.height = Math.max(-15.0, Math.min(-5.0, this.dogState.height - 1.0));
+        this._sendCommand('PuppyStanceEvent', stanceParams());
+        break;
+
+      case 'height_up':
+        this.dogState.height = Math.max(-15.0, Math.min(-5.0, this.dogState.height + 1.0));
+        this._sendCommand('PuppyStanceEvent', stanceParams());
+        break;
+
+      case 'pitch_down':
+        this.dogState.pitch = Math.max(-30.0, Math.min(30.0, this.dogState.pitch - 5.0));
+        this._sendCommand('PuppyStanceEvent', stanceParams());
+        break;
+
+      case 'pitch_up':
+        this.dogState.pitch = Math.max(-30.0, Math.min(30.0, this.dogState.pitch + 5.0));
+        this._sendCommand('PuppyStanceEvent', stanceParams());
+        break;
+
+      case 'gait_cycle': {
+        const gaits = ['fast', 'slow', 'trot', 'walk', 'amble', 'crawl'];
+        const nextIndex = (gaits.indexOf(this.dogState.gait) + 1 + gaits.length) % gaits.length;
+        this.dogState.gait = gaits[nextIndex];
+        this._sendCommand('PuppyGaitEvent', { gait_name: this.dogState.gait });
+        break;
+      }
+
+      case 'go_home':
+        this.dogState = { height: -10.0, pitch: 0.0, roll: 0.0, x_shift: -0.5, gait: 'fast' };
+        this._sendCommand('PuppyGoHomeEvent', { run_time: 300 });
+        break;
+
+      case 'action_cycle':
+        if (!dogActions.length) break;
+        this._dogActionIndex = (this._dogActionIndex + 1) % dogActions.length;
+        this._sendCommand('PuppyActionEvent', {
+          action_name: dogActions[this._dogActionIndex],
+          wait: false,
+        });
         break;
     }
 
@@ -457,7 +549,7 @@ class GamepadManager {
   }
 
   resetMapping() {
-    this.mapping = GamepadManager.defaultMapping();
+    this.mapping = GamepadManager.defaultMapping(this.platformKey);
     localStorage.removeItem('ac_gamepad_mapping');
   }
 

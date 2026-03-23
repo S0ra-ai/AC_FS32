@@ -86,6 +86,10 @@ from .pub.states import (
     KEY_SYSTEM_INITIALIZED,
     KEY_SYSTEM_RUNNING,
     KEY_SYSTEM_PLATFORM,
+    KEY_SYSTEM_PHYSICAL_PLATFORM,
+    KEY_SYSTEM_EFFECTIVE_PLATFORM,
+    KEY_SYSTEM_SIMULATION_MODE,
+    KEY_SYSTEM_SIMULATION_PLATFORM,
     KEY_SYSTEM_VIDEO_ENABLED,
     KEY_SYSTEM_AUDIO_IN_ENABLED,
     KEY_SYSTEM_AUDIO_OUT_ENABLED,
@@ -93,6 +97,7 @@ from .pub.states import (
     PLATFORM_CAR,
     PLATFORM_DOG,
     PLATFORM_NAMES,
+    PLATFORM_KEY_TO_CONST,
     KEY_MODEL_MANAGER_INITIALIZED,
     KEY_MODEL_MANAGER_AVAILABLE,
     KEY_MODEL_MANAGER_MODELS_COUNT,
@@ -514,6 +519,10 @@ class MainController:
         
         # 存入 StateStore
         self.state_store.set(KEY_SYSTEM_PLATFORM, self._platform_type)
+        self.state_store.set(KEY_SYSTEM_PHYSICAL_PLATFORM, self._platform_type)
+        self.state_store.set(KEY_SYSTEM_EFFECTIVE_PLATFORM, self._platform_type)
+        self.state_store.set(KEY_SYSTEM_SIMULATION_MODE, False)
+        self.state_store.set(KEY_SYSTEM_SIMULATION_PLATFORM, "")
         
         platform_name = PLATFORM_NAMES.get(self._platform_type, f"未知({self._platform_type})")
         self.logger.info(f"Platform: {platform_name} (type={self._platform_type})")
@@ -537,6 +546,23 @@ class MainController:
         :return: 平台类型常量 (PLATFORM_TEST=0, PLATFORM_CAR=1, PLATFORM_DOG=2)
         '''
         return self._platform_type
+
+    def get_physical_platform(self) -> int:
+        '''
+        :brief 获取物理平台类型
+        :return: 平台类型常量
+        '''
+        return self._platform_type
+
+    def get_effective_platform(self) -> int:
+        '''
+        :brief 获取当前生效平台类型
+        :desc 仿真模式下返回选中的仿真平台，否则返回物理平台。
+        '''
+        if self.state_store.get(KEY_SYSTEM_SIMULATION_MODE, False):
+            sim_platform = str(self.state_store.get(KEY_SYSTEM_SIMULATION_PLATFORM, "")).strip().lower()
+            return PLATFORM_KEY_TO_CONST.get(sim_platform, self._platform_type)
+        return int(self.state_store.get(KEY_SYSTEM_EFFECTIVE_PLATFORM, self._platform_type))
     
     def _load_submodule_config(self) -> Dict[str, Any]:
         '''

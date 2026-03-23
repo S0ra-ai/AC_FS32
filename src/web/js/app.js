@@ -209,39 +209,16 @@ const App = {
     };
     $('#page-title').textContent = titles[tab] || tab;
 
-    // Simulation lifecycle + gamepad takeover
+    // Simulation lifecycle
     if (tab === 'simulation') {
       if (this._simulation) {
         this._simulation.resize();
         this._simulation.start();
       }
-      // Disable backend teleop — gamepad controls simulation only
-      this._setTeleopForSimulation(false);
     } else {
       if (this._simulation) this._simulation.stop();
-      // Re-enable backend teleop if leaving simulation
-      if (this._prevTab === 'simulation') {
-        this._setTeleopForSimulation(true);
-      }
     }
     this._prevTab = tab;
-  },
-
-  _setTeleopForSimulation(enable) {
-    // Send TeleopEnableEvent to backend to pause/resume physical robot control
-    if (this.ws && this.ws.ws && this.ws.ws.readyState === 1) {
-      this.ws.send({
-        command: 'publish_event',
-        event_type: 'TeleopEnableEvent',
-        params: { enabled: enable }
-      });
-    }
-    // Show status indicator
-    if (!enable) {
-      this.toast('🎮 手柄已接管仿真，实体平台已暂停', 'info');
-    } else {
-      this.toast('🎮 手柄控制已恢复到实体平台', 'info');
-    }
   },
 
   _setupSidebar() {
@@ -305,6 +282,10 @@ const App = {
     this._updateStreams(data.streams || {});
     this._updateDataBuffer(data.databuffer || {});
 
+    if (this._gamepad) {
+      this._gamepad.setPlatform(this._getEffectivePlatformKey(data.states || {}));
+    }
+
     // Auto-refresh states if on states tab
     if (this.activeTab === 'states') {
       this._renderStates(data.states || {});
@@ -327,7 +308,7 @@ const App = {
     // Platform
     const platformMap = { 0: '测试', 1: '小车', 2: '小狗' };
     // Platform — check both key formats
-    const ptype = states['system.platform'] ?? states['system.platform.type'];
+    const ptype = states['system.effective_platform'] ?? states['system.platform'] ?? states['system.platform.type'];
     if (ptype != null) {
       $('#platform-badge').textContent = `平台: ${platformMap[ptype] || ptype}`;
     }
@@ -335,6 +316,11 @@ const App = {
     // Event rate
     $('#dash-event-rate').textContent = `${this._eventRateValue} /s`;
     $('#event-count-badge').textContent = `事件: ${this._wsEventsCount}`;
+  },
+
+  _getEffectivePlatformKey(states = {}) {
+    const ptype = states['system.effective_platform'] ?? states['system.platform'] ?? 1;
+    return ptype === 2 ? 'dog' : 'car';
   },
 
   _updateDashboardModules(data) {
@@ -1234,9 +1220,15 @@ const App = {
       this._svTeleopConfig = data.config || {};
       this._svTeleopMeta = data;
       this._svPendingChanges = {};
+      const mappingKey = this._getEffectivePlatformKey({
+        'system.effective_platform': data.status?.effective_platform
+      }) === 'dog' ? 'button_mapping_dog' : 'button_mapping';
 
       // 1. Update GamepadManager
-      if (this._gamepad) this._gamepad.setConfig(this._svTeleopConfig);
+      if (this._gamepad) {
+        this._gamepad.setPlatform(mappingKey === 'button_mapping_dog' ? 'dog' : 'car');
+        this._gamepad.setConfig(this._svTeleopConfig);
+      }
 
       // 2. Update Drive Mode UI
       const mode = this._svTeleopConfig.drive_mode || 'stick';
@@ -1250,7 +1242,7 @@ const App = {
 
       // 4. Render Mapping
       this._renderMappingUI(
-        this._svTeleopConfig.button_mapping || {},
+        this._svTeleopConfig[mappingKey] || {},
         data.available_buttons || [],
         data.available_actions || []
       );
@@ -1379,10 +1371,13 @@ const App = {
   async _finishMappingLearning(actionId, btnCode) {
     this.cancelLearning();
     if (!btnCode) return;
-    
-    const newMapping = { ...(this._svTeleopConfig?.button_mapping || {}) };
+
+    const mappingKey = this._getEffectivePlatformKey({
+      'system.effective_platform': this._svTeleopMeta?.status?.effective_platform
+    }) === 'dog' ? 'button_mapping_dog' : 'button_mapping';
+    const newMapping = { ...(this._svTeleopConfig?.[mappingKey] || {}) };
     newMapping[actionId] = btnCode;
-    this._svTeleopConfig.button_mapping = newMapping;
+    this._svTeleopConfig[mappingKey] = newMapping;
     if (this._gamepad) this._gamepad.setConfig(this._svTeleopConfig);
     
     if (this._svTeleopMeta) {
@@ -1390,7 +1385,7 @@ const App = {
     }
 
     try {
-      await this.api.post('/api/teleop/config', { button_mapping: newMapping });
+      await this.api.post('/api/teleop/config', { [mappingKey]: newMapping });
       this.toast('映射已更新', 'success');
     } catch (e) {
       this.toast('保存映射失败: ' + e.message, 'error');

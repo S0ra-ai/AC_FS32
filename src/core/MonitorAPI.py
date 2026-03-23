@@ -527,6 +527,29 @@ class MonitorAPI:
         async def sim_state():
             '''获取仿真状态聚合数据'''
             return self._get_simulation_state()
+
+        @app.get("/api/simulation/scene")
+        async def sim_scene():
+            '''获取仿真场景数据'''
+            return JSONResponse(self._get_simulation_scene())
+
+        @app.post("/api/simulation/scene", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def sim_scene_update(request: Request):
+            '''更新仿真场景数据'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON"}, status_code=400)
+            return JSONResponse(self._set_simulation_scene(body))
+
+        @app.post("/api/simulation/reset", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def sim_reset(request: Request):
+            '''重置仿真位姿/场景'''
+            try:
+                body = await request.json()
+            except Exception:
+                body = {}
+            return JSONResponse(self._reset_simulation_scene(body))
         
         @app.post("/api/simulation/navigate", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
         async def sim_navigate(request: Request):
@@ -1412,6 +1435,13 @@ class MonitorAPI:
         if mc and hasattr(mc, 'workflow_engine'):
             return mc.workflow_engine
         return None
+
+    def _get_simulation_runtime(self):
+        '''获取仿真运行时子模块'''
+        mc = self._main_controller
+        if mc and hasattr(mc, 'submodules'):
+            return mc.submodules.get("simulation_runtime")
+        return None
     
     def _get_workflows(self) -> list:
         '''列出所有已注册的工作流'''
@@ -2051,6 +2081,10 @@ class MonitorAPI:
         except Exception as e:
             result["config"] = {}
             result["warning"] = f"Failed to read config: {e}"
+
+        result["config"].setdefault("button_mapping", {})
+        result["config"].setdefault("button_mapping_dog", {})
+        result["config"].setdefault("dog_actions", [])
         
         # 实时状态
         try:
@@ -2060,6 +2094,8 @@ class MonitorAPI:
                 "mode": ss.get("teleop.mode", "none"),
                 "speed_scale": ss.get("teleop.speed_scale", 0.5),
                 "device": ss.get("teleop.device", ""),
+                "last_command": ss.get("teleop.last_command", "--"),
+                "effective_platform": ss.get("system.effective_platform", ss.get("system.platform", 0)),
             }
         except Exception:
             pass
@@ -2096,6 +2132,13 @@ class MonitorAPI:
             {"id": "rgb_toggle", "label": "RGB 切换", "icon": "🌈", "desc": "循环 RGB 颜色"},
             {"id": "speed_down", "label": "速度 -", "icon": "⏬", "desc": "降低速度档位"},
             {"id": "speed_up", "label": "速度 +", "icon": "⏫", "desc": "提高速度档位"},
+            {"id": "height_down", "label": "降低高度", "icon": "⬇️", "desc": "四足机体下降"},
+            {"id": "height_up", "label": "提高高度", "icon": "⬆️", "desc": "四足机体抬高"},
+            {"id": "pitch_down", "label": "低头", "icon": "↘️", "desc": "四足俯仰向下"},
+            {"id": "pitch_up", "label": "抬头", "icon": "↗️", "desc": "四足俯仰向上"},
+            {"id": "gait_cycle", "label": "步态切换", "icon": "🐾", "desc": "切换四足步态"},
+            {"id": "go_home", "label": "回中站姿", "icon": "🏠", "desc": "四足回归默认站姿"},
+            {"id": "action_cycle", "label": "动作循环", "icon": "🎬", "desc": "循环触发四足动作"},
         ]
         # 预设方案
         result["presets"] = {
@@ -2157,7 +2200,7 @@ class MonitorAPI:
             allowed_keys = {
                 "enabled", "input_source", "drive_mode", "max_linear_speed", "max_angular_speed",
                 "deadzone", "poll_rate", "speed_scale_step", "initial_speed_scale",
-                "button_mapping",
+                "button_mapping", "button_mapping_dog", "dog_actions",
             }
             updated_keys = []
             for key, value in body.items():
@@ -2186,14 +2229,16 @@ class MonitorAPI:
                     current["drive_mode"] = "trigger"
             
             # 按钮映射校验
-            if "button_mapping" in body:
-                bm = body["button_mapping"]
-                if not isinstance(bm, dict):
-                    return {"error": "button_mapping must be a dict"}
-                # 检查是否有重复按钮绑定
-                btn_values = list(bm.values())
-                if len(btn_values) != len(set(btn_values)):
-                    return {"error": "Duplicate button bindings detected"}
+            for mapping_key in ("button_mapping", "button_mapping_dog"):
+                if mapping_key in body:
+                    bm = body[mapping_key]
+                    if not isinstance(bm, dict):
+                        return {"error": f"{mapping_key} must be a dict"}
+                    btn_values = list(bm.values())
+                    if len(btn_values) != len(set(btn_values)):
+                        return {"error": f"Duplicate button bindings detected in {mapping_key}"}
+            if "dog_actions" in body and not isinstance(body["dog_actions"], list):
+                return {"error": "dog_actions must be a list"}
             
             # 写入配置文件
             with open(config_path, 'w', encoding='utf-8') as f:
@@ -2202,7 +2247,7 @@ class MonitorAPI:
             # 热重载 teleop 模块
             reload_result = "skipped"
             try:
-                result = self._module_action("reload", "TeleopController")
+                result = self._module_action("reload", "teleop")
                 reload_result = result.get("status", "unknown")
             except Exception as e:
                 reload_result = f"reload failed: {e}"
@@ -2226,6 +2271,7 @@ class MonitorAPI:
         "wakeup_word": "唤醒词检测",
         "text_to_speech": "语音合成",
         "controller": "底盘控制",
+        "simulation_runtime": "仿真运行时",
         "controller_quadruped": "四足控制",
         "object_tracking": "颜色追踪",
         "line_following": "巡线导航",
@@ -2536,21 +2582,30 @@ class MonitorAPI:
     def _inject_sim_odometry(self, body: dict) -> dict:
         '''注入仿真里程计数据'''
         try:
-            from core.pub.event.simulation import SimulationOdometryEvent
-            
             if not self.state_store.get("system.simulation_mode", False):
                 return {"error": "Simulation mode not active"}
-            
-            event = SimulationOdometryEvent(
-                source="simulation",
-                x=float(body.get("x", 0)),
-                y=float(body.get("y", 0)),
-                theta=float(body.get("theta", 0)),
-                linear_speed=float(body.get("linear_speed", 0)),
-                angular_speed=float(body.get("angular_speed", 0)),
-                timestamp=body.get("timestamp", time.time()),
-            )
-            self._main_controller.eventBus.publish(event)
+
+            runtime = self._get_simulation_runtime()
+            if runtime and hasattr(runtime, "inject_odometry"):
+                runtime.inject_odometry(
+                    x=float(body.get("x", 0)),
+                    y=float(body.get("y", 0)),
+                    theta=float(body.get("theta", 0)),
+                    linear_speed=float(body.get("linear_speed", 0)),
+                    angular_speed=float(body.get("angular_speed", 0)),
+                )
+            else:
+                from core.pub.event.simulation import SimulationOdometryEvent
+                event = SimulationOdometryEvent(
+                    source="simulation",
+                    x=float(body.get("x", 0)),
+                    y=float(body.get("y", 0)),
+                    theta=float(body.get("theta", 0)),
+                    linear_speed=float(body.get("linear_speed", 0)),
+                    angular_speed=float(body.get("angular_speed", 0)),
+                    timestamp=body.get("timestamp", time.time()),
+                )
+                self._main_controller.eventBus.publish(event)
             return {"status": "ok"}
         except Exception as e:
             return {"error": f"Odometry injection failed: {e}"}
@@ -2558,24 +2613,31 @@ class MonitorAPI:
     def _inject_sim_lidar(self, body: dict) -> dict:
         '''注入仿真 LiDAR 数据'''
         try:
-            from core.pub.event.simulation import SimulationLidarEvent
-            
             if not self.state_store.get("system.simulation_mode", False):
                 return {"error": "Simulation mode not active"}
             
             ranges = body.get("ranges", [])
             if not isinstance(ranges, list) or len(ranges) > 1000:
                 return {"error": "ranges must be a list with <= 1000 elements"}
-            
-            event = SimulationLidarEvent(
-                source="simulation",
-                ranges=[float(r) for r in ranges],
-                angle_min=float(body.get("angle_min", 0)),
-                angle_max=float(body.get("angle_max", 6.283)),
-                angle_increment=float(body.get("angle_increment", 0)),
-                range_max=float(body.get("range_max", 5.0)),
-            )
-            self._main_controller.eventBus.publish(event)
+
+            runtime = self._get_simulation_runtime()
+            if runtime and hasattr(runtime, "inject_lidar"):
+                runtime.inject_lidar(
+                    ranges=[float(r) for r in ranges],
+                    angle_min=float(body.get("angle_min", 0)),
+                    angle_increment=float(body.get("angle_increment", 0)),
+                )
+            else:
+                from core.pub.event.simulation import SimulationLidarEvent
+                event = SimulationLidarEvent(
+                    source="simulation",
+                    ranges=[float(r) for r in ranges],
+                    angle_min=float(body.get("angle_min", 0)),
+                    angle_max=float(body.get("angle_max", 6.283)),
+                    angle_increment=float(body.get("angle_increment", 0)),
+                    range_max=float(body.get("range_max", 5.0)),
+                )
+                self._main_controller.eventBus.publish(event)
             return {"status": "ok"}
         except Exception as e:
             return {"error": f"Lidar injection failed: {e}"}
@@ -2614,10 +2676,25 @@ class MonitorAPI:
     def _get_simulation_state(self) -> dict:
         '''获取仿真状态聚合数据'''
         ss = self.state_store
+        runtime = self._get_simulation_runtime()
+        runtime_state = runtime.get_state_snapshot() if runtime and hasattr(runtime, "get_state_snapshot") else {}
         
         result = {
             "active": ss.get("system.simulation_mode", False),
             "platform": ss.get("system.simulation_platform", ""),
+            "physical_platform": ss.get("system.physical_platform", ss.get("system.platform", 0)),
+            "effective_platform": ss.get("system.effective_platform", ss.get("system.platform", 0)),
+            "pose": runtime_state.get("pose", {
+                "x": ss.get("simulation.pose.x", 0.0),
+                "y": ss.get("simulation.pose.y", 0.0),
+                "theta": ss.get("simulation.pose.theta", 0.0),
+            }),
+            "velocity": runtime_state.get("velocity", {
+                "linear": ss.get("simulation.linear_speed", 0.0),
+                "angular": ss.get("simulation.angular_speed", 0.0),
+                "steering_angle": ss.get("simulation.steering_angle", 0.0),
+            }),
+            "collided": runtime_state.get("collided", ss.get("simulation.collided", False)),
             "chassis": {
                 "state": ss.get("chassis.state", "idle"),
                 "linear_speed": ss.get("chassis.current_linear_speed", 0.0),
@@ -2631,6 +2708,7 @@ class MonitorAPI:
                 "speed_scale": ss.get("teleop.speed_scale", 0.5),
                 "device": ss.get("teleop.device", ""),
                 "device_type": ss.get("teleop.device_type", "unknown"),
+                "last_command": ss.get("teleop.last_command", "--"),
             },
             "voice": {
                 "wakeup_active": ss.get("wakeup.listening", False),
@@ -2645,8 +2723,41 @@ class MonitorAPI:
                 "state": ss.get("slam.state", "idle"),
                 "map_id": ss.get("slam.map_id", ""),
             },
+            "obstacles": runtime_state.get("obstacles", ss.get("simulation.scene.obstacles", [])),
+            "dog": runtime_state.get("dog", ss.get("simulation.dog.state", {})),
+            "peripherals": runtime_state.get("peripherals", ss.get("simulation.peripherals", {})),
         }
         return result
+
+    def _get_simulation_scene(self) -> dict:
+        runtime = self._get_simulation_runtime()
+        if runtime and hasattr(runtime, "get_state_snapshot"):
+            state = runtime.get_state_snapshot()
+            return {
+                "status": "ok",
+                "platform": state.get("platform", ""),
+                "obstacles": state.get("obstacles", []),
+            }
+        return {
+            "status": "ok",
+            "platform": self.state_store.get("system.simulation_platform", ""),
+            "obstacles": self.state_store.get("simulation.scene.obstacles", []),
+        }
+
+    def _set_simulation_scene(self, body: dict) -> dict:
+        obstacles = body.get("obstacles", [])
+        if not isinstance(obstacles, list):
+            return {"error": "obstacles must be a list"}
+        runtime = self._get_simulation_runtime()
+        if runtime and hasattr(runtime, "set_obstacles"):
+            return runtime.set_obstacles(obstacles)
+        return {"error": "Simulation runtime not available"}
+
+    def _reset_simulation_scene(self, body: dict) -> dict:
+        runtime = self._get_simulation_runtime()
+        if runtime and hasattr(runtime, "reset_scene"):
+            return runtime.reset_scene(bool(body.get("reset_obstacles", False)))
+        return {"error": "Simulation runtime not available"}
     
     def _sim_navigate(self, body: dict) -> dict:
         '''设置仿真导航目标点'''
@@ -2656,16 +2767,16 @@ class MonitorAPI:
             
             x = float(body.get("x", 0))
             y = float(body.get("y", 0))
-            theta = float(body.get("theta", 0))
+            yaw = float(body.get("yaw", body.get("theta", 0)))
             
             try:
-                from sub.navigation.events import GoalPoseEvent
+                from core.pub.event.navigation import GoalPoseEvent
                 self._main_controller.eventBus.publish(GoalPoseEvent(
                     source="simulation",
-                    x=x, y=y, theta=theta,
+                    x=x, y=y, yaw=yaw,
                 ))
-                logger.info(f"[Sim] 导航目标: ({x:.2f}, {y:.2f}, {theta:.2f})")
-                return {"status": "ok", "goal": {"x": x, "y": y, "theta": theta}}
+                logger.info(f"[Sim] 导航目标: ({x:.2f}, {y:.2f}, {yaw:.2f})")
+                return {"status": "ok", "goal": {"x": x, "y": y, "yaw": yaw}}
             except ImportError:
                 return {"error": "Navigation module not available"}
         except Exception as e:

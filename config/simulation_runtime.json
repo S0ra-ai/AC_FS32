@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "simulation_runtime",
+    "description": "后端仿真运行时配置（仿真接管、虚拟 LiDAR / 里程计 / 场景）"
+  },
+  "enabled": true,
+  "auto_start": true,
+  "update_rate": 20.0,
+  "lidar_rate": 5.0,
+  "lidar_range_max": 5.0,
+  "lidar_angle_increment_deg": 1.0,
+  "battery_mv": 7400,
+  "default_obstacles": []
+}

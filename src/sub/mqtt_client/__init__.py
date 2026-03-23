@@ -289,7 +289,7 @@ class MqttClientModule(SubModule):
                 {
                     "online": True,
                     "device_id": self._device_id,
-                    "platform": self.get_platform(),
+                    "platform": self.get_effective_platform(),
                     "timestamp": time.time(),
                 },
                 qos=1, retain=True,

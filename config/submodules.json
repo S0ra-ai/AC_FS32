@@ -10,6 +10,7 @@
     "wakeup_word",
     "text_to_speech",
     "controller",
+    "simulation_runtime",
     "object_tracking",
     "line_following",
     "yolo_detector",
@@ -64,6 +65,13 @@
       "class_name": "ChassisController",
       "config_file": "controller.json",
       "comment": "底盘控制器，需要 MotorDriver HAL 设备"
+    },
+    "simulation_runtime": {
+      "enabled": true,
+      "auto_start": true,
+      "class_name": "SimulationRuntime",
+      "config_file": "simulation_runtime.json",
+      "comment": "后端仿真运行时，接管仿真模式下的控制、状态和场景"
     },
     "object_tracking": {
       "enabled": true,
