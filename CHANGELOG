@@ -2,11 +2,20 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.42.0
+:version 1.42.1
 :last_update 2026/03/23
 '''
 
 :history
+    1.42.1 - 2026/03/23 (c9fb08d) [codex/sim-teleop-unification]
+        :brief 运行时稳定性修复: 仿真接管状态一致性 + 缺失依赖降级
+        - fix(monitor): MonitorAPI 改用自身 event_bus/data_buffer，修复进入/退出仿真与仿真注入路径访问旧属性名导致的半更新状态
+        - fix(monitor): 仿真状态与 teleop 状态接口按 MainController effective platform 语义返回，enter 失败时回滚 simulation/platform 状态
+        - fix(web): 仿真页 enter/exit/scene/reset/command/navigate 显式处理 API error 响应，避免 UI 假成功
+        - fix(runtime): PyAudio/Piper/Whisper/paho-mqtt 缺失时改为降级模式，避免 Windows 调试启动陷入致命重启
+        - fix(log): 去除运行时日志中的 emoji/checkmark，避免 Windows GBK 控制台编码异常
+        - test(simulation): 新增 MonitorAPI 进入仿真后刷新 effective platform 的回归测试
+
     1.42.0 - 2026/03/23 (9010266) [codex/sim-teleop-unification]
         :brief 统一手柄控制与后端权威仿真接管
         - feat(simulation): 新增 simulation_runtime 子模块, 在仿真模式下统一接管底盘/小狗/外设事件并发布标准 odom/lidar/chassis 状态
