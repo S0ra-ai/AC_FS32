@@ -541,7 +541,6 @@
           <div style="display:flex;gap:12px;align-items:center">
             <select id="sim-platform-select" class="input">
               <option value="car">小车 (Ackermann)</option>
-              <option value="dog">小狗 (四足)</option>
               <option value="test">测试平台</option>
             </select>
             <button class="btn btn-sm btn-primary" id="sim-mode-toggle">进入仿真</button>
@@ -589,16 +588,24 @@
               <div id="sim-tab-status" class="sim-tab-pane active">
                  <div class="sim-stat-group">
                     <h4>底盘状态</h4>
+                    <div class="sim-stat-row"><span>生效平台</span><span id="st-effective-platform">--</span></div>
+                    <div class="sim-stat-row"><span>物理平台</span><span id="st-physical-platform">--</span></div>
                     <div class="sim-stat-row"><span>位置 X</span><span id="st-pos-x" class="font-mono">0.00 m</span></div>
                     <div class="sim-stat-row"><span>位置 Y</span><span id="st-pos-y" class="font-mono">0.00 m</span></div>
                     <div class="sim-stat-row"><span>航向角</span><span id="st-heading" class="font-mono">0.0°</span></div>
                     <div class="sim-stat-row"><span>线速度</span><span id="st-lin-v" class="font-mono">0.00 m/s</span></div>
                     <div class="sim-stat-row"><span>角速度</span><span id="st-ang-v" class="font-mono">0.00 rad/s</span></div>
+                    <div class="sim-stat-row"><span>碰撞</span><span id="st-collided">否</span></div>
                  </div>
                  <div class="sim-stat-group" style="margin-top:16px">
                     <h4>遥控状态 (Teleop)</h4>
                     <div class="sim-stat-row"><span>活动状态</span><span id="st-teleop-active">--</span></div>
                     <div class="sim-stat-row"><span>最后命令</span><span id="st-teleop-cmd">--</span></div>
+                 </div>
+                 <div class="sim-stat-group" style="margin-top:16px">
+                    <h4>外设状态</h4>
+                    <div class="sim-stat-row"><span>LED</span><span id="st-led">--</span></div>
+                    <div class="sim-stat-row"><span>蜂鸣器</span><span id="st-buzzer">--</span></div>
                  </div>
               </div>
 

@@ -107,9 +107,14 @@ class MqttClientModule(SubModule):
         :brief 初始化 MQTT 客户端
         '''
         if not _HAS_MQTT:
+            self.stateStore.set(KEY_MQTT_CONNECTED, False)
+            self.stateStore.set(KEY_MQTT_BROKER_URL, "")
+            self.stateStore.set(KEY_MQTT_DEVICE_ID, "")
+            self.stateStore.set(KEY_MQTT_MSG_SENT, 0)
+            self.stateStore.set(KEY_MQTT_MSG_RECEIVED, 0)
             self.handle_error(
-                ImportError("paho-mqtt 库未安装，无法启动 MQTT 客户端"),
-                fatal=True, error_code="E1014",
+                ImportError("paho-mqtt 库未安装，MQTT 客户端将以降级模式禁用"),
+                fatal=False, error_code="E1014",
             )
             return
 
@@ -141,7 +146,7 @@ class MqttClientModule(SubModule):
             self._device_id = config.get("device_id", "")
             if not self._device_id:
                 platform_type = self.get_platform()
-                platform_names = {0: "test", 1: "car", 2: "dog"}
+                platform_names = {0: "test", 1: "car"}
                 prefix = platform_names.get(platform_type, "robot")
                 self._device_id = f"{prefix}-{platform.node()[:8]}"
 
@@ -212,7 +217,7 @@ class MqttClientModule(SubModule):
             )
 
         except Exception as e:
-            self.handle_error(e, fatal=True, error_code="E5001")
+            self.handle_error(e, fatal=False, error_code="E5001")
 
     def shutdown(self) -> None:
         '''
@@ -289,7 +294,7 @@ class MqttClientModule(SubModule):
                 {
                     "online": True,
                     "device_id": self._device_id,
-                    "platform": self.get_platform(),
+                    "platform": self.get_effective_platform(),
                     "timestamp": time.time(),
                 },
                 qos=1, retain=True,

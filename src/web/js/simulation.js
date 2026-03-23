@@ -1,6 +1,6 @@
 /**
  * AC_FS32 Monitor — 2D Simulation Engine
- * 2D仿真引擎：Ackermann/四足运动学 + 碰撞检测 + 障碍物编辑
+ * 2D仿真引擎：Ackermann 小车运动学 + 碰撞检测 + 障碍物编辑
  */
 
 'use strict';
@@ -66,15 +66,6 @@ class SimulationCanvas {
             color: '#58a6ff',
             type: 'ackermann'
         },
-        dog: {
-            name: '小狗 (四足)',
-            bodyWidth: 0.15,
-            bodyLength: 0.20,
-            maxLinearSpeed: 0.3,
-            maxAngularSpeed: 1.0,
-            color: '#3fb950',
-            type: 'omni'
-        },
         test: {
             name: '测试平台',
             bodyWidth: 0.2,
@@ -120,7 +111,7 @@ class SimulationCanvas {
     }
 
     setPlatform(key) {
-        if (SimulationCanvas.PLATFORMS[key]) {
+        if (SimulationCanvas.PLATFORMS[key] && this.platformKey !== key) {
             this.platformKey = key;
             this.platform = SimulationCanvas.PLATFORMS[key];
             this.reset();
@@ -140,18 +131,8 @@ class SimulationCanvas {
 
     loop(timestamp) {
         if (!this.running) return;
-        
-        const dt = Math.min((timestamp - this.lastTime) / 1000, 0.1);
         this.lastTime = timestamp;
-
-        this._updatePhysics(dt);
-        this._checkCollision();
         this.draw();
-
-        // 通知管理器更新 UI 和发送数据
-        if (this.manager) {
-            this.manager.onPhysicsUpdate(dt, this.state, this.obstacles, this.platform);
-        }
 
         requestAnimationFrame(t => this.loop(t));
     }
@@ -218,7 +199,7 @@ class SimulationCanvas {
             this.state.theta += dTheta;
 
         } else {
-            // 全向/差速简化模型 (小狗/测试)
+            // 测试平台简化模型
             const dx = v * Math.cos(this.state.theta) * dt;
             const dy = v * Math.sin(this.state.theta) * dt;
             const dTheta = w * dt;
@@ -610,14 +591,15 @@ class SimulationCanvas {
     }
 
     _loadObstacles() {
-        try {
-            const saved = localStorage.getItem('ac_sim_obstacles');
-            if (saved) this.obstacles = JSON.parse(saved);
-        } catch (e) {}
+        if (this.manager && Array.isArray(this.manager.initialObstacles)) {
+            this.obstacles = [...this.manager.initialObstacles];
+        }
     }
 
     _saveObstacles() {
-        localStorage.setItem('ac_sim_obstacles', JSON.stringify(this.obstacles));
+        if (this.manager && this.manager.persistObstacles) {
+            this.manager.persistObstacles(this.obstacles);
+        }
     }
 }
 
@@ -630,12 +612,12 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         this.engine = new SimulationCanvas(canvasId, this);
         this.api = App.api;
         this.active = false;
+        this.initialObstacles = [];
+        this.currentState = null;
         
         // Timers
         this.timers = {
             statePoll: null,
-            odometry: 0,
-            lidar: 0
         };
         
         // Bind UI
@@ -648,6 +630,7 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
 
     init() {
         this.engine.init();
+        this._pollState();
         if (App.ws) {
             this._subscribeWS();
             // Also re-subscribe on reconnection
@@ -680,7 +663,17 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         if (modeToggle) modeToggle.addEventListener('click', () => this.toggleMode());
 
         const resetBtn = document.getElementById('sim-reset-btn');
-        if (resetBtn) resetBtn.addEventListener('click', () => this.engine.reset());
+        if (resetBtn) {
+            resetBtn.addEventListener('click', async () => {
+                try {
+                    const result = await this.api.post('/api/simulation/reset', { reset_obstacles: false });
+                    if (result.error) throw new Error(result.error);
+                    await this._pollState();
+                } catch (e) {
+                    App.toast('重置仿真失败: ' + e.message, 'error');
+                }
+            });
+        }
 
         const showGrid = document.getElementById('sim-show-grid');
         if (showGrid) {
@@ -699,10 +692,9 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
 
         const clearObs = document.getElementById('sim-clear-obs-btn');
         if (clearObs) {
-            clearObs.addEventListener('click', () => {
+            clearObs.addEventListener('click', async () => {
                 this.engine.obstacles = [];
-                this.engine._saveObstacles();
-                this.engine.draw();
+                await this.persistObstacles(this.engine.obstacles);
             });
         }
 
@@ -732,7 +724,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
                 const x = parseFloat(document.getElementById('nav-goal-x').value);
                 const y = parseFloat(document.getElementById('nav-goal-y').value);
                 const theta = parseFloat(document.getElementById('nav-goal-theta').value);
-                this.api.post('/api/simulation/navigate', { x, y, theta }).then(() => {
+                this.api.post('/api/simulation/navigate', { x, y, theta }).then((result) => {
+                    if (result.error) throw new Error(result.error);
                     App.toast('导航目标已发送', 'success');
                 }).catch(e => App.toast('导航请求失败: ' + e.message, 'error'));
             });
@@ -744,25 +737,25 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
     }
 
     async toggleMode() {
-        const btn = document.getElementById('sim-mode-toggle');
         if (this.active) {
             // Exit
             try {
-                await this.api.post('/api/simulation/exit');
-                this.active = false;
-                this._updateModeUI(false);
+                const result = await this.api.post('/api/simulation/exit');
+                if (result.error) throw new Error(result.error);
                 clearInterval(this.timers.statePoll);
                 this.engine.stop();
+                await this._pollState();
             } catch (e) { App.toast('退出仿真失败: ' + e.message, 'error'); }
         } else {
             // Enter
             const platform = document.getElementById('sim-platform-select').value;
             try {
-                await this.api.post('/api/simulation/enter', { platform_type: platform });
-                this.active = true;
-                this._updateModeUI(true);
+                const result = await this.api.post('/api/simulation/enter', { platform_type: platform });
+                if (result.error) throw new Error(result.error);
                 this.engine.start();
-                this.timers.statePoll = setInterval(() => this._pollState(), 500);
+                clearInterval(this.timers.statePoll);
+                this.timers.statePoll = setInterval(() => this._pollState(), 100);
+                await this._pollState();
             } catch (e) { App.toast('进入仿真失败: ' + e.message, 'error'); }
         }
     }
@@ -784,30 +777,64 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
     }
 
     async _pollState() {
-        if (!this.active) return;
         try {
             const res = await this.api.get('/api/simulation/state');
+            this.active = !!res.active;
+            this._updateModeUI(this.active);
+            this.currentState = res;
+            if (res.platform) this.engine.setPlatform(res.platform);
+            if (Array.isArray(res.obstacles)) this.engine.obstacles = res.obstacles;
+            if (res.pose) {
+                this.engine.state.x = res.pose.x || 0;
+                this.engine.state.y = res.pose.y || 0;
+                this.engine.state.theta = res.pose.theta || 0;
+            }
+            if (res.velocity) {
+                this.engine.state.linearSpeed = res.velocity.linear || 0;
+                this.engine.state.angularSpeed = res.velocity.angular || 0;
+                this.engine.state.steeringAngle = res.velocity.steering_angle || 0;
+            }
+            this.engine.draw();
             this._updateStatusTab(res);
         } catch (e) { console.error('Poll state failed', e); }
     }
 
     _updateStatusTab(data) {
         // Update Status Tab UI
-        const fmt = (n) => typeof n === 'number' ? n.toFixed(3) : '--';
-        if (data.chassis) {
-            // We use local engine state for position mainly, but can sync if needed
-            // document.getElementById('st-pos-x').textContent = fmt(data.chassis.x) + ' m';
-            // document.getElementById('st-pos-y').textContent = fmt(data.chassis.y) + ' m';
-            // ...
-        }
+        const platformLabel = (value) => ({ 0: '测试', 1: '小车' }[value] || '--');
+        if (data.pose) this.updateUIFromLocalState({
+            x: data.pose.x || 0,
+            y: data.pose.y || 0,
+            theta: data.pose.theta || 0,
+            linearSpeed: data.velocity?.linear || 0,
+            angularSpeed: data.velocity?.angular || 0,
+        });
+        const eff = document.getElementById('st-effective-platform');
+        if (eff) eff.textContent = platformLabel(data.effective_platform);
+        const phy = document.getElementById('st-physical-platform');
+        if (phy) phy.textContent = platformLabel(data.physical_platform);
+        const collided = document.getElementById('st-collided');
+        if (collided) collided.textContent = data.collided ? '是' : '否';
         if (data.teleop) {
             document.getElementById('st-teleop-active').textContent = data.teleop.active ? '是' : '否';
             document.getElementById('st-teleop-cmd').textContent = data.teleop.last_command || '--';
         }
+        if (data.peripherals) {
+            const ledEl = document.getElementById('st-led');
+            if (ledEl) ledEl.textContent = data.peripherals.led?.on ? '开' : '关';
+            const buzzerEl = document.getElementById('st-buzzer');
+            if (buzzerEl) {
+                const freq = data.peripherals.buzzer?.frequency || 0;
+                buzzerEl.textContent = freq ? `${freq} Hz` : '--';
+            }
+        }
         if (data.voice) {
              const wakeupEl = document.getElementById('voice-wakeup');
-             if(wakeupEl) wakeupEl.textContent = data.voice.wakeup ? '已唤醒' : '休眠';
-             // ...
+             if (wakeupEl) wakeupEl.textContent = data.voice.wakeup_active ? '已唤醒' : '休眠';
+             const asrEl = document.getElementById('voice-asr');
+             if (asrEl) asrEl.textContent = data.voice.asr_state || '--';
+             const ttsEl = document.getElementById('voice-tts');
+             if (ttsEl) ttsEl.textContent = data.voice.tts_state || '--';
         }
     }
     
@@ -825,33 +852,14 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         if (elAng) elAng.textContent = fmt(state.angularSpeed) + ' rad/s';
     }
 
-    onPhysicsUpdate(dt, state, obstacles, platform) {
-        this.updateUIFromLocalState(state);
-        
-        if (!this.active) return;
-        
-        // Odometry 10Hz (100ms)
-        this.timers.odometry += dt * 1000;
-        if (this.timers.odometry >= 100) {
-            this.timers.odometry = 0;
-            this.api.post('/api/simulation/odometry', {
-                x: state.x, y: state.y, theta: state.theta,
-                linear_speed: state.linearSpeed, angular_speed: state.angularSpeed
-            }).catch(() => {});
-        }
-
-        // Lidar 5Hz (200ms)
-        this.timers.lidar += dt * 1000;
-        if (this.timers.lidar >= 200) {
-            this.timers.lidar = 0;
-            const ranges = this._castLidarRays(state, obstacles);
-            this.api.post('/api/simulation/lidar', {
-                ranges: ranges,
-                angle_min: 0,
-                angle_max: 2 * Math.PI,
-                angle_increment: (1 * Math.PI / 180),
-                range_max: 5.0
-            }).catch(() => {});
+    async persistObstacles(obstacles) {
+        try {
+            this.initialObstacles = [...obstacles];
+            const result = await this.api.post('/api/simulation/scene', { obstacles });
+            if (result.error) throw new Error(result.error);
+            await this._pollState();
+        } catch (e) {
+            App.toast('保存障碍物失败: ' + e.message, 'error');
         }
     }
 
@@ -952,16 +960,21 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         if (msg.type === 'simulation_mode') {
             this.active = msg.active;
             this._updateModeUI(msg.active);
+            const select = document.getElementById('sim-platform-select');
+            if (select && msg.platform) select.value = msg.platform;
             if (msg.active) {
                 if (!this.engine.running) this.engine.start();
             } else {
                 this.engine.stop();
             }
+            this._pollState();
         } else if (msg.type === 'event') {
-            this._addEventLog(msg, App._eventAliases[msg.event_type]);
+            const eventPayload = msg.data || msg;
+            this._addEventLog(eventPayload, App._eventAliases[eventPayload.type || eventPayload.event_type]);
             // Check for command parsing events to update Voice tab
-            if (msg.event_type.startsWith('Command')) {
-                this._updateVoiceTabLog(msg);
+            const eventType = eventPayload.type || eventPayload.event_type || '';
+            if (eventType.startsWith('Command')) {
+                this._updateVoiceTabLog(eventPayload);
             }
         }
     }
@@ -990,7 +1003,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         const text = input.value.trim();
         if (!text) return;
         
-        this.api.post('/api/simulation/command', { text }).then(() => {
+        this.api.post('/api/simulation/command', { text }).then((result) => {
+            if (result.error) throw new Error(result.error);
             input.value = '';
             // Add to history
             const hist = document.getElementById('cmd-history');
@@ -998,7 +1012,7 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
             div.textContent = `> ${text}`;
             div.style.color = 'var(--text-primary)';
             hist.insertBefore(div, hist.firstChild);
-        });
+        }).catch(e => App.toast('命令发送失败: ' + e.message, 'error'));
     }
 
     _updateVoiceTabLog(msg) {

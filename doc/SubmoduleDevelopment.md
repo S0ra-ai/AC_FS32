@@ -376,7 +376,7 @@ class YourModule(SubModule):
 - `voice_recognition`：ASRProvider（whisper / aliyun）
 - `text_to_speech`：TTSEngine（piper / aliyun）
 - `wakeup_word`：WakeupMethod（software / wonderecho）
-- `controller/kinematics`：Kinematics（ackermann / quadruped）
+- `controller/kinematics`：Kinematics（ackermann；历史 quadruped 已归档）
 - `llm_service`：LLMProvider（aliyun / openai / 自定义）
 
 ### 自定义 LLM Provider 开发
@@ -589,8 +589,7 @@ from core.pub.states import (
     KEY_HAL_MICROPHONE_AVAILABLE,
     PLATFORM_TEST,    # 0 - 测试平台 (Windows)
     PLATFORM_CAR,     # 1 - 小车 (Ackermann)
-    PLATFORM_DOG,     # 2 - 小狗 (Quadruped)
-    PLATFORM_NAMES,   # {0: "测试平台", 1: "小车", 2: "小狗"}
+    PLATFORM_NAMES,   # {0: "测试平台", 1: "小车"}
 )
 
 # 检查系统状态
@@ -599,9 +598,9 @@ if self.state_store.get(KEY_SYSTEM_RUNNING):
     pass
 
 # 获取平台类型
-platform = self.get_platform()  # 0=测试平台, 1=小车, 2=小狗
-if platform == PLATFORM_DOG:
-    # 小狗平台专用逻辑
+platform = self.get_platform()  # 0=测试平台, 1=小车
+if platform == PLATFORM_CAR:
+    # 小车平台专用逻辑
     pass
 ```
 
@@ -613,7 +612,6 @@ if platform == PLATFORM_DOG:
 |----|------|------|
 | 0 | `PLATFORM_TEST` | 测试平台 (Windows 开发环境) |
 | 1 | `PLATFORM_CAR` | 小车 (Ackermann 底盘) |
-| 2 | `PLATFORM_DOG` | 小狗 (四足机器人) |
 
 ```python
 # 在子模块中获取平台类型
@@ -2043,7 +2041,7 @@ class SubModule(ABC):
         """获取当前平台类型
         
         Returns:
-            平台常量 (PLATFORM_TEST=0, PLATFORM_CAR=1, PLATFORM_DOG=2)
+            平台常量 (PLATFORM_TEST=0, PLATFORM_CAR=1)
         """
     
     def handle_error(self, error: Exception, fatal: bool = False) -> None:
@@ -2468,7 +2466,7 @@ ws://<host>:9090/ws
 
 #### 系统状态
 
-- `KEY_SYSTEM_PLATFORM` - 平台类型 (0=测试, 1=小车, 2=小狗)
+- `KEY_SYSTEM_PLATFORM` - 平台类型 (0=测试, 1=小车)
 - `KEY_SYSTEM_INITIALIZED` - 系统是否初始化
 - `KEY_SYSTEM_RUNNING` - 系统是否运行中
 - `KEY_SYSTEM_VIDEO_ENABLED` - 视频是否启用

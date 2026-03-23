@@ -1,8 +1,8 @@
 {
   "_meta": {
-    "version": "1.2.0",
+    "version": "1.3.0",
     "module": "teleop",
-    "description": "遥控控制配置（按平台区分按键映射，支持竞速/摇杆双驱动模式）"
+    "description": "遥控控制配置（小车平台，支持竞速/摇杆双驱动模式）"
   },
   "enabled": true,
   "input_source": "auto",
@@ -20,27 +20,5 @@
     "rgb_toggle": "BTN_NORTH",
     "speed_down": "BTN_TL",
     "speed_up": "BTN_TR"
-  },
-  "button_mapping_dog": {
-    "emergency_stop": "BTN_SOUTH",
-    "height_down": "BTN_EAST",
-    "height_up": "BTN_WEST",
-    "gait_cycle": "BTN_NORTH",
-    "pitch_down": "BTN_TL",
-    "pitch_up": "BTN_TR",
-    "speed_down": "BTN_SELECT",
-    "speed_up": "BTN_START"
-  },
-  "stance": {
-    "height_step": 1.0,
-    "pitch_step": 5.0,
-    "x_shift_step": 0.5,
-    "height_range": [-5.0, -15.0],
-    "pitch_range": [-30.0, 30.0],
-    "x_shift_range": [-2.0, 2.0],
-    "initial_height": -10.0,
-    "initial_pitch": 0.0,
-    "initial_x_shift": -0.5
-  },
-  "gaits": ["fast", "slow", "trot", "walk", "amble", "crawl"]
+  }
 }

@@ -27,7 +27,7 @@ KEY_MQTT_BROKER_URL = "mqtt_client.broker_url"
 '''
 设备 ID
 :type str
-:values 如 "car-001", "dog-001"
+:values 如 "car-001", "test-001"
 '''
 KEY_MQTT_DEVICE_ID = "mqtt_client.device_id"
 

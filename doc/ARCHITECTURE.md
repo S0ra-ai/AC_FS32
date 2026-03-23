@@ -477,26 +477,12 @@ MonitorAPI 基于 **FastAPI + Uvicorn** 提供嵌入式 Web 监控界面，通�
 | `workflow_execute` | `{command: "workflow_execute", workflow_id: str}` | 触发工作流执行 (同 POST /api/workflows/{id}/execute) |
 | `workflow_abort` | `{command: "workflow_abort"}` | 中止当前工作流 (同 POST /api/workflows/abort) |
 
-#### `/ws/fitness` — 健身专用通道
+#### `/ws/fitness` — 历史健身通道（已归档）
 
-独立 WebSocket 通道，仅推送健身相关事件。
+该通道仅保留兼容占位，当前系统不会再启动 PuppyFit / `situp_counter` 业务链。
 
-**服务端推送消息**：
-
-| 消息类型 | 说明 |
-|----------|------|
-| `welcome` | 连接欢迎消息 |
-| `fitness_update` | 健身事件广播 (SitupCountUpdateEvent/SitupSessionEndEvent/SitupStartEvent/SitupStopEvent) |
-| `ack` | 命令确认 (start_exercise/stop_exercise 成功) |
-| `nak` | 命令拒绝，含 reason |
-| `error` | 错误消息，格式同主通道 |
-
-**客户端命令**：
-
-| 命令 | 格式 | 说明 |
-|------|------|------|
-| `start_exercise` | `{command: "start_exercise", duration: seconds}` | 发布 SitupStartEvent 开始计数 |
-| `stop_exercise` | `{command: "stop_exercise"}` | 发布 SitupStopEvent 停止计数 |
+- 新客户端应只使用主通道 `/ws`
+- 连接 `/ws/fitness` 时，服务端仅返回 archived 提示，告知相关能力已迁入 `bak/puppy/ac_fs32/`
 
 ### 8.5 实时事件广播机制
 
@@ -1143,153 +1129,23 @@ journalctl -u ac_fs32 -f         # 查看日志
 
 ---
 
-## 16. 四足平台（小狗）
+## 16. 四足平台（小狗，已归档至 bak/puppy/ac_fs32）
 
-### 16.1 架构总览
+该平台已整体迁入 `bak/puppy/ac_fs32/`，不再属于当前主线系统。
 
-四足平台（PLATFORM_DOG）复用核心框架（EventBus + StateStore + HAL），通过运动学策略模式实现与小车平台的解耦。
-
-```
-ChassisController (kinematics_type=quadruped)
-    └─ QuadrupedKinematics
-         └─ PuppyMotionEngine (封装 puppy_kinematics.so)
-              ├─ 步态控制 (8 种预设步态)
-              ├─ 姿态控制 (7 种预设姿态)
-              ├─ IMU 自平衡 (MPU6050 互补滤波)
-              └─ ActionGroupPlayer (30+ 预录动作)
-```
-
-### 16.2 硬件映射
-
-| 组件 | 数量 | ID 范围 | 说明 |
-|------|------|---------|------|
-| 腿部舵机 | 8 | 1-8 | 4 腿 × 2 关节（髋关节 + 膝关节） |
-| 机械臂舵机 | 3 | 9-11 | 舵机 9 底座 + 10/11 夹爪 |
-| IMU | 1 | — | MPU6050 六轴（加速度 + 陀螺仪） |
-
-### 16.3 运动学策略
-
-`QuadrupedKinematics` 继承 `KinematicsBase`，但与阿克曼策略不同：
-
-- **compute()**: 委托 `PuppyMotionEngine.move(x, y, yaw_rate)`，引擎内部直接驱动舵机，返回空的 `KinematicsResult`
-- **compute_odometry()**: 返回零值（无编码器，后续可融合 IMU）
-- **init_engine()**: ChassisController 初始化时注入 `motor_driver`，创建引擎实例
-
-### 16.4 PuppyMotionEngine
-
-封装闭源 `puppy_kinematics.so` 库（仅 Linux/ARM 可用），提供：
-
-| 功能 | 方法 | 说明 |
-|------|------|------|
-| 生命周期 | `start()` / `stop()` | 启动/停止运动引擎 |
-| 速度控制 | `move(x, y, yaw_rate)` | 前后、左右、偏航 |
-| 姿态控制 | `set_stance(height, pitch, roll, x_shift)` | 机体姿态设置 |
-| 预设姿态 | `set_preset_stance(name)` | Stand/LieDown/StandLow 等 |
-| 步态切换 | `set_gait(name)` | Fast/Slow/Walk/Trot 等 |
-| 自平衡 | `set_self_balancing(enabled)` | IMU 互补滤波补偿 |
-| 回归站姿 | `go_home()` | 停止运动并回到默认姿态 |
-
-**Windows 降级**：库不可用时所有方法安全降级为空操作，支持 Windows 开发调试。
-
-### 16.5 动作组系统
-
-`ActionGroupPlayer` 从 SQLite 数据库文件（`.d6ac` / `.d6a`）中回放预录动作序列。
-
-**帧格式**：
-- **舵机脉冲模式**（`act[2]` 为 int）：直接设置各舵机脉冲宽度
-- **足端 IK 模式**（`act[2]` 为 float）：12 个浮点数 → 4 足 × 3 坐标，通过逆运动学解算
-
-**特性**：
-- 后台线程异步播放
-- 支持中途取消
-- 播放完成发布 `PuppyActionCompleteEvent`
-- 30+ 预录动作（sit, wave, bow, push_up, twist 等）
-
-### 16.6 四足专有事件
-
-| 事件 | 说明 |
-|------|------|
-| `PuppyStanceEvent` | 姿态控制（高度、俯仰、横滚） |
-| `PuppyGaitEvent` | 步态切换 |
-| `PuppyActionEvent` | 动作组执行 |
-| `PuppyActionCompleteEvent` | 动作完成通知 |
-| `PuppyGoHomeEvent` | 回归站姿 |
-| `PuppyArmEvent` | 机械臂控制 |
-| `PuppySelfBalanceEvent` | IMU 自平衡开关 |
-
-### 16.7 配置文件
-
-四足平台使用 `config/controller_quadruped.json`，包含：
-- `gaits`: 8 种步态参数（overlap_time, swing_time, clearance_time, z_clearance）
-- `stances`: 7 种预设姿态（stand, lie_down, look_down, stand_low 等）
-- `legs.servo_map`: 4 腿 × 2 舵机 ID 映射
-- `arm`: 机械臂配置（舵机 9-11）
-- `self_balancing`: IMU 自平衡参数（update_rate, filter_k2）
-- `action_groups_dir`: 动作组文件目录路径
-
-### 16.8 LLM 语音指令
-
-通过 `config/llm_agent.json` 注册四足专属动作：
-
-| 语音指令 | 动作 | 事件 |
-|----------|------|------|
-| "坐下" | 坐下 | `PuppyActionEvent("sit")` |
-| "站起来" | 站立 | `PuppyGoHomeEvent` |
-| "招手" | 招手 | `PuppyActionEvent("wave")` |
-| "鞠躬" | 鞠躬 | `PuppyActionEvent("bow")` |
-| "俯卧撑" | 俯卧撑 | `PuppyActionEvent("push_up")` |
-| "快走/慢走" | 步态 | `PuppyGaitEvent(gait_name)` |
+- 归档内容包括四足运动学、`Puppy*` 事件、动作组播放、专用配置和相关测试
+- 当前活跃平台仅保留 `test` 与 `car`
+- 若需要追溯历史实现，请查看 `bak/puppy/ac_fs32/src/sub/controller/kinematics/` 与 `bak/puppy/ac_fs32/config/controller_quadruped.json`
 
 ---
 
-## 17. 仰卧起坐计数 (situp_counter)
+## 17. 仰卧起坐计数（situp_counter，已归档至 bak/puppy/ac_fs32）
 
-### 17.1 概述
+`situp_counter` 与 PuppyFit 健身链路已整体归档，不再属于当前小车主线。
 
-`situp_counter` 子模块为小狗平台提供面向青少年的仰卧起坐自动计数功能，基于 MoveNet Lightning TFLite 姿态检测，通过角度阈值状态机实现计数。
-
-### 17.2 核心架构
-
-```
-SitupStartEvent → SitupCounter
-                    ├─ MoveNet Lightning TFLite (17 关键点)
-                    ├─ 人体朝向检测（左/右自适应）
-                    ├─ cos角度阈值 + 3帧去抖状态机
-                    ├─ 60s 倒计时 + TTS 鼓励播报
-                    └─ SitupSessionEndEvent → MQTT 上报
-```
-
-### 17.3 计数算法
-
-| 组件 | 说明 |
-|------|------|
-| 姿态检测 | MoveNet Lightning TFLite，17 关键点，aarch64 兼容 |
-| 角度计算 | 肩-髋-膝关键点 cos 角度 |
-| 状态机 | DOWN → UP → DOWN 状态转换，阈值触发 |
-| 去抖 | 3帧连续判定，降低误报 |
-| 朝向检测 | 初始化阶段自动检测人体朝向（左/右） |
-
-### 17.4 事件流
-
-| 事件 | 说明 |
-|------|------|
-| `SitupStartEvent` | 开始仰卧起坐（含 duration 参数） |
-| `ExerciseStopEvent` | 手动停止运动 |
-| `SitupSessionEndEvent` | 计数结束（含 count、duration 数据） |
-
-### 17.5 运动引擎基类
-
-`ExerciseEngine` 抽象基类为未来运动类型预留扩展接口：
-
-```python
-class ExerciseEngine(ABC):
-    def start(self, **kwargs): ...
-    def stop(self): ...
-    def process_frame(self, frame): ...
-    def get_count(self) -> int: ...
-```
-
-未来可扩展：俯卧撑、深蹲、平板支撑等运动类型。
+- 归档内容包括 `situp_counter` 子模块、健身事件、相关 MQTT/前端适配和历史说明
+- 当前系统仍保留兼容提示接口，但不会再启动该业务链
+- 历史实现请查看 `bak/puppy/ac_fs32/src/sub/situp_counter/` 与 `bak/puppy/ac_fs32/config/situp_counter.json`
 
 ---
 

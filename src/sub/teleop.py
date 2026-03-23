@@ -8,7 +8,7 @@
     后台守护线程以可配置频率轮询手柄输入，并将摇杆/按键映射为
     底盘运动事件（ChassisMoveEvent）和外设控制事件。
 
-    按键映射（通用 / 小车平台 — PlayStation 风格 / Xbox 风格）：
+    按键映射（小车平台 — PlayStation 风格 / Xbox 风格）：
         Cross / A   → 紧急停止
         Circle / B  → 蜂鸣器
         Square / X  → LED 开关
@@ -19,23 +19,12 @@
         右摇杆 X    → 转向
         D-pad       → 固定速度移动
 
-    按键映射（小狗平台）：
-        Cross / A   → 紧急停止
-        Circle / B  → 降低高度（蹲下）
-        Square / X  → 提高高度（站起）
-        Triangle / Y → 步态切换
-        L1 / LB     → 俯仰下（低头）
-        R1 / RB     → 俯仰上（抬头）
-        Select      → 降低速度比例
-        Start       → 提高速度比例
-        左摇杆 Y    → 前进/后退
-        右摇杆 X    → 转向
-        D-pad       → 固定速度移动
-
 :author Hiwonder
 :date 2025/01/15
-:version 1.5.0
+:version 1.6.0
 :history
+    1.6.0 - 2026/03/23
+        :brief 活跃遥控映射收敛为小车平台，移除四足姿态/动作控制
     1.5.0 - 2026/03/23
         :brief Windows手柄支持: pygame(SDL)后端, XInput/DirectInput自动检测
     1.4.0 - 2026/03/27
@@ -68,10 +57,8 @@ from sub.controller.events import (
     BuzzerEvent,
     LEDEvent,
     RGBEvent,
-    PuppyStanceEvent,
-    PuppyGaitEvent,
 )
-from core.pub.states.system import PLATFORM_DOG, PLATFORM_CAR, PLATFORM_TEST
+from core.pub.states.system import PLATFORM_CAR, PLATFORM_TEST
 
 # USB 手柄库（可选依赖 — Linux: inputs，Windows: pygame）
 try:
@@ -312,19 +299,7 @@ class TeleopController(SubModule):
         self._speed_scale: float = 0.5
         self._speed_scale_step: float = 0.1
         self._button_mapping: Dict[str, str] = {}
-
-        # 四足姿态参数（递增控制）
-        self._stance_height: float = -10.0
-        self._stance_pitch: float = 0.0
-        self._stance_x_shift: float = -0.5
-        self._stance_height_step: float = 1.0   # cm
-        self._stance_pitch_step: float = 5.0    # 度
-        self._stance_x_shift_step: float = 0.5  # cm
-        self._stance_height_range: tuple = (-5.0, -15.0)  # (max, min)
-        self._stance_pitch_range: tuple = (-30.0, 30.0)    # (min, max)
-        self._stance_x_shift_range: tuple = (-2.0, 2.0)    # (min, max)
-        self._gait_list: list = ["fast", "slow", "trot", "walk", "amble", "crawl"]
-        self._gait_index: int = 0
+        self._car_button_mapping: Dict[str, str] = {}
 
         # 输入状态
         self._axes: Dict[str, float] = {
@@ -339,6 +314,7 @@ class TeleopController(SubModule):
         # 外设切换状态
         self._led_on: bool = False
         self._rgb_index: int = 0
+        self._motion_active: bool = False
 
         # 线程控制
         self._poll_thread: Optional[threading.Thread] = None
@@ -360,11 +336,11 @@ class TeleopController(SubModule):
         '''
         :brief 初始化遥控模块
         :desc 加载配置、检测平台和输入源、订阅事件、启动轮询线程。
-              根据平台类型自动切换按键映射方案（小车=外设控制，小狗=姿态控制）。
+              活跃系统统一使用小车映射方案。
         '''
         # 检测平台类型
         try:
-            self._platform = self.get_platform()
+            self._platform = self.get_effective_platform()
         except Exception:
             self._platform = PLATFORM_TEST
 
@@ -378,18 +354,6 @@ class TeleopController(SubModule):
             "speed_up": "BTN_TR",
         }
 
-        # 四足按键映射（小狗平台：姿态+运动控制）
-        default_dog_mapping = {
-            "emergency_stop": "BTN_SOUTH",
-            "height_down": "BTN_EAST",
-            "height_up": "BTN_WEST",
-            "gait_cycle": "BTN_NORTH",
-            "pitch_down": "BTN_TL",
-            "pitch_up": "BTN_TR",
-            "speed_down": "BTN_SELECT",
-            "speed_up": "BTN_START",
-        }
-
         config = self._load_config("teleop", overrides=kwargs, defaults={
             "enabled": True,
             "input_source": "auto",
@@ -401,19 +365,6 @@ class TeleopController(SubModule):
             "speed_scale_step": 0.1,
             "initial_speed_scale": 0.5,
             "button_mapping": default_car_mapping,
-            "button_mapping_dog": default_dog_mapping,
-            "stance": {
-                "height_step": 1.0,
-                "pitch_step": 5.0,
-                "x_shift_step": 0.5,
-                "height_range": [-5.0, -15.0],
-                "pitch_range": [-30.0, 30.0],
-                "x_shift_range": [-2.0, 2.0],
-                "initial_height": -10.0,
-                "initial_pitch": 0.0,
-                "initial_x_shift": -0.5,
-            },
-            "gaits": ["fast", "slow", "trot", "walk", "amble", "crawl"],
         })
 
         self._max_linear = float(config.get("max_linear_speed", 0.35))
@@ -423,35 +374,10 @@ class TeleopController(SubModule):
         self._speed_scale = float(config.get("initial_speed_scale", 0.5))
         self._speed_scale_step = float(config.get("speed_scale_step", 0.1))
         self._drive_mode = config.get("drive_mode", "trigger")
+        self._car_button_mapping = config.get("button_mapping", default_car_mapping)
 
-        # 按平台选择映射
-        if self._platform == PLATFORM_DOG:
-            self._button_mapping = config.get("button_mapping_dog", default_dog_mapping)
-            self.logger.info("[Init] 四足平台，使用姿态控制映射")
-        else:
-            self._button_mapping = config.get("button_mapping", default_car_mapping)
-
-        # 加载四足姿态参数
-        stance = config.get("stance", {})
-        self._stance_height_step = float(stance.get("height_step", 1.0))
-        self._stance_pitch_step = float(stance.get("pitch_step", 5.0))
-        self._stance_x_shift_step = float(stance.get("x_shift_step", 0.5))
-        h_range = stance.get("height_range", [-5.0, -15.0])
-        self._stance_height_range = (h_range[0], h_range[1])
-        p_range = stance.get("pitch_range", [-30.0, 30.0])
-        self._stance_pitch_range = (p_range[0], p_range[1])
-        x_range = stance.get("x_shift_range", [-2.0, 2.0])
-        self._stance_x_shift_range = (x_range[0], x_range[1])
-        self._stance_height = float(stance.get("initial_height", -10.0))
-        self._stance_pitch = float(stance.get("initial_pitch", 0.0))
-        self._stance_x_shift = float(stance.get("initial_x_shift", -0.5))
-        self._gait_list = config.get("gaits", ["fast", "slow", "trot", "walk", "amble", "crawl"])
-        self._gait_index = 0
-
-        # 反转映射：BTN_SOUTH → "emergency_stop"
-        self._btn_to_action: Dict[str, str] = {
-            v: k for k, v in self._button_mapping.items()
-        }
+        self._btn_to_action: Dict[str, str] = {}
+        self._sync_platform_mapping(force=True)
 
         # 订阅事件
         self.subscribe_events()
@@ -463,6 +389,7 @@ class TeleopController(SubModule):
         # 更新状态
         self.stateStore.set(KEY_TELEOP_SPEED_SCALE, self._speed_scale)
         self.stateStore.set(KEY_TELEOP_MODE, self._input_mode)
+        self.stateStore.set("teleop.last_command", "--")
 
         if self._input_mode != "none":
             self._start_poll_thread()
@@ -495,6 +422,7 @@ class TeleopController(SubModule):
 
         # 发送停止指令确保底盘停止
         try:
+            self._motion_active = False
             self.eventBus.publish(ChassisStopEvent(source=self.module_name))
         except Exception as e:
             self.logger.warning(f"[Teleop] 发布停止事件异常: {e}")
@@ -547,6 +475,7 @@ class TeleopController(SubModule):
             self._running = False
             if self._poll_thread and self._poll_thread.is_alive():
                 self._poll_thread.join(timeout=2.0)
+            self._motion_active = False
             self.eventBus.publish(ChassisStopEvent(source=self.module_name))
             self.stateStore.set(KEY_TELEOP_ACTIVE, False)
             self.logger.info("[Event] 遥控已禁用")
@@ -567,6 +496,21 @@ class TeleopController(SubModule):
         if was_running and self._input_mode != "none":
             self._start_poll_thread()
             self.logger.info(f"[Event] 已切换输入源: {self._input_mode}")
+
+    def _sync_platform_mapping(self, force: bool = False) -> None:
+        try:
+            platform = self.get_effective_platform()
+        except Exception:
+            platform = PLATFORM_TEST
+
+        if not force and platform == self._platform:
+            return
+
+        self._platform = platform
+        self._button_mapping = dict(self._car_button_mapping)
+        self.logger.info("[Teleop] 生效平台切换为小车/测试，使用底盘映射")
+
+        self._btn_to_action = {v: k for k, v in self._button_mapping.items()}
 
     # ================================================================
     # 输入源检测
@@ -751,6 +695,7 @@ class TeleopController(SubModule):
         while self._running:
             loop_start = time.monotonic()
             try:
+                self._sync_platform_mapping()
                 if self._input_mode == "usb_gamepad":
                     self._poll_usb_gamepad()
                 elif self._input_mode == "pygame":
@@ -773,6 +718,7 @@ class TeleopController(SubModule):
                     self.stateStore.set(KEY_TELEOP_ACTIVE, False)
                     self.stateStore.set(KEY_TELEOP_MODE, "none")
                     self.stateStore.set(KEY_TELEOP_DEVICE_TYPE, "unknown")
+                    self._motion_active = False
                     self.eventBus.publish(ChassisStopEvent(source=self.module_name))
                     self.eventBus.publish(GamepadDisconnectedEvent(
                         source=self.module_name,
@@ -956,8 +902,12 @@ class TeleopController(SubModule):
         if abs(raw_angular) < self._deadzone:
             raw_angular = 0.0
 
-        # 如果无输入则不发送
+        # 摇杆回中时主动发送停止，避免保留上一条速度指令
         if raw_linear == 0.0 and raw_angular == 0.0:
+            if self._motion_active:
+                self._motion_active = False
+                self.stateStore.set("teleop.last_command", "stop")
+                self.eventBus.publish(ChassisStopEvent(source=self.module_name))
             return
 
         # 缩放
@@ -973,6 +923,11 @@ class TeleopController(SubModule):
             linear_speed=linear_speed,
             angular_speed=angular_speed,
         ))
+        self._motion_active = True
+        self.stateStore.set(
+            "teleop.last_command",
+            f"move({linear_speed:.3f},{angular_speed:.3f})",
+        )
 
     # ================================================================
     # 按键处理
@@ -999,6 +954,8 @@ class TeleopController(SubModule):
         '''
         if action == "emergency_stop":
             self.logger.info("[Button] 紧急停止")
+            self._motion_active = False
+            self.stateStore.set("teleop.last_command", "emergency_stop")
             self.eventBus.publish(ChassisStopEvent(
                 source=self.module_name,
                 emergency=True,
@@ -1006,6 +963,7 @@ class TeleopController(SubModule):
 
         elif action == "buzzer":
             self.logger.debug("[Button] 蜂鸣器")
+            self.stateStore.set("teleop.last_command", "buzzer")
             self.eventBus.publish(BuzzerEvent(
                 source=self.module_name,
                 frequency=2500,
@@ -1015,6 +973,7 @@ class TeleopController(SubModule):
         elif action == "led_toggle":
             self._led_on = not self._led_on
             self.logger.debug(f"[Button] LED {'开' if self._led_on else '关'}")
+            self.stateStore.set("teleop.last_command", f"led:{int(self._led_on)}")
             self.eventBus.publish(LEDEvent(
                 source=self.module_name,
                 on=self._led_on,
@@ -1024,6 +983,7 @@ class TeleopController(SubModule):
             self._rgb_index = (self._rgb_index + 1) % len(_RGB_COLORS)
             colors = _RGB_COLORS[self._rgb_index]
             self.logger.debug(f"[Button] RGB 切换 → 颜色组 {self._rgb_index}")
+            self.stateStore.set("teleop.last_command", f"rgb:{self._rgb_index}")
             self.eventBus.publish(RGBEvent(
                 source=self.module_name,
                 colors=colors,
@@ -1034,6 +994,7 @@ class TeleopController(SubModule):
             self._speed_scale = max(0.1, self._speed_scale - self._speed_scale_step)
             self._speed_scale = round(self._speed_scale, 2)
             self.stateStore.set(KEY_TELEOP_SPEED_SCALE, self._speed_scale)
+            self.stateStore.set("teleop.last_command", f"speed:{self._speed_scale:.2f}")
             self.logger.info(f"[Button] 速度比例: {old:.2f} → {self._speed_scale:.2f}")
             self.eventBus.publish(TeleopSpeedScaleEvent(
                 source=self.module_name,
@@ -1045,61 +1006,9 @@ class TeleopController(SubModule):
             self._speed_scale = min(1.0, self._speed_scale + self._speed_scale_step)
             self._speed_scale = round(self._speed_scale, 2)
             self.stateStore.set(KEY_TELEOP_SPEED_SCALE, self._speed_scale)
+            self.stateStore.set("teleop.last_command", f"speed:{self._speed_scale:.2f}")
             self.logger.info(f"[Button] 速度比例: {old:.2f} → {self._speed_scale:.2f}")
             self.eventBus.publish(TeleopSpeedScaleEvent(
                 source=self.module_name,
                 scale=self._speed_scale,
             ))
-
-        # ── 四足姿态控制 ──
-
-        elif action == "height_up":
-            h_max, h_min = self._stance_height_range
-            old = self._stance_height
-            self._stance_height = max(h_min, min(h_max, self._stance_height + self._stance_height_step))
-            self.logger.info(f"[Button] 高度: {old:.1f} → {self._stance_height:.1f} cm")
-            self._publish_stance()
-
-        elif action == "height_down":
-            h_max, h_min = self._stance_height_range
-            old = self._stance_height
-            self._stance_height = max(h_min, min(h_max, self._stance_height - self._stance_height_step))
-            self.logger.info(f"[Button] 高度: {old:.1f} → {self._stance_height:.1f} cm")
-            self._publish_stance()
-
-        elif action == "pitch_up":
-            p_min, p_max = self._stance_pitch_range
-            old = self._stance_pitch
-            self._stance_pitch = max(p_min, min(p_max, self._stance_pitch + self._stance_pitch_step))
-            self.logger.info(f"[Button] 俯仰: {old:.1f} → {self._stance_pitch:.1f} 度")
-            self._publish_stance()
-
-        elif action == "pitch_down":
-            p_min, p_max = self._stance_pitch_range
-            old = self._stance_pitch
-            self._stance_pitch = max(p_min, min(p_max, self._stance_pitch - self._stance_pitch_step))
-            self.logger.info(f"[Button] 俯仰: {old:.1f} → {self._stance_pitch:.1f} 度")
-            self._publish_stance()
-
-        elif action == "gait_cycle":
-            if self._gait_list:
-                self._gait_index = (self._gait_index + 1) % len(self._gait_list)
-                gait = self._gait_list[self._gait_index]
-                self.logger.info(f"[Button] 步态切换 → {gait}")
-                self.eventBus.publish(PuppyGaitEvent(
-                    source=self.module_name,
-                    gait_name=gait,
-                ))
-
-    def _publish_stance(self) -> None:
-        '''
-        :brief 发布当前四足姿态事件
-        '''
-        self.eventBus.publish(PuppyStanceEvent(
-            source=self.module_name,
-            height=self._stance_height,
-            pitch=self._stance_pitch,
-            roll=0.0,
-            x_shift=self._stance_x_shift,
-            run_time=300,
-        ))

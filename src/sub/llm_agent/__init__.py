@@ -437,7 +437,7 @@ class LLMAgent(SubModule):
 
         # 构建平台信息
         platform_map = {0: "测试平台", 1: "智能小车", 2: "四足机器人"}
-        platform_text = platform_map.get(self.get_platform(), "未知")
+        platform_text = platform_map.get(self.get_effective_platform(), "未知")
 
         # 构建知识上下文
         knowledge_text = ""

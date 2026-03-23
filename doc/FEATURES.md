@@ -97,7 +97,7 @@ uv run python src/main.py                 # 后续启动自动启用 debug
 | 变量名 | 说明 | 取值 |
 |--------|------|------|
 | `AC_FS32_DEBUG` | 持久调试模式（`--init` 写入 `system.json`） | `true` / `false` |
-| `AC_FS32_PLATFORM` | 覆盖 `system.json` 平台类型 | `test` / `car` / `dog` |
+| `AC_FS32_PLATFORM` | 覆盖 `system.json` 平台类型 | `test` / `car` |
 
 ### 模型下载工具 (v1.13.0)
 
@@ -144,7 +144,7 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 | 功能 | 说明 |
 |------|------|
 | Ackermann 运动学 | 前轮转向四轮车底盘，转弯半径约束 |
-| Quadruped 步态 | 四足机器人步态控制 |
+| Quadruped 步态 | 历史能力，代码已迁入 `bak/puppy/ac_fs32/` |
 | 电机 PID 速度控制 | 闭环速度控制，可配置 PID 参数 |
 | 里程计 | 编码器积分位姿估计 |
 | 安全限速 | 最大线速度/角速度可配置 |
@@ -363,17 +363,9 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 | 帧率限制 | 可配置 max_fps 控制 CPU 使用 |
 | 归一化坐标 | 检测位置归一化到 0-1 范围 |
 
-### 25. 仰卧起坐计数 (situp_counter)
+### 25. 仰卧起坐计数 (situp_counter，已归档)
 
-| 功能 | 说明 |
-|------|------|
-| MoveNet TFLite 推理 | 17 关键点人体姿态估计，支持 aarch64 |
-| cos角度阈值状态机 | 肩-髋-膝角度计算，DOWN→UP 状态转换计数 |
-| 3帧去抖 | ≥3 帧连续判定状态转换，降低误报 |
-| 人体朝向检测 | 初始化阶段自动检测左/右朝向 |
-| 60秒倒计时 | 可配置运动时长，TTS 播报鼓励 |
-| MQTT 上报 | SitupSessionEndEvent → MQTT 健身数据上报 |
-| 运动引擎基类 | ExerciseEngine ABC 预留俯卧撑/深蹲等扩展 |
+该功能已随 PuppyFit 业务线一起归档至 `bak/puppy/ac_fs32/`，当前主线系统不再提供仰卧起坐计数能力。
 
 ---
 
@@ -560,7 +552,7 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 | 路径 | 方向 | 说明 |
 |------|------|------|
 | `/ws` | 双向 | 主监控通道: 服务端推送 `system_data`(周期) + `event`(实时) + `ping`(心跳); 客户端发送 `pong` / `publish_event` / `module_action` / `workflow_execute` / `workflow_abort` 命令 |
-| `/ws/fitness` | 双向 | 健身通道：推送 `fitness_update` / `ack` / `nak`；客户端发送 `start_exercise` / `stop_exercise` |
+| `/ws/fitness` | 双向 | 历史健身通道，现仅返回归档提示 |
 
 ### 嵌入式 Web 控制面板 (8 页)
 
@@ -584,8 +576,8 @@ python scripts/cos_manager.py [COMMAND] [OPTIONS]
 | **动态表单生成** | 前端根据自省数据渲染不同控件: bool->复选框, int/float->数字输入, list/dict->JSON 文本框, str->文本输入 |
 | **队列填充率可视化** | StreamChannel 每个订阅者独立显示 queue_size/max_size 进度条，颜色编码预警 |
 | **Handler 归属追踪** | 每条事件记录附带 handlers 列表 (哪些处理器订阅了此事件) |
-| **连接管理** | 主通道/健身通道客户端独立跟踪，线程安全锁保护，服务停止时 code 1001 优雅关闭 |
-| **健身 WS 命令** | /ws/fitness 客户端可发送 start_exercise/stop_exercise 命令，触发 SitupStartEvent/SitupStopEvent |
+| **连接管理** | 主通道客户端独立跟踪；历史 `/ws/fitness` 仅保留 archived 提示，占位兼容旧客户端 |
+| **健身 WS 命令** | 历史 PuppyFit 能力，当前仅返回 archived 提示 |
 | **事件拓扑图** | GET /api/event_flow 返回 modules/events/edges 拓扑数据, 前端 renderEventFlowGraph() 绘制 SVG: 模块节点按运行状态着色 (绿=running, 蓝=core, 灰=unknown), Bezier 曲线标注事件类型 |
 | **事件详情检查器** | 点击事件流中任意事件弹出模态框, 显示完整字段 (type/source/timestamp/event_id/handlers/自定义字段), 支持一键复制 JSON 数据、以模板重新发布到控制面板表单 |
 | **增强动态表单** | 事件类型按 10+ 分类分组 (lifecycle/hardware/ai/workflow/behavior 等) 显示为 optgroup, 支持实时搜索过滤; 字段附带描述/范围提示/必填标记; 范围校验 (speed -1~1, angle -180~180, duration 0~300) |
@@ -707,11 +699,11 @@ http://<robot-ip>:9090
 
 | 文件 | 模块 | 关键配置 |
 |------|------|----------|
-| system.json | 系统 | 平台类型 (0/1/2)、监控服务、日志级别 |
+| system.json | 系统 | 平台类型 (`0=test`, `1=car`)、监控服务、日志级别 |
 | hal.json | HAL | 设备路径、检测模式 |
-| submodules.json | 主控 | 22 个子模块启停配置（全部 enabled，10 个自启动 / 12 个事件触发） |
+| submodules.json | 主控 | 当前活跃子模块启停配置 |
 | controller.json | 底盘 | 轮距、轴距、最大速度 |
-| controller_quadruped.json | 四足 | 四足运动学参数 |
+| controller_quadruped.json | 四足 | 已迁入 `bak/puppy/ac_fs32/config/` |
 | calibration.json | 校准 | 校准参数 |
 | servo_deviation.json | 舵机 | 零位偏差 |
 | teleop.json | 遥控 | 按键映射、速度档位 |
@@ -734,7 +726,7 @@ http://<robot-ip>:9090
 | fall_detection.json | 跌倒 | 置信度阈值、跌倒高度阈值、报警时长 |
 | nano_tracker.json | 追踪 | PID 参数、丢失帧数、速度限制 |
 | qr_detector.json | QR码 | 检测帧率、去重冷却时间 |
-| situp_counter.json | 仰卧起坐 | 角度阈值、去抖帧数、倒计时时长 |
+| situp_counter.json | 仰卧起坐 | 已迁入 `bak/puppy/ac_fs32/config/` |
 | models.json | 模型 | 模型注册表 |
 | prompts/ | LLM | Jinja2 提示词模板目录 |
 | knowledge/ | LLM | RAG 知识库文档目录 |
@@ -763,7 +755,7 @@ http://<robot-ip>:9090
 | 自动驾驶/车道检测 | 🔮 后续版本 | 需集成 LiDAR + 视觉融合 |
 | 多机器人编队 | 🔮 后续版本 | 需多机通信协议 |
 | Track Anything | ❌ 不可行 | SAM 模型算力不足 |
-| PuppyFit 后端 | ❌ 已淘汰 | 被 `situp_counter` ExerciseEngine 替代 |
+| PuppyFit 后端 | ❌ 已归档 | 相关代码已迁入 `bak/puppy/ac_fs32/` |
 | 人脸识别 | ❌ 搁置 | 隐私合规风险 |
 
 ---
@@ -817,7 +809,7 @@ http://<robot-ip>:9090
 | 登录响应格式 | CRITICAL | 返回扁平化 token+user 数据 |
 | 注册权限提升 | CRITICAL | 移除 role 参数，强制 viewer |
 | 对话端点认证 | CRITICAL | 全部端点加 JWT 认证 |
-| WebSocket 广播 | HIGH | 新增 /ws 和 /ws/fitness 端点 |
+| WebSocket 广播 | HIGH | 新增 /ws 与历史 /ws/fitness 兼容占位 |
 | 前端错误处理 | MEDIUM | admin/teacher 9 页面补充用户提示 |
 | 旧版前端清理 | MEDIUM | 删除 src/web/ 遗留文件 |
 

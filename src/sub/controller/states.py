@@ -352,7 +352,7 @@ KEY_CHASSIS_ANGULAR_CORRECTION = "chassis.odom.angular_correction_factor"
 '''
 运动学类型
 :type str
-:values "ackermann" | "quadruped"
+:values "ackermann"
 '''
 KEY_CHASSIS_KINEMATICS_TYPE = "chassis.kinematics_type"
 

@@ -190,7 +190,4 @@
                     - 训练计数: DOWN->UP 状态切换累计 + WebSocket 实时上传
                     - 训练结束: 定时器到时 -> TTS 播报结果 -> 上传最终数据
                     - 教师/家长端: Web/移动端查看训练记录
-        :fix 通过 situp_counter 子模块 + fall_detection + fitness 后端模块实现
-            - src/sub/situp_counter/ (仰卧起坐计数)
-            - backend/fitness/ (运动记录/统计/排行榜)
-            - frontend 健身追踪页面
+        :fix 历史方案通过 situp_counter + fitness 业务线实现，现已整体归档到 bak/puppy/ac_fs32/

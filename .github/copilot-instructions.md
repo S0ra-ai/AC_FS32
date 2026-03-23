@@ -82,7 +82,7 @@ main.py
        ├─ 1. 初始化核心组件：EventBus, StateStore, DataBuffer, StreamChannel
        ├─ 2. 初始化 Logger 子模块（最先）
        ├─ 3. 初始化 ConfigManager, ModelManager
-       ├─ 3.5 加载平台类型（从 system.json 读取 platform.type：0=测试, 1=小车, 2=小狗）
+       ├─ 3.5 加载平台类型（从 system.json 读取 platform.type：0=测试, 1=小车；历史小狗代码已迁入 bak/puppy/ac_fs32）
        ├─ 4. 运行初始化器注册表（core/init/*.py，按 order 排序）
        ├─ 5. 设置硬件 HAL：camera, microphone, speaker, motor_driver
        ├─ 6. 加载子模块（读 config/submodules.json → 动态导入 → 初始化）
@@ -386,12 +386,11 @@ HAL 自动检测运行平台：
 |----|------|------|
 | 0 | `PLATFORM_TEST` | 测试平台 (Windows)，跳过电机初始化 |
 | 1 | `PLATFORM_CAR` | 小车 (Ackermann 底盘) |
-| 2 | `PLATFORM_DOG` | 小狗 (四足机器人) |
 
 ```python
 # 子模块中获取平台类型
-from core.pub.states.system import PLATFORM_CAR, PLATFORM_DOG
-platform = self.get_platform()   # 返回 0/1/2
+from core.pub.states.system import PLATFORM_CAR
+platform = self.get_platform()   # 返回 0/1
 ```
 
 ---
@@ -646,7 +645,7 @@ class TestMainController:
 
 | 键 | 类型 | 说明 |
 |----|------|------|
-| `system.platform` | int | 平台类型 (0=测试, 1=小车, 2=小狗) |
+| `system.platform` | int | 平台类型 (0=测试, 1=小车) |
 | `system.initialized` | bool | 系统是否已初始化 |
 | `system.running` | bool | 系统是否运行中 |
 | `hal.motor_driver.available` | bool | MotorDriver 是否可用 |

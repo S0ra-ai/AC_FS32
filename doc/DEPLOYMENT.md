@@ -85,8 +85,8 @@ docker compose down
 # 小车平台
 AC_FS32_PLATFORM=car docker compose up -d
 
-# 四足机器人
-AC_FS32_PLATFORM=dog docker compose up -d
+# 测试平台
+AC_FS32_PLATFORM=test docker compose up -d
 
 # 测试模式（无硬件）
 AC_FS32_PLATFORM=test docker compose up -d
@@ -179,7 +179,7 @@ uv sync
 cp .env.example .env && vim .env
 
 # 3. 配置平台类型
-vim config/system.json          # platform.type: 0=测试, 1=小车, 2=小狗
+vim config/system.json          # platform.type: 0=测试, 1=小车
 
 # 4. 首次初始化（下载模型、验证依赖）
 uv run python src/main.py --init
@@ -199,7 +199,7 @@ uv run python src/main.py
 |----|-----------|------|------|
 | 0 | `test` | 测试平台 | Windows 开发环境，跳过电机初始化 |
 | 1 | `car` | 小车 | Ackermann 四轮底盘 |
-| 2 | `dog` | 小狗 | 四足机器人，自动探测 /dev/ttyUSB0~2 串口 |
+> 历史 `dog` 平台和 PuppyFit 业务线已迁入 `bak/puppy/ac_fs32/`，当前部署文档仅覆盖 `car` / `test`。
 
 ### 4.4 监控服务
 
@@ -311,7 +311,7 @@ aplay test.wav
 ```json
 {
   "platform": {
-    "type": 1               // 1=小车, 2=小狗
+    "type": 1               // 1=小车
   },
   "monitor": {
     "enabled": false,        // 生产环境关闭监控（减少资源消耗）

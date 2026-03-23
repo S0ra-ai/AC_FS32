@@ -23,7 +23,7 @@ from core.EventBus import Event
 @dataclass
 class SimulationModeEnterEvent(Event):
     '''进入仿真模式 — 暂停实体底盘控制，所有操作在仿真环境中'''
-    platform_type: str = "car"       # "car" | "dog" | "test"
+    platform_type: str = "car"       # "car" | "test"
     reason: str = ""
 
 

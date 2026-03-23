@@ -527,6 +527,29 @@ class MonitorAPI:
         async def sim_state():
             '''获取仿真状态聚合数据'''
             return self._get_simulation_state()
+
+        @app.get("/api/simulation/scene")
+        async def sim_scene():
+            '''获取仿真场景数据'''
+            return JSONResponse(self._get_simulation_scene())
+
+        @app.post("/api/simulation/scene", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def sim_scene_update(request: Request):
+            '''更新仿真场景数据'''
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse({"error": "Invalid JSON"}, status_code=400)
+            return JSONResponse(self._set_simulation_scene(body))
+
+        @app.post("/api/simulation/reset", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
+        async def sim_reset(request: Request):
+            '''重置仿真位姿/场景'''
+            try:
+                body = await request.json()
+            except Exception:
+                body = {}
+            return JSONResponse(self._reset_simulation_scene(body))
         
         @app.post("/api/simulation/navigate", dependencies=[Depends(require_auth), Depends(check_rate_limit)])
         async def sim_navigate(request: Request):
@@ -723,26 +746,18 @@ class MonitorAPI:
             logger.error(f"[WS] Error handling message: {e}")
     
     async def _handle_fitness_ws_message(self, websocket: WebSocket, raw: str):
-        '''处理 Fitness WebSocket 客户端消息'''
+        '''处理 Fitness WebSocket 客户端消息（已归档）'''
         try:
             msg = json.loads(raw)
             cmd = msg.get("command")
             if cmd == "pong":
                 return
-            elif cmd == "start_exercise":
-                result = self._handle_publish_event({
-                    "event_type": "SitupStartEvent",
-                    "params": {"duration_sec": msg.get("duration", 60)}
-                })
-                await websocket.send_json({"type": "ack", "command": cmd, **result})
-            elif cmd == "stop_exercise":
-                result = self._handle_publish_event({
-                    "event_type": "SitupStopEvent",
-                    "params": {}
-                })
-                await websocket.send_json({"type": "ack", "command": cmd, **result})
             else:
-                await websocket.send_json({"type": "nak", "command": cmd, "error": f"Unknown command: {cmd}"})
+                await websocket.send_json({
+                    "type": "nak",
+                    "command": cmd,
+                    "error": "fitness channel archived; situp_counter has been moved to bak",
+                })
         except json.JSONDecodeError:
             await websocket.send_json({"type": "error", "code": "INVALID_JSON", "message": "Invalid JSON"})
         except Exception as e:
@@ -806,11 +821,7 @@ class MonitorAPI:
         # 实时推送到 WebSocket 客户端
         self._push_event_to_clients(event_info)
         
-        # Broadcast fitness events to dedicated clients
-        if type(event).__name__ in ('SitupCountUpdateEvent', 'SitupSessionEndEvent', 'SitupStartEvent', 'SitupStopEvent'):
-            self._broadcast_fitness_event(event_info)
-    
-    # ============ 实时事件推送 ============
+    # ============ 实时事件推送 ============ 
     
     def _push_event_to_clients(self, event_info: dict) -> None:
         '''
@@ -1412,6 +1423,51 @@ class MonitorAPI:
         if mc and hasattr(mc, 'workflow_engine'):
             return mc.workflow_engine
         return None
+
+    def _get_simulation_runtime(self):
+        '''获取仿真运行时子模块'''
+        mc = self._main_controller
+        if mc and hasattr(mc, 'submodules'):
+            return mc.submodules.get("simulation_runtime")
+        return None
+
+    def _get_platform_snapshot(self) -> dict:
+        '''获取物理/生效平台快照，优先以 MainController 语义为准。'''
+        ss = self.state_store
+        physical = ss.get("system.physical_platform", ss.get("system.platform", 0))
+        effective = ss.get("system.effective_platform", ss.get("system.platform", physical))
+
+        mc = self._main_controller
+        if mc:
+            if hasattr(mc, "get_physical_platform"):
+                physical = mc.get_physical_platform()
+            if hasattr(mc, "get_effective_platform"):
+                effective = mc.get_effective_platform()
+
+        return {
+            "physical_platform": physical,
+            "effective_platform": effective,
+        }
+
+    def _sync_platform_state_snapshot(self, active: bool, platform_type: str = "") -> None:
+        '''
+        :brief 同步平台状态键
+        :desc 作为仿真进入/退出时的保底同步，避免事件未送达时出现半更新状态。
+        '''
+        from core.pub.states.system import (
+            KEY_SYSTEM_EFFECTIVE_PLATFORM,
+            KEY_SYSTEM_PHYSICAL_PLATFORM,
+            KEY_SYSTEM_PLATFORM,
+            PLATFORM_KEY_TO_CONST,
+        )
+
+        snapshot = self._get_platform_snapshot()
+        physical = int(snapshot["physical_platform"])
+        effective = physical if not active else PLATFORM_KEY_TO_CONST.get(platform_type, physical)
+
+        self.state_store.set(KEY_SYSTEM_PHYSICAL_PLATFORM, physical)
+        self.state_store.set(KEY_SYSTEM_EFFECTIVE_PLATFORM, effective)
+        self.state_store.set(KEY_SYSTEM_PLATFORM, effective)
     
     def _get_workflows(self) -> list:
         '''列出所有已注册的工作流'''
@@ -2051,15 +2107,20 @@ class MonitorAPI:
         except Exception as e:
             result["config"] = {}
             result["warning"] = f"Failed to read config: {e}"
+
+        result["config"].setdefault("button_mapping", {})
         
         # 实时状态
         try:
             ss = self.state_store
+            platform_snapshot = self._get_platform_snapshot()
             result["status"] = {
                 "active": ss.get("teleop.active", False),
                 "mode": ss.get("teleop.mode", "none"),
                 "speed_scale": ss.get("teleop.speed_scale", 0.5),
                 "device": ss.get("teleop.device", ""),
+                "last_command": ss.get("teleop.last_command", "--"),
+                "effective_platform": platform_snapshot["effective_platform"],
             }
         except Exception:
             pass
@@ -2186,14 +2247,14 @@ class MonitorAPI:
                     current["drive_mode"] = "trigger"
             
             # 按钮映射校验
-            if "button_mapping" in body:
-                bm = body["button_mapping"]
-                if not isinstance(bm, dict):
-                    return {"error": "button_mapping must be a dict"}
-                # 检查是否有重复按钮绑定
-                btn_values = list(bm.values())
-                if len(btn_values) != len(set(btn_values)):
-                    return {"error": "Duplicate button bindings detected"}
+            for mapping_key in ("button_mapping",):
+                if mapping_key in body:
+                    bm = body[mapping_key]
+                    if not isinstance(bm, dict):
+                        return {"error": f"{mapping_key} must be a dict"}
+                    btn_values = list(bm.values())
+                    if len(btn_values) != len(set(btn_values)):
+                        return {"error": f"Duplicate button bindings detected in {mapping_key}"}
             
             # 写入配置文件
             with open(config_path, 'w', encoding='utf-8') as f:
@@ -2202,7 +2263,7 @@ class MonitorAPI:
             # 热重载 teleop 模块
             reload_result = "skipped"
             try:
-                result = self._module_action("reload", "TeleopController")
+                result = self._module_action("reload", "teleop")
                 reload_result = result.get("status", "unknown")
             except Exception as e:
                 reload_result = f"reload failed: {e}"
@@ -2226,7 +2287,7 @@ class MonitorAPI:
         "wakeup_word": "唤醒词检测",
         "text_to_speech": "语音合成",
         "controller": "底盘控制",
-        "controller_quadruped": "四足控制",
+        "simulation_runtime": "仿真运行时",
         "object_tracking": "颜色追踪",
         "line_following": "巡线导航",
         "yolo_detector": "YOLO目标检测",
@@ -2246,7 +2307,6 @@ class MonitorAPI:
         "nano_tracker": "目标跟踪",
         "fall_detection": "跌倒检测",
         "qr_detector": "二维码识别",
-        "situp_counter": "仰卧起坐计数",
     }
     
     _EVENT_ALIASES: Dict[str, str] = {
@@ -2352,14 +2412,6 @@ class MonitorAPI:
         "MotionErrorEvent": "运动错误",
         "OdometryUpdateEvent": "里程计更新",
         "OdometryResetEvent": "里程计重置",
-        # --- 四足 ---
-        "PuppyStanceEvent": "四足姿态",
-        "PuppyGaitEvent": "四足步态",
-        "PuppyActionEvent": "四足动作",
-        "PuppyActionCompleteEvent": "四足动作完成",
-        "PuppyGoHomeEvent": "四足回归站姿",
-        "PuppyArmEvent": "四足机械臂",
-        "PuppySelfBalanceEvent": "四足自平衡",
         # --- 外设 ---
         "BuzzerEvent": "蜂鸣器控制",
         "LEDEvent": "LED控制",
@@ -2412,11 +2464,6 @@ class MonitorAPI:
         "SlamSaveMapEvent": "保存地图",
         "SlamLoadMapEvent": "加载地图",
         "SlamResetMapEvent": "重置地图",
-        # --- 仰卧起坐 ---
-        "SitupStartEvent": "开始仰卧起坐",
-        "SitupStopEvent": "停止仰卧起坐",
-        "SitupCountUpdateEvent": "仰卧起坐计数",
-        "SitupSessionEndEvent": "仰卧起坐结束",
         # --- 遥控 ---
         "TeleopEnableEvent": "启用/禁用遥控",
         "TeleopModeChangeEvent": "遥控模式切换",
@@ -2485,20 +2532,24 @@ class MonitorAPI:
     
     def _enter_simulation(self, body: dict) -> dict:
         '''进入仿真模式'''
+        ss = self.state_store
         try:
             from core.pub.event.simulation import SimulationModeEnterEvent
             platform_type = body.get("platform_type", "car")
-            if platform_type not in ("car", "dog", "test"):
+            if platform_type == "dog":
+                logger.warning("[Sim] dog 仿真平台已归档，自动回退到 car")
+                platform_type = "car"
+            if platform_type not in ("car", "test"):
                 platform_type = "car"
             
-            ss = self.state_store
             if ss.get("system.simulation_mode", False):
                 return {"status": "already_active", "platform": ss.get("system.simulation_platform", "car")}
             
             ss.set("system.simulation_mode", True)
             ss.set("system.simulation_platform", platform_type)
+            self._sync_platform_state_snapshot(active=True, platform_type=platform_type)
             
-            self._main_controller.eventBus.publish(SimulationModeEnterEvent(
+            self.event_bus.publish(SimulationModeEnterEvent(
                 source="MonitorAPI",
                 platform_type=platform_type,
                 reason="Web simulation entered",
@@ -2508,21 +2559,25 @@ class MonitorAPI:
             self._broadcast_ws({"type": "simulation_mode", "active": True, "platform": platform_type})
             return {"status": "ok", "platform": platform_type}
         except Exception as e:
+            ss.set("system.simulation_mode", False)
+            ss.set("system.simulation_platform", "")
+            self._sync_platform_state_snapshot(active=False)
             return {"error": f"Failed to enter simulation: {e}"}
     
     def _exit_simulation(self) -> dict:
         '''退出仿真模式'''
+        ss = self.state_store
         try:
             from core.pub.event.simulation import SimulationModeExitEvent
             
-            ss = self.state_store
             if not ss.get("system.simulation_mode", False):
                 return {"status": "not_active"}
             
             ss.set("system.simulation_mode", False)
             ss.set("system.simulation_platform", "")
+            self._sync_platform_state_snapshot(active=False)
             
-            self._main_controller.eventBus.publish(SimulationModeExitEvent(
+            self.event_bus.publish(SimulationModeExitEvent(
                 source="MonitorAPI",
                 reason="Web simulation exited",
             ))
@@ -2536,21 +2591,30 @@ class MonitorAPI:
     def _inject_sim_odometry(self, body: dict) -> dict:
         '''注入仿真里程计数据'''
         try:
-            from core.pub.event.simulation import SimulationOdometryEvent
-            
             if not self.state_store.get("system.simulation_mode", False):
                 return {"error": "Simulation mode not active"}
-            
-            event = SimulationOdometryEvent(
-                source="simulation",
-                x=float(body.get("x", 0)),
-                y=float(body.get("y", 0)),
-                theta=float(body.get("theta", 0)),
-                linear_speed=float(body.get("linear_speed", 0)),
-                angular_speed=float(body.get("angular_speed", 0)),
-                timestamp=body.get("timestamp", time.time()),
-            )
-            self._main_controller.eventBus.publish(event)
+
+            runtime = self._get_simulation_runtime()
+            if runtime and hasattr(runtime, "inject_odometry"):
+                runtime.inject_odometry(
+                    x=float(body.get("x", 0)),
+                    y=float(body.get("y", 0)),
+                    theta=float(body.get("theta", 0)),
+                    linear_speed=float(body.get("linear_speed", 0)),
+                    angular_speed=float(body.get("angular_speed", 0)),
+                )
+            else:
+                from core.pub.event.simulation import SimulationOdometryEvent
+                event = SimulationOdometryEvent(
+                    source="simulation",
+                    x=float(body.get("x", 0)),
+                    y=float(body.get("y", 0)),
+                    theta=float(body.get("theta", 0)),
+                    linear_speed=float(body.get("linear_speed", 0)),
+                    angular_speed=float(body.get("angular_speed", 0)),
+                    timestamp=body.get("timestamp", time.time()),
+                )
+                self.event_bus.publish(event)
             return {"status": "ok"}
         except Exception as e:
             return {"error": f"Odometry injection failed: {e}"}
@@ -2558,24 +2622,31 @@ class MonitorAPI:
     def _inject_sim_lidar(self, body: dict) -> dict:
         '''注入仿真 LiDAR 数据'''
         try:
-            from core.pub.event.simulation import SimulationLidarEvent
-            
             if not self.state_store.get("system.simulation_mode", False):
                 return {"error": "Simulation mode not active"}
             
             ranges = body.get("ranges", [])
             if not isinstance(ranges, list) or len(ranges) > 1000:
                 return {"error": "ranges must be a list with <= 1000 elements"}
-            
-            event = SimulationLidarEvent(
-                source="simulation",
-                ranges=[float(r) for r in ranges],
-                angle_min=float(body.get("angle_min", 0)),
-                angle_max=float(body.get("angle_max", 6.283)),
-                angle_increment=float(body.get("angle_increment", 0)),
-                range_max=float(body.get("range_max", 5.0)),
-            )
-            self._main_controller.eventBus.publish(event)
+
+            runtime = self._get_simulation_runtime()
+            if runtime and hasattr(runtime, "inject_lidar"):
+                runtime.inject_lidar(
+                    ranges=[float(r) for r in ranges],
+                    angle_min=float(body.get("angle_min", 0)),
+                    angle_increment=float(body.get("angle_increment", 0)),
+                )
+            else:
+                from core.pub.event.simulation import SimulationLidarEvent
+                event = SimulationLidarEvent(
+                    source="simulation",
+                    ranges=[float(r) for r in ranges],
+                    angle_min=float(body.get("angle_min", 0)),
+                    angle_max=float(body.get("angle_max", 6.283)),
+                    angle_increment=float(body.get("angle_increment", 0)),
+                    range_max=float(body.get("range_max", 5.0)),
+                )
+                self.event_bus.publish(event)
             return {"status": "ok"}
         except Exception as e:
             return {"error": f"Lidar injection failed: {e}"}
@@ -2592,7 +2663,7 @@ class MonitorAPI:
                 return {"error": "text too long (max 500)"}
             
             # 发布命令解析开始事件
-            self._main_controller.eventBus.publish(CommandParsingStartEvent(
+            self.event_bus.publish(CommandParsingStartEvent(
                 source="simulation",
                 raw_text=text,
             ))
@@ -2600,7 +2671,7 @@ class MonitorAPI:
             # 尝试通过 LLM Agent 处理
             try:
                 from sub.llm_agent.events import AgentRequestEvent
-                self._main_controller.eventBus.publish(AgentRequestEvent(
+                self.event_bus.publish(AgentRequestEvent(
                     source="simulation",
                     text=text,
                 ))
@@ -2614,10 +2685,26 @@ class MonitorAPI:
     def _get_simulation_state(self) -> dict:
         '''获取仿真状态聚合数据'''
         ss = self.state_store
+        runtime = self._get_simulation_runtime()
+        runtime_state = runtime.get_state_snapshot() if runtime and hasattr(runtime, "get_state_snapshot") else {}
+        platform_snapshot = self._get_platform_snapshot()
         
         result = {
             "active": ss.get("system.simulation_mode", False),
             "platform": ss.get("system.simulation_platform", ""),
+            "physical_platform": platform_snapshot["physical_platform"],
+            "effective_platform": platform_snapshot["effective_platform"],
+            "pose": runtime_state.get("pose", {
+                "x": ss.get("simulation.pose.x", 0.0),
+                "y": ss.get("simulation.pose.y", 0.0),
+                "theta": ss.get("simulation.pose.theta", 0.0),
+            }),
+            "velocity": runtime_state.get("velocity", {
+                "linear": ss.get("simulation.linear_speed", 0.0),
+                "angular": ss.get("simulation.angular_speed", 0.0),
+                "steering_angle": ss.get("simulation.steering_angle", 0.0),
+            }),
+            "collided": runtime_state.get("collided", ss.get("simulation.collided", False)),
             "chassis": {
                 "state": ss.get("chassis.state", "idle"),
                 "linear_speed": ss.get("chassis.current_linear_speed", 0.0),
@@ -2631,6 +2718,7 @@ class MonitorAPI:
                 "speed_scale": ss.get("teleop.speed_scale", 0.5),
                 "device": ss.get("teleop.device", ""),
                 "device_type": ss.get("teleop.device_type", "unknown"),
+                "last_command": ss.get("teleop.last_command", "--"),
             },
             "voice": {
                 "wakeup_active": ss.get("wakeup.listening", False),
@@ -2645,8 +2733,40 @@ class MonitorAPI:
                 "state": ss.get("slam.state", "idle"),
                 "map_id": ss.get("slam.map_id", ""),
             },
+            "obstacles": runtime_state.get("obstacles", ss.get("simulation.scene.obstacles", [])),
+            "peripherals": runtime_state.get("peripherals", ss.get("simulation.peripherals", {})),
         }
         return result
+
+    def _get_simulation_scene(self) -> dict:
+        runtime = self._get_simulation_runtime()
+        if runtime and hasattr(runtime, "get_state_snapshot"):
+            state = runtime.get_state_snapshot()
+            return {
+                "status": "ok",
+                "platform": state.get("platform", ""),
+                "obstacles": state.get("obstacles", []),
+            }
+        return {
+            "status": "ok",
+            "platform": self.state_store.get("system.simulation_platform", ""),
+            "obstacles": self.state_store.get("simulation.scene.obstacles", []),
+        }
+
+    def _set_simulation_scene(self, body: dict) -> dict:
+        obstacles = body.get("obstacles", [])
+        if not isinstance(obstacles, list):
+            return {"error": "obstacles must be a list"}
+        runtime = self._get_simulation_runtime()
+        if runtime and hasattr(runtime, "set_obstacles"):
+            return runtime.set_obstacles(obstacles)
+        return {"error": "Simulation runtime not available"}
+
+    def _reset_simulation_scene(self, body: dict) -> dict:
+        runtime = self._get_simulation_runtime()
+        if runtime and hasattr(runtime, "reset_scene"):
+            return runtime.reset_scene(bool(body.get("reset_obstacles", False)))
+        return {"error": "Simulation runtime not available"}
     
     def _sim_navigate(self, body: dict) -> dict:
         '''设置仿真导航目标点'''
@@ -2656,16 +2776,16 @@ class MonitorAPI:
             
             x = float(body.get("x", 0))
             y = float(body.get("y", 0))
-            theta = float(body.get("theta", 0))
+            yaw = float(body.get("yaw", body.get("theta", 0)))
             
             try:
-                from sub.navigation.events import GoalPoseEvent
-                self._main_controller.eventBus.publish(GoalPoseEvent(
+                from core.pub.event.navigation import GoalPoseEvent
+                self.event_bus.publish(GoalPoseEvent(
                     source="simulation",
-                    x=x, y=y, theta=theta,
+                    x=x, y=y, yaw=yaw,
                 ))
-                logger.info(f"[Sim] 导航目标: ({x:.2f}, {y:.2f}, {theta:.2f})")
-                return {"status": "ok", "goal": {"x": x, "y": y, "theta": theta}}
+                logger.info(f"[Sim] 导航目标: ({x:.2f}, {y:.2f}, {yaw:.2f})")
+                return {"status": "ok", "goal": {"x": x, "y": y, "yaw": yaw}}
             except ImportError:
                 return {"error": "Navigation module not available"}
         except Exception as e:
@@ -2681,7 +2801,7 @@ class MonitorAPI:
                 return {"status": "ok", "map": map_data}
             
             # 尝试从 DataBuffer 获取
-            db = self._main_controller.dataBuffer
+            db = self.data_buffer
             if db.exists("slam_map"):
                 payload = db.get("slam_map")
                 metadata = db.get_metadata("slam_map")

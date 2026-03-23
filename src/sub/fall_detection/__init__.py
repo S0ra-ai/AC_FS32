@@ -336,7 +336,7 @@ class FallDetector(SubModule):
                     if fall_count >= self._confirm_count and not self._is_fallen:
                         self._is_fallen = True
                         self.stateStore.set(KEY_FALL_DETECTED, True)
-                        logger.warning("[FallDetection] ⚠️ 检测到跌倒！")
+                        logger.warning("[FallDetection] 检测到跌倒")
 
                         self.eventBus.publish(FallDetectedEvent(
                             source=self.module_name,

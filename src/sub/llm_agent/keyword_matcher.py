@@ -48,13 +48,6 @@ _DEFAULT_TRIGGERS: Dict[str, List[str]] = {
     "object_tracking": ["追踪", "跟踪颜色", "追踪颜色"],
     "stop_tracking": ["停止追踪", "停止跟踪", "别追了"],
     "line_following": ["巡线", "沿线走", "循线"],
-    "puppy_sit": ["坐下", "坐"],
-    "puppy_stand": ["站起来", "起立", "站立", "站好"],
-    "puppy_wave": ["招手", "挥手", "打招呼"],
-    "puppy_bow": ["鞠躬"],
-    "puppy_push_up": ["俯卧撑", "做俯卧撑"],
-    "puppy_action": ["做个动作", "表演"],
-    "puppy_set_gait": ["快走", "慢走", "切换步态"],
     "calibrate_imu": ["校准陀螺仪", "校准IMU", "校准imu"],
     "calibrate_camera": ["校准摄像头", "校准相机"],
     "calibrate_lidar": ["校准雷达", "校准激光雷达"],
@@ -80,9 +73,6 @@ _DEFAULT_TRIGGERS: Dict[str, List[str]] = {
     "display_text": ["显示文字", "屏幕显示", "OLED显示"],
     "restart_module": ["重启模块", "重启子模块"],
     "shutdown": ["关机", "关闭系统", "系统关机", "关闭"],
-    "start_situp": ["仰卧起坐", "做仰卧起坐", "开始仰卧起坐", "仰卧", "做运动"],
-    "stop_exercise": ["停止运动", "结束运动", "停止计数", "不做了"],
-    "query_exercise": ["运动记录", "健身数据", "做了多少个", "运动成绩", "健身记录", "查看成绩"],
 }
 
 # 正则模式匹配（带参数提取）
@@ -101,8 +91,6 @@ _REGEX_PATTERNS: List[Tuple[re.Pattern, str, Dict[str, str]]] = [
     (re.compile(r"(?:追踪|跟踪)(.+?)(?:色|的|$)"), "object_tracking", {"target_value": "str"}),
     # "巡线黑色" / "沿黑线走"
     (re.compile(r"(?:巡|沿|循)(.+?)线"), "line_following", {"target_value": "str"}),
-    # "步态切换为快走" / "步态fast"
-    (re.compile(r"步态.*?(?:切换|设置|改).*?(\w+)"), "puppy_set_gait", {"gait_name": "str"}),
     # "设置唤醒词为小猫"
     (re.compile(r"(?:设置|修改)唤醒词.*?[为是](.+)"), "set_wakeup_word", {"word": "str"}),
     # "添加唤醒词小猫"

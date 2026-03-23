@@ -255,7 +255,9 @@ class VoiceRecognition(SubModule):
             # 获取 audio_input StreamChannel
             self._setup_audio_channel()
             
-            self._init_provider(config)
+            provider_ready = self._init_provider(config)
+            if not provider_ready:
+                logger.warning("[ASR] Provider 初始化失败，模块以降级模式运行")
             
             self.subscribe_events()
             
@@ -343,17 +345,17 @@ class VoiceRecognition(SubModule):
         logger.debug("[Event] 订阅事件...")
         
         self.eventBus.subscribe(VoiceRecognitionStopEvent, self._on_stop_event)
-        logger.debug("[Event] ✓ Subscribed: VoiceRecognitionStopEvent")
+        logger.debug("[Event] Subscribed: VoiceRecognitionStopEvent")
         
         self.eventBus.subscribe(VoiceRecognitionErrorEvent, self._on_error_event)
-        logger.debug("[Event] ✓ Subscribed: VoiceRecognitionErrorEvent")
+        logger.debug("[Event] Subscribed: VoiceRecognitionErrorEvent")
         
         self.eventBus.subscribe(VoiceRecognitionControlEvent, self._on_control_event)
-        logger.debug("[Event] ✓ Subscribed: VoiceRecognitionControlEvent")
+        logger.debug("[Event] Subscribed: VoiceRecognitionControlEvent")
         
         if WakeupDetectedEvent is not None:
             self.eventBus.subscribe(WakeupDetectedEvent, self._on_wakeup_detected)
-            logger.debug("[Event] ✓ Subscribed: WakeupDetectedEvent")
+            logger.debug("[Event] Subscribed: WakeupDetectedEvent")
         
         logger.debug("[Event] 事件订阅完成")
     
@@ -413,12 +415,12 @@ class VoiceRecognition(SubModule):
         logger.info(f"[ASR] Creating provider: {provider_name}")
         return provider_cls(config)
 
-    def _init_provider(self, config: dict) -> None:
+    def _init_provider(self, config: dict) -> bool:
         '''
         :brief 初始化 ASR 提供者
         :desc 按配置创建提供者，初始化失败时尝试回退到 whisper
         :param config: 模块配置字典
-        :raises Exception: 所有提供者均初始化失败
+        :return: 初始化成功返回 True，否则返回 False
         '''
         try:
             model_name = self.stateStore.get(KEY_VR_MODEL_NAME, "base")
@@ -437,17 +439,9 @@ class VoiceRecognition(SubModule):
                     fallback_config["provider"] = "whisper"
                     self._provider = self._create_provider(fallback_config)
                     if not self._provider.initialize():
-                        self.handle_error(
-                            RuntimeError("Whisper fallback provider initialization failed"),
-                            fatal=True, error_code="E6001"
-                        )
-                        return
+                        raise RuntimeError("Whisper fallback provider initialization failed")
                 else:
-                    self.handle_error(
-                        RuntimeError("Whisper provider initialization failed"),
-                        fatal=True, error_code="E6001"
-                    )
-                    return
+                    raise RuntimeError("Whisper provider initialization failed")
             load_time = time.time() - start_time
 
             self.stateStore.set(KEY_VR_MODEL_LOADED, True)
@@ -461,6 +455,7 @@ class VoiceRecognition(SubModule):
                 load_time=load_time
             )
             self.eventBus.publish(event)
+            return True
 
         except Exception as e:
             logger.error(f"[ASR] Provider initialization failed: {e}")
@@ -473,8 +468,8 @@ class VoiceRecognition(SubModule):
             )
             self.eventBus.publish(event)
 
-            self.handle_error(e, fatal=True, error_code="E1005")
-            raise
+            self.handle_error(e, fatal=False, error_code="E1005")
+            return False
 
     def start_recording(self):
         '''

@@ -2,11 +2,35 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.41.0.1
-:last_update 2026/03/23
+:version 1.43.0
+:last_update 2026/03/24
 '''
 
 :history
+    1.43.0 - 2026/03/23 (edb6c44) [feature/sim-teleop-unification]
+        :brief 平台聚焦小车主线：小狗运行时与健身链路归档到 bak
+        - refactor(core): 活跃平台语义收敛为 `test` / `car`，历史 `dog` 配置与仿真入口自动回退到 `car`
+        - refactor(runtime): controller / teleop / simulation / llm 活跃路径移除四足与 `situp_counter` 事件、配置和映射
+        - chore(archive): 小狗运动学、配置、测试脚本与健身流程图迁入 `bak/puppy/ac_fs32/`
+        - docs(doc): README / 架构 / 配置 / 特性 / 图示同步为小车主线，`/ws/fitness` 标记为历史占位
+
+    1.42.1 - 2026/03/23 (c9fb08d) [feature/sim-teleop-unification]
+        :brief 运行时稳定性修复: 仿真接管状态一致性 + 缺失依赖降级
+        - fix(monitor): MonitorAPI 改用自身 event_bus/data_buffer，修复进入/退出仿真与仿真注入路径访问旧属性名导致的半更新状态
+        - fix(monitor): 仿真状态与 teleop 状态接口按 MainController effective platform 语义返回，enter 失败时回滚 simulation/platform 状态
+        - fix(web): 仿真页 enter/exit/scene/reset/command/navigate 显式处理 API error 响应，避免 UI 假成功
+        - fix(runtime): PyAudio/Piper/Whisper/paho-mqtt 缺失时改为降级模式，避免 Windows 调试启动陷入致命重启
+        - fix(log): 去除运行时日志中的 emoji/checkmark，避免 Windows GBK 控制台编码异常
+        - test(simulation): 新增 MonitorAPI 进入仿真后刷新 effective platform 的回归测试
+
+    1.42.0 - 2026/03/23 (9010266) [feature/sim-teleop-unification]
+        :brief 统一手柄控制与后端权威仿真接管
+        - feat(simulation): 新增 simulation_runtime 子模块, 在仿真模式下统一接管底盘/小狗/外设事件并发布标准 odom/lidar/chassis 状态
+        - feat(core): MainController/SubModule 新增 effective platform / physical platform 语义, controller/teleop/llm/monitor 默认按 effective platform 运行
+        - feat(teleop): 统一前后端手柄映射, 修复摇杆回中未停机, 补齐小狗 gait/stance/action/home 控制与热重载目标
+        - feat(web): 仿真页改为后端权威状态与场景真源, 新增 /api/simulation/scene 与 /api/simulation/reset 接口, 仿真接管不再依赖 tab 切换
+        - test(simulation): 新增 effective platform / 仿真不触碰硬件 / 手柄回中停车 定向测试
+
     1.41.0.1 - 2026/03/23 (e671a1a) [develop]
         :brief 协作规范同步: issue关系、文档更新、提交与推送要求
         - docs(doc): 明确GitHub父子Issue/Sub-issue关系不能由引用或任务清单替代
