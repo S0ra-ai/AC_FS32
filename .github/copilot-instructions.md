@@ -446,6 +446,7 @@ release/0.5.0                    # 发布分支
 - 拆分任务时，必须创建真实的 GitHub 父子 Issue / Sub-issue 关系；不要用 `#123`、`refs #123`、`Closes #123`、任务清单链接或评论引用来冒充层级关系
 - 当变更影响功能行为、配置、接口、部署方式或开发流程时，必须同步更新受影响文档（如 `README.md`、`doc/`、模块 README、`CONTRIBUTING.md`）
 - 更新 `CHANGELOG` 时，版本标题行使用 `VERSION - DATE (COMMIT_HASH) [BRANCH]`；`COMMIT_HASH` 使用 7 位短哈希，未产生真实提交前不得伪造 hash
+- 如果变更先记录在 `feature/*` / `hotfix/*` / `release/*` 上，后续合并回 `develop` / `main` 时，必须在 `CHANGELOG` 再补一条目标分支标记，明确已完成回合
 - 默认交付要求是：在对应分支完成修改后，自行提交并推送到远端 `origin`；不要把“只改了工作区”当作完成
 
 ### 6.5 版本号 — SemVer
@@ -469,7 +470,7 @@ release/0.5.0                    # 发布分支
 - [ ] 6. **注册模块** `config/submodules.json` — 添加模块条目
 - [ ] 7. **编写测试** `src/sub/test/test_module_name.py` — 用 TestMainController 模式
 - [ ] 8. **同步文档** `README.md` / `doc/*` / 模块 README（按影响范围）
-- [ ] 9. **更新 CHANGELOG** — 在最新版本条目中记录，并在提交后补全真实 `commit hash` 与分支
+- [ ] 9. **更新 CHANGELOG** — 在最新版本条目中记录，并在提交后补全真实 `commit hash` 与分支；合并回 `develop/main` 后补目标分支标记
 
 ### 模块注册格式
 

@@ -2,11 +2,16 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.43.0
+:version 1.43.0.1
 :last_update 2026/03/24
 '''
 
 :history
+    1.43.0.1 - 2026/03/24 (56115f1) [develop]
+        :brief feature/sim-teleop-unification 已合并回 develop
+        - merge(feature): 仿真接管、运行时修复与小狗归档改动已通过 merge commit 合入 develop
+        - docs(changelog): 按分支状态补充 develop 标记，明确该功能线已完成回合
+
     1.43.0 - 2026/03/23 (edb6c44) [feature/sim-teleop-unification]
         :brief 平台聚焦小车主线：小狗运行时与健身链路归档到 bak
         - refactor(core): 活跃平台语义收敛为 `test` / `car`，历史 `dog` 配置与仿真入口自动回退到 `car`

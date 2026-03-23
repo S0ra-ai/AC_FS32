@@ -240,6 +240,7 @@ VERSION - DATE (COMMIT_HASH) [BRANCH]
 - `COMMIT_HASH`：7 位短哈希，对应该版本的主要提交
 - `[BRANCH]`：`[main]` 表示已合入生产分支，`[develop]` 表示仅在开发分支
 - 尚未形成真实提交前，不得在 `CHANGELOG` 中伪造 `COMMIT_HASH`；应在提交后回填真实短哈希
+- 如果某条变更先记录在 `feature/*`、`hotfix/*` 或 `release/*` 分支上，后续合并回 `develop` / `main` 后，必须再补一条目标分支记录，明确“已合入 develop/main”；该记录使用真实 merge/squash commit hash 与目标分支标记
 
 ---
 
@@ -322,3 +323,4 @@ Closes #XX
 - 使用 `## [Unreleased]` 记录开发中的变更
 - 发布时将 `[Unreleased]` 替换为版本号和日期
 - 版本标题行按 §4.5 追加 `COMMIT_HASH` 与 `[BRANCH]`
+- 功能分支完成并合回 `develop` 后，要在 `CHANGELOG` 中增加或补齐一条 `[develop]` 标记，不能只停留在 `feature/*` 记录

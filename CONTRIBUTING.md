@@ -81,6 +81,7 @@ git push origin feature/your-feature
 - 任务拆分时，使用 GitHub 原生父子 Issue / Sub-issue 关系；不要用正文中的 `#123`、`Closes #123`、任务清单链接或评论引用代替层级关系
 - 当变更影响功能行为、配置、接口、部署方式或开发流程时，在同一轮变更中同步更新相关文档（如 `README.md`、`doc/`、模块 README、`CONTRIBUTING.md`）
 - 更新 `CHANGELOG` 时，版本标题行需包含日期、7 位短 `commit hash` 和分支标记；如果当前改动尚未形成真实提交，不要先写假的 hash，提交后再回填
+- 如果某条变更先写在 `feature/*` 分支上，后续合并回 `develop` 后还要在 `CHANGELOG` 补一条 `[develop]` 标记，明确该功能线已完成回合
 - 交付默认以 Git 变更为准：在对应分支完成修改后，自行提交并推送到远端 `origin`，不要只停留在本地工作区
 
 ---
