@@ -2,11 +2,19 @@
 :project AC_FS32 - 智能机器人控制系统
 :author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
-:version 1.41.0.1
+:version 1.42.0
 :last_update 2026/03/23
 '''
 
 :history
+    1.42.0 - 2026/03/23 (9010266) [codex/sim-teleop-unification]
+        :brief 统一手柄控制与后端权威仿真接管
+        - feat(simulation): 新增 simulation_runtime 子模块, 在仿真模式下统一接管底盘/小狗/外设事件并发布标准 odom/lidar/chassis 状态
+        - feat(core): MainController/SubModule 新增 effective platform / physical platform 语义, controller/teleop/llm/monitor 默认按 effective platform 运行
+        - feat(teleop): 统一前后端手柄映射, 修复摇杆回中未停机, 补齐小狗 gait/stance/action/home 控制与热重载目标
+        - feat(web): 仿真页改为后端权威状态与场景真源, 新增 /api/simulation/scene 与 /api/simulation/reset 接口, 仿真接管不再依赖 tab 切换
+        - test(simulation): 新增 effective platform / 仿真不触碰硬件 / 手柄回中停车 定向测试
+
     1.41.0.1 - 2026/03/23 (e671a1a) [develop]
         :brief 协作规范同步: issue关系、文档更新、提交与推送要求
         - docs(doc): 明确GitHub父子Issue/Sub-issue关系不能由引用或任务清单替代
