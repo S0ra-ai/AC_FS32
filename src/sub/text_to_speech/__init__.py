@@ -391,6 +391,9 @@ class TextToSpeechController(SubModule):
                 except Exception as e:
                     self.logger.error(f"[Engine] 重新初始化失败: {e}")
                     return b""
+                if self._tts_engine_instance is None:
+                    self.logger.warning("[Engine] TTS 引擎仍不可用，跳过本次合成")
+                    return b""
 
             try:
                 self.logger.info(f"[Process] 合成语音 ({self._engine}): {text}")

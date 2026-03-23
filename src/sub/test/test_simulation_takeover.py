@@ -1,7 +1,10 @@
 import sys
 import time
 import types
+import importlib.util
 from pathlib import Path
+
+import pytest
 
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
@@ -21,6 +24,7 @@ from config import CONFIG_PATH
 from core.ConfigManager import ConfigManager
 from core.DataBuffer import DataBuffer
 from core.EventBus import EventBus
+from core.MonitorAPI import MonitorAPI
 from core.StateStore import StateStore
 from core.StreamChannel import StreamChannel
 from core.pub.event.simulation import SimulationModeEnterEvent
@@ -38,6 +42,8 @@ from sub.controller import ChassisController
 from sub.controller.events import ChassisMoveEvent, ChassisStopEvent, LEDEvent, PuppyGaitEvent
 from sub.simulation_runtime import SimulationRuntime
 from sub.teleop import TeleopController
+
+FASTAPI_AVAILABLE = importlib.util.find_spec("fastapi") is not None
 
 
 class FakeMotorDriver:
@@ -207,3 +213,34 @@ def test_teleop_publishes_stop_when_axes_return_to_zero():
 
     assert received[0][0] == "move"
     assert received[-1][0] == "stop"
+
+
+@pytest.mark.skipif(not FASTAPI_AVAILABLE, reason="fastapi not installed")
+def test_monitor_api_enter_simulation_updates_effective_platform():
+    event_bus, state_store, data_buffer, stream_channel, main = _build_runtime_env()
+
+    runtime = SimulationRuntime(event_bus, state_store, data_buffer, stream_channel)
+    runtime.set_main_controller(main)
+    runtime.initialize()
+    main.submodules["simulation_runtime"] = runtime
+
+    monitor = MonitorAPI(
+        event_bus=event_bus,
+        state_store=state_store,
+        data_buffer=data_buffer,
+        channels={},
+        main_controller=main,
+    )
+
+    result = monitor._enter_simulation({"platform_type": "dog"})
+    snapshot = monitor._get_simulation_state()
+
+    assert result["status"] == "ok"
+    assert state_store.get(KEY_SYSTEM_SIMULATION_MODE) is True
+    assert state_store.get(KEY_SYSTEM_SIMULATION_PLATFORM) == "dog"
+    assert state_store.get(KEY_SYSTEM_EFFECTIVE_PLATFORM) == PLATFORM_DOG
+    assert state_store.get(KEY_SYSTEM_PLATFORM) == PLATFORM_DOG
+    assert snapshot["effective_platform"] == PLATFORM_DOG
+    assert snapshot["physical_platform"] == PLATFORM_CAR
+
+    runtime.shutdown()

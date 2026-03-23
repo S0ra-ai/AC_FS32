@@ -26,7 +26,6 @@
     0.1.0 - 2025/12/28
         :brief First Commit
 '''
-import pyaudio
 import logging
 import struct
 import threading
@@ -34,7 +33,17 @@ from typing import List, Dict, Optional, Tuple, Any
 
 from ..base import AudioInputDevice, AudioOutputDevice, AudioDeviceManager as BaseAudioDeviceManager, DeviceInfo
 
+try:
+    import pyaudio
+except ImportError:
+    pyaudio = None  # type: ignore
+
 logger = logging.getLogger(__name__)
+
+
+def _require_pyaudio() -> None:
+    if pyaudio is None:
+        raise RuntimeError("PyAudio not installed, Windows audio HAL is unavailable")
 
 class AudioDeviceManager(BaseAudioDeviceManager):
     '''
@@ -42,6 +51,7 @@ class AudioDeviceManager(BaseAudioDeviceManager):
     '''
     
     def __init__(self):
+        _require_pyaudio()
         self.pa = pyaudio.PyAudio()
 
     def _get_wasapi_host_api_index(self) -> Optional[int]:
@@ -134,6 +144,7 @@ class AudioInput(AudioInputDevice):
         :param chunk_size: 每次读取的帧数
         '''
         super().__init__(device_id, sample_rate, channels, chunk_size)
+        _require_pyaudio()
         self.pa = pyaudio.PyAudio()
         self.stream = None
         self._lock = threading.Lock()
@@ -233,6 +244,7 @@ class AudioOutput(AudioOutputDevice):
         :param chunk_size: 每次写入的帧数
         '''
         super().__init__(device_id, sample_rate, channels, chunk_size)
+        _require_pyaudio()
         self.pa = pyaudio.PyAudio()
         self.stream = None
         self._requested_sample_rate = sample_rate

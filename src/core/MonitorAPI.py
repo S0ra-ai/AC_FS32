@@ -1442,6 +1442,44 @@ class MonitorAPI:
         if mc and hasattr(mc, 'submodules'):
             return mc.submodules.get("simulation_runtime")
         return None
+
+    def _get_platform_snapshot(self) -> dict:
+        '''获取物理/生效平台快照，优先以 MainController 语义为准。'''
+        ss = self.state_store
+        physical = ss.get("system.physical_platform", ss.get("system.platform", 0))
+        effective = ss.get("system.effective_platform", ss.get("system.platform", physical))
+
+        mc = self._main_controller
+        if mc:
+            if hasattr(mc, "get_physical_platform"):
+                physical = mc.get_physical_platform()
+            if hasattr(mc, "get_effective_platform"):
+                effective = mc.get_effective_platform()
+
+        return {
+            "physical_platform": physical,
+            "effective_platform": effective,
+        }
+
+    def _sync_platform_state_snapshot(self, active: bool, platform_type: str = "") -> None:
+        '''
+        :brief 同步平台状态键
+        :desc 作为仿真进入/退出时的保底同步，避免事件未送达时出现半更新状态。
+        '''
+        from core.pub.states.system import (
+            KEY_SYSTEM_EFFECTIVE_PLATFORM,
+            KEY_SYSTEM_PHYSICAL_PLATFORM,
+            KEY_SYSTEM_PLATFORM,
+            PLATFORM_KEY_TO_CONST,
+        )
+
+        snapshot = self._get_platform_snapshot()
+        physical = int(snapshot["physical_platform"])
+        effective = physical if not active else PLATFORM_KEY_TO_CONST.get(platform_type, physical)
+
+        self.state_store.set(KEY_SYSTEM_PHYSICAL_PLATFORM, physical)
+        self.state_store.set(KEY_SYSTEM_EFFECTIVE_PLATFORM, effective)
+        self.state_store.set(KEY_SYSTEM_PLATFORM, effective)
     
     def _get_workflows(self) -> list:
         '''列出所有已注册的工作流'''
@@ -2089,13 +2127,14 @@ class MonitorAPI:
         # 实时状态
         try:
             ss = self.state_store
+            platform_snapshot = self._get_platform_snapshot()
             result["status"] = {
                 "active": ss.get("teleop.active", False),
                 "mode": ss.get("teleop.mode", "none"),
                 "speed_scale": ss.get("teleop.speed_scale", 0.5),
                 "device": ss.get("teleop.device", ""),
                 "last_command": ss.get("teleop.last_command", "--"),
-                "effective_platform": ss.get("system.effective_platform", ss.get("system.platform", 0)),
+                "effective_platform": platform_snapshot["effective_platform"],
             }
         except Exception:
             pass
@@ -2531,20 +2570,21 @@ class MonitorAPI:
     
     def _enter_simulation(self, body: dict) -> dict:
         '''进入仿真模式'''
+        ss = self.state_store
         try:
             from core.pub.event.simulation import SimulationModeEnterEvent
             platform_type = body.get("platform_type", "car")
             if platform_type not in ("car", "dog", "test"):
                 platform_type = "car"
             
-            ss = self.state_store
             if ss.get("system.simulation_mode", False):
                 return {"status": "already_active", "platform": ss.get("system.simulation_platform", "car")}
             
             ss.set("system.simulation_mode", True)
             ss.set("system.simulation_platform", platform_type)
+            self._sync_platform_state_snapshot(active=True, platform_type=platform_type)
             
-            self._main_controller.eventBus.publish(SimulationModeEnterEvent(
+            self.event_bus.publish(SimulationModeEnterEvent(
                 source="MonitorAPI",
                 platform_type=platform_type,
                 reason="Web simulation entered",
@@ -2554,21 +2594,25 @@ class MonitorAPI:
             self._broadcast_ws({"type": "simulation_mode", "active": True, "platform": platform_type})
             return {"status": "ok", "platform": platform_type}
         except Exception as e:
+            ss.set("system.simulation_mode", False)
+            ss.set("system.simulation_platform", "")
+            self._sync_platform_state_snapshot(active=False)
             return {"error": f"Failed to enter simulation: {e}"}
     
     def _exit_simulation(self) -> dict:
         '''退出仿真模式'''
+        ss = self.state_store
         try:
             from core.pub.event.simulation import SimulationModeExitEvent
             
-            ss = self.state_store
             if not ss.get("system.simulation_mode", False):
                 return {"status": "not_active"}
             
             ss.set("system.simulation_mode", False)
             ss.set("system.simulation_platform", "")
+            self._sync_platform_state_snapshot(active=False)
             
-            self._main_controller.eventBus.publish(SimulationModeExitEvent(
+            self.event_bus.publish(SimulationModeExitEvent(
                 source="MonitorAPI",
                 reason="Web simulation exited",
             ))
@@ -2605,7 +2649,7 @@ class MonitorAPI:
                     angular_speed=float(body.get("angular_speed", 0)),
                     timestamp=body.get("timestamp", time.time()),
                 )
-                self._main_controller.eventBus.publish(event)
+                self.event_bus.publish(event)
             return {"status": "ok"}
         except Exception as e:
             return {"error": f"Odometry injection failed: {e}"}
@@ -2637,7 +2681,7 @@ class MonitorAPI:
                     angle_increment=float(body.get("angle_increment", 0)),
                     range_max=float(body.get("range_max", 5.0)),
                 )
-                self._main_controller.eventBus.publish(event)
+                self.event_bus.publish(event)
             return {"status": "ok"}
         except Exception as e:
             return {"error": f"Lidar injection failed: {e}"}
@@ -2654,7 +2698,7 @@ class MonitorAPI:
                 return {"error": "text too long (max 500)"}
             
             # 发布命令解析开始事件
-            self._main_controller.eventBus.publish(CommandParsingStartEvent(
+            self.event_bus.publish(CommandParsingStartEvent(
                 source="simulation",
                 raw_text=text,
             ))
@@ -2662,7 +2706,7 @@ class MonitorAPI:
             # 尝试通过 LLM Agent 处理
             try:
                 from sub.llm_agent.events import AgentRequestEvent
-                self._main_controller.eventBus.publish(AgentRequestEvent(
+                self.event_bus.publish(AgentRequestEvent(
                     source="simulation",
                     text=text,
                 ))
@@ -2678,12 +2722,13 @@ class MonitorAPI:
         ss = self.state_store
         runtime = self._get_simulation_runtime()
         runtime_state = runtime.get_state_snapshot() if runtime and hasattr(runtime, "get_state_snapshot") else {}
+        platform_snapshot = self._get_platform_snapshot()
         
         result = {
             "active": ss.get("system.simulation_mode", False),
             "platform": ss.get("system.simulation_platform", ""),
-            "physical_platform": ss.get("system.physical_platform", ss.get("system.platform", 0)),
-            "effective_platform": ss.get("system.effective_platform", ss.get("system.platform", 0)),
+            "physical_platform": platform_snapshot["physical_platform"],
+            "effective_platform": platform_snapshot["effective_platform"],
             "pose": runtime_state.get("pose", {
                 "x": ss.get("simulation.pose.x", 0.0),
                 "y": ss.get("simulation.pose.y", 0.0),
@@ -2771,7 +2816,7 @@ class MonitorAPI:
             
             try:
                 from core.pub.event.navigation import GoalPoseEvent
-                self._main_controller.eventBus.publish(GoalPoseEvent(
+                self.event_bus.publish(GoalPoseEvent(
                     source="simulation",
                     x=x, y=y, yaw=yaw,
                 ))
@@ -2792,7 +2837,7 @@ class MonitorAPI:
                 return {"status": "ok", "map": map_data}
             
             # 尝试从 DataBuffer 获取
-            db = self._main_controller.dataBuffer
+            db = self.data_buffer
             if db.exists("slam_map"):
                 payload = db.get("slam_map")
                 metadata = db.get_metadata("slam_map")

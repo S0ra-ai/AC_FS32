@@ -120,7 +120,7 @@ class SimulationCanvas {
     }
 
     setPlatform(key) {
-        if (SimulationCanvas.PLATFORMS[key]) {
+        if (SimulationCanvas.PLATFORMS[key] && this.platformKey !== key) {
             this.platformKey = key;
             this.platform = SimulationCanvas.PLATFORMS[key];
             this.reset();
@@ -675,7 +675,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         if (resetBtn) {
             resetBtn.addEventListener('click', async () => {
                 try {
-                    await this.api.post('/api/simulation/reset', { reset_obstacles: false });
+                    const result = await this.api.post('/api/simulation/reset', { reset_obstacles: false });
+                    if (result.error) throw new Error(result.error);
                     await this._pollState();
                 } catch (e) {
                     App.toast('重置仿真失败: ' + e.message, 'error');
@@ -732,7 +733,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
                 const x = parseFloat(document.getElementById('nav-goal-x').value);
                 const y = parseFloat(document.getElementById('nav-goal-y').value);
                 const theta = parseFloat(document.getElementById('nav-goal-theta').value);
-                this.api.post('/api/simulation/navigate', { x, y, theta }).then(() => {
+                this.api.post('/api/simulation/navigate', { x, y, theta }).then((result) => {
+                    if (result.error) throw new Error(result.error);
                     App.toast('导航目标已发送', 'success');
                 }).catch(e => App.toast('导航请求失败: ' + e.message, 'error'));
             });
@@ -747,9 +749,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         if (this.active) {
             // Exit
             try {
-                await this.api.post('/api/simulation/exit');
-                this.active = false;
-                this._updateModeUI(false);
+                const result = await this.api.post('/api/simulation/exit');
+                if (result.error) throw new Error(result.error);
                 clearInterval(this.timers.statePoll);
                 this.engine.stop();
                 await this._pollState();
@@ -758,9 +759,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
             // Enter
             const platform = document.getElementById('sim-platform-select').value;
             try {
-                await this.api.post('/api/simulation/enter', { platform_type: platform });
-                this.active = true;
-                this._updateModeUI(true);
+                const result = await this.api.post('/api/simulation/enter', { platform_type: platform });
+                if (result.error) throw new Error(result.error);
                 this.engine.start();
                 clearInterval(this.timers.statePoll);
                 this.timers.statePoll = setInterval(() => this._pollState(), 100);
@@ -788,6 +788,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
     async _pollState() {
         try {
             const res = await this.api.get('/api/simulation/state');
+            this.active = !!res.active;
+            this._updateModeUI(this.active);
             this.currentState = res;
             if (res.platform) this.engine.setPlatform(res.platform);
             if (Array.isArray(res.obstacles)) this.engine.obstacles = res.obstacles;
@@ -868,7 +870,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
     async persistObstacles(obstacles) {
         try {
             this.initialObstacles = [...obstacles];
-            await this.api.post('/api/simulation/scene', { obstacles });
+            const result = await this.api.post('/api/simulation/scene', { obstacles });
+            if (result.error) throw new Error(result.error);
             await this._pollState();
         } catch (e) {
             App.toast('保存障碍物失败: ' + e.message, 'error');
@@ -1015,7 +1018,8 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         const text = input.value.trim();
         if (!text) return;
         
-        this.api.post('/api/simulation/command', { text }).then(() => {
+        this.api.post('/api/simulation/command', { text }).then((result) => {
+            if (result.error) throw new Error(result.error);
             input.value = '';
             // Add to history
             const hist = document.getElementById('cmd-history');
@@ -1023,7 +1027,7 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
             div.textContent = `> ${text}`;
             div.style.color = 'var(--text-primary)';
             hist.insertBefore(div, hist.firstChild);
-        });
+        }).catch(e => App.toast('命令发送失败: ' + e.message, 'error'));
     }
 
     _updateVoiceTabLog(msg) {
