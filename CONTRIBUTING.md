@@ -255,7 +255,7 @@ docker compose down
 通过 `AC_FS32_PLATFORM` 环境变量设置平台类型（优先于配置文件）：
 - `test` — 测试模式（无硬件）
 - `car` — 小车（Ackermann 底盘）
-- `dog` — 四足机器人
+- 历史 `dog` 平台代码已迁入 `bak/puppy/ac_fs32/`，当前活跃平台仅 `car` / `test`
 
 ### 注意事项
 - 硬件设备访问需要 `privileged: true`

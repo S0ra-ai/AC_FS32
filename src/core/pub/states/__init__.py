@@ -26,7 +26,6 @@ __all__ = [
     # Platform constants
     'PLATFORM_TEST',
     'PLATFORM_CAR',
-    'PLATFORM_DOG',
     'PLATFORM_NAMES',
     'PLATFORM_KEY_TO_CONST',
     'PLATFORM_CONST_TO_KEY',

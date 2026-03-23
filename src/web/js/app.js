@@ -306,7 +306,7 @@ const App = {
     }
 
     // Platform
-    const platformMap = { 0: '测试', 1: '小车', 2: '小狗' };
+    const platformMap = { 0: '测试', 1: '小车' };
     // Platform — check both key formats
     const ptype = states['system.effective_platform'] ?? states['system.platform'] ?? states['system.platform.type'];
     if (ptype != null) {
@@ -320,7 +320,7 @@ const App = {
 
   _getEffectivePlatformKey(states = {}) {
     const ptype = states['system.effective_platform'] ?? states['system.platform'] ?? 1;
-    return ptype === 2 ? 'dog' : 'car';
+    return ptype === 0 ? 'test' : 'car';
   },
 
   _updateDashboardModules(data) {
@@ -1220,13 +1220,13 @@ const App = {
       this._svTeleopConfig = data.config || {};
       this._svTeleopMeta = data;
       this._svPendingChanges = {};
-      const mappingKey = this._getEffectivePlatformKey({
-        'system.effective_platform': data.status?.effective_platform
-      }) === 'dog' ? 'button_mapping_dog' : 'button_mapping';
+      const mappingKey = 'button_mapping';
 
       // 1. Update GamepadManager
       if (this._gamepad) {
-        this._gamepad.setPlatform(mappingKey === 'button_mapping_dog' ? 'dog' : 'car');
+        this._gamepad.setPlatform(this._getEffectivePlatformKey({
+          'system.effective_platform': data.status?.effective_platform
+        }));
         this._gamepad.setConfig(this._svTeleopConfig);
       }
 
@@ -1372,9 +1372,7 @@ const App = {
     this.cancelLearning();
     if (!btnCode) return;
 
-    const mappingKey = this._getEffectivePlatformKey({
-      'system.effective_platform': this._svTeleopMeta?.status?.effective_platform
-    }) === 'dog' ? 'button_mapping_dog' : 'button_mapping';
+    const mappingKey = 'button_mapping';
     const newMapping = { ...(this._svTeleopConfig?.[mappingKey] || {}) };
     newMapping[actionId] = btnCode;
     this._svTeleopConfig[mappingKey] = newMapping;

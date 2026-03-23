@@ -4,7 +4,7 @@
     "description": "系统级配置（平台、监控服务等）"
   },
   "platform": {
-    "_comment": "启动平台配置: 0 = 测试平台(Windows), 1 = 小车(Ackermann), 2 = 小狗(Quadruped)",
+    "_comment": "启动平台配置: 0 = 测试平台(Windows), 1 = 小车(Ackermann)。历史 dog 平台代码已迁入 bak/puppy/ac_fs32",
     "type": 0
   },
   "server": {

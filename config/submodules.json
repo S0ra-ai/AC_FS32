@@ -27,7 +27,6 @@
     "nano_tracker",
     "fall_detection",
     "qr_detector",
-    "situp_counter",
     "teleop",
     "perception_fusion",
     "calibration"
@@ -205,13 +204,6 @@
       "class_name": "QRDetector",
       "config_file": "qr_detector.json",
       "comment": "QR 码检测，QRDetectionStartEvent 触发"
-    },
-    "situp_counter": {
-      "enabled": true,
-      "auto_start": false,
-      "class_name": "SitupCounter",
-      "config_file": "situp_counter.json",
-      "comment": "仰卧起坐计数，SitupStartEvent 触发"
     }
   }
 }

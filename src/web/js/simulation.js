@@ -1,6 +1,6 @@
 /**
  * AC_FS32 Monitor — 2D Simulation Engine
- * 2D仿真引擎：Ackermann/四足运动学 + 碰撞检测 + 障碍物编辑
+ * 2D仿真引擎：Ackermann 小车运动学 + 碰撞检测 + 障碍物编辑
  */
 
 'use strict';
@@ -65,15 +65,6 @@ class SimulationCanvas {
             bodyLength: 0.175,      // 显示用（含轮子）
             color: '#58a6ff',
             type: 'ackermann'
-        },
-        dog: {
-            name: '小狗 (四足)',
-            bodyWidth: 0.15,
-            bodyLength: 0.20,
-            maxLinearSpeed: 0.3,
-            maxAngularSpeed: 1.0,
-            color: '#3fb950',
-            type: 'omni'
         },
         test: {
             name: '测试平台',
@@ -208,7 +199,7 @@ class SimulationCanvas {
             this.state.theta += dTheta;
 
         } else {
-            // 全向/差速简化模型 (小狗/测试)
+            // 测试平台简化模型
             const dx = v * Math.cos(this.state.theta) * dt;
             const dy = v * Math.sin(this.state.theta) * dt;
             const dTheta = w * dt;
@@ -810,7 +801,7 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
 
     _updateStatusTab(data) {
         // Update Status Tab UI
-        const platformLabel = (value) => ({ 0: '测试', 1: '小车', 2: '小狗' }[value] || '--');
+        const platformLabel = (value) => ({ 0: '测试', 1: '小车' }[value] || '--');
         if (data.pose) this.updateUIFromLocalState({
             x: data.pose.x || 0,
             y: data.pose.y || 0,
@@ -827,12 +818,6 @@ class SimulationEngine { // Exposed as SimulationEngine to App.js
         if (data.teleop) {
             document.getElementById('st-teleop-active').textContent = data.teleop.active ? '是' : '否';
             document.getElementById('st-teleop-cmd').textContent = data.teleop.last_command || '--';
-        }
-        if (data.dog) {
-            const gaitEl = document.getElementById('st-dog-gait');
-            if (gaitEl) gaitEl.textContent = data.dog.gait || '--';
-            const actionEl = document.getElementById('st-dog-action');
-            if (actionEl) actionEl.textContent = data.dog.action || data.dog.last_action || '--';
         }
         if (data.peripherals) {
             const ledEl = document.getElementById('st-led');

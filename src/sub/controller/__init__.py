@@ -1,14 +1,16 @@
 '''
 :brief 底盘控制模块
 :desc 
-    提供底盘控制功能，支持阿克曼转向（小车）和四足（小狗）两种平台。
-    采用事件驱动架构，通过运动学策略模式自动适配硬件差异。
+    提供小车阿克曼底盘控制功能。
+    采用事件驱动架构，通过运动学策略模式封装小车硬件差异。
     支持速度控制、转向控制、预制动作、紧急停止和里程计。
 
 :author yy, k1d, AI
 :date 2026/02/05
-:version 1.5.0
+:version 1.6.0
 :history
+    1.6.0 - 2026/03/23
+        :brief 活跃控制器收敛为小车底盘，四足实现迁入 bak
     1.5.0 - 2026/03/23
         :brief 平台感知配置加载: 根据 platform_type 强制选择运动学策略
     1.4.0 - 2026/03/22
@@ -18,7 +20,7 @@
     1.3.0 - 2026/03/21
         :brief 平台感知 move()/stop()，新增预制动作系统
     1.2.0 - 2026/03/18
-        :brief 集成四足平台支持（PuppyMotionEngine、ActionGroupPlayer、四足事件处理）
+        :brief 历史版本曾集成四足平台支持（现已迁入 bak）
     1.1.0 - 2026/03/18
         :brief 集成运动学策略模式和里程计功能
     1.0.0 - 2026/02/05
@@ -37,7 +39,7 @@ from dataclasses import dataclass
 from typing import Optional, Dict, Any, TYPE_CHECKING
 
 from core.init.submod import SubModule
-from core.pub.states.system import PLATFORM_DOG, PLATFORM_CAR, PLATFORM_TEST
+from core.pub.states.system import PLATFORM_CAR, PLATFORM_TEST
 from sub.logger import Logger
 
 # 导入事件
@@ -63,12 +65,6 @@ from .events import (
     SensorDataEvent,
     OdometryUpdateEvent,
     OdometryResetEvent,
-    PuppyStanceEvent,
-    PuppyGaitEvent,
-    PuppyActionEvent,
-    PuppyGoHomeEvent,
-    PuppyArmEvent,
-    PuppySelfBalanceEvent,
     ChassisPresetActionEvent,
     ChassisPresetActionCompleteEvent,
     ALL_PRESET_ACTIONS,
@@ -86,7 +82,7 @@ from .events import (
 )
 
 # 运动学策略
-from .kinematics import AckermannKinematics, QuadrupedKinematics, KinematicsBase
+from .kinematics import AckermannKinematics, KinematicsBase
 
 # 导入状态键
 from .states import (
@@ -168,14 +164,14 @@ class ChassisController(SubModule):
     '''
     :brief 底盘控制器
     :desc 
-        支持阿克曼转向（小车）和四足（小狗）两种平台。
-        通过运动学策略模式自动适配硬件差异。
+        面向小车阿克曼底盘。
+        通过运动学策略模式封装小车硬件差异。
         提供预制动作系统、速度控制、里程计和传感器读取。
     
     :attention
         - 仅依赖 HAL MotorDriver，不直接操作串口
         - 配置通过 ConfigManager 或 kwargs 传入
-        - move()/stop() 自动根据 kinematics_type 选择执行路径
+        - move()/stop() 统一走 ackermann 运动学路径
     '''
     
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
@@ -293,11 +289,6 @@ class ChassisController(SubModule):
             # 停止传感器轮询
             self.stop_sensor_loop()
             
-            # 关闭四足引擎（如果是四足平台）
-            kin = self._get_quadruped_kin()
-            if kin is not None:
-                kin.shutdown()
-            
             # 停止底盘
             self.stop()
             
@@ -329,10 +320,7 @@ class ChassisController(SubModule):
     def _load_chassis_config(self, overrides: Dict[str, Any]) -> Dict[str, Any]:
         '''
         :brief 加载底盘配置
-        :desc 根据平台类型加载对应配置文件（controller 或 controller_quadruped）
-              PLATFORM_DOG(2) → controller_quadruped.json（强制四足）
-              PLATFORM_CAR(1) → controller.json（阿克曼）
-              PLATFORM_TEST(0) → 自动检测
+        :desc 活跃系统仅加载小车 controller.json；若上层仍传入历史四足字段，会在后续初始化阶段被归一化为 ackermann。
         :param overrides: 覆盖配置
         :return: 配置字典
         '''
@@ -352,104 +340,39 @@ class ChassisController(SubModule):
             'steering_direction': 1,
         }
         
-        # 获取平台类型
-        try:
-            platform = self.get_effective_platform()
-        except Exception:
-            platform = PLATFORM_TEST
-        
         config_mgr = self.get_config_manager()
         if config_mgr:
-            if platform == PLATFORM_DOG:
-                # 四足平台：强制加载 controller_quadruped.json
-                try:
-                    quad_cfg = config_mgr.load("controller_quadruped")
-                    defaults = quad_cfg
-                    if defaults.get('kinematics_type') != 'quadruped':
-                        defaults['kinematics_type'] = 'quadruped'
-                    logger.info("四足平台: 从 controller_quadruped.json 加载配置")
-                except FileNotFoundError:
-                    logger.warning("四足平台但 controller_quadruped.json 不存在，使用默认四足配置")
-                    defaults['kinematics_type'] = 'quadruped'
-                except Exception as e:
-                    logger.warning(f"加载四足配置失败: {e}，使用默认四足配置")
-                    defaults['kinematics_type'] = 'quadruped'
-            elif platform == PLATFORM_CAR:
-                # 小车平台：加载 controller.json
-                try:
-                    chassis_cfg = config_mgr.load("controller")
-                    geometry = chassis_cfg.get('geometry', {})
-                    limits = chassis_cfg.get('limits', {})
-                    motor = chassis_cfg.get('motor', {})
-                    servo = chassis_cfg.get('servo', {})
-                    
-                    defaults.update({
-                        'kinematics_type': 'ackermann',
-                        'wheelbase': geometry.get('wheelbase', defaults['wheelbase']),
-                        'track_width': geometry.get('track_width', defaults['track_width']),
-                        'wheel_diameter': geometry.get('wheel_diameter', defaults['wheel_diameter']),
-                        'max_linear_speed': limits.get('max_linear_speed', defaults['max_linear_speed']),
-                        'max_angular_speed': limits.get('max_angular_speed', defaults['max_angular_speed']),
-                        'max_steering_angle': limits.get('max_steering_angle', defaults['max_steering_angle']),
-                        'left_rear_motor_id': motor.get('left_rear_id', defaults['left_rear_motor_id']),
-                        'right_rear_motor_id': motor.get('right_rear_id', defaults['right_rear_motor_id']),
-                        'motor_speed_factor': motor.get('speed_factor', defaults['motor_speed_factor']),
-                        'steering_servo_id': servo.get('steering_id', defaults['steering_servo_id']),
-                        'servo_neutral': servo.get('steering_center', defaults['servo_neutral']),
-                        'servo_range': servo.get('steering_range', defaults['servo_range']),
-                        'steering_direction': servo.get('steering_direction', defaults['steering_direction']),
-                    })
-                    logger.info("小车平台: 从 controller.json 加载配置")
-                except FileNotFoundError:
-                    logger.debug("controller.json 不存在，使用默认阿克曼配置")
-                    defaults['kinematics_type'] = 'ackermann'
-                except Exception as e:
-                    logger.warning(f"加载配置失败: {e}")
-                    defaults['kinematics_type'] = 'ackermann'
-            else:
-                # 测试平台：自动检测（先四足后阿克曼）
-                quadruped_loaded = False
-                try:
-                    quad_cfg = config_mgr.load("controller_quadruped")
-                    if quad_cfg.get('kinematics_type') == 'quadruped':
-                        defaults = quad_cfg
-                        quadruped_loaded = True
-                        logger.debug("测试平台: 从 controller_quadruped.json 加载四足配置")
-                except (FileNotFoundError, Exception):
-                    pass
-                
-                if not quadruped_loaded:
-                    try:
-                        chassis_cfg = config_mgr.load("controller")
-                        if chassis_cfg.get('kinematics_type') == 'quadruped':
-                            defaults = chassis_cfg
-                        else:
-                            geometry = chassis_cfg.get('geometry', {})
-                            limits = chassis_cfg.get('limits', {})
-                            motor = chassis_cfg.get('motor', {})
-                            servo = chassis_cfg.get('servo', {})
-                            
-                            defaults.update({
-                                'wheelbase': geometry.get('wheelbase', defaults['wheelbase']),
-                                'track_width': geometry.get('track_width', defaults['track_width']),
-                                'wheel_diameter': geometry.get('wheel_diameter', defaults['wheel_diameter']),
-                                'max_linear_speed': limits.get('max_linear_speed', defaults['max_linear_speed']),
-                                'max_angular_speed': limits.get('max_angular_speed', defaults['max_angular_speed']),
-                                'max_steering_angle': limits.get('max_steering_angle', defaults['max_steering_angle']),
-                                'left_rear_motor_id': motor.get('left_rear_id', defaults['left_rear_motor_id']),
-                                'right_rear_motor_id': motor.get('right_rear_id', defaults['right_rear_motor_id']),
-                                'motor_speed_factor': motor.get('speed_factor', defaults['motor_speed_factor']),
-                                'steering_servo_id': servo.get('steering_id', defaults['steering_servo_id']),
-                                'servo_neutral': servo.get('steering_center', defaults['servo_neutral']),
-                                'servo_range': servo.get('steering_range', defaults['servo_range']),
-                                'steering_direction': servo.get('steering_direction', defaults['steering_direction']),
-                            })
-                        logger.debug("测试平台: 从 controller.json 加载配置")
-                    except FileNotFoundError:
-                        logger.debug("controller.json 不存在，使用默认配置")
-                    except Exception as e:
-                        logger.warning(f"加载配置失败: {e}")
-        
+            try:
+                chassis_cfg = config_mgr.load("controller")
+                geometry = chassis_cfg.get('geometry', {})
+                limits = chassis_cfg.get('limits', {})
+                motor = chassis_cfg.get('motor', {})
+                servo = chassis_cfg.get('servo', {})
+
+                defaults.update({
+                    'kinematics_type': 'ackermann',
+                    'wheelbase': geometry.get('wheelbase', defaults['wheelbase']),
+                    'track_width': geometry.get('track_width', defaults['track_width']),
+                    'wheel_diameter': geometry.get('wheel_diameter', defaults['wheel_diameter']),
+                    'max_linear_speed': limits.get('max_linear_speed', defaults['max_linear_speed']),
+                    'max_angular_speed': limits.get('max_angular_speed', defaults['max_angular_speed']),
+                    'max_steering_angle': limits.get('max_steering_angle', defaults['max_steering_angle']),
+                    'left_rear_motor_id': motor.get('left_rear_id', defaults['left_rear_motor_id']),
+                    'right_rear_motor_id': motor.get('right_rear_id', defaults['right_rear_motor_id']),
+                    'motor_speed_factor': motor.get('speed_factor', defaults['motor_speed_factor']),
+                    'steering_servo_id': servo.get('steering_id', defaults['steering_servo_id']),
+                    'servo_neutral': servo.get('steering_center', defaults['servo_neutral']),
+                    'servo_range': servo.get('steering_range', defaults['servo_range']),
+                    'steering_direction': servo.get('steering_direction', defaults['steering_direction']),
+                })
+                logger.info("底盘配置: 从 controller.json 加载阿克曼参数")
+            except FileNotFoundError:
+                logger.debug("controller.json 不存在，使用默认阿克曼配置")
+                defaults['kinematics_type'] = 'ackermann'
+            except Exception as e:
+                logger.warning(f"加载配置失败: {e}")
+                defaults['kinematics_type'] = 'ackermann'
+
         # 应用覆盖
         defaults.update(overrides)
         
@@ -509,13 +432,6 @@ class ChassisController(SubModule):
         self.eventBus.subscribe(OLEDEvent, self._on_oled)
         self.eventBus.subscribe(SensorRequestEvent, self._on_sensor_request)
         self.eventBus.subscribe(OdometryResetEvent, self._on_odometry_reset)
-        # 四足平台事件
-        self.eventBus.subscribe(PuppyStanceEvent, self._on_puppy_stance)
-        self.eventBus.subscribe(PuppyGaitEvent, self._on_puppy_gait)
-        self.eventBus.subscribe(PuppyActionEvent, self._on_puppy_action)
-        self.eventBus.subscribe(PuppyGoHomeEvent, self._on_puppy_go_home)
-        self.eventBus.subscribe(PuppyArmEvent, self._on_puppy_arm)
-        self.eventBus.subscribe(PuppySelfBalanceEvent, self._on_puppy_self_balance)
         # 预制动作
         self.eventBus.subscribe(ChassisPresetActionEvent, self._on_preset_action)
     
@@ -534,13 +450,6 @@ class ChassisController(SubModule):
         self.eventBus.unsubscribe(OLEDEvent, self._on_oled)
         self.eventBus.unsubscribe(SensorRequestEvent, self._on_sensor_request)
         self.eventBus.unsubscribe(OdometryResetEvent, self._on_odometry_reset)
-        # 四足平台事件
-        self.eventBus.unsubscribe(PuppyStanceEvent, self._on_puppy_stance)
-        self.eventBus.unsubscribe(PuppyGaitEvent, self._on_puppy_gait)
-        self.eventBus.unsubscribe(PuppyActionEvent, self._on_puppy_action)
-        self.eventBus.unsubscribe(PuppyGoHomeEvent, self._on_puppy_go_home)
-        self.eventBus.unsubscribe(PuppyArmEvent, self._on_puppy_arm)
-        self.eventBus.unsubscribe(PuppySelfBalanceEvent, self._on_puppy_self_balance)
         # 预制动作
         self.eventBus.unsubscribe(ChassisPresetActionEvent, self._on_preset_action)
     
@@ -598,10 +507,7 @@ class ChassisController(SubModule):
             return self._simulate_move(linear_speed, angular_speed)
         
         try:
-            if isinstance(self._kinematics, QuadrupedKinematics):
-                return self._move_quadruped(linear_speed, angular_speed)
-            else:
-                return self._move_ackermann(linear_speed, angular_speed)
+            return self._move_ackermann(linear_speed, angular_speed)
         except Exception as e:
             logger.error(f"移动失败: {e}")
             self.handle_error(e, fatal=False, error_code="E6002")
@@ -662,38 +568,6 @@ class ChassisController(SubModule):
         
         return True
     
-    def _move_quadruped(self, linear_speed: float, angular_speed: float) -> bool:
-        '''
-        :brief 四足平台移动（委托 PuppyMotionEngine）
-        :param linear_speed: 线速度 (m/s)
-        :param angular_speed: 角速度 (rad/s)
-        :return: 成功返回 True
-        '''
-        if self._kinematics is None:
-            logger.warning("运动学策略未初始化")
-            return False
-        
-        limits = self._current_config.get('limits', {})
-        max_linear = limits.get('max_linear_speed', 0.3)
-        max_angular = limits.get('max_angular_speed', 1.0)
-        
-        linear = max(-max_linear, min(max_linear, linear_speed))
-        angular = max(-max_angular, min(max_angular, angular_speed))
-        
-        self._kinematics.compute(linear, angular)
-        
-        # 更新状态
-        self._current_linear_speed = linear
-        self._current_angular_speed = angular
-        
-        self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, linear)
-        self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, angular)
-        
-        new_state = STATE_CHASSIS_MOVING if (abs(linear) > 0.01 or abs(angular) > 0.01) else STATE_CHASSIS_IDLE
-        self.stateStore.set(KEY_CHASSIS_STATE, new_state)
-        
-        return True
-    
     def stop(self) -> bool:
         '''
         :brief 停止底盘（自动适配平台）
@@ -702,10 +576,7 @@ class ChassisController(SubModule):
         if self._simulation_active():
             return self._simulate_stop()
         try:
-            if isinstance(self._kinematics, QuadrupedKinematics):
-                return self._stop_quadruped()
-            else:
-                return self._stop_ackermann()
+            return self._stop_ackermann()
         except Exception as e:
             logger.error(f"停止失败: {e}")
             return False
@@ -721,19 +592,6 @@ class ChassisController(SubModule):
             [config.right_rear_motor_id, 0],
         ]
         self._motor_driver.set_motor_speed(speeds)
-        
-        self._current_linear_speed = 0.0
-        self._current_angular_speed = 0.0
-        self.stateStore.set(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)
-        self.stateStore.set(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)
-        self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
-        
-        return True
-    
-    def _stop_quadruped(self) -> bool:
-        '''四足平台停止'''
-        if self._kinematics is not None:
-            self._kinematics.compute(0.0, 0.0)
         
         self._current_linear_speed = 0.0
         self._current_angular_speed = 0.0
@@ -1119,70 +977,6 @@ class ChassisController(SubModule):
             self._current_config = current
             logger.info(f"底盘配置已更新: {list(event.config.keys())}")
     
-    # ============ 四足平台事件处理 ============
-    
-    def _get_quadruped_kin(self) -> Optional[QuadrupedKinematics]:
-        '''获取四足运动学实例（类型检查）'''
-        if isinstance(self._kinematics, QuadrupedKinematics):
-            return self._kinematics
-        return None
-    
-    def _on_puppy_stance(self, event: PuppyStanceEvent) -> None:
-        '''处理四足姿态控制事件'''
-        if self._simulation_active():
-            return
-        kin = self._get_quadruped_kin()
-        if kin is None:
-            logger.debug("非四足平台，忽略 PuppyStanceEvent")
-            return
-        kin.set_stance(event.height, event.pitch, event.roll, event.x_shift, event.run_time)
-    
-    def _on_puppy_gait(self, event: PuppyGaitEvent) -> None:
-        '''处理四足步态切换事件'''
-        if self._simulation_active():
-            return
-        kin = self._get_quadruped_kin()
-        if kin is None:
-            return
-        kin.set_gait(event.gait_name)
-    
-    def _on_puppy_action(self, event: PuppyActionEvent) -> None:
-        '''处理四足动作组执行事件'''
-        if self._simulation_active():
-            return
-        kin = self._get_quadruped_kin()
-        if kin is None:
-            return
-        kin.execute_action(event.action_name, wait=event.wait)
-    
-    def _on_puppy_go_home(self, event: PuppyGoHomeEvent) -> None:
-        '''处理四足回归站姿事件'''
-        if self._simulation_active():
-            return
-        kin = self._get_quadruped_kin()
-        if kin is None:
-            return
-        kin.go_home(event.run_time)
-    
-    def _on_puppy_arm(self, event: PuppyArmEvent) -> None:
-        '''处理四足机械臂控制事件'''
-        if self._simulation_active():
-            return
-        kin = self._get_quadruped_kin()
-        if kin is None:
-            return
-        # 机械臂 IK 通过引擎实现（预留接口）
-        logger.info(f"[Puppy] 机械臂移动: ({event.x}, {event.y}, {event.z}), {event.duration}ms")
-    
-    def _on_puppy_self_balance(self, event: PuppySelfBalanceEvent) -> None:
-        '''处理 IMU 自平衡开关事件'''
-        if self._simulation_active():
-            return
-        kin = self._get_quadruped_kin()
-        if kin is None:
-            return
-        kin.set_self_balancing(event.enabled)
-    
     # ============ 预制动作系统 ============
     
     def _on_preset_action(self, event: ChassisPresetActionEvent) -> None:
@@ -1209,7 +1003,6 @@ class ChassisController(SubModule):
         min_rotate_linear = presets.get('min_linear_for_rotate', 0.05)
         
         speed = event.speed if event.speed > 0 else default_linear
-        is_quadruped = isinstance(self._kinematics, QuadrupedKinematics)
         
         # 解析动作 → (linear, angular)
         linear, angular = 0.0, 0.0
@@ -1224,10 +1017,10 @@ class ChassisController(SubModule):
             linear, angular = speed * 0.5, turn_angular
         elif action == ACTION_ROTATE_LEFT:
             # 阿克曼无法原地旋转，使用极低速前进+最大转向
-            linear = 0.0 if is_quadruped else min_rotate_linear
+            linear = min_rotate_linear
             angular = -turn_angular
         elif action == ACTION_ROTATE_RIGHT:
-            linear = 0.0 if is_quadruped else min_rotate_linear
+            linear = min_rotate_linear
             angular = turn_angular
         elif action == ACTION_STOP:
             self._motion_cancel.set()
@@ -1337,61 +1130,21 @@ class ChassisController(SubModule):
         :brief 根据配置创建运动学策略实例
         :param config_dict: 底盘配置字典
         '''
-        kinematics_type = config_dict.get('kinematics_type', 'ackermann')
-        
-        # 安全校验：平台类型与运动学策略是否匹配
-        try:
-            platform = self.get_effective_platform()
-        except Exception:
-            platform = PLATFORM_TEST
-        
-        if platform == PLATFORM_DOG and kinematics_type != 'quadruped':
-            logger.warning(
-                f"平台类型为四足(dog)但运动学策略为 {kinematics_type}，"
-                "强制切换为 quadruped"
-            )
-            kinematics_type = 'quadruped'
-            config_dict['kinematics_type'] = 'quadruped'
-        elif platform == PLATFORM_CAR and kinematics_type == 'quadruped':
-            logger.warning(
-                "平台类型为小车(car)但运动学策略为 quadruped，"
-                "强制切换为 ackermann"
-            )
-            kinematics_type = 'ackermann'
-            config_dict['kinematics_type'] = 'ackermann'
-        
-        # 构建运动学配置
+        kinematics_type = 'ackermann'
+        config_dict['kinematics_type'] = kinematics_type
+
         kinematics_config = self._build_kinematics_config(config_dict)
-        
-        if kinematics_type == 'quadruped':
-            self._kinematics = QuadrupedKinematics(kinematics_config)
-            # 注入 motor_driver 和 eventBus 以初始化引擎
-            if self._motor_driver is not None:
-                self._kinematics.init_engine(
-                    motor_driver=self._motor_driver,
-                    event_bus=self.eventBus,
-                )
-                self._kinematics.start()
-            logger.info("运动学策略: 四足 (quadruped)")
-        else:
-            self._kinematics = AckermannKinematics(kinematics_config)
-            logger.info("运动学策略: 阿克曼 (ackermann)")
+
+        self._kinematics = AckermannKinematics(kinematics_config)
+        logger.info("运动学策略: 阿克曼 (ackermann)")
         
         self.stateStore.set(KEY_CHASSIS_KINEMATICS_TYPE, kinematics_type)
     
     def _build_kinematics_config(self, config_dict: Dict[str, Any]) -> Dict[str, Any]:
         '''
         :brief 将配置转换为运动学所需的结构
-        :desc 根据 kinematics_type 返回对应格式的配置。
-              四足平台直接使用 controller_quadruped.json 的完整结构。
+        :desc 活跃系统统一输出阿克曼运动学配置。
         '''
-        kinematics_type = config_dict.get('kinematics_type', 'ackermann')
-        
-        if kinematics_type == 'quadruped':
-            # 四足配置直接透传（已是嵌套结构）
-            return config_dict
-        
-        # 阿克曼配置：扁平 → 嵌套
         return {
             'geometry': {
                 'wheelbase': config_dict.get('wheelbase', DEFAULT_WHEELBASE),
@@ -1650,13 +1403,6 @@ __all__ = [
     'ChassisErrorEvent',
     'OdometryUpdateEvent',
     'OdometryResetEvent',
-    # 四足事件
-    'PuppyStanceEvent',
-    'PuppyGaitEvent',
-    'PuppyActionEvent',
-    'PuppyGoHomeEvent',
-    'PuppyArmEvent',
-    'PuppySelfBalanceEvent',
     # 预制动作
     'ChassisPresetActionEvent',
     'ChassisPresetActionCompleteEvent',

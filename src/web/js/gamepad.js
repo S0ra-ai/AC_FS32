@@ -41,8 +41,6 @@ class GamepadManager {
     this._serverConfig = {};
     this._ledOn = false;
     this._rgbIndex = -1;
-    this._dogActionIndex = -1;
-    this.dogState = { height: -10.0, pitch: 0.0, roll: 0.0, x_shift: -0.5, gait: 'fast' };
 
     // Default mapping (matches teleop.py)
     this.mapping = GamepadManager.defaultMapping(this.platformKey);
@@ -61,27 +59,14 @@ class GamepadManager {
   }
 
   static defaultMapping(platformKey = 'car') {
-    const buttons = platformKey === 'dog'
-      ? {
-          emergency_stop: { btn: 0, label: '急停 (A)' },
-          height_down:    { btn: 1, label: '降低高度 (B)' },
-          height_up:      { btn: 2, label: '提高高度 (X)' },
-          gait_cycle:     { btn: 3, label: '步态切换 (Y)' },
-          pitch_down:     { btn: 4, label: '低头 (LB)' },
-          pitch_up:       { btn: 5, label: '抬头 (RB)' },
-          speed_down:     { btn: 8, label: '速度- (Back)' },
-          speed_up:       { btn: 9, label: '速度+ (Start)' },
-          go_home:        { btn: 10, label: '回中站姿 (L3)' },
-          action_cycle:   { btn: 11, label: '动作循环 (R3)' },
-        }
-      : {
-          emergency_stop: { btn: 0, label: '急停 (A)' },
-          buzzer:         { btn: 1, label: '蜂鸣器 (B)' },
-          led_toggle:     { btn: 2, label: 'LED开关 (X)' },
-          rgb_toggle:     { btn: 3, label: 'RGB切换 (Y)' },
-          speed_down:     { btn: 4, label: '速度- (LB)' },
-          speed_up:       { btn: 5, label: '速度+ (RB)' },
-        };
+    const buttons = {
+      emergency_stop: { btn: 0, label: '急停 (A)' },
+      buzzer:         { btn: 1, label: '蜂鸣器 (B)' },
+      led_toggle:     { btn: 2, label: 'LED开关 (X)' },
+      rgb_toggle:     { btn: 3, label: 'RGB切换 (Y)' },
+      speed_down:     { btn: 4, label: '速度- (LB)' },
+      speed_up:       { btn: 5, label: '速度+ (RB)' },
+    };
     return {
       axes: {
         linear:  { axis: 1, inverted: true, label: '前进/后退' },
@@ -158,7 +143,7 @@ class GamepadManager {
   }
 
   setPlatform(platformKey) {
-    const next = platformKey === 'dog' ? 'dog' : 'car';
+    const next = platformKey === 'test' ? 'test' : 'car';
     if (this.platformKey === next) return;
     this.platformKey = next;
     this.mapping = GamepadManager.defaultMapping(this.platformKey);
@@ -168,8 +153,7 @@ class GamepadManager {
   _applyServerConfig() {
     const lookup = GamepadManager.STANDARD_BTN_CODES;
     const cfg = this._serverConfig || {};
-    const mappingKey = this.platformKey === 'dog' ? 'button_mapping_dog' : 'button_mapping';
-    const buttonMapping = cfg[mappingKey] || {};
+    const buttonMapping = cfg.button_mapping || {};
     const base = GamepadManager.defaultMapping(this.platformKey);
     const newMap = { ...base.buttons };
 
@@ -389,7 +373,6 @@ class GamepadManager {
   }
 
   _executeButtonAction(action, btnIndex, value) {
-    const dogActions = this._serverConfig?.dog_actions || [];
     const rgbPresets = [
       [[0, 255, 0, 0], [1, 255, 0, 0]],
       [[0, 0, 255, 0], [1, 0, 255, 0]],
@@ -398,13 +381,6 @@ class GamepadManager {
       [[0, 0, 255, 255], [1, 0, 255, 255]],
       [[0, 0, 0, 0], [1, 0, 0, 0]],
     ];
-    const stanceParams = () => ({
-      height: this.dogState.height,
-      pitch: this.dogState.pitch,
-      roll: this.dogState.roll,
-      x_shift: this.dogState.x_shift,
-      run_time: 300,
-    });
 
     switch (action) {
       case 'emergency_stop':
@@ -436,48 +412,6 @@ class GamepadManager {
       case 'speed_up':
         this.speedScale = Math.min(1.0, Math.round((this.speedScale + 0.1) * 10) / 10);
         if (this.vibrationEnabled) this._vibrate(50);
-        break;
-
-      case 'height_down':
-        this.dogState.height = Math.max(-15.0, Math.min(-5.0, this.dogState.height - 1.0));
-        this._sendCommand('PuppyStanceEvent', stanceParams());
-        break;
-
-      case 'height_up':
-        this.dogState.height = Math.max(-15.0, Math.min(-5.0, this.dogState.height + 1.0));
-        this._sendCommand('PuppyStanceEvent', stanceParams());
-        break;
-
-      case 'pitch_down':
-        this.dogState.pitch = Math.max(-30.0, Math.min(30.0, this.dogState.pitch - 5.0));
-        this._sendCommand('PuppyStanceEvent', stanceParams());
-        break;
-
-      case 'pitch_up':
-        this.dogState.pitch = Math.max(-30.0, Math.min(30.0, this.dogState.pitch + 5.0));
-        this._sendCommand('PuppyStanceEvent', stanceParams());
-        break;
-
-      case 'gait_cycle': {
-        const gaits = ['fast', 'slow', 'trot', 'walk', 'amble', 'crawl'];
-        const nextIndex = (gaits.indexOf(this.dogState.gait) + 1 + gaits.length) % gaits.length;
-        this.dogState.gait = gaits[nextIndex];
-        this._sendCommand('PuppyGaitEvent', { gait_name: this.dogState.gait });
-        break;
-      }
-
-      case 'go_home':
-        this.dogState = { height: -10.0, pitch: 0.0, roll: 0.0, x_shift: -0.5, gait: 'fast' };
-        this._sendCommand('PuppyGoHomeEvent', { run_time: 300 });
-        break;
-
-      case 'action_cycle':
-        if (!dogActions.length) break;
-        this._dogActionIndex = (this._dogActionIndex + 1) % dogActions.length;
-        this._sendCommand('PuppyActionEvent', {
-          action_name: dogActions[this._dogActionIndex],
-          wait: false,
-        });
         break;
     }
 

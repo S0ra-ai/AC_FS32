@@ -146,7 +146,7 @@ class MqttClientModule(SubModule):
             self._device_id = config.get("device_id", "")
             if not self._device_id:
                 platform_type = self.get_platform()
-                platform_names = {0: "test", 1: "car", 2: "dog"}
+                platform_names = {0: "test", 1: "car"}
                 prefix = platform_names.get(platform_type, "robot")
                 self._device_id = f"{prefix}-{platform.node()[:8]}"
 

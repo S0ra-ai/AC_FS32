@@ -35,11 +35,10 @@ from core.pub.states.system import (
     KEY_SYSTEM_SIMULATION_MODE,
     KEY_SYSTEM_SIMULATION_PLATFORM,
     PLATFORM_CAR,
-    PLATFORM_DOG,
     PLATFORM_KEY_TO_CONST,
 )
 from sub.controller import ChassisController
-from sub.controller.events import ChassisMoveEvent, ChassisStopEvent, LEDEvent, PuppyGaitEvent
+from sub.controller.events import ChassisMoveEvent, ChassisStopEvent, LEDEvent
 from sub.simulation_runtime import SimulationRuntime
 from sub.teleop import TeleopController
 
@@ -142,19 +141,17 @@ def test_simulation_runtime_takes_over_effective_platform():
     runtime.set_main_controller(main)
     runtime.initialize()
 
-    event_bus.publish(SimulationModeEnterEvent(platform_type="dog"))
+    event_bus.publish(SimulationModeEnterEvent(platform_type="car"))
     event_bus.publish(ChassisMoveEvent(linear_speed=0.2, angular_speed=0.1))
-    event_bus.publish(PuppyGaitEvent(gait_name="trot"))
     event_bus.publish(LEDEvent(on=True))
     time.sleep(0.15)
 
     snapshot = runtime.get_state_snapshot()
-    assert state_store.get(KEY_SYSTEM_EFFECTIVE_PLATFORM) == PLATFORM_DOG
-    assert state_store.get(KEY_SYSTEM_PLATFORM) == PLATFORM_DOG
+    assert state_store.get(KEY_SYSTEM_EFFECTIVE_PLATFORM) == PLATFORM_CAR
+    assert state_store.get(KEY_SYSTEM_PLATFORM) == PLATFORM_CAR
     assert snapshot["active"] is True
-    assert snapshot["platform"] == "dog"
+    assert snapshot["platform"] == "car"
     assert snapshot["velocity"]["linear"] == 0.2
-    assert snapshot["dog"]["gait"] == "trot"
     assert snapshot["peripherals"]["led"]["on"] is True
 
     runtime.shutdown()
@@ -195,7 +192,6 @@ def test_teleop_publishes_stop_when_axes_return_to_zero():
     teleop = TeleopController(event_bus, state_store, data_buffer, stream_channel)
     teleop.set_main_controller(main)
     teleop._car_button_mapping = {}
-    teleop._dog_button_mapping = {}
     teleop._sync_platform_mapping(force=True)
     teleop._drive_mode = "stick"
     teleop._max_linear = 0.35
@@ -236,11 +232,12 @@ def test_monitor_api_enter_simulation_updates_effective_platform():
     snapshot = monitor._get_simulation_state()
 
     assert result["status"] == "ok"
+    assert result["platform"] == "car"
     assert state_store.get(KEY_SYSTEM_SIMULATION_MODE) is True
-    assert state_store.get(KEY_SYSTEM_SIMULATION_PLATFORM) == "dog"
-    assert state_store.get(KEY_SYSTEM_EFFECTIVE_PLATFORM) == PLATFORM_DOG
-    assert state_store.get(KEY_SYSTEM_PLATFORM) == PLATFORM_DOG
-    assert snapshot["effective_platform"] == PLATFORM_DOG
+    assert state_store.get(KEY_SYSTEM_SIMULATION_PLATFORM) == "car"
+    assert state_store.get(KEY_SYSTEM_EFFECTIVE_PLATFORM) == PLATFORM_CAR
+    assert state_store.get(KEY_SYSTEM_PLATFORM) == PLATFORM_CAR
+    assert snapshot["effective_platform"] == PLATFORM_CAR
     assert snapshot["physical_platform"] == PLATFORM_CAR
 
     runtime.shutdown()

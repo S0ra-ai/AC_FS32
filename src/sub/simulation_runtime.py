@@ -53,12 +53,6 @@ from sub.controller.events import (
     MotionEvent,
     OLEDEvent,
     OdometryUpdateEvent,
-    PuppyActionEvent,
-    PuppyArmEvent,
-    PuppyGoHomeEvent,
-    PuppyGaitEvent,
-    PuppySelfBalanceEvent,
-    PuppyStanceEvent,
     RGBEvent,
     SensorDataEvent,
     SensorRequestEvent,
@@ -97,7 +91,6 @@ KEY_SIM_STEERING_ANGLE = "simulation.steering_angle"
 KEY_SIM_COLLIDED = "simulation.collided"
 KEY_SIM_LAST_COMMAND = "simulation.last_command"
 KEY_SIM_OBSTACLES = "simulation.scene.obstacles"
-KEY_SIM_DOG_STATE = "simulation.dog.state"
 KEY_SIM_PERIPHERALS = "simulation.peripherals"
 
 
@@ -136,7 +129,6 @@ class SimulationRuntime(SubModule):
             "steering_angle": 0.0,
             "collided": False,
         }
-        self._dog_state: Dict[str, Any] = {}
         self._peripherals: Dict[str, Any] = {}
         self._timed_action: Optional[Dict[str, Any]] = None
         self._last_collision_ts = 0.0
@@ -164,7 +156,6 @@ class SimulationRuntime(SubModule):
         if stored_platform in self._platform_specs:
             self._platform_key = stored_platform
         self._obstacles = copy.deepcopy(config.get("default_obstacles", []))
-        self._dog_state = self._default_dog_state()
         self._peripherals = self._default_peripherals()
 
         self._publish_state(reset_pose=True)
@@ -200,12 +191,6 @@ class SimulationRuntime(SubModule):
         self.eventBus.subscribe(ChassisEmergencyStopEvent, self._on_emergency_stop)
         self.eventBus.subscribe(ChassisPresetActionEvent, self._on_preset_action)
         self.eventBus.subscribe(MotionEvent, self._on_motion)
-        self.eventBus.subscribe(PuppyStanceEvent, self._on_puppy_stance)
-        self.eventBus.subscribe(PuppyGaitEvent, self._on_puppy_gait)
-        self.eventBus.subscribe(PuppyActionEvent, self._on_puppy_action)
-        self.eventBus.subscribe(PuppyArmEvent, self._on_puppy_arm)
-        self.eventBus.subscribe(PuppyGoHomeEvent, self._on_puppy_go_home)
-        self.eventBus.subscribe(PuppySelfBalanceEvent, self._on_puppy_self_balance)
         self.eventBus.subscribe(BuzzerEvent, self._on_buzzer)
         self.eventBus.subscribe(LEDEvent, self._on_led)
         self.eventBus.subscribe(RGBEvent, self._on_rgb)
@@ -222,12 +207,6 @@ class SimulationRuntime(SubModule):
         self.eventBus.unsubscribe(ChassisEmergencyStopEvent, self._on_emergency_stop)
         self.eventBus.unsubscribe(ChassisPresetActionEvent, self._on_preset_action)
         self.eventBus.unsubscribe(MotionEvent, self._on_motion)
-        self.eventBus.unsubscribe(PuppyStanceEvent, self._on_puppy_stance)
-        self.eventBus.unsubscribe(PuppyGaitEvent, self._on_puppy_gait)
-        self.eventBus.unsubscribe(PuppyActionEvent, self._on_puppy_action)
-        self.eventBus.unsubscribe(PuppyArmEvent, self._on_puppy_arm)
-        self.eventBus.unsubscribe(PuppyGoHomeEvent, self._on_puppy_go_home)
-        self.eventBus.unsubscribe(PuppySelfBalanceEvent, self._on_puppy_self_balance)
         self.eventBus.unsubscribe(BuzzerEvent, self._on_buzzer)
         self.eventBus.unsubscribe(LEDEvent, self._on_led)
         self.eventBus.unsubscribe(RGBEvent, self._on_rgb)
@@ -254,7 +233,6 @@ class SimulationRuntime(SubModule):
                 "collided": self._state["collided"],
                 "last_command": self.stateStore.get(KEY_SIM_LAST_COMMAND, "--"),
                 "obstacles": copy.deepcopy(self._obstacles),
-                "dog": copy.deepcopy(self._dog_state),
                 "peripherals": copy.deepcopy(self._peripherals),
             }
 
@@ -290,7 +268,6 @@ class SimulationRuntime(SubModule):
             self._timed_action = None
             if reset_obstacles:
                 self._obstacles = []
-            self._dog_state = self._default_dog_state()
             self._peripherals = self._default_peripherals()
         self._publish_state(reset_pose=True)
         self._publish_odometry()
@@ -327,13 +304,12 @@ class SimulationRuntime(SubModule):
 
     def _on_sim_enter(self, event: SimulationModeEnterEvent) -> None:
         platform_key = str(event.platform_type or "car").strip().lower()
-        if platform_key not in PLATFORM_KEY_TO_CONST:
+        if platform_key not in ("car", "test"):
             platform_key = "car"
         with self._lock:
             self._platform_key = platform_key
             self._reset_pose_locked()
             self._timed_action = None
-            self._dog_state = self._default_dog_state()
             self._peripherals = self._default_peripherals()
         self.stateStore.set(KEY_SYSTEM_SIMULATION_MODE, True)
         self.stateStore.set(KEY_SYSTEM_SIMULATION_PLATFORM, platform_key)
@@ -347,7 +323,6 @@ class SimulationRuntime(SubModule):
         with self._lock:
             self._reset_pose_locked()
             self._timed_action = None
-            self._dog_state = self._default_dog_state()
             self._peripherals = self._default_peripherals()
         self.stateStore.set(KEY_SYSTEM_SIMULATION_MODE, False)
         self.stateStore.set(KEY_SYSTEM_SIMULATION_PLATFORM, "")
@@ -444,76 +419,6 @@ class SimulationRuntime(SubModule):
                 error_type="SIMULATION_MOTION_FAILED",
                 error_message=str(exc),
             ))
-
-    def _on_puppy_stance(self, event: PuppyStanceEvent) -> None:
-        if not self._simulation_active() or self._platform_key != "dog":
-            return
-        with self._lock:
-            self._dog_state.update({
-                "height": float(event.height),
-                "pitch": float(event.pitch),
-                "roll": float(event.roll),
-                "x_shift": float(event.x_shift),
-                "last_action": "stance",
-                "last_action_time": time.time(),
-            })
-        self._set_last_command("dog:stance")
-        self._publish_state()
-
-    def _on_puppy_gait(self, event: PuppyGaitEvent) -> None:
-        if not self._simulation_active() or self._platform_key != "dog":
-            return
-        with self._lock:
-            self._dog_state["gait"] = event.gait_name
-            self._dog_state["last_action"] = "gait"
-            self._dog_state["last_action_time"] = time.time()
-        self._set_last_command(f"dog:gait:{event.gait_name}")
-        self._publish_state()
-
-    def _on_puppy_action(self, event: PuppyActionEvent) -> None:
-        if not self._simulation_active() or self._platform_key != "dog":
-            return
-        with self._lock:
-            self._dog_state["action"] = event.action_name
-            self._dog_state["last_action"] = "action"
-            self._dog_state["last_action_time"] = time.time()
-        self._set_last_command(f"dog:action:{event.action_name}")
-        self._publish_state()
-
-    def _on_puppy_arm(self, event: PuppyArmEvent) -> None:
-        if not self._simulation_active() or self._platform_key != "dog":
-            return
-        with self._lock:
-            self._dog_state["arm"] = {
-                "x": float(event.x),
-                "y": float(event.y),
-                "z": float(event.z),
-                "duration": int(event.duration),
-            }
-            self._dog_state["last_action"] = "arm"
-            self._dog_state["last_action_time"] = time.time()
-        self._set_last_command("dog:arm")
-        self._publish_state()
-
-    def _on_puppy_go_home(self, event: PuppyGoHomeEvent) -> None:
-        if not self._simulation_active() or self._platform_key != "dog":
-            return
-        with self._lock:
-            self._dog_state = self._default_dog_state()
-            self._dog_state["last_action"] = "home"
-            self._dog_state["last_action_time"] = time.time()
-        self._set_last_command("dog:home")
-        self._publish_state()
-
-    def _on_puppy_self_balance(self, event: PuppySelfBalanceEvent) -> None:
-        if not self._simulation_active() or self._platform_key != "dog":
-            return
-        with self._lock:
-            self._dog_state["self_balance"] = bool(event.enabled)
-            self._dog_state["last_action"] = "self_balance"
-            self._dog_state["last_action_time"] = time.time()
-        self._set_last_command(f"dog:self_balance:{int(event.enabled)}")
-        self._publish_state()
 
     def _on_buzzer(self, event: BuzzerEvent) -> None:
         if not self._simulation_active():
@@ -756,7 +661,6 @@ class SimulationRuntime(SubModule):
             self.stateStore.set(KEY_SIM_STEERING_ANGLE, self._state["steering_angle"])
             self.stateStore.set(KEY_SIM_COLLIDED, self._state["collided"])
             self.stateStore.set(KEY_SIM_OBSTACLES, copy.deepcopy(self._obstacles))
-            self.stateStore.set(KEY_SIM_DOG_STATE, copy.deepcopy(self._dog_state))
             self.stateStore.set(KEY_SIM_PERIPHERALS, copy.deepcopy(self._peripherals))
 
             chassis_state = STATE_CHASSIS_IDLE
@@ -910,10 +814,10 @@ class SimulationRuntime(SubModule):
             linear = speed * 0.5
             angular = turn_angular
         elif event.action == ACTION_ROTATE_LEFT:
-            linear = 0.0 if self._platform_key == "dog" else min_rotate_linear
+            linear = min_rotate_linear
             angular = -turn_angular
         elif event.action == ACTION_ROTATE_RIGHT:
-            linear = 0.0 if self._platform_key == "dog" else min_rotate_linear
+            linear = min_rotate_linear
             angular = turn_angular
         elif event.action == ACTION_ARC_LEFT:
             linear = speed
@@ -966,20 +870,6 @@ class SimulationRuntime(SubModule):
         })
         self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
 
-    def _default_dog_state(self) -> Dict[str, Any]:
-        dog_spec = self._platform_specs.get("dog", {})
-        return {
-            "gait": dog_spec.get("default_gait", "fast"),
-            "height": dog_spec.get("default_height", -10.0),
-            "pitch": dog_spec.get("default_pitch", 0.0),
-            "roll": 0.0,
-            "x_shift": dog_spec.get("default_x_shift", -0.5),
-            "action": "",
-            "self_balance": False,
-            "last_action": "",
-            "last_action_time": 0.0,
-        }
-
     def _default_peripherals(self) -> Dict[str, Any]:
         return {
             "buzzer": {"frequency": 0, "duration": 0.0, "timestamp": 0.0},
@@ -1002,24 +892,6 @@ class SimulationRuntime(SubModule):
             "arc_angular_speed": 0.3,
             "speed_step": 0.1,
             "min_linear_for_rotate": 0.05,
-        }
-        dog = {
-            "wheelbase": 0.20,
-            "track_width": 0.15,
-            "body_length": 0.20,
-            "body_width": 0.15,
-            "max_linear_speed": 0.3,
-            "max_angular_speed": 1.0,
-            "max_steering_angle": 0.0,
-            "default_linear_speed": 0.15,
-            "turn_angular_speed": 0.5,
-            "arc_angular_speed": 0.25,
-            "speed_step": 0.05,
-            "min_linear_for_rotate": 0.0,
-            "default_gait": "fast",
-            "default_height": -10.0,
-            "default_pitch": 0.0,
-            "default_x_shift": -0.5,
         }
 
         config_mgr = self.get_config_manager()
@@ -1046,33 +918,8 @@ class SimulationRuntime(SubModule):
             except Exception as exc:
                 self.logger.debug(f"加载小车仿真配置失败: {exc}")
 
-            try:
-                dog_cfg = config_mgr.load("controller_quadruped")
-                geometry = dog_cfg.get("geometry", {})
-                limits = dog_cfg.get("limits", {})
-                presets = dog_cfg.get("presets", {})
-                default_stance_key = dog_cfg.get("default_stance", "stand")
-                default_stance = dog_cfg.get("stances", {}).get(default_stance_key, {})
-                dog.update({
-                    "body_length": float(geometry.get("body_length", dog["body_length"])),
-                    "body_width": float(geometry.get("body_width", dog["body_width"])),
-                    "max_linear_speed": float(limits.get("max_linear_speed", dog["max_linear_speed"])),
-                    "max_angular_speed": float(limits.get("max_angular_speed", dog["max_angular_speed"])),
-                    "default_linear_speed": float(presets.get("default_linear_speed", dog["default_linear_speed"])),
-                    "turn_angular_speed": float(presets.get("turn_angular_speed", dog["turn_angular_speed"])),
-                    "arc_angular_speed": float(presets.get("arc_angular_speed", dog["arc_angular_speed"])),
-                    "speed_step": float(presets.get("speed_step", dog["speed_step"])),
-                    "default_gait": dog_cfg.get("default_gait", dog["default_gait"]),
-                    "default_height": float(default_stance.get("height", dog["default_height"])),
-                    "default_pitch": float(default_stance.get("pitch", dog["default_pitch"])),
-                    "default_x_shift": float(default_stance.get("x_shift", dog["default_x_shift"])),
-                })
-            except Exception as exc:
-                self.logger.debug(f"加载小狗仿真配置失败: {exc}")
-
         specs = {
             "car": car,
-            "dog": dog,
             "test": copy.deepcopy(car),
         }
         specs["test"].update({

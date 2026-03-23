@@ -91,8 +91,12 @@ def _parse_platform(value: str) -> int:
     '''
     :brief 将平台名称转换为整数
     '''
-    mapping = {"test": 0, "car": 1, "dog": 2}
-    return mapping.get(value.lower().strip(), 0)
+    normalized = value.lower().strip()
+    if normalized == "dog":
+        logger.warning("AC_FS32_PLATFORM=dog 已归档，自动回退到 car")
+        normalized = "car"
+    mapping = {"test": 0, "car": 1}
+    return mapping.get(normalized, 0)
 
 
 def _parse_bool(value: str) -> bool:

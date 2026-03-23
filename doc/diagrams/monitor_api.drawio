@@ -105,7 +105,7 @@
     </mxCell>
     
     <!-- ===== CENTER: WebSocket ===== -->
-    <mxCell id="ws_title" value="WebSocket (2 通道)" style="text;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#b85450;" vertex="1" parent="1">
+    <mxCell id="ws_title" value="WebSocket (主通道 + 历史占位)" style="text;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#b85450;" vertex="1" parent="1">
       <mxGeometry x="290" y="155" width="140" height="16" as="geometry"/>
     </mxCell>
     
@@ -129,13 +129,13 @@
       <mxGeometry x="298" y="246" width="214" height="16" as="geometry"/>
     </mxCell>
     
-    <mxCell id="ws_fit_label" value="/ws/fitness 健身通道" style="text;fontSize=11;fontStyle=5;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+    <mxCell id="ws_fit_label" value="/ws/fitness 历史占位" style="text;fontSize=11;fontStyle=5;fillColor=none;strokeColor=none;" vertex="1" parent="1">
       <mxGeometry x="298" y="270" width="120" height="12" as="geometry"/>
     </mxCell>
-    <mxCell id="ws_fit1" value="S->C: SitupCount/Start/Stop/End" style="rounded=0;fillColor=#fff;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
+    <mxCell id="ws_fit1" value="S->C: archived notice" style="rounded=0;fillColor=#fff;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
       <mxGeometry x="298" y="284" width="214" height="16" as="geometry"/>
     </mxCell>
-    <mxCell id="ws_fit2" value="C->S: start_exercise / stop_exercise" style="rounded=0;fillColor=#ffe6e6;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
+    <mxCell id="ws_fit2" value="C->S: archived only" style="rounded=0;fillColor=#ffe6e6;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="1">
       <mxGeometry x="298" y="302" width="214" height="16" as="geometry"/>
     </mxCell>
     
@@ -223,7 +223,7 @@
     <mxCell id="flow4" value="broadcast&#xa;/ws 客户端" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
       <mxGeometry x="388" y="510" width="80" height="34" as="geometry"/>
     </mxCell>
-    <mxCell id="flow5" value="broadcast&#xa;/ws/fitness" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
+    <mxCell id="flow5" value="broadcast&#xa;/ws/fitness archived" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;whiteSpace=wrap;" vertex="1" parent="1">
       <mxGeometry x="488" y="510" width="80" height="34" as="geometry"/>
     </mxCell>
     <mxCell id="ef1" style="endArrow=classic;strokeColor=#666;fontSize=11;" edge="1" source="flow1" target="flow2" parent="1"/>

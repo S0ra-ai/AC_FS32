@@ -13,7 +13,6 @@
 - [submodules.json — 子模块注册与启用](#submodulesjson--子模块注册与启用)
 - [hal.json — 硬件抽象层配置](#haljson--硬件抽象层配置)
 - [controller.json — 底盘控制器配置](#controllerjson--底盘控制器配置)
-- [controller_quadruped.json](#controller_quadrupedjson)
 - [voice_recognition.json — 语音识别配置](#voice_recognitionjson--语音识别配置)
 - [wakeup_word.json — 唤醒词检测配置](#wakeup_wordjson--唤醒词检测配置)
 - [text_to_speech.json — 语音合成配置](#text_to_speechjson--语音合成配置)
@@ -40,7 +39,6 @@
 - [nano_tracker.json — NanoTrack 目标追踪配置](#nano_trackerjson--nanotrack-目标追踪配置)
 - [qr_detector.json — QR 码检测配置](#qr_detectorjson--qr-码检测配置)
 - [servo_deviation.json — 舵机偏差数据](#servo_deviationjson--舵机偏差数据)
-- [situp_counter.json — 仰卧起坐计数配置](#situp_counterjson--仰卧起坐计数配置)
 - [workflows.json — 工作流定义配置](#workflowsjson--工作流定义配置)
 - [ws_streamer.json — WebSocket 流配置](#ws_streamerjson--websocket-流配置)
 
@@ -61,7 +59,7 @@
 
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `platform.type` | int | `0` | 平台类型：`0`=测试（Windows），`1`=小车（Ackermann），`2`=小狗（Quadruped） |
+| `platform.type` | int | `0` | 平台类型：`0`=测试（Windows），`1`=小车（Ackermann） |
 | `debug.enabled` | bool | `false` | 持久调试模式：自动启用 Monitor 等调试功能（由 `.env` `AC_FS32_DEBUG` 在 `--init` 时写入） |
 | `monitor.enabled` | bool | `false` | 是否启用 MonitorAPI 监控服务（debug 模式下自动覆盖为 `true`） |
 | `monitor.host` | string | `"0.0.0.0"` | 监控服务监听地址，`"0.0.0.0"` 局域网可访问，`"127.0.0.1"` 仅本机 |
@@ -74,7 +72,7 @@
 | `hardware.microphone_enabled` | bool | `true` | 是否启用麦克风 |
 | `hardware.speaker_enabled` | bool | `true` | 是否启用扬声器 |
 
-> **注意**：环境变量 `AC_FS32_PLATFORM` 优先于 `platform.type` 配置。可选值：`test`、`car`、`dog`。
+> **注意**：环境变量 `AC_FS32_PLATFORM` 优先于 `platform.type` 配置。可选值：`test`、`car`。历史 `dog` 平台代码已迁入 `bak/puppy/ac_fs32/`。
 
 ### 监控服务使用指南
 
@@ -163,16 +161,15 @@
 | `nano_tracker` | `NanoTracker` | NanoTrack 目标追踪 |
 | `fall_detection` | `FallDetector` | 跌倒检测 |
 | `qr_detector` | `QRDetector` | QR 码检测 |
-| `situp_counter` | `SitupCounter` | 仰卧起坐计数 |
 
 ### 启动模式分类
 
 | 模式 | 模块 | 说明 |
 |------|------|------|
 | `auto_start: true` | logger, wakeup_word, text_to_speech, controller, simulation_runtime, teleop, llm_service, interaction_manager, mqtt_client, ws_streamer, perception_fusion | 服务型/常驻型，初始化后自动启动 |
-| `auto_start: false` | voice_recognition, object_tracking, line_following, yolo_detector, hand_gesture, lidar_controller, slam, navigation, llm_agent, person_follower, nano_tracker, fall_detection, qr_detector, situp_counter, calibration | 事件触发型，初始化并订阅事件，收到特定事件后启动 |
+| `auto_start: false` | voice_recognition, object_tracking, line_following, yolo_detector, hand_gesture, lidar_controller, slam, navigation, llm_agent, person_follower, nano_tracker, fall_detection, qr_detector, calibration | 事件触发型，初始化并订阅事件，收到特定事件后启动 |
 
-> **effective platform 语义**：`system.platform` / `system.effective_platform` 表示当前业务层应按哪个平台运行；硬件真实平台保留在 `system.physical_platform`，主要用于 HAL 初始化和诊断。进入仿真后，`simulation_runtime` 会把 effective platform 切到所选 `car` / `dog`。
+> **effective platform 语义**：`system.platform` / `system.effective_platform` 表示当前业务层应按哪个平台运行；硬件真实平台保留在 `system.physical_platform`，主要用于 HAL 初始化和诊断。进入仿真后，`simulation_runtime` 会把 effective platform 切到所选 `car` / `test`。
 
 ---
 
@@ -213,7 +210,7 @@ HAL 设备的默认配置参数。
 | `baudrate` | int | `1000000` | 波特率 |
 | `timeout` | float | `0.5` | 串口超时（秒） |
 
-> **小狗平台串口探测**：当 `system.json` 的 `platform.type=2`（小狗）时，若配置的设备路径打开失败，
+> **历史说明**：旧版小狗平台串口探测与四足配置已迁入 `bak/puppy/ac_fs32/`，当前活跃系统不再加载 `controller_quadruped.json`。
 > 系统会自动尝试 `/dev/ttyUSB0`、`/dev/ttyUSB1`、`/dev/ttyUSB2`。适用于开发阶段 USB 串口接口不固定的场景。
 
 ### lidar — LiDAR
@@ -320,85 +317,9 @@ Ackermann 底盘运动学和电机控制参数。
 
 ## controller_quadruped.json
 
-四足机器人（小狗平台）底盘控制器配置。当 `system.json` 中 `platform.type=2` 时加载。
+历史四足机器人（小狗平台）底盘控制器配置。活跃系统已不再加载，文件已迁入 `bak/puppy/ac_fs32/config/controller_quadruped.json`。
 
-### 基本结构
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `kinematics_type` | string | `"quadruped"` | 运动学类型 |
-| `chassis_type` | string | `"quadruped"` | 底盘类型 |
-| `enabled` | bool | `true` | 是否启用 |
-| `auto_start` | bool | `false` | 是否自动启动 |
-
-### geometry — 躯体几何参数
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `body_length` | float | `0.20` | 躯干长度 (m) |
-| `body_width` | float | `0.15` | 躯干宽度 (m) |
-| `upper_leg_length` | float | `0.06` | 大腿长度 (m) |
-| `lower_leg_length` | float | `0.06` | 小腿长度 (m) |
-
-### legs — 腿部配置
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `count` | int | `4` | 腿数量 |
-| `servos_per_leg` | int | `2` | 每腿舵机数 |
-| `servo_map` | object | — | 腿名 → 舵机 ID 列表映射 |
-
-`servo_map` 示例：
-```json
-{
-    "right_front": [1, 2],
-    "left_front": [3, 4],
-    "right_rear": [5, 6],
-    "left_rear": [7, 8]
-}
-```
-
-### gaits — 步态预设
-
-每种步态包含 4 个参数：
-
-| 参数 | 类型 | 说明 |
-|------|------|------|
-| `overlap_time` | float | 支撑相重叠时间 (s) |
-| `swing_time` | float | 摆动相时间 (s) |
-| `clearance_time` | float | 离地间隙时间 (s) |
-| `z_clearance` | float | 抬脚高度 (cm) |
-
-预设步态：`fast`, `slow`, `walk`, `trot`, `amble`, `crawl`, `dance`, `mark_time`
-
-### stances — 姿态预设
-
-每种姿态包含：
-
-| 参数 | 类型 | 说明 |
-|------|------|------|
-| `height` | float | 机体高度 (cm，负值) |
-| `pitch` | float | 俯仰角 (度) |
-| `roll` | float | 横滚角 (度) |
-| `x_shift` | float | 重心偏移 (cm) |
-
-预设姿态：`stand`, `lie_down`, `look_down`, `look_down_10deg`, `look_down_20deg`, `look_down_30deg`, `stand_low`
-
-### self_balancing — IMU 自平衡
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `enabled` | bool | `false` | 是否启用自平衡 |
-| `update_rate` | int | `100` | 更新频率 (Hz) |
-| `filter_k2` | float | `0.02` | 互补滤波系数 |
-
-### arm — 机械臂
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `enabled` | bool | `true` | 是否启用机械臂 |
-| `servo_ids` | int[] | `[9, 10, 11]` | 机械臂舵机 ID |
-| `default_position` | object | `{x:8.51, y:0, z:3.3}` | 默认位置 (cm) |
+当前文档不再展开该配置字段，避免与小车主线混淆；如需追溯历史四足参数，请直接查看归档配置文件。
 
 ---
 
@@ -430,7 +351,7 @@ Ackermann 底盘运动学和电机控制参数。
 | `wakeup_method` | string | `"software"` | 唤醒方式：`software`（软件 VAD）或 `wonderecho`（WonderEcho Pro 硬件） |
 | `wonderecho_port` | string | `"/dev/wonderecho"` | WonderEcho Pro 串口路径 |
 | `wonderecho_baudrate` | int | `115200` | WonderEcho Pro 波特率 |
-| `wakeup_word` | string[] | `["小车", "小狗"]` | 唤醒词列表 |
+| `wakeup_word` | string[] | `["小车"]` | 唤醒词列表 |
 | `enabled` | bool | `true` | 是否启用 |
 | `threshold` | int | `500` | 唤醒阈值 |
 | `sensitivity` | int | `20` | 灵敏度（1-100），越高越易触发，建议 15-25 |
@@ -806,7 +727,7 @@ LLM 返回 JSON 格式，包含以下字段：
 | 变量 | 说明 |
 |------|------|
 | `{{actions}}` | 运行时注入的可用动作列表（来自 `action_registry`） |
-| `{{platform}}` | 当前平台类型（测试/小车/小狗） |
+| `{{platform}}` | 当前平台类型（测试/小车） |
 | `{{knowledge}}` | RAG 知识库检索结果 |
 
 ---
@@ -889,12 +810,8 @@ LLM 返回 JSON 格式，包含以下字段：
 | `speed_scale_step` | float | `0.1` | 速度档位步长 |
 | `initial_speed_scale` | float | `0.5` | 初始速度档位 |
 | `button_mapping` | object | — | 小车 / 测试平台按键映射 |
-| `button_mapping_dog` | object | — | 小狗平台按键映射 |
-| `dog_actions` | string[] | `[]` | 小狗 `action_cycle` 循环动作列表，为空时使用默认动作 |
-| `stance` | object | — | 小狗姿态微调步长、范围和初始值 |
-| `gaits` | string[] | — | 小狗步态循环列表 |
 
-> `teleop` 会根据 effective platform 在 `button_mapping` 与 `button_mapping_dog` 之间自动切换。MonitorAPI 热重载时重启的是子模块 key `teleop`，不是类名 `TeleopController`。
+> `teleop` 当前统一使用 `button_mapping`。MonitorAPI 热重载时重启的是子模块 key `teleop`，不是类名 `TeleopController`。历史小狗手柄映射已迁入 `bak/puppy/ac_fs32/`。
 
 ### button_mapping — 按键映射
 
@@ -906,21 +823,6 @@ LLM 返回 JSON 格式，包含以下字段：
 | `BTN_NORTH` (Y) | RGB 开关 |
 | `BTN_TL` (LB) | 减速 |
 | `BTN_TR` (RB) | 加速 |
-
-### button_mapping_dog — 小狗按键映射
-
-| 按键 | 功能 |
-|------|------|
-| `BTN_SOUTH` (A) | 紧急停止 |
-| `BTN_EAST` (B) | 降低高度 |
-| `BTN_WEST` (X) | 提高高度 |
-| `BTN_NORTH` (Y) | 步态循环 |
-| `BTN_TL` (LB) | 俯仰下调 |
-| `BTN_TR` (RB) | 俯仰上调 |
-| `BTN_SELECT` | 减速 |
-| `BTN_START` | 加速 |
-| `BTN_THUMBL` | 回中 / Go Home |
-| `BTN_THUMBR` | `dog_actions` 动作循环 |
 
 ## simulation_runtime.json — 后端仿真接管配置
 
@@ -935,7 +837,7 @@ LLM 返回 JSON 格式，包含以下字段：
 | `battery_mv` | int | `7400` | 仿真电池电压 (mV) |
 | `default_obstacles` | object[] | `[]` | 默认障碍物列表，支持 `rect` / `circle` |
 
-> 仿真激活后，`simulation_runtime` 会统一接管 `ChassisMoveEvent`、`ChassisStopEvent`、`ChassisPresetActionEvent`、全部 `Puppy*` 事件以及 LED / RGB / Buzzer / OLED / 传感器请求，并发布标准 `OdometryUpdateEvent`、`LidarScanEvent`、`ChassisStatusEvent` 供导航、SLAM 和感知模块复用。
+> 仿真激活后，`simulation_runtime` 会统一接管 `ChassisMoveEvent`、`ChassisStopEvent`、`ChassisPresetActionEvent` 以及 LED / RGB / Buzzer / OLED / 传感器请求，并发布标准 `OdometryUpdateEvent`、`LidarScanEvent`、`ChassisStatusEvent` 供导航、SLAM 和感知模块复用。
 
 ---
 
@@ -1071,37 +973,9 @@ QR 码检测模块配置。
 
 ## situp_counter.json — 仰卧起坐计数配置
 
-仰卧起坐计数模块配置（基于 MoveNet 姿态估计）。
+历史 PuppyFit 仰卧起坐计数模块配置。活跃系统已归档，文件已迁入 `bak/puppy/ac_fs32/config/situp_counter.json`。
 
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `enabled` | bool | `true` | 是否启用模块 |
-| `auto_start` | bool | `false` | 是否自动启动 |
-| `model_path` | string | `""` | 模型文件路径（空则使用默认路径） |
-| `max_fps` | int | `10` | 最大推理帧率 |
-| `up_angle` | float | `0.42` | "起"状态角度阈值 (cos 值) |
-| `down_angle` | float | `0.87` | "坐"状态角度阈值 (cos 值) |
-| `motion_frames` | int | `3` | 状态转换所需连续帧数（去抖） |
-| `init_length` | int | `4` | 初始化阶段采样帧数 |
-| `init_angle_tolerance` | float | `0.005` | 初始化角度容差 |
-| `min_confidence` | float | `0.2` | 关键点最低置信度 |
-| `default_duration_sec` | int | `60` | 默认运动时长（秒） |
-| `enable_tts` | bool | `true` | 是否启用语音播报 |
-| `encourage_interval` | int | `10` | 鼓励播报间隔（秒） |
-| `enable_mqtt_report` | bool | `true` | 是否通过 MQTT 上报健身数据 |
-
-### servo — 舵机控制
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `servo.enabled` | bool | `true` | 是否启用舵机控制 |
-| `servo.type` | string | `"bus"` | 舵机类型（`bus` / `pwm`） |
-| `servo.camera_servo_id` | int | `1` | 摄像头舵机 ID |
-| `servo.observe_position` | int | `500` | 观察位置 |
-| `servo.rest_position` | int | `150` | 休息位置 |
-| `servo.duration_ms` | int | `800` | 舵机运动时长（毫秒） |
-| `servo.body_servo_ids` | int[] | `[9,10,11,12,13,14,15,16]` | 身体舵机 ID 列表 |
-| `servo.body_crouch_positions` | int[][] | `[[9,500],...]` | 蹲伏姿态位置 |
+当前文档不再展开该配置字段；如需查看历史参数与阈值，请直接阅读归档配置文件。
 
 ---
 

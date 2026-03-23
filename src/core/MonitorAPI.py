@@ -746,26 +746,18 @@ class MonitorAPI:
             logger.error(f"[WS] Error handling message: {e}")
     
     async def _handle_fitness_ws_message(self, websocket: WebSocket, raw: str):
-        '''处理 Fitness WebSocket 客户端消息'''
+        '''处理 Fitness WebSocket 客户端消息（已归档）'''
         try:
             msg = json.loads(raw)
             cmd = msg.get("command")
             if cmd == "pong":
                 return
-            elif cmd == "start_exercise":
-                result = self._handle_publish_event({
-                    "event_type": "SitupStartEvent",
-                    "params": {"duration_sec": msg.get("duration", 60)}
-                })
-                await websocket.send_json({"type": "ack", "command": cmd, **result})
-            elif cmd == "stop_exercise":
-                result = self._handle_publish_event({
-                    "event_type": "SitupStopEvent",
-                    "params": {}
-                })
-                await websocket.send_json({"type": "ack", "command": cmd, **result})
             else:
-                await websocket.send_json({"type": "nak", "command": cmd, "error": f"Unknown command: {cmd}"})
+                await websocket.send_json({
+                    "type": "nak",
+                    "command": cmd,
+                    "error": "fitness channel archived; situp_counter has been moved to bak",
+                })
         except json.JSONDecodeError:
             await websocket.send_json({"type": "error", "code": "INVALID_JSON", "message": "Invalid JSON"})
         except Exception as e:
@@ -829,11 +821,7 @@ class MonitorAPI:
         # 实时推送到 WebSocket 客户端
         self._push_event_to_clients(event_info)
         
-        # Broadcast fitness events to dedicated clients
-        if type(event).__name__ in ('SitupCountUpdateEvent', 'SitupSessionEndEvent', 'SitupStartEvent', 'SitupStopEvent'):
-            self._broadcast_fitness_event(event_info)
-    
-    # ============ 实时事件推送 ============
+    # ============ 实时事件推送 ============ 
     
     def _push_event_to_clients(self, event_info: dict) -> None:
         '''
@@ -2121,8 +2109,6 @@ class MonitorAPI:
             result["warning"] = f"Failed to read config: {e}"
 
         result["config"].setdefault("button_mapping", {})
-        result["config"].setdefault("button_mapping_dog", {})
-        result["config"].setdefault("dog_actions", [])
         
         # 实时状态
         try:
@@ -2171,13 +2157,6 @@ class MonitorAPI:
             {"id": "rgb_toggle", "label": "RGB 切换", "icon": "🌈", "desc": "循环 RGB 颜色"},
             {"id": "speed_down", "label": "速度 -", "icon": "⏬", "desc": "降低速度档位"},
             {"id": "speed_up", "label": "速度 +", "icon": "⏫", "desc": "提高速度档位"},
-            {"id": "height_down", "label": "降低高度", "icon": "⬇️", "desc": "四足机体下降"},
-            {"id": "height_up", "label": "提高高度", "icon": "⬆️", "desc": "四足机体抬高"},
-            {"id": "pitch_down", "label": "低头", "icon": "↘️", "desc": "四足俯仰向下"},
-            {"id": "pitch_up", "label": "抬头", "icon": "↗️", "desc": "四足俯仰向上"},
-            {"id": "gait_cycle", "label": "步态切换", "icon": "🐾", "desc": "切换四足步态"},
-            {"id": "go_home", "label": "回中站姿", "icon": "🏠", "desc": "四足回归默认站姿"},
-            {"id": "action_cycle", "label": "动作循环", "icon": "🎬", "desc": "循环触发四足动作"},
         ]
         # 预设方案
         result["presets"] = {
@@ -2239,7 +2218,7 @@ class MonitorAPI:
             allowed_keys = {
                 "enabled", "input_source", "drive_mode", "max_linear_speed", "max_angular_speed",
                 "deadzone", "poll_rate", "speed_scale_step", "initial_speed_scale",
-                "button_mapping", "button_mapping_dog", "dog_actions",
+                "button_mapping",
             }
             updated_keys = []
             for key, value in body.items():
@@ -2268,7 +2247,7 @@ class MonitorAPI:
                     current["drive_mode"] = "trigger"
             
             # 按钮映射校验
-            for mapping_key in ("button_mapping", "button_mapping_dog"):
+            for mapping_key in ("button_mapping",):
                 if mapping_key in body:
                     bm = body[mapping_key]
                     if not isinstance(bm, dict):
@@ -2276,8 +2255,6 @@ class MonitorAPI:
                     btn_values = list(bm.values())
                     if len(btn_values) != len(set(btn_values)):
                         return {"error": f"Duplicate button bindings detected in {mapping_key}"}
-            if "dog_actions" in body and not isinstance(body["dog_actions"], list):
-                return {"error": "dog_actions must be a list"}
             
             # 写入配置文件
             with open(config_path, 'w', encoding='utf-8') as f:
@@ -2311,7 +2288,6 @@ class MonitorAPI:
         "text_to_speech": "语音合成",
         "controller": "底盘控制",
         "simulation_runtime": "仿真运行时",
-        "controller_quadruped": "四足控制",
         "object_tracking": "颜色追踪",
         "line_following": "巡线导航",
         "yolo_detector": "YOLO目标检测",
@@ -2331,7 +2307,6 @@ class MonitorAPI:
         "nano_tracker": "目标跟踪",
         "fall_detection": "跌倒检测",
         "qr_detector": "二维码识别",
-        "situp_counter": "仰卧起坐计数",
     }
     
     _EVENT_ALIASES: Dict[str, str] = {
@@ -2437,14 +2412,6 @@ class MonitorAPI:
         "MotionErrorEvent": "运动错误",
         "OdometryUpdateEvent": "里程计更新",
         "OdometryResetEvent": "里程计重置",
-        # --- 四足 ---
-        "PuppyStanceEvent": "四足姿态",
-        "PuppyGaitEvent": "四足步态",
-        "PuppyActionEvent": "四足动作",
-        "PuppyActionCompleteEvent": "四足动作完成",
-        "PuppyGoHomeEvent": "四足回归站姿",
-        "PuppyArmEvent": "四足机械臂",
-        "PuppySelfBalanceEvent": "四足自平衡",
         # --- 外设 ---
         "BuzzerEvent": "蜂鸣器控制",
         "LEDEvent": "LED控制",
@@ -2497,11 +2464,6 @@ class MonitorAPI:
         "SlamSaveMapEvent": "保存地图",
         "SlamLoadMapEvent": "加载地图",
         "SlamResetMapEvent": "重置地图",
-        # --- 仰卧起坐 ---
-        "SitupStartEvent": "开始仰卧起坐",
-        "SitupStopEvent": "停止仰卧起坐",
-        "SitupCountUpdateEvent": "仰卧起坐计数",
-        "SitupSessionEndEvent": "仰卧起坐结束",
         # --- 遥控 ---
         "TeleopEnableEvent": "启用/禁用遥控",
         "TeleopModeChangeEvent": "遥控模式切换",
@@ -2574,7 +2536,10 @@ class MonitorAPI:
         try:
             from core.pub.event.simulation import SimulationModeEnterEvent
             platform_type = body.get("platform_type", "car")
-            if platform_type not in ("car", "dog", "test"):
+            if platform_type == "dog":
+                logger.warning("[Sim] dog 仿真平台已归档，自动回退到 car")
+                platform_type = "car"
+            if platform_type not in ("car", "test"):
                 platform_type = "car"
             
             if ss.get("system.simulation_mode", False):
@@ -2769,7 +2734,6 @@ class MonitorAPI:
                 "map_id": ss.get("slam.map_id", ""),
             },
             "obstacles": runtime_state.get("obstacles", ss.get("simulation.scene.obstacles", [])),
-            "dog": runtime_state.get("dog", ss.get("simulation.dog.state", {})),
             "peripherals": runtime_state.get("peripherals", ss.get("simulation.peripherals", {})),
         }
         return result

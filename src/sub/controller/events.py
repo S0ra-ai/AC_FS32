@@ -6,8 +6,10 @@
 
 :author yy
 :date 2026/01/09
-:version 0.7.0
+:version 0.8.0
 :history
+    0.8.0 - 2026/03/23
+        :brief 活跃控制事件收敛为小车底盘与外设，四足事件迁入 bak
     0.7.0 - 2026/03/21
         :brief 新增预制动作事件（ChassisPresetActionEvent）和动作常量
     0.6.0 - 2026/03/18
@@ -281,77 +283,6 @@ class OdometryResetEvent(Event):
     pass
 
 
-# ============ 四足平台事件 ============
-
-@dataclass
-class PuppyStanceEvent(Event):
-    """四足姿态控制事件
-
-    设置机体高度、俯仰、横滚和重心偏移
-    """
-    height: float = -10.0       # 机体高度 (cm)，负值表示离地高度
-    pitch: float = 0.0          # 俯仰角 (度)
-    roll: float = 0.0           # 横滚角 (度)
-    x_shift: float = -0.5       # 重心前后偏移 (cm)
-    run_time: int = 500         # 执行时间 (ms)
-
-
-@dataclass
-class PuppyGaitEvent(Event):
-    """四足步态切换事件
-
-    切换步态类型（walk/trot/amble 等）
-    """
-    gait_name: str = "trot"     # 步态名称
-
-
-@dataclass
-class PuppyActionEvent(Event):
-    """四足动作组执行事件
-
-    播放预录的动作序列（.d6ac/.d6a 文件）
-    """
-    action_name: str = ""       # 动作名称（不含扩展名）
-    wait: bool = False          # 是否等待动作完成
-
-
-@dataclass
-class PuppyActionCompleteEvent(Event):
-    """四足动作完成事件
-
-    动作组播放结束时发布
-    """
-    action_name: str = ""       # 动作名称
-    success: bool = True        # 是否成功完成
-
-
-@dataclass
-class PuppyGoHomeEvent(Event):
-    """四足回归站姿事件
-
-    回到默认站立姿态
-    """
-    run_time: int = 500         # 执行时间 (ms)
-
-
-@dataclass
-class PuppyArmEvent(Event):
-    """四足机械臂控制事件
-
-    移动机械臂到指定坐标（使用逆运动学）
-    """
-    x: float = 8.51             # 目标 X 坐标 (cm)
-    y: float = 0.0              # 目标 Y 坐标 (cm)
-    z: float = 3.3              # 目标 Z 坐标 (cm)
-    duration: int = 500         # 执行时间 (ms)
-
-
-@dataclass
-class PuppySelfBalanceEvent(Event):
-    """四足 IMU 自平衡开关事件"""
-    enabled: bool = True        # True 启用, False 关闭
-
-
 # ============ 预制动作常量 ============
 
 ACTION_FORWARD = "forward"          # 前进
@@ -382,7 +313,7 @@ ALL_PRESET_ACTIONS = [
 class ChassisPresetActionEvent(Event):
     """底盘预制动作事件
 
-    通用高层动作指令，自动适配当前平台（小车/小狗）。
+    通用高层动作指令，面向当前小车底盘。
     可用动作: forward, backward, turn_left, turn_right,
              rotate_left, rotate_right, stop,
              arc_left, arc_right, speed_up, slow_down

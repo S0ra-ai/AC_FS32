@@ -95,7 +95,6 @@ from .pub.states import (
     KEY_SYSTEM_AUDIO_OUT_ENABLED,
     PLATFORM_TEST,
     PLATFORM_CAR,
-    PLATFORM_DOG,
     PLATFORM_NAMES,
     PLATFORM_KEY_TO_CONST,
     KEY_MODEL_MANAGER_INITIALIZED,
@@ -497,7 +496,10 @@ class MainController:
         # 优先: 环境变量 > 配置文件
         env_platform = os.environ.get("AC_FS32_PLATFORM", "").lower().strip()
         if env_platform:
-            platform_map = {"test": PLATFORM_TEST, "car": PLATFORM_CAR, "dog": PLATFORM_DOG}
+            if env_platform == "dog":
+                self.logger.warning("[Platform] dog 平台代码已迁入 bak，自动回退到 car")
+                env_platform = "car"
+            platform_map = {"test": PLATFORM_TEST, "car": PLATFORM_CAR}
             if env_platform in platform_map:
                 self._platform_type = platform_map[env_platform]
                 self.logger.info(f"[Platform] 从环境变量加载平台类型: {env_platform} ({self._platform_type})")
@@ -513,6 +515,9 @@ class MainController:
                         config = json.load(f)
                     platform_cfg = config.get("platform", {})
                     self._platform_type = platform_cfg.get("type", PLATFORM_TEST)
+                    if self._platform_type == 2:
+                        self.logger.warning("[Platform] system.json 中的 dog 平台已归档，自动回退到 car")
+                        self._platform_type = PLATFORM_CAR
                 except Exception as e:
                     self.logger.warning(f"Failed to load platform config: {e}, defaulting to test platform")
                     self._platform_type = PLATFORM_TEST
@@ -536,14 +541,14 @@ class MainController:
             self.logger.warning("[Platform] 检测到 ARM Linux 但平台类型为 测试平台(0)")
             self.logger.warning("[Platform] 摄像头/电机/LiDAR 等硬件将被跳过!")
             self.logger.warning("[Platform] 请修改 config/system.json → platform.type")
-            self.logger.warning("[Platform]   1 = 小车(Ackermann)  2 = 小狗(Quadruped)")
-            self.logger.warning("[Platform] 或设置环境变量: AC_FS32_PLATFORM=car|dog")
+            self.logger.warning("[Platform]   1 = 小车(Ackermann)")
+            self.logger.warning("[Platform] 或设置环境变量: AC_FS32_PLATFORM=car")
             self.logger.warning("=" * 60)
     
     def get_platform(self) -> int:
         '''
         :brief 获取当前平台类型
-        :return: 平台类型常量 (PLATFORM_TEST=0, PLATFORM_CAR=1, PLATFORM_DOG=2)
+        :return: 平台类型常量 (PLATFORM_TEST=0, PLATFORM_CAR=1)
         '''
         return self._platform_type
 
@@ -1200,13 +1205,8 @@ class MainController:
             port = motor_config.get("device", "/dev/rrc")
             baudrate = motor_config.get("baudrate", 1000000)
             
-            # 构建候选设备列表：小狗平台自动探测 ttyUSB0-2
+            # 构建候选设备列表
             candidate_ports = [port]
-            if self._platform_type == PLATFORM_DOG:
-                for i in range(3):
-                    usb_port = f"/dev/ttyUSB{i}"
-                    if usb_port not in candidate_ports:
-                        candidate_ports.append(usb_port)
             
             platform_name = PLATFORM_NAMES.get(self._platform_type, "unknown")
             
@@ -1247,15 +1247,10 @@ class MainController:
         '''
         :brief 初始化 LiDAR 设备
         :desc 根据 hal.json 配置初始化 LiDAR 串口驱动。
-              测试平台(0)跳过，小狗平台(2)跳过（无 LiDAR），小车平台(1)初始化
+              测试平台(0)跳过，小车平台(1)初始化
         '''
         if self._platform_type == PLATFORM_TEST:
             self.logger.info("Test platform, skipping LiDAR initialization")
-            self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
-            return
-        
-        if self._platform_type == PLATFORM_DOG:
-            self.logger.info("Dog platform, skipping LiDAR initialization (no LiDAR)")
             self.state_store.set(KEY_HAL_LIDAR_AVAILABLE, False)
             return
         

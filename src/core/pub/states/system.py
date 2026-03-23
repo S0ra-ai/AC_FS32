@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2026/01/04
-:version 1.1.0
+:version 1.2.0
 :history
+    1.2.0 - 2026/03/23
+        :brief 活跃平台收敛为测试/小车，移除四足平台常量
     1.1.0 - 2026/03/15
         :brief 添加平台类型常量和状态键
     1.0.0 - 2026/01/04
@@ -30,32 +32,20 @@ PLATFORM_TEST = 0
 '''
 PLATFORM_CAR = 1
 
-'''
-平台类型: 小狗 (四足机器人)
-:type int
-:value 2
-'''
-PLATFORM_DOG = 2
-
-'''
-平台类型名称映射
-'''
+'''平台类型名称映射'''
 PLATFORM_NAMES = {
     PLATFORM_TEST: "测试平台",
     PLATFORM_CAR: "小车",
-    PLATFORM_DOG: "小狗",
 }
 
 PLATFORM_KEY_TO_CONST = {
     "test": PLATFORM_TEST,
     "car": PLATFORM_CAR,
-    "dog": PLATFORM_DOG,
 }
 
 PLATFORM_CONST_TO_KEY = {
     PLATFORM_TEST: "test",
     PLATFORM_CAR: "car",
-    PLATFORM_DOG: "dog",
 }
 
 
@@ -64,21 +54,21 @@ PLATFORM_CONST_TO_KEY = {
 '''
 系统平台类型
 :type int
-:values 0 - 测试平台 | 1 - 小车 | 2 - 小狗
+:values 0 - 测试平台 | 1 - 小车
 '''
 KEY_SYSTEM_PLATFORM = "system.platform"
 
 '''
 物理平台类型
 :type int
-:values 0 - 测试平台 | 1 - 小车 | 2 - 小狗
+:values 0 - 测试平台 | 1 - 小车
 '''
 KEY_SYSTEM_PHYSICAL_PLATFORM = "system.physical_platform"
 
 '''
 当前生效的平台类型
 :type int
-:values 0 - 测试平台 | 1 - 小车 | 2 - 小狗
+:values 0 - 测试平台 | 1 - 小车
 '''
 KEY_SYSTEM_EFFECTIVE_PLATFORM = "system.effective_platform"
 
@@ -127,7 +117,7 @@ KEY_SYSTEM_SIMULATION_MODE = "system.simulation_mode"
 '''
 仿真平台类型
 :type str
-:values "car" | "dog" | "test"
+:values "car" | "test"
 '''
 KEY_SYSTEM_SIMULATION_PLATFORM = "system.simulation_platform"
 

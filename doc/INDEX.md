@@ -82,7 +82,7 @@
 | [follower_state_machine.svg](diagrams/follower_state_machine.svg) | 跟随者状态机 |
 | [calibration_flow.svg](diagrams/calibration_flow.svg) | 标定流程 |
 | [cli_modes_flow.svg](diagrams/cli_modes_flow.svg) | CLI 模式流程 |
-| [fitness_flow.svg](diagrams/fitness_flow.svg) | 健身模式流程 |
+| [fitness_flow.svg](../bak/puppy/ac_fs32/doc/diagrams/fitness_flow.svg) | 历史健身模式流程（已归档） |
 | [user_scenario.svg](diagrams/user_scenario.svg) | 用户场景 |
 | [vision_algorithms.svg](diagrams/vision_algorithms.svg) | 视觉算法 |
 | [workflow_engine.svg](diagrams/workflow_engine.svg) | 工作流引擎 |
