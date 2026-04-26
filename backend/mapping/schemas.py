@@ -235,3 +235,25 @@ class RegionSuggestionInfo(BaseModel):
     status: str
     metadata: Dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
+
+
+class ArtifactUploadUrlResponse(BaseModel):
+    '''
+    :brief 产物上传预签名 URL 响应
+    '''
+    artifact_id: str
+    upload_url: str
+    cos_key: Optional[str] = None
+    expires_in: int = Field(description="URL 有效期（秒）")
+    storage: str = Field(description="cos 或 local")
+
+
+class ArtifactDownloadUrlResponse(BaseModel):
+    '''
+    :brief 产物下载预签名 URL 响应
+    '''
+    artifact_id: str
+    download_url: str
+    cos_key: Optional[str] = None
+    expires_in: int = Field(description="URL 有效期（秒）")
+    storage: str = Field(description="cos 或 local")

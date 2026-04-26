@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.auth.jwt_handler import get_current_user
+from backend.auth.permissions import check_device_access
 from backend.control.command_builder import CommandBuilder
 from backend.control.schemas import ControlCommand, ControlResponse
 from backend.database.models import Device, User
@@ -92,7 +93,12 @@ async def send_command(
     :param current_user: 当前已认证用户
     :return 统一 API 响应
     '''
-    _get_online_device(device_id, db)
+    device = check_device_access(current_user, device_id, db, required_role="operator")
+    if not device.is_online:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"设备离线: {device_id}",
+        )
     normalized_action = normalize_action_name(cmd.action)
     action_def = get_action(normalized_action)
     if action_def is None:
@@ -178,7 +184,12 @@ async def emergency_stop(
     :param current_user: 当前已认证用户
     :return 统一 API 响应
     '''
-    _get_online_device(device_id, db)
+    device = check_device_access(current_user, device_id, db, required_role="operator")
+    if not device.is_online:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"设备离线: {device_id}",
+        )
 
     command = CommandBuilder.build_stop_command()
     bridge = _get_bridge()

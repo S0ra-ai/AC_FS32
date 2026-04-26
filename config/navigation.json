@@ -31,5 +31,12 @@
         "ttl_s": 1.5,
         "progress_timeout_s": 2.5,
         "min_progress_delta": 0.03
+    },
+    "recovery": {
+        "enabled": true,
+        "max_attempts": 3,
+        "backup_distance": 0.2,
+        "rotate_angle": 1.57,
+        "oscillation_threshold": 0.1
     }
 }

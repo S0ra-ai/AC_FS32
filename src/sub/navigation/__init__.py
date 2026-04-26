@@ -187,6 +187,8 @@ class NavigationModule(SubModule):
         self._max_recovery_attempts = recovery_cfg.get("max_attempts", 3)
         self._backup_distance = recovery_cfg.get("backup_distance", 0.2)
         self._rotate_angle = recovery_cfg.get("rotate_angle", 1.57)
+        self._oscillation_threshold = recovery_cfg.get("oscillation_threshold", 0.1)
+        self._recovery_heading_history: List[float] = []
 
         # 前瞻距离
         self._lookahead_distance = local_cfg.get("lookahead_distance", 0.5)
@@ -297,6 +299,7 @@ class NavigationModule(SubModule):
 
             self._goal = (event.x, event.y, event.yaw)
             self._recovery_attempts = 0
+            self._recovery_heading_history = []
 
             self.stateStore.set(KEY_NAV_GOAL_X, event.x)
             self.stateStore.set(KEY_NAV_GOAL_Y, event.y)
@@ -754,10 +757,17 @@ class NavigationModule(SubModule):
     def _handle_stuck(self, reason: str = "stuck") -> None:
         '''
         :brief 检测到卡住时执行恢复行为
+        :desc
+            根据 stuck 原因分类采取不同恢复策略：
+            - no_progress: 后退→旋转→重规划
+            - local_planner_zero_velocity: 后退→旋转→重规划
+            - oscillation_heading: 直接旋转→重规划（不做后退）
+            后退前检查后方障碍，如有障碍则跳过后退直接旋转。
+            超过最大恢复次数后写入具体失败原因并终止导航。
         '''
-        self.stateStore.set(KEY_NAV_LAST_FAILURE_REASON, reason)
         if not self._recovery_enabled:
             self.logger.warning("[Recovery] 恢复行为已禁用，导航失败")
+            self.stateStore.set(KEY_NAV_LAST_FAILURE_REASON, reason)
             self._nav_active = False
             self._send_stop()
             self._set_status(STATUS_FAILED)
@@ -766,22 +776,36 @@ class NavigationModule(SubModule):
         self._recovery_attempts += 1
         self.stateStore.set(KEY_NAV_RECOVERY_ATTEMPTS, self._recovery_attempts)
 
+        # 振荡检测：连续恢复后 heading 变化过小
+        effective_reason = reason
+        if self._recovery_attempts >= 3:
+            effective_reason = self._classify_stuck_reason(reason)
+
         if self._recovery_attempts > self._max_recovery_attempts:
+            failure_detail = f"recovery_exhausted:{effective_reason}"
             self.logger.warning(
-                f"[Recovery] 恢复尝试次数已达上限 ({self._max_recovery_attempts})，导航失败"
+                f"[Recovery] 恢复尝试次数已达上限 ({self._max_recovery_attempts})，"
+                f"导航失败: {failure_detail}"
             )
+            self.stateStore.set(KEY_NAV_LAST_FAILURE_REASON, failure_detail)
             self._nav_active = False
             self._send_stop()
             self._set_status(STATUS_FAILED)
             return
 
         self.logger.info(
-            f"[Recovery] 执行恢复行为 "
+            f"[Recovery] 执行恢复行为 ({effective_reason}) "
             f"(第 {self._recovery_attempts}/{self._max_recovery_attempts} 次)"
         )
 
-        # 后退
-        self._execute_timed_motion(-0.1, 0.0, self._backup_distance / 0.1)
+        # 决定是否执行后退
+        should_backup = effective_reason != "oscillation_heading"
+        if should_backup:
+            should_backup = self._check_backup_safety()
+
+        if should_backup:
+            self._execute_timed_motion(-0.1, 0.0, self._backup_distance / 0.1)
+
         # 旋转
         rotate_time = self._rotate_angle / 0.5
         self._execute_timed_motion(0.0, 0.5, rotate_time)
@@ -796,6 +820,59 @@ class NavigationModule(SubModule):
             self._nav_active = False
             self._send_stop()
             self._set_status(STATUS_FAILED)
+
+    def _classify_stuck_reason(self, original_reason: str) -> str:
+        '''
+        :brief 对 stuck 原因进行细化分类
+        :desc 当连续恢复次数 >= 3 时检测是否为航向振荡
+        :param original_reason: 原始 stuck 原因
+        :return 分类后的原因字符串
+        '''
+        with self._pose_lock:
+            current_yaw = self._pose_yaw
+
+        if not hasattr(self, '_recovery_heading_history'):
+            self._recovery_heading_history: List[float] = []
+
+        self._recovery_heading_history.append(current_yaw)
+
+        if len(self._recovery_heading_history) > 5:
+            self._recovery_heading_history = self._recovery_heading_history[-5:]
+
+        if len(self._recovery_heading_history) >= 3:
+            recent = self._recovery_heading_history[-3:]
+            heading_changes = []
+            for i in range(1, len(recent)):
+                delta = abs(recent[i] - recent[i - 1])
+                if delta > math.pi:
+                    delta = 2.0 * math.pi - delta
+                heading_changes.append(delta)
+            threshold = getattr(self, '_oscillation_threshold', 0.1)
+            if all(change < threshold for change in heading_changes):
+                return "oscillation_heading"
+
+        return original_reason
+
+    def _check_backup_safety(self) -> bool:
+        '''
+        :brief 检查后方是否安全可以后退
+        :desc 调用 _get_nearby_obstacles 检查后方半米区域是否有障碍物
+        :return True 表示后方安全可后退，False 表示有障碍应跳过后退
+        '''
+        with self._pose_lock:
+            px, py, pyaw = self._pose_x, self._pose_y, self._pose_yaw
+
+        # 后方检查点：在机器人背后 0.3m 处
+        check_x = px - 0.3 * math.cos(pyaw)
+        check_y = py - 0.3 * math.sin(pyaw)
+
+        obstacles = self._get_nearby_obstacles(check_x, check_y, radius=0.3)
+        if obstacles:
+            self.logger.warning(
+                f"[Recovery] 后方检测到 {len(obstacles)} 个障碍物，跳过后退"
+            )
+            return False
+        return True
 
     def _execute_timed_motion(
         self, linear: float, angular: float, duration: float

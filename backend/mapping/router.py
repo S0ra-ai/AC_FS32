@@ -23,6 +23,7 @@ from PIL import Image
 from sqlalchemy.orm import Session
 
 from backend.auth.jwt_handler import get_current_user
+from backend.auth.permissions import check_device_access
 from backend.control.command_builder import CommandBuilder
 from backend.database.models import (
     ComputeMappingJob,
@@ -36,7 +37,10 @@ from backend.database.models import (
 from backend.database.session import get_db
 from backend.mqtt_bridge.handlers.control import send_control_command
 from backend.mapping.map_store import delete_map, list_maps, load_map, save_map
+from backend.mapping.cos_storage import get_cos_storage
 from backend.mapping.schemas import (
+    ArtifactDownloadUrlResponse,
+    ArtifactUploadUrlResponse,
     ComputeArtifactReport,
     ComputeJobInfo,
     ComputeJobProgress,
@@ -98,7 +102,7 @@ def api_create_mapping_session(
     if req.source_mode not in _SOURCE_MODES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"非法 source_mode: {req.source_mode}")
 
-    device = _get_device_or_404(device_id, db)
+    device = check_device_access(_user, device_id, db, required_role="operator")
     if not device.is_online:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"设备离线: {device_id}")
 
@@ -386,6 +390,96 @@ def api_activate_map_artifact(
             reason=req.reason,
             previous_active_archived=archived,
         ).model_dump(),
+    )
+
+
+@router.post("/artifacts/{artifact_id}/upload_url", response_model=ApiResponse)
+def api_artifact_upload_url(
+    artifact_id: str,
+    content_type: str = Query("application/octet-stream", description="内容类型"),
+    expires: int = Query(3600, ge=60, le=86400, description="有效期（秒）"),
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    '''
+    :brief 生成地图产物上传预签名 URL
+    :param artifact_id: 产物 ID
+    :return 预签名上传 URL 和存储信息
+    '''
+    artifact = db.query(MapArtifact).filter(MapArtifact.id == artifact_id).first()
+    if artifact is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="地图产物不存在")
+
+    storage = get_cos_storage()
+    result = storage.generate_upload_url(artifact_id, content_type=content_type, expires=expires)
+
+    # 如果 COS 生成了 key，同步到数据库
+    if result.get("cos_key"):
+        artifact.cos_key = result["cos_key"]
+        db.commit()
+
+    return ApiResponse(
+        data=ArtifactUploadUrlResponse(
+            artifact_id=artifact_id,
+            upload_url=result["url"],
+            cos_key=result.get("cos_key"),
+            expires_in=result["expires_in"],
+            storage=result["storage"],
+        ).model_dump(),
+    )
+
+
+@router.get("/artifacts/{artifact_id}/download_url", response_model=ApiResponse)
+def api_artifact_download_url(
+    artifact_id: str,
+    expires: int = Query(3600, ge=60, le=86400, description="有效期（秒）"),
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    '''
+    :brief 生成地图产物下载预签名 URL
+    :param artifact_id: 产物 ID
+    :return 预签名下载 URL 和存储信息
+    '''
+    artifact = db.query(MapArtifact).filter(MapArtifact.id == artifact_id).first()
+    if artifact is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="地图产物不存在")
+
+    storage = get_cos_storage()
+    result = storage.generate_download_url(artifact_id, expires=expires)
+
+    return ApiResponse(
+        data=ArtifactDownloadUrlResponse(
+            artifact_id=artifact_id,
+            download_url=result["url"],
+            cos_key=result.get("cos_key"),
+            expires_in=result["expires_in"],
+            storage=result["storage"],
+        ).model_dump(),
+    )
+
+
+@router.post("/artifacts/{artifact_id}/verify", response_model=ApiResponse)
+def api_artifact_verify(
+    artifact_id: str,
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    '''
+    :brief 校验地图产物完整性（COS: HEAD 取 ETag；本地: SHA256）
+    :param artifact_id: 产物 ID
+    :return 校验结果
+    '''
+    artifact = db.query(MapArtifact).filter(MapArtifact.id == artifact_id).first()
+    if artifact is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="地图产物不存在")
+
+    storage = get_cos_storage()
+    result = storage.verify_checksum(artifact_id, artifact.checksum)
+
+    return ApiResponse(
+        message="校验通过" if result["verified"] else "校验失败",
+        data=result,
     )
 
 

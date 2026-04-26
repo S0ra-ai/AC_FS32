@@ -53,7 +53,8 @@ RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
     "dashscope>=1.0.0" \
     "websocket-client>=1.7.0" \
     "msgpack>=1.0.0" \
-    "pillow>=12.0.0"
+    "pillow>=12.0.0" \
+    "cos-python-sdk-v5>=1.9.0"
 
 # 复制后端源代码
 COPY backend/ ./backend/

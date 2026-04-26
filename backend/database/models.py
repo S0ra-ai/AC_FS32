@@ -73,10 +73,13 @@ class Device(Base):
     is_online = Column(Boolean, default=False, nullable=False)
     last_heartbeat = Column(DateTime, nullable=True)
     config_json = Column(Text, nullable=True)  # 设备配置 JSON
+    owner_id = Column(String(32), ForeignKey("users.id"), nullable=True)  # 设备所有者
+    shared_with_json = Column(Text, nullable=True)  # 共享用户 ID JSON 数组
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
     telemetry_records = relationship("TelemetryRecord", back_populates="device", lazy="dynamic")
     maps = relationship("Map", back_populates="device", lazy="dynamic")
+    owner = relationship("User", foreign_keys=[owner_id])
 
 
 class TelemetryRecord(Base):
@@ -162,6 +165,7 @@ class MapArtifact(Base):
     session_id = Column(String(32), ForeignKey("mapping_sessions.id"), nullable=False, index=True)
     device_id = Column(String(32), ForeignKey("devices.id"), nullable=False, index=True)
     artifact_uri = Column(Text, nullable=False)
+    cos_key = Column(String(512), nullable=True)
     checksum = Column(String(128), nullable=False)
     map_version = Column(String(64), nullable=False, index=True)
     status = Column(String(24), nullable=False, default="candidate", index=True)

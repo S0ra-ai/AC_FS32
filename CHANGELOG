@@ -1,12 +1,11 @@
-v0.6.0 - 2026-04-27 (ef7e972) [develop]
+v0.7.0 - 2026-04-27 (a3a8adc) [develop]
 
 
 ### Added
 
-- **Compute Worker**: Real SLAM compute pipeline (scripts/compute_worker.py, compute_slam.py, compute_artifact.py) with Docker container support (Dockerfile.compute, docker-compose.yml compute service)
-- **Artifact Storage**: Presigned URL upload/download flow for map artifacts with SHA256 checksum verification (ackend/streaming/router.py upload endpoint, scripts/compute_artifact.py COS-compatible upload)
-- **Camera MJPEG Frontend**: Device detail page now renders live MJPEG camera stream from backend relay with connection error handling and auto-refresh
-- **Conversation WebSocket**: Frontend now uses WebSocket for real-time conversation with streaming chunks, thinking indicator, and action result subscription; backend engine supports async generator streaming
-- **Test Suite**: New 	est_compute_worker.py covering SLAM processing, artifact bundle creation, and checksum verification
+- **Navigation recovery**: Stuck detection with reason classification (no_progress, zero_velocity, oscillation), safety checks before reverse, detailed failure reasons
+- **Resource-level RBAC**: Device ownership/sharing, check_device_access permission checks on control/mapping endpoints
+- **COS artifact storage**: cos_storage.py with presigned upload/download URLs, SHA256 checksum verification, local fallback when COS disabled
+- **New test suites**: 	est_navigation_recovery.py, 	est_backend_rbac.py, 	est_backend_cos_storage.py
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
