@@ -1,0 +1,50 @@
+# AC_FS32 Compute Worker Docker 镜像
+# 轻量级 SLAM 处理 + 地图产物生成 worker
+# 基于 python:3.11-slim，仅包含必要依赖
+
+# syntax=docker/dockerfile:1
+
+FROM python:3.11-slim
+
+# 系统依赖（最小化）
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# 安装 Python 依赖（仅 compute worker 需要的包）
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install --no-cache-dir \
+    "requests>=2.28.0" \
+    "numpy>=1.24.0" \
+    "pillow>=10.0.0" \
+    "opencv-python-headless>=4.8.0"
+
+# 复制 compute worker 脚本
+COPY scripts/compute_worker.py ./scripts/
+COPY scripts/compute_slam.py ./scripts/
+COPY scripts/compute_artifact.py ./scripts/
+
+# 复制 SLAM 模块（OccupancyGrid 依赖）
+COPY src/sub/slam/ ./src/sub/slam/
+
+# 复制配置
+COPY config/ ./config/
+
+# 创建数据目录
+RUN mkdir -p /app/data/compute
+
+# 环境变量默认值
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    BACKEND_URL=http://backend:8000 \
+    POLL_INTERVAL=5 \
+    DATA_DIR=/app/data/compute
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import sys; sys.exit(0)"
+
+ENTRYPOINT ["python", "scripts/compute_worker.py"]

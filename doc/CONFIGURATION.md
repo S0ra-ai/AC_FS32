@@ -1121,3 +1121,54 @@ WebSocket 流数据客户端配置，用于高带宽数据传输。
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `compression.use_msgpack` | bool | `true` | 使用 msgpack 二进制序列化（比 JSON 小 40-60%） |
+
+---
+
+## Camera Stream (MJPEG) — 摄像头流配置
+
+摄像头 MJPEG 流通过后端 `/api/streams/{device_id}/camera.mjpg` 端点中继，由 `backend.streaming.camera_relay` 模块管理。
+
+### 认证方式
+
+MJPEG 流支持两种认证方式（优先级从高到低）：
+
+1. **HTTP Authorization 头** — 标准 `Bearer <token>` 方式
+2. **URL Query 参数** — `?token=<jwt>`，供 `<img>` / `<image>` 等无法发 HTTP 头的 HTML 元素使用
+
+后端 `_auth_mjpeg` 依赖函数自动检测并 fallback。
+
+### 端点
+
+| 端点 | 方法 | 说明 |
+|------|------|------|
+| `GET /api/streams/{device_id}/camera.mjpg` | MJPEG 流 | `multipart/x-mixed-replace` 逐帧推送 JPEG |
+| `GET /api/streams/{device_id}/camera/latest` | 单帧 | 返回最新一帧 JPEG |
+| `GET /api/streams/{device_id}/camera/status` | 状态 | 返回中继状态（可用性、帧计数等） |
+
+### 流参数
+
+| 参数 | 值 | 说明 |
+|------|------|------|
+| Content-Type | `multipart/x-mixed-replace; boundary=frame` | MJPEG 标准格式 |
+| 帧率 | ~10 fps（每帧间隔 100ms） | 受 `camera_relay` 推送速率控制 |
+| 无帧时行为 | 503 Service Unavailable | 不生成占位图 |
+| 响应头字段 | `X-Source-Mode`, `X-Frame-Sequence` | 透传帧元信息 |
+
+### 前端集成
+
+```javascript
+import { deviceApi } from '@/api/modules/device'
+
+// 构造带 JWT 的流 URL
+const url = deviceApi.getCameraStreamUrl('device-123')
+// → http://host:8000/api/streams/device-123/camera.mjpg?token=eyJhbGc...
+
+// UniApp <image> 标签加载
+<image :src="url" mode="aspectFill" @load="..." @error="..." />
+```
+
+### 注意事项
+
+- MJPEG 流仅在设备有真实相机帧时可用，无帧时返回 503
+- Token 过期后流会断开，前端需刷新 token 并重新连接
+- 前端权限控制：仅 `admin`、`teacher`、`viewer`、`operator` 角色可查看

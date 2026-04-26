@@ -99,4 +99,14 @@ export const deviceApi = {
 
   calibrateImu: (deviceId: string) =>
     deviceApi.sendAction(deviceId, 'calibration.imu', { type: 'imu' }),
+
+  /**
+   * 获取 MJPEG 摄像头流 URL
+   * 返回带 token query parameter 的完整 URL，供 <img> 标签直接加载
+   */
+  getCameraStreamUrl: (deviceId: string): string => {
+    const baseUrl = uni.getStorageSync('api_base_url') || 'http://localhost:8000'
+    const token = uni.getStorageSync('token') || ''
+    return `${baseUrl}/api/streams/${deviceId}/camera.mjpg?token=${encodeURIComponent(token)}`
+  },
 }

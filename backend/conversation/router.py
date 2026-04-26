@@ -1,12 +1,14 @@
 '''
 :brief 对话模块路由
-:desc 提供文本对话、历史管理和 WebSocket 实时对话接口。
+:desc 提供文本对话、历史管理和 WebSocket 实时对话（流式 chunk）接口。
      所有 HTTP 端点均需认证，user_id 从 JWT token 提取。
 
 :author AC_FS32
 :date 2026/03/19
-:version 3.0.0
+:version 3.1.0
 :history
+    3.1.0 - 2026/03/21
+        :brief WS handler 改用 chat_stream() 逐 chunk 推送
     3.0.0 - 2026/03/21
         :brief 所有端点强制认证 + user_id 从 JWT 取 + ownership 校验
     2.0.0 - 2026/03/21
@@ -35,23 +37,27 @@ router = APIRouter()
 # 模块级引用，由 init_router() 注入
 _engine = None
 _mqtt_bridge = None
+_event_bus = None
 
 
 def init_router(
     engine: Any,
     mqtt_bridge: Any,
+    event_bus: Any = None,
     auth_dependency: Any = None,
 ) -> APIRouter:
     '''
     :brief 初始化路由并注入依赖
     :param engine: ConversationEngine 实例
     :param mqtt_bridge: MQTT 桥接实例
+    :param event_bus: EventBus 实例（用于 action_result WS 订阅）
     :param auth_dependency: 已废弃，认证直接使用 get_current_user
     :return: 配置完成的路由
     '''
-    global _engine, _mqtt_bridge
+    global _engine, _mqtt_bridge, _event_bus
     _engine = engine
     _mqtt_bridge = mqtt_bridge
+    _event_bus = event_bus
     return router
 
 
@@ -258,6 +264,27 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
 
     conv_id: Optional[str] = None
 
+    action_result_unsub = None
+
+    def _on_action_result(event):
+        try:
+            import asyncio
+            asyncio.get_event_loop().create_task(websocket.send_json({
+                "type": "action_result",
+                "command_id": getattr(event, "command_id", ""),
+                "op": getattr(event, "op", ""),
+                "status": getattr(event, "status", ""),
+                "message": getattr(event, "message", ""),
+                "timestamp": getattr(event, "timestamp", 0.0),
+            }))
+        except Exception:
+            pass
+
+    if _event_bus is not None:
+        from core.pub.event.runtime import RuntimeActionResultEvent
+        _event_bus.subscribe(RuntimeActionResultEvent, _on_action_result)
+        action_result_unsub = RuntimeActionResultEvent
+
     try:
         while True:
             raw = await websocket.receive_text()
@@ -267,7 +294,20 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
                 await websocket.send_json({"error": "无效的 JSON 格式"})
                 continue
 
-            message = data.get("message", "").strip()
+            msg_type = data.get("type", "message")
+            if msg_type == "ping":
+                await websocket.send_json({"type": "pong"})
+                continue
+
+            if msg_type == "subscribe_actions":
+                await websocket.send_json({"type": "subscribed", "channel": "action_results"})
+                continue
+
+            if msg_type != "message":
+                await websocket.send_json({"error": f"未知消息类型: {msg_type}"})
+                continue
+
+            message = data.get("content", data.get("message", "")).strip()
             if not message:
                 await websocket.send_json({"error": "消息不能为空"})
                 continue
@@ -283,16 +323,20 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
                 continue
 
             try:
-                response = await _engine.chat(request, _mqtt_bridge, user_id=user_id)
-                conv_id = response.conversation_id
-                await websocket.send_json({
-                    "reply": response.reply,
-                    "conversation_id": response.conversation_id,
-                    "actions": [a.model_dump() for a in response.actions],
-                })
+                async for event in _engine.chat_stream(request, _mqtt_bridge, user_id=user_id):
+                    await websocket.send_json(event)
+                    # 更新会话 ID
+                    if event.get("type") == "reply" and event.get("conversation_id"):
+                        conv_id = event["conversation_id"]
             except Exception as e:
-                logger.error("[WS] 对话处理失败: %s", e)
-                await websocket.send_json({"error": "对话处理失败"})
+                logger.error("[WS] 流式对话处理失败: %s", e)
+                await websocket.send_json({"type": "error", "error": "对话处理失败"})
 
     except WebSocketDisconnect:
         logger.info("[WS] 用户 %s 设备 %s 已断开对话通道", user_id, device_id)
+    finally:
+        if action_result_unsub is not None and _event_bus is not None:
+            try:
+                _event_bus.unsubscribe(action_result_unsub, _on_action_result)
+            except Exception:
+                pass

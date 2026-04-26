@@ -4,6 +4,10 @@
     <tm-navbar title="AI 对话" :showNavBack="false" />
 
     <view class="toolbar">
+      <view class="ws-status" :class="wsConnected ? 'connected' : 'disconnected'">
+        <text class="ws-dot">{{ wsConnected ? '●' : '○' }}</text>
+        <text class="ws-label">{{ wsConnected ? '实时' : '离线' }}</text>
+      </view>
       <text class="clear-btn" @click="clearHistory">清空记录</text>
     </view>
 
@@ -28,6 +32,8 @@
           <view class="bubble-wrap">
             <tm-sheet color="white" :round="16" :padding="[20,28,20,28]" :margin="[0,0,0,0]" :shadow="2">
               <text class="text-dark">{{ msg.content }}</text>
+              <!-- Typing indicator -->
+              <text v-if="msg._typing" class="typing-indicator">正在思考...</text>
             </tm-sheet>
           </view>
           <!-- 动作卡片 -->
@@ -93,9 +99,10 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { getStatusBarHeight } from '@/utils/platform'
-import { conversationApi } from '@/api/modules/conversation'
+import { conversationApi, createConversationWs } from '@/api/modules/conversation'
 import { deviceApi } from '@/api/modules/device'
 import { useAuthStore } from '@/store/auth'
+import { WebSocketManager } from '@/utils/websocket'
 
 const statusBarHeight = getStatusBarHeight()
 const authStore = useAuthStore()
@@ -103,19 +110,119 @@ const inputText = ref('')
 const isRecording = ref(false)
 const scrollTarget = ref('')
 const conversationId = ref<string | null>(null)
+const wsConnected = ref(false)
 
 interface Message {
   role: 'user' | 'ai'
   content: string
   actions?: any[]
+  _typing?: boolean
 }
 
 const messages = ref<Message[]>([])
 
 let recorder: UniApp.RecorderManager | null = null
+let conversationWs: WebSocketManager | null = null
+
+/** 建立或重建对话 WS 连接 */
+function ensureWs(): WebSocketManager | null {
+  if (conversationWs?.isConnected) return conversationWs
+
+  const token = uni.getStorageSync('token')
+  if (!token) return null
+
+  conversationWs = createConversationWs('default', token, {
+    onConnect: () => {
+      wsConnected.value = true
+      // 订阅 action 结果推送
+      conversationWs?.send({ type: 'subscribe_actions' })
+    },
+    onClose: () => {
+      wsConnected.value = false
+    },
+    onMessage: handleWsMessage,
+  })
+  conversationWs.connect()
+  return conversationWs
+}
+
+/** 处理 WS 推送消息 */
+function handleWsMessage(msg: any) {
+  switch (msg.type) {
+    case 'thinking': {
+      // 追加一个 typing 占位消息
+      messages.value.push({ role: 'ai', content: '', _typing: true })
+      scrollToBottom()
+      break
+    }
+    case 'chunk': {
+      // 将 chunk 追加到当前 typing 消息
+      const last = messages.value[messages.value.length - 1]
+      if (last && last.role === 'ai' && last._typing) {
+        last.content += msg.content || ''
+        scrollToBottom()
+      }
+      break
+    }
+    case 'chunk_replace': {
+      // 替换当前 typing 消息的全部内容
+      const last = messages.value[messages.value.length - 1]
+      if (last && last.role === 'ai' && last._typing) {
+        last.content = msg.content || ''
+        scrollToBottom()
+      }
+      break
+    }
+    case 'reply': {
+      // 完成：移除 typing 标记，填充动作
+      const last = messages.value[messages.value.length - 1]
+      if (last && last.role === 'ai' && last._typing) {
+        last.content = msg.reply || last.content
+        last.actions = msg.actions || []
+        last._typing = false
+      }
+      if (msg.conversation_id) {
+        conversationId.value = msg.conversation_id
+      }
+      scrollToBottom()
+      break
+    }
+    case 'action_result': {
+      // 更新已有 action 卡片状态
+      if (msg.command_id) {
+        for (const m of messages.value) {
+          if (!m.actions) continue
+          for (const a of m.actions) {
+            if (a.command_id === msg.command_id) {
+              a.status = msg.status
+              a.result_message = msg.message
+            }
+          }
+        }
+      }
+      break
+    }
+    case 'error': {
+      const last = messages.value[messages.value.length - 1]
+      if (last && last.role === 'ai' && last._typing) {
+        last.content = '抱歉，请求失败：' + (msg.error || '未知错误')
+        last._typing = false
+      } else {
+        messages.value.push({ role: 'ai', content: '抱歉，请求失败：' + (msg.error || '未知错误') })
+      }
+      scrollToBottom()
+      break
+    }
+    case 'pong':
+    case 'subscribed':
+      // 忽略
+      break
+  }
+}
 
 onMounted(async () => {
   await loadHistory()
+  ensureWs()
 
   // #ifndef H5
   try {
@@ -134,6 +241,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   recorder = null
+  conversationWs?.close()
+  conversationWs = null
 })
 
 async function loadHistory() {
@@ -206,7 +315,18 @@ async function sendText() {
   inputText.value = ''
   scrollToBottom()
 
-  const userId = authStore.user?.id
+  // 优先走 WS 实时通道
+  const ws = ensureWs()
+  if (ws) {
+    ws.send({
+      type: 'message',
+      content: text,
+      conversation_id: conversationId.value || undefined,
+    })
+    return
+  }
+
+  // WS 不可用时回退到 REST
   try {
     const res = await conversationApi.chat({
       message: text,
@@ -285,16 +405,26 @@ async function executeAction(action: any) {
       }
 
       case 'command': {
-        const cmdRes = await conversationApi.chat({
-          message: action.command || action.label,
-          conversation_id: conversationId.value || undefined,
-        }) as any
-        const cmdData = cmdRes?.data || cmdRes
-        if (cmdData.conversation_id) {
-          conversationId.value = cmdData.conversation_id
+        // 通过 WS 发送命令（回退 REST）
+        const ws = ensureWs()
+        if (ws) {
+          ws.send({
+            type: 'message',
+            content: action.command || action.label,
+            conversation_id: conversationId.value || undefined,
+          })
+        } else {
+          const cmdRes = await conversationApi.chat({
+            message: action.command || action.label,
+            conversation_id: conversationId.value || undefined,
+          }) as any
+          const cmdData = cmdRes?.data || cmdRes
+          if (cmdData.conversation_id) {
+            conversationId.value = cmdData.conversation_id
+          }
+          messages.value.push({ role: 'ai', content: cmdData.reply, actions: cmdData.actions })
+          scrollToBottom()
         }
-        messages.value.push({ role: 'ai', content: cmdData.reply, actions: cmdData.actions })
-        scrollToBottom()
         break
       }
 
@@ -339,9 +469,21 @@ function isExecutableAction(action: any) {
 .toolbar {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 16rpx;
   padding: 8rpx 24rpx;
   background: #ffffff;
 }
+.ws-status {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  font-size: 22rpx;
+}
+.ws-status.connected { color: #31c48d; }
+.ws-status.disconnected { color: #999999; }
+.ws-dot { font-size: 18rpx; }
+.ws-label { font-size: 22rpx; }
 .clear-btn {
   font-size: 24rpx;
   color: #999999;
@@ -354,6 +496,11 @@ function isExecutableAction(action: any) {
 .bubble-wrap { max-width: 75%; }
 .text-white { color: #ffffff; font-size: 28rpx; line-height: 1.5; }
 .text-dark { color: #333333; font-size: 28rpx; line-height: 1.5; }
+.typing-indicator {
+  color: #999999;
+  font-size: 26rpx;
+  font-style: italic;
+}
 .action-cards { display: flex; flex-direction: column; gap: 12rpx; margin-top: 12rpx; }
 .action-card {
   display: flex;

@@ -241,7 +241,32 @@ MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `comman
 | GET | `/history/{conversation_id}/actions` | 指定会话的动作受理/失败记录 | JWT |
 | DELETE | `/history/{conversation_id}` | 删除指定会话 | JWT |
 | DELETE | `/history` | 清空对话历史 | JWT |
-| WS | `/ws/{device_id}` | 实时对话 WebSocket | Token |
+| WS | `/ws/{device_id}` | 实时对话 WebSocket（流式 chunk） | Token |
+
+#### 对话 WebSocket 协议
+
+**连接**：`ws://<host>/api/conversation/ws/{device_id}?token={jwt}`
+
+**客户端 → 服务端**：
+
+| type | 字段 | 说明 |
+|------|------|------|
+| `message` | `content`, `conversation_id?` | 发送文本消息 |
+| `ping` | — | 心跳 |
+| `subscribe_actions` | — | 订阅 action_result 推送 |
+
+**服务端 → 客户端**：
+
+| type | 字段 | 说明 |
+|------|------|------|
+| `thinking` | `message` | 正在思考（Typing indicator） |
+| `chunk` | `content` | 流式文本片段，逐块拼接 |
+| `chunk_replace` | `content` | 替换全部回复文本（如检测到工具调用） |
+| `reply` | `reply`, `conversation_id`, `actions[]` | 最终回复 + 动作列表 |
+| `action_result` | `command_id`, `op`, `status`, `message` | 实时动作执行结果推送 |
+| `subscribed` | `channel` | 已订阅 action_results 通道 |
+| `pong` | — | 心跳响应 |
+| `error` | `error` | 错误消息 |
 
 ### 系统管理 (`/api/system`)
 
@@ -319,7 +344,7 @@ MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `comman
 | `/ws/fitness` | 健身实时数据广播 |
 | `/ws/stream/{device_id}` | 机器人 LiDAR/相机等流数据上报 (msgpack RobotStreamFrame) |
 | `/ws/monitor/{device_id}` | 前端监控数据推送 |
-| `/api/conversation/ws/{device_id}` | 实时对话 (Token 认证) |
+| `/api/conversation/ws/{device_id}` | 实时对话 WebSocket（流式 chunk + action_result） |
 
 ### 健康检查
 
@@ -420,11 +445,12 @@ MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `comman
 
 ### docker-compose.yml
 
-| 服务 | 镜像 | 端口 | 说明 |
-|------|------|------|------|
-| backend | ac_fs32-backend | 8000 | FastAPI 后端 |
-| mosquitto | eclipse-mosquitto:2 | 1883 | MQTT Broker |
-| nginx | nginx:alpine | 80 | 反向代理 (可选) |
+| 服务 | 镜像 | 端口 | Profile | 说明 |
+|------|------|------|---------|------|
+| backend | ac_fs32-backend | 8000 | (默认) | FastAPI 后端 |
+| mosquitto | eclipse-mosquitto:2 | 1883 | (默认) | MQTT Broker |
+| nginx | nginx:alpine | 80 | `with-nginx` | 反向代理 (可选) |
+| compute | ac_fs32-compute | — | `with-compute` | SLAM 算力端 Worker (可选) |
 
 ### Dockerfile (多阶段构建)
 
@@ -440,6 +466,32 @@ Stage 2: backend (Python 3.11-slim)
 ```
 
 **健康检查**: `curl -f http://localhost:8000/docs` (30s 间隔)
+
+### Compute Worker (Dockerfile.compute)
+
+独立 SLAM 算力处理容器，轮询 backend 获取排队的建图任务并处理。
+
+```bash
+# 启动（需 backend 运行中）
+docker compose --profile with-compute up -d
+
+# 环境变量
+BACKEND_URL=http://backend:8000   # backend 地址
+COMPUTE_TOKEN=<jwt-token>          # JWT 认证 token
+POLL_INTERVAL=5                    # 轮询间隔 (秒)
+```
+
+**处理流程**:
+1. 轮询 `GET /api/maps/compute/jobs?status=queued`
+2. 标记为 `running`，调用 SLAM 处理（复用 `src/sub/slam/occupancy_grid.py`）
+3. 生成 artifact bundle（`map.png` + `metadata.json` + `checksum.sha256`）
+4. 上传至 backend: `POST /api/maps/compute/jobs/{job_id}/artifacts`
+5. 标记为 `succeeded`
+
+**关键文件**:
+- `scripts/compute_worker.py` — 轮询主循环
+- `scripts/compute_slam.py` — SLAM 栅格生成
+- `scripts/compute_artifact.py` — artifact bundle 生成与上传
 
 ---
 

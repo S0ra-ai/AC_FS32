@@ -96,7 +96,7 @@ src/
 | 登录 | `/pages/login/login` | 用户名/密码登录, 记住密码, 忘记密码 |
 | 注册 | `/pages/register/register` | 新用户注册 (用户名/密码/确认密码) |
 | 设备列表 | `/pages/devices/devices` | 设备注册/删除/在线状态 |
-| 设备详情 | `/pages/devices/detail` | 遥控、遥测历史、设备信息 |
+| 设备详情 | `/pages/devices/detail` | 摄像头预览、遥控、遥测历史、设备信息 |
 | AI 对话 | `/pages/conversation/conversation` | 语音/文字对话, 历史持久化, Action 执行 |
 | 健身追踪 | `/pages/fitness/fitness` | 运动计数、排行榜 |
 | 地图 | `/pages/map/map` | SLAM 建图控制 |
@@ -174,6 +174,7 @@ src/
 | `startMapping(id)` | `POST /api/control/{id}/command` | 发送 `mapping.start` |
 | `stopMapping(id)` | `POST /api/control/{id}/command` | 发送 `mapping.stop` |
 | `calibrateImu(id)` | `POST /api/control/{id}/command` | 发送 `calibration.imu` |
+| `getCameraStreamUrl(id)` | — | 构造 MJPEG 流 URL（`/api/streams/{id}/camera.mjpg?token=`），供 `<image>` 标签加载 |
 
 导出接口：`Device`
 
@@ -201,8 +202,15 @@ src/
 | `getHistory(id, page?, limit?)` | `GET /api/conversation/history` | 对话历史 (默认第 1 页, 50 条) |
 | `getActionResults(id, limit?)` | `GET /api/conversation/history/{id}/actions` | 会话动作受理/失败记录 |
 | `deleteConversation(id)` | `DELETE /api/conversation/history/{id}` | 删除对话 |
+| `createConversationWs(deviceId, token, opts?)` | `WS /api/conversation/ws/{deviceId}?token=...` | 创建实时对话 WebSocket |
 
-对话页中的 action 卡片区分 `accepted`、`rejected`、`failed`、`running`、`succeeded`、`timeout` 和 `aborted`。其中 `accepted` 只表示后端命令通道已经受理或发送，不能显示为机器人执行成功；最终成功必须来自车端 action result/observation。
+对话页通过 WebSocket `/api/conversation/ws/{deviceId}` 实现实时流式对话：
+- 发送消息后立即显示「正在思考...」typing indicator
+- LLM 回复以 chunk 方式逐块拼接到气泡中
+- 完成后附加 action 卡片，支持实时 action_result 推送更新
+- WS 不可用时自动回退到 REST 调用
+
+Action 卡片状态：`accepted`（命令通道已受理）、`rejected`、`failed`、`running`、`succeeded`、`timeout`、`aborted`。其中 `accepted` 只表示后端命令通道已经受理或发送，不能显示为机器人执行成功；最终成功必须来自车端 action result/observation。
 
 设备详情页使用设备级 WebSocket `/ws/monitor/{device_id}` 接收 `action_result` 消息，并显示最近指令状态。前端 `/ws` 仍保留为通用系统监控通道，不应用来承载单设备动作结果。
 
@@ -281,12 +289,14 @@ src/
 
 ## WebSocket 连接
 
-WebSocket 封装位于 `src/utils/websocket.ts`，提供两个工厂函数：
+WebSocket 封装位于 `src/utils/websocket.ts`，提供四个工厂函数：
 
 | 函数 | 路径 | 说明 |
 |------|------|------|
 | `createMonitorWs()` | `ws://{host}/ws` | 系统监控 WebSocket |
 | `createFitnessWs()` | `ws://{host}/ws/fitness` | 健身数据实时推送 |
+| `createDeviceWs(deviceId)` | `ws://{host}/ws/monitor/{device_id}` | 设备级监控 WebSocket |
+| `createConversationWs(deviceId, token, opts?)` | `ws://{host}/api/conversation/ws/{device_id}?token={jwt}` | 实时对话 WebSocket（流式 chunk） |
 
 连接参数：
 
@@ -304,6 +314,47 @@ WebSocket 封装位于 `src/utils/websocket.ts`，提供两个工厂函数：
 | `useAuthStore` | `store/auth.ts` | `token`、`user`、`isLoggedIn`、`currentUser` |
 | `useDeviceStore` | `store/device.ts` | `devices`、`currentDevice`、`loading` |
 | `useSystemStore` | `store/system.ts` | `connected`、`performance`、`modules`、`halDevices` |
+
+## 摄像头预览 (Camera MJPEG)
+
+设备详情页支持实时摄像头预览，通过后端 MJPEG 流中继实现。
+
+### 架构
+
+```
+<image :src="cameraUrl" />
+  ↓ GET /api/streams/{deviceId}/camera.mjpg?token=<jwt>
+  ↓ 后端 StreamingResponse (multipart/x-mixed-replace)
+  ↓ 逐帧 JPEG 推送
+```
+
+### 认证
+
+`<img>` / `<image>` 标签无法发送 HTTP 头，因此 MJPEG 流通过 URL query 参数 `?token=` 传递 JWT。
+后端 `_auth_mjpeg` 依赖优先使用 `Authorization` 头，fallback 到 `?token=` query 参数。
+
+### 权限控制
+
+仅 `admin`、`teacher`、`viewer`、`operator` 角色可查看摄像头预览。
+权限不足时整个摄像头卡片不渲染（`v-if="canViewCamera"`）。
+
+### 状态机
+
+| 状态 | 触发条件 | 显示 |
+|------|----------|------|
+| `loading` | 初始加载、重连 | "连接中..." overlay |
+| `live` | `@load` 事件 | 实时画面 |
+| `error` | `@error` 事件 | "连接失败" overlay + 重连按钮 |
+
+断流后自动重试（3 秒），也可手动点击"重新连接"按钮。
+
+### API
+
+| 方法 | 说明 |
+|------|------|
+| `deviceApi.getCameraStreamUrl(deviceId)` | 返回带 JWT 的 MJPEG 流完整 URL |
+
+---
 
 ## 响应式布局
 

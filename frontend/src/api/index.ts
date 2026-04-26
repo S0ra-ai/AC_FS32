@@ -1,7 +1,7 @@
 export { authApi } from './modules/auth'
 export { deviceApi } from './modules/device'
 export { systemApi } from './modules/system'
-export { conversationApi } from './modules/conversation'
+export { conversationApi, createConversationWs } from './modules/conversation'
 export { fitnessApi } from './modules/fitness'
 export { mapApi } from './modules/map'
 export { adminApi } from './modules/admin'

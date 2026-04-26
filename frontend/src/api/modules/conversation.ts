@@ -1,4 +1,5 @@
 import http from '../request'
+import { WebSocketManager, getWsBaseUrl } from '../../utils/websocket'
 
 export const conversationApi = {
   chat: (data: { message: string; device_id?: string; conversation_id?: string }) =>
@@ -45,4 +46,31 @@ export const conversationApi = {
 
   deleteConversation: (conversationId: string) =>
     http.del(`/api/conversation/history/${conversationId}`),
+}
+
+/**
+ * 创建对话 WebSocket 连接
+ * @param deviceId 设备 ID
+ * @param token JWT Token
+ * @param options 额外选项（onMessage、onConnect、onClose 等）
+ * @returns WebSocketManager 实例（需手动调用 connect()）
+ */
+export function createConversationWs(
+  deviceId: string,
+  token: string,
+  options?: {
+    onMessage?: (data: any) => void
+    onConnect?: () => void
+    onClose?: () => void
+  },
+): WebSocketManager {
+  const ws = new WebSocketManager({
+    url: `${getWsBaseUrl()}/api/conversation/ws/${encodeURIComponent(deviceId)}?token=${encodeURIComponent(token)}`,
+    onMessage: options?.onMessage,
+    onConnect: options?.onConnect,
+    onClose: options?.onClose,
+    reconnect: true,
+    pingInterval: 30000,
+  })
+  return ws
 }

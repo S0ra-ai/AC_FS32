@@ -61,6 +61,35 @@ services:
     profiles:
       - with-nginx
 
+  # 可选：算力端 SLAM worker（独立处理建图任务）
+  compute:
+    build:
+      context: .
+      dockerfile: Dockerfile.compute
+    image: ac_fs32-compute:latest
+    container_name: ac_fs32_compute
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PYTHONUNBUFFERED=1
+      - BACKEND_URL=http://backend:8000
+      - COMPUTE_TOKEN=${COMPUTE_TOKEN}
+    volumes:
+      - ./data/compute:/app/data/compute
+      - ./config:/app/config:ro
+    depends_on:
+      backend:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - with-compute
+
 volumes:
   mosquitto_data:
   mosquitto_log:

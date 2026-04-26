@@ -1,28 +1,12 @@
-v0.5.0 - 2026-04-27 (a480899) [develop]
+v0.6.0 - 2026-04-27 (ef7e972) [develop]
+
 
 ### Added
 
-- Shared Action Registry (config/action_registry.json, core/action_registry.py) with Chinese names, param schema, risk levels, observation contracts, and capability manifest.
-- SemanticPlanner: deterministic local hot-command routing with legacy alias migration, multi-step Plan DSL, param defaults/validation, and capability-aware planning.
-- PlanExecutor: accepted-plan execution with EventRuntime arbitration, observation-gated results, timeout handling, and correlated runtime/step/plan events.
-- EventRuntime governance: command envelope, arbitration, slow handler diagnostics, trace, and dispatcher policy.
-- TelemetryBridge: normalized pose/battery/IMU/health/camera/LiDAR/map/action/control summaries.
-- LocalizationFusion: command odometry + IMU + LiDAR scan-to-scan matching, map activation gate, and fused pose contract.
-- Navigation safety: localization gate, accepted-map gate, dynamic obstacle TTL layer, no-progress recovery, failure reason trace.
-- AutonomousExploration: frontier selection from SLAM grid, no-go filtering, return-to-start, map save trigger, failure shrink.
-- Backend mapping contract: mapping sessions, compute job progress, candidate artifacts, activation gates, room/space region suggestions, camera relay, and stream frame router.
-- Backend action-result feedback: MQTT action_result -> ActionResultRecord -> WebSocket broadcast -> mobile action cards.
-- Mobile frontend: shared device actions, map session integration, conversation action cards, device WebSocket, live map/camera status.
-- Monitor runtime: diagnostics, telemetry, capability matrix, Action Registry, and unified task/action trace endpoint.
-- Runtime profiles: config/runtime_profiles.json with minimal_car, dev_car, simulation_dev, ull_ai_car profiles.
-- Architecture docs: .plan/ planning index, architecture overview, gap matrix, and implementation progress.
-- Comprehensive targeted test suite: 58+ passing tests covering action registry, event runtime, planner, executor, mapping contract, localization, navigation, exploration, telemetry, simulation takeover, and profile.
-
-### Changed
-
-- llm_agent now submits SemanticRequestEvent by default; legacy direct dispatch requires explicit compatibility flag.
-- Backend MQTT control payloads now include command/action/op compatibility fields.
-- Robot MQTT remote product ops now enter PlanExecutor path via PlanCandidateEvent+PlanAcceptedEvent.
-- Configuration docs, architecture docs, README, frontend/backend README all updated to match implementation.
+- **Compute Worker**: Real SLAM compute pipeline (scripts/compute_worker.py, compute_slam.py, compute_artifact.py) with Docker container support (Dockerfile.compute, docker-compose.yml compute service)
+- **Artifact Storage**: Presigned URL upload/download flow for map artifacts with SHA256 checksum verification (ackend/streaming/router.py upload endpoint, scripts/compute_artifact.py COS-compatible upload)
+- **Camera MJPEG Frontend**: Device detail page now renders live MJPEG camera stream from backend relay with connection error handling and auto-refresh
+- **Conversation WebSocket**: Frontend now uses WebSocket for real-time conversation with streaming chunks, thinking indicator, and action result subscription; backend engine supports async generator streaming
+- **Test Suite**: New 	est_compute_worker.py covering SLAM processing, artifact bundle creation, and checksum verification
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
