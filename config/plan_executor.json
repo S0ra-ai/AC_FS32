@@ -1,0 +1,14 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "plan_executor",
+    "description": "语义计划执行器配置"
+  },
+  "max_candidate_cache": 20,
+  "source_mode": "real",
+  "arbitration": {
+    "enabled": true,
+    "required": true,
+    "ack_timeout_ms": 500
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "event_runtime",
+    "description": "事件运行时治理：trace envelope、慢路径 dispatcher、handler 耗时诊断"
+  },
+  "handler_warning_budget_ms": 50,
+  "dispatcher": {
+    "enabled": true,
+    "queue_name": "event_runtime",
+    "max_queue_size": 100
+  },
+  "trace": {
+    "enabled": true,
+    "dir": "data/traces/event_runtime",
+    "retention_seconds": 86400,
+    "max_memory_records": 500
+  }
+}

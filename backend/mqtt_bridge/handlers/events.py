@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import json
 import logging
+import asyncio
 from datetime import datetime, timezone
 
 from backend.database.session import SessionLocal
-from backend.database.models import Device, TelemetryRecord
+from backend.database.models import ActionResultRecord, Device, TelemetryRecord
+from backend.streaming.ws_server import connection_manager
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,10 @@ def handle_event(device_id: str, payload: dict) -> None:
         "[Event] device=%s type=%s message=%s",
         device_id, event_type, message[:120],
     )
+
+    if event_type == "action_result":
+        _handle_action_result(device_id, payload)
+        return
 
     # 仅持久化关键事件
     if event_type not in _SIGNIFICANT_TYPES:
@@ -71,3 +77,77 @@ def handle_event(device_id: str, payload: dict) -> None:
         logger.error("[Event] 存储失败 device=%s: %s", device_id, e)
     finally:
         db.close()
+
+
+def _handle_action_result(device_id: str, payload: dict) -> None:
+    '''
+    :brief 存储并广播机器人侧动作最终结果
+    '''
+    command_id = str(payload.get("command_id", "")).strip()
+    if not command_id:
+        logger.warning("[Event] action_result 缺少 command_id device=%s", device_id)
+        return
+
+    status = str(payload.get("status", "unknown"))
+    op = str(payload.get("op", ""))
+    message = str(payload.get("message", ""))
+    db = SessionLocal()
+    try:
+        device = db.query(Device).filter(Device.device_id == device_id).first()
+        if device is not None:
+            device.last_heartbeat = datetime.now(timezone.utc)
+
+        record = db.query(ActionResultRecord).filter(
+            ActionResultRecord.command_id == command_id,
+        ).first()
+        if record is None:
+            record = ActionResultRecord(
+                command_id=command_id,
+                device_id=device_id,
+                action=op or "unknown",
+                status=status,
+                source="robot",
+            )
+            db.add(record)
+        else:
+            record.status = status
+            record.result_message = message
+            if op:
+                record.action = op
+            record.source = "robot"
+        record.result_message = message
+        if payload.get("observation") is not None:
+            record.params_json = json.dumps({
+                "observation": payload.get("observation"),
+                "error_code": payload.get("error_code", ""),
+                "elapsed_ms": payload.get("elapsed_ms", 0.0),
+                "source_mode": payload.get("source_mode", "real"),
+            }, ensure_ascii=False)
+        db.commit()
+        _broadcast_action_result(device_id, payload)
+    except Exception as e:
+        db.rollback()
+        logger.error("[Event] action_result 存储失败 device=%s command_id=%s: %s", device_id, command_id, e)
+    finally:
+        db.close()
+
+
+def _broadcast_action_result(device_id: str, payload: dict) -> None:
+    '''
+    :brief 向产品 WebSocket 客户端广播动作结果
+    '''
+    if connection_manager.get_client_count(device_id) == 0:
+        return
+    message = {
+        "type": "action_result",
+        "device_id": device_id,
+        "data": payload,
+    }
+    try:
+        asyncio.run(connection_manager.broadcast(device_id, message))
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(connection_manager.broadcast(device_id, message))
+        finally:
+            loop.close()

@@ -593,8 +593,39 @@ class MainController:
                 self.logger.warning(f"Failed to load submodule config: {e}, using defaults")
         else:
             self.logger.warning(f"Submodule config file not found: {config_file}")
+
+        try:
+            default_config = self._apply_runtime_profile(default_config)
+        except Exception as e:
+            self.logger.warning(f"Failed to apply runtime profile: {e}")
         
         return default_config
+
+    def _apply_runtime_profile(self, submodule_config: dict) -> dict:
+        '''
+        :brief 按 AC_FS32_PROFILE 或 system.json runtime.profile 应用运行 Profile
+        '''
+        from config import CONFIG_PATH
+        from core.runtime_profiles import apply_runtime_profile, select_runtime_profile
+
+        profile_file = CONFIG_PATH / "runtime_profiles.json"
+        if not profile_file.exists():
+            return submodule_config
+        with open(profile_file, 'r', encoding='utf-8') as f:
+            profiles_config = json.load(f)
+        requested = os.environ.get("AC_FS32_PROFILE", "")
+        system_file = CONFIG_PATH / "system.json"
+        if not requested and system_file.exists():
+            with open(system_file, 'r', encoding='utf-8') as f:
+                system_config = json.load(f)
+                requested = str(system_config.get("runtime", {}).get("profile", ""))
+        profile = select_runtime_profile(profiles_config, requested)
+        if not profile:
+            return submodule_config
+        merged = apply_runtime_profile(submodule_config, profile)
+        self.state_store.set("system.runtime.profile", merged.get("active_profile", ""))
+        self.logger.info(f"Applied runtime profile: {merged.get('active_profile', '')}")
+        return merged
     
     def initialize_submodules(self):
         '''

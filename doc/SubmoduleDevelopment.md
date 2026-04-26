@@ -2521,38 +2521,45 @@ doc/
 
 ## LLM 语音指令扩展
 
-### 注册新的语音指令
+### 注册新的语义动作
 
-通过 `config/llm_agent.json` 的 `action_registry` 字段即可注册新的语音指令，无需修改代码：
+生产动作目录由 `config/action_registry.json` 统一管理。新增可执行动作时，需要同时具备真实事件/工作流适配、能力清单依据、风险等级、参数 schema、观察结果和测试；不能只在 `config/llm_agent.json` 里增加一个语音字符串。
 
 ```json
 {
-    "action_registry": {
-        "your_action": {
-            "description": "动作说明",
-            "event_class": "sub.your_module.events.YourEvent",
-            "params": {
-                "param1": {"type": "string", "default": "value"}
-            },
-            "examples": ["your_action('arg')"],
-            "preconditions": {
-                "description": "前置条件说明",
-                "checks": [
-                    {"state_key": "hal.camera.is_open", "expected": true, "message": "摄像头未启动"}
-                ]
-            },
-            "function_schema": {
-                "name": "your_action",
-                "description": "Function Call 描述",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "param1": {"type": "string", "description": "参数说明"}
-                    },
-                    "required": ["param1"]
-                }
-            }
+    "op": "your_module.do_something",
+    "name_zh": "执行某动作",
+    "description": "动作说明",
+    "params_schema": {
+        "type": "object",
+        "properties": {
+            "param1": {"type": "string", "description": "参数说明"}
+        },
+        "required": ["param1"]
+    },
+    "risk_level": "low",
+    "capability_required": "your_module.do_something",
+    "adapter_type": "event",
+    "adapter_target": {
+        "event_class": "sub.your_module.events.YourEvent",
+        "field_mapping": {
+            "param1": "param1"
         }
+    },
+    "preconditions": {
+        "description": "前置条件说明",
+        "checks": [
+            {
+                "state_key": "system.initialized",
+                "expected": true,
+                "message": "系统未完成初始化"
+            }
+        ]
+    },
+    "observation": {
+        "event_class": "sub.your_module.events.YourResultEvent",
+        "success_field": "success",
+        "timeout_ms": 3000
     }
 }
 ```
@@ -2561,25 +2568,27 @@ doc/
 
 | 字段 | 必填 | 说明 |
 |------|------|------|
-| `description` | ✅ | 动作描述，用于提示词生成 |
-| `event_class` | ✅ | 要发布的事件类全路径（如 `sub.your_module.events.YourEvent`） |
-| `params` | ✅ | 事件参数映射，含类型和默认值 |
-| `examples` | ❌ | 示例调用，用于提示词 |
-| `preconditions` | ❌ | 前置条件检查配置 |
-| `function_schema` | ❌ | OpenAI Function Call 兼容 schema |
+| `op` | 是 | 产品级动作 ID，使用点分 `snake_case` 命名 |
+| `params_schema` | 是 | 参数 JSON Schema，供 planner/backend/frontend 校验 |
+| `risk_level` | 是 | 风险等级，用于确认、权限和 Monitor 展示 |
+| `capability_required` | 是 | 所需能力，必须能在能力清单中解释可用/不可用原因 |
+| `adapter_type` | 是 | 当前主要使用 `event`，后续可接 workflow adapter |
+| `adapter_target` | 是 | 真实机器人事件/工作流目标，不能指向 mock |
+| `preconditions` | 否 | 执行前 StateStore 条件检查 |
+| `observation` | 是 | 判断动作结果的真实观察事件/超时 |
 
 ### 添加前置条件
 
 前置条件用于在动作执行前检查系统状态，避免在条件不满足时执行操作：
 
 ```python
-# 前置条件检查流程（ActionDispatcher 自动执行）：
-# 1. 从 action_registry 获取动作配置
-# 2. 读取 preconditions.checks 列表
-# 3. 对每个 check，从 StateStore 读取 state_key 的值
-# 4. 比较值与 expected 是否相等
-# 5. 不相等 → TTS 播报 message，中止执行
-# 6. 全部通过 → 发布事件
+# 前置条件检查流程（PlanExecutor 自动执行）：
+# 1. 从 config/action_registry.json 获取动作配置
+# 2. 结合 capability_manifest 评估能力状态
+# 3. 读取 preconditions.checks 列表
+# 4. 对每个 check，从 StateStore 读取 state_key 的值
+# 5. 任一检查失败 -> 发布 rejected/failed 结果，说明原因
+# 6. 全部通过 -> 发布真实事件并等待 observation
 ```
 
 常用的 state_key：
@@ -2595,23 +2604,34 @@ doc/
 
 ```json
 {
-    "set_lidar_avoid": {
-        "description": "开启激光雷达避障模式",
+    "op": "lidar.avoidance.enable",
+    "name_zh": "开启激光雷达避障",
+    "description": "开启 LiDAR 避障模式",
+    "params_schema": {
+        "type": "object",
+        "properties": {}
+    },
+    "risk_level": "medium",
+    "capability_required": "lidar.behavior_mode",
+    "adapter_type": "event",
+    "adapter_target": {
         "event_class": "core.pub.event.navigation.LidarModeChangeEvent",
-        "params": {
-            "mode": {"type": "int", "default": 1}
-        },
-        "examples": ["set_lidar_avoid()", "开启避障"],
-        "function_schema": {
-            "name": "set_lidar_avoid",
-            "description": "开启LiDAR避障模式",
-            "parameters": {"type": "object", "properties": {}}
+        "field_mapping": {
+            "mode": {
+                "const": 1
+            },
+            "source": "semantic_planner"
         }
+    },
+    "observation": {
+        "event_class": "core.pub.event.navigation.LidarModeChangedEvent",
+        "success_field": "success",
+        "timeout_ms": 3000
     }
 }
 ```
 
-注册后，用户说"开启避障"，LLM 会识别意图并调用 `set_lidar_avoid()`，ActionDispatcher 自动发布 `LidarModeChangeEvent(mode=1)` 到 EventBus。
+注册后，用户说"开启避障"，语义入口应提交 `SemanticRequestEvent`，`semantic_planner` 生成候选计划，确认后由 `plan_executor` 发布真实事件并等待 observation。直接 `ActionDispatcher.dispatch()` 只允许作为明确标记的兼容/调试路径。
 
 ---
 

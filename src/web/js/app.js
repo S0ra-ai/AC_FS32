@@ -179,6 +179,7 @@ const App = {
     this.refreshConfigs();
     this.refreshModels();
     this.refreshHAL();
+    this.refreshRuntime();
     this._loadEventTypes();
     this._loadEventAliases();
     this._initGamepad();
@@ -203,7 +204,7 @@ const App = {
     $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
 
     const titles = {
-      dashboard: '仪表盘', modules: '子模块', events: '事件流',
+      dashboard: '仪表盘', modules: '子模块', events: '事件流', runtime: '运行时',
       states: '状态', hal: '硬件', workflows: '工作流', gamepad: '手柄',
       simulation: '仿真', debug: '调试'
     };
@@ -217,6 +218,9 @@ const App = {
       }
     } else {
       if (this._simulation) this._simulation.stop();
+    }
+    if (tab === 'runtime') {
+      this.refreshRuntime();
     }
     this._prevTab = tab;
   },
@@ -730,6 +734,155 @@ const App = {
     } catch (e) {
       this.toast(`设备切换失败: ${e.message}`, 'error');
     }
+  },
+
+  // --- Runtime: event runtime + telemetry + registry ---
+  async refreshRuntime() {
+    try {
+      const [diag, telemetry, caps, registry, trace] = await Promise.all([
+        this.api.get('/api/event_runtime/diagnostics'),
+        this.api.get('/api/telemetry/summary'),
+        this.api.get('/api/capabilities'),
+        this.api.get('/api/action_registry'),
+        this.api.get('/api/task_trace?limit=80'),
+      ]);
+      this._renderRuntimeDiagnostics(diag);
+      this._renderRuntimeTelemetry(telemetry);
+      this._renderRuntimeCapabilities(caps);
+      this._renderRuntimeActions(registry);
+      this._renderRuntimeTaskTrace(trace);
+    } catch (e) {
+      this.toast(`运行时数据加载失败: ${e.message}`, 'error');
+    }
+  },
+
+  _renderRuntimeDiagnostics(data = {}) {
+    const el = $('#runtime-diagnostics');
+    if (!el) return;
+
+    const runtime = data.event_runtime || {};
+    const handlers = data.handler_diagnostics || [];
+    const slowHandlers = handlers.filter(h => (h.last_duration_ms || h.max_duration_ms || 0) >= 50);
+    const activeCommands = runtime.active_commands || runtime.active || {};
+    let html = `
+      <div class="stat-row"><span class="stat-label">慢处理器</span><span class="stat-value">${slowHandlers.length}</span></div>
+      <div class="stat-row"><span class="stat-label">活动命令域</span><span class="stat-value">${Object.keys(activeCommands).length}</span></div>
+      <div class="stat-row"><span class="stat-label">trace</span><span class="stat-value">${escapeHtml(runtime.trace_path || runtime.trace_file || '--')}</span></div>
+    `;
+
+    if (slowHandlers.length) {
+      html += '<hr style="border-color:var(--border);margin:8px 0">';
+      slowHandlers.slice(0, 8).forEach(h => {
+        const name = h.handler || h.name || h.handler_name || 'handler';
+        const ms = h.last_duration_ms || h.max_duration_ms || 0;
+        html += `<div class="runtime-row"><span class="mono">${escapeHtml(name)}</span><span class="badge warning">${Number(ms).toFixed(1)}ms</span></div>`;
+      });
+    }
+    el.innerHTML = html;
+  },
+
+  _renderRuntimeTelemetry(data = {}) {
+    const el = $('#runtime-telemetry');
+    if (!el) return;
+
+    const pose = data.pose || {};
+    const battery = data.battery || {};
+    const health = data.health || {};
+    const lastAction = data.last_action || {};
+    const lastControl = data.last_control || {};
+    const sourceMode = data.source_mode || '--';
+    const productionSource = sourceMode === 'real' ? '是' : '否';
+
+    $('#rt-source-mode').textContent = sourceMode;
+    $('#rt-production-source').textContent = `生产验收: ${productionSource}`;
+    $('#rt-pose').textContent = pose.x != null && pose.y != null
+      ? `${Number(pose.x).toFixed(2)}, ${Number(pose.y).toFixed(2)}`
+      : '--';
+    $('#rt-pose-source').textContent = `pose: ${pose.source || pose.pose_source || '--'}`;
+    $('#rt-battery').textContent = battery.voltage_mv != null
+      ? `${battery.voltage_mv} mV`
+      : (battery.percent != null ? `${battery.percent}%` : '--');
+    $('#rt-health').textContent = `health: ${health.state || health.status || '--'}`;
+
+    el.innerHTML = `
+      <div class="stat-row"><span class="stat-label">source_mode</span><span class="stat-value">${escapeHtml(sourceMode)}</span></div>
+      <div class="stat-row"><span class="stat-label">camera</span><span class="stat-value">${escapeHtml(jsonPreview(data.camera || {}, 80))}</span></div>
+      <div class="stat-row"><span class="stat-label">lidar</span><span class="stat-value">${escapeHtml(jsonPreview(data.lidar || {}, 80))}</span></div>
+      <div class="stat-row"><span class="stat-label">map</span><span class="stat-value">${escapeHtml(jsonPreview(data.map || {}, 80))}</span></div>
+      <div class="stat-row"><span class="stat-label">last_action</span><span class="stat-value">${escapeHtml(jsonPreview(lastAction, 80))}</span></div>
+      <div class="stat-row"><span class="stat-label">last_control</span><span class="stat-value">${escapeHtml(jsonPreview(lastControl, 80))}</span></div>
+    `;
+  },
+
+  _renderRuntimeCapabilities(data = {}) {
+    const el = $('#runtime-capabilities');
+    if (!el) return;
+
+    const caps = data.capabilities || {};
+    const entries = Object.entries(caps).sort(([a], [b]) => a.localeCompare(b));
+    $('#rt-capability-count').textContent = `能力: ${entries.length}`;
+    if (!entries.length) {
+      el.innerHTML = data.error ? `<div class="empty-state">${escapeHtml(data.error)}</div>` : '<div class="empty-state">无能力数据</div>';
+      return;
+    }
+
+    el.innerHTML = entries.slice(0, 80).map(([name, info]) => {
+      const status = info.status || info.state || (info.available ? 'available' : 'unavailable');
+      const badge = status === 'available' ? 'success' : (status === 'degraded' ? 'warning' : 'danger');
+      const reason = info.reason || info.unsupported_reason || '';
+      return `<div class="runtime-row">
+        <span class="mono" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+        <span class="badge ${badge}" title="${escapeHtml(reason)}">${escapeHtml(status)}</span>
+      </div>`;
+    }).join('');
+  },
+
+  _renderRuntimeActions(data = {}) {
+    const el = $('#runtime-actions');
+    if (!el) return;
+
+    const rawActions = data.actions || {};
+    const actions = Array.isArray(rawActions) ? rawActions : Object.values(rawActions);
+    $('#rt-action-count').textContent = actions.length || 0;
+    if (!actions.length) {
+      el.innerHTML = data.error ? `<div class="empty-state">${escapeHtml(data.error)}</div>` : '<div class="empty-state">无动作目录数据</div>';
+      return;
+    }
+
+    el.innerHTML = actions.slice(0, 80).map(action => {
+      const status = action.status || action.availability || action.capability_status?.status || (action.available ? 'available' : 'unavailable');
+      const badge = status === 'available' ? 'success' : (status === 'degraded' ? 'warning' : 'danger');
+      const op = action.op || action.name || 'unknown';
+      const risk = action.risk_level || action.risk || '--';
+      return `<div class="runtime-row">
+        <span class="mono" title="${escapeHtml(action.description || '')}">${escapeHtml(op)}</span>
+        <span style="display:flex;gap:4px">
+          <span class="badge">${escapeHtml(risk)}</span>
+          <span class="badge ${badge}">${escapeHtml(status)}</span>
+        </span>
+      </div>`;
+    }).join('');
+  },
+
+  _renderRuntimeTaskTrace(data = {}) {
+    const el = $('#runtime-task-trace');
+    if (!el) return;
+    const items = data.items || [];
+    if (!items.length) {
+      el.innerHTML = '<div class="empty-state">暂无任务轨迹</div>';
+      return;
+    }
+    el.innerHTML = items.slice(-30).reverse().map(item => {
+      const status = item.status || item.reason || '--';
+      const badge = ['succeeded', 'completed', 'REACHED', 'accepted'].includes(status) ? 'success'
+        : (['failed', 'timeout', 'rejected', 'FAILED'].includes(status) ? 'danger' : 'warning');
+      const title = item.op || item.summary || item.event_type;
+      const sub = item.message || item.reason || item.step_id || item.plan_id || item.command_id || '';
+      return `<div class="runtime-row" title="${escapeHtml(jsonPreview(item, 240))}">
+        <span><span class="mono">${escapeHtml(item.event_type)}</span><br><small>${escapeHtml(title)} ${escapeHtml(sub)}</small></span>
+        <span class="badge ${badge}">${escapeHtml(status)}</span>
+      </div>`;
+    }).join('');
   },
 
   // --- Workflows ---

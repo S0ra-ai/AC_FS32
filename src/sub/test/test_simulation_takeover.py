@@ -27,7 +27,7 @@ from core.EventBus import EventBus
 from core.MonitorAPI import MonitorAPI
 from core.StateStore import StateStore
 from core.StreamChannel import StreamChannel
-from core.pub.event.simulation import SimulationModeEnterEvent
+from core.pub.event.simulation import SimulationModeEnterEvent, SimulationModeExitEvent
 from core.pub.states.system import (
     KEY_SYSTEM_EFFECTIVE_PLATFORM,
     KEY_SYSTEM_PHYSICAL_PLATFORM,
@@ -40,7 +40,7 @@ from core.pub.states.system import (
 from sub.controller import ChassisController
 from sub.controller.events import ChassisMoveEvent, ChassisStopEvent, LEDEvent
 from sub.simulation_runtime import SimulationRuntime
-from sub.teleop import TeleopController
+from sub.teleop import TeleopController, TeleopEnableEvent
 
 FASTAPI_AVAILABLE = importlib.util.find_spec("fastapi") is not None
 
@@ -157,6 +157,30 @@ def test_simulation_runtime_takes_over_effective_platform():
     runtime.shutdown()
 
 
+def test_simulation_enter_safe_stops_before_mode_becomes_active_and_requires_reenable_on_exit():
+    event_bus, state_store, data_buffer, stream_channel, main = _build_runtime_env()
+    stop_modes = []
+    teleop_modes = []
+
+    runtime = SimulationRuntime(event_bus, state_store, data_buffer, stream_channel)
+    runtime.set_main_controller(main)
+    runtime.initialize()
+
+    event_bus.subscribe(ChassisStopEvent, lambda event: stop_modes.append(state_store.get(KEY_SYSTEM_SIMULATION_MODE, False)))
+    event_bus.subscribe(TeleopEnableEvent, lambda event: teleop_modes.append(event.enabled))
+
+    event_bus.publish(SimulationModeEnterEvent(platform_type="car"))
+    event_bus.publish(SimulationModeExitEvent())
+
+    assert stop_modes[0] is False
+    assert teleop_modes[-1] is False
+    assert state_store.get("simulation.takeover.active") is False
+    assert state_store.get("teleop.real_car_reenable_required") is True
+    assert state_store.get("teleop.input_latch_cleared_at", 0) > 0
+
+    runtime.shutdown()
+
+
 def test_controller_does_not_touch_hardware_in_simulation_mode():
     event_bus, state_store, data_buffer, stream_channel, main = _build_runtime_env()
 
@@ -169,6 +193,8 @@ def test_controller_does_not_touch_hardware_in_simulation_mode():
     controller.initialize()
 
     event_bus.publish(SimulationModeEnterEvent(platform_type="car"))
+    main.motor_driver.motor_speed_calls.clear()
+    main.motor_driver.servo_calls.clear()
     event_bus.publish(ChassisMoveEvent(linear_speed=0.3, angular_speed=0.2))
     event_bus.publish(ChassisStopEvent())
     time.sleep(0.15)

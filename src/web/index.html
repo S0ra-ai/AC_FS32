@@ -28,6 +28,10 @@
         <span class="nav-icon">⚡</span>
         <span class="nav-label">事件流</span>
       </li>
+      <li class="nav-item" data-tab="runtime">
+        <span class="nav-icon">🧭</span>
+        <span class="nav-label">运行时</span>
+      </li>
       <li class="nav-item" data-tab="states">
         <span class="nav-icon">💾</span>
         <span class="nav-label">状态</span>
@@ -213,6 +217,89 @@
           <div class="card flex-1">
             <div class="card-header"><h3>事件统计</h3></div>
             <div class="card-content" id="event-stats">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Runtime -->
+      <section id="tab-runtime" class="tab-panel">
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button class="btn btn-sm" onclick="App.refreshRuntime()">🔄 刷新</button>
+          </div>
+        </div>
+
+        <div class="card-grid">
+          <div class="card metric-card">
+            <div class="card-icon">🏷️</div>
+            <div class="card-body">
+              <div class="metric-value" id="rt-source-mode">--</div>
+              <div class="metric-label">source_mode</div>
+              <div class="metric-sub" id="rt-production-source">生产验收: --</div>
+            </div>
+          </div>
+          <div class="card metric-card">
+            <div class="card-icon">📍</div>
+            <div class="card-body">
+              <div class="metric-value" id="rt-pose">--</div>
+              <div class="metric-label">当前位置</div>
+              <div class="metric-sub" id="rt-pose-source">pose: --</div>
+            </div>
+          </div>
+          <div class="card metric-card">
+            <div class="card-icon">🔋</div>
+            <div class="card-body">
+              <div class="metric-value" id="rt-battery">--</div>
+              <div class="metric-label">电池</div>
+              <div class="metric-sub" id="rt-health">health: --</div>
+            </div>
+          </div>
+          <div class="card metric-card">
+            <div class="card-icon">🧩</div>
+            <div class="card-body">
+              <div class="metric-value" id="rt-action-count">0</div>
+              <div class="metric-label">动作目录</div>
+              <div class="metric-sub" id="rt-capability-count">能力: 0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="card flex-1">
+            <div class="card-header"><h3>运行时诊断</h3></div>
+            <div class="card-content" id="runtime-diagnostics">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+          <div class="card flex-1">
+            <div class="card-header"><h3>遥测摘要</h3></div>
+            <div class="card-content" id="runtime-telemetry">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="card flex-1">
+            <div class="card-header"><h3>能力矩阵</h3></div>
+            <div class="card-content runtime-list" id="runtime-capabilities">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+          <div class="card flex-1">
+            <div class="card-header"><h3>Action Registry</h3></div>
+            <div class="card-content runtime-list" id="runtime-actions">
+              <div class="empty-state">加载中...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="card flex-1">
+            <div class="card-header"><h3>任务/动作轨迹</h3></div>
+            <div class="card-content runtime-list" id="runtime-task-trace">
               <div class="empty-state">加载中...</div>
             </div>
           </div>

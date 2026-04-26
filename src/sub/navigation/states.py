@@ -65,3 +65,17 @@ KEY_NAV_POSE_Y = "nav.pose_y"
 :values 浮点数，单位：弧度 (rad)
 '''
 KEY_NAV_POSE_YAW = "nav.pose_yaw"
+
+'''
+动态障碍物数量
+:type int
+:values 非负整数
+'''
+KEY_NAV_DYNAMIC_OBSTACLE_COUNT = "navigation.dynamic_obstacles.count"
+
+'''
+导航最近失败原因
+:type str
+:values 简短机器可读原因
+'''
+KEY_NAV_LAST_FAILURE_REASON = "navigation.failure.reason"

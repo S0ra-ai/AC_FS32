@@ -1,0 +1,55 @@
+{
+  "_meta": {
+    "version": "0.1.0",
+    "module": "runtime_profiles",
+    "description": "运行 Profile 定义，按部署场景启用/禁用子模块。"
+  },
+  "default_profile": "dev_car",
+  "profiles": {
+    "minimal_car": {
+      "description": "车端最小安全运行：日志、事件治理、底盘、定位、遥控、MQTT。",
+      "enabled_modules": [
+        "logger",
+        "event_runtime",
+        "telemetry_bridge",
+        "localization_fusion",
+        "controller",
+        "teleop",
+        "mqtt_client"
+      ],
+      "module_overrides": {
+        "voice_recognition": {"enabled": false},
+        "llm_service": {"enabled": false},
+        "semantic_planner": {"enabled": false},
+        "plan_executor": {"enabled": false}
+      }
+    },
+    "dev_car": {
+      "description": "开发车端：启用主要车端能力、语义规划、监控桥接和云通信。",
+      "enabled_modules": null
+    },
+    "simulation_dev": {
+      "description": "开发机仿真：启用仿真接管，保留语义规划和 Monitor 调试。",
+      "extra_modules": ["simulation_runtime", "semantic_planner", "plan_executor"],
+      "module_overrides": {
+        "simulation_runtime": {"enabled": true, "auto_start": true},
+        "controller": {"enabled": true},
+        "teleop": {"enabled": true}
+      }
+    },
+    "full_ai_car": {
+      "description": "完整 AI 车端：启用语音、LLM、视觉、语义计划、探索和云通信。",
+      "extra_modules": [
+        "voice_recognition",
+        "wakeup_word",
+        "text_to_speech",
+        "llm_service",
+        "semantic_planner",
+        "plan_executor",
+        "autonomous_exploration",
+        "perception_fusion",
+        "yolo_detector"
+      ]
+    }
+  }
+}

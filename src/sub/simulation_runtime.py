@@ -92,6 +92,9 @@ KEY_SIM_COLLIDED = "simulation.collided"
 KEY_SIM_LAST_COMMAND = "simulation.last_command"
 KEY_SIM_OBSTACLES = "simulation.scene.obstacles"
 KEY_SIM_PERIPHERALS = "simulation.peripherals"
+KEY_SIM_TAKEOVER_ACTIVE = "simulation.takeover.active"
+KEY_TELEOP_REAL_CAR_REENABLE_REQUIRED = "teleop.real_car_reenable_required"
+KEY_TELEOP_INPUT_LATCH_CLEARED_AT = "teleop.input_latch_cleared_at"
 
 
 class SimulationRuntime(SubModule):
@@ -306,6 +309,7 @@ class SimulationRuntime(SubModule):
         platform_key = str(event.platform_type or "car").strip().lower()
         if platform_key not in ("car", "test"):
             platform_key = "car"
+        self._suspend_real_car_inputs_for_takeover()
         with self._lock:
             self._platform_key = platform_key
             self._reset_pose_locked()
@@ -313,6 +317,8 @@ class SimulationRuntime(SubModule):
             self._peripherals = self._default_peripherals()
         self.stateStore.set(KEY_SYSTEM_SIMULATION_MODE, True)
         self.stateStore.set(KEY_SYSTEM_SIMULATION_PLATFORM, platform_key)
+        self.stateStore.set(KEY_SIM_TAKEOVER_ACTIVE, True)
+        self.stateStore.set(KEY_TELEOP_REAL_CAR_REENABLE_REQUIRED, True)
         self._sync_platform_states(active=True, platform_key=platform_key)
         self._set_last_command(f"simulation:{platform_key}")
         self._publish_state(reset_pose=True)
@@ -326,9 +332,21 @@ class SimulationRuntime(SubModule):
             self._peripherals = self._default_peripherals()
         self.stateStore.set(KEY_SYSTEM_SIMULATION_MODE, False)
         self.stateStore.set(KEY_SYSTEM_SIMULATION_PLATFORM, "")
+        self.stateStore.set(KEY_SIM_TAKEOVER_ACTIVE, False)
+        self.stateStore.set(KEY_TELEOP_REAL_CAR_REENABLE_REQUIRED, True)
+        self.stateStore.set(KEY_TELEOP_INPUT_LATCH_CLEARED_AT, time.time())
         self._sync_platform_states(active=False)
         self._set_last_command("simulation:exit")
         self._publish_state(reset_pose=True)
+
+    def _suspend_real_car_inputs_for_takeover(self) -> None:
+        self.eventBus.publish(ChassisStopEvent(source=self.module_name, emergency=False))
+        try:
+            from sub.teleop import TeleopEnableEvent
+            self.eventBus.publish(TeleopEnableEvent(source=self.module_name, enabled=False))
+        except ImportError:
+            logger.warning("[Sim] TeleopEnableEvent unavailable; cannot disable teleop on simulation enter")
+        self.stateStore.set(KEY_TELEOP_INPUT_LATCH_CLEARED_AT, time.time())
 
     def _on_move(self, event: ChassisMoveEvent) -> None:
         if not self._simulation_active():

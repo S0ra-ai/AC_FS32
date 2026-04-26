@@ -68,7 +68,7 @@ MQTT 遥测控制 · WebSocket 实时流 · 25 个可插拔子模块
 | **通信** | MQTT (paho) · WebSocket · msgpack · zlib |
 | **AI / ML** | Whisper · YOLOv8 · MoveNet · Piper-TTS · NanoTrack |
 | **LLM** | Ollama (本地) · OpenAI / Aliyun (在线) |
-| **导航** | 2D SLAM · A* · DWA · 卡尔曼滤波 |
+| **导航** | 2D SLAM · 定位质量门禁 · A* · DWA |
 | **部署** | Docker Compose · Nginx · Mosquitto · uv |
 
 ---

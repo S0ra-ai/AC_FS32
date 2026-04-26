@@ -327,6 +327,31 @@ class MonitorAPI:
         async def get_event_statistics():
             '''事件统计: 总数/按类型/错误数/Top事件'''
             return self._get_event_statistics()
+
+        @app.get("/api/event_runtime/diagnostics")
+        async def get_event_runtime_diagnostics():
+            '''事件运行时诊断: 慢 handler、仲裁状态、dispatcher、trace 摘要'''
+            return self._get_event_runtime_diagnostics()
+
+        @app.get("/api/capabilities")
+        async def get_capabilities():
+            '''能力矩阵: available/degraded/unavailable/unsupported + source_mode'''
+            return self._get_capabilities()
+
+        @app.get("/api/action_registry")
+        async def get_action_registry():
+            '''产品级原子动作目录及当前能力状态'''
+            return self._get_action_registry()
+
+        @app.get("/api/telemetry/summary")
+        async def get_telemetry_summary():
+            '''归一化机器人遥测摘要，供 Monitor/backend/user frontend 共用'''
+            return self._get_telemetry_summary()
+
+        @app.get("/api/task_trace")
+        async def get_task_trace(limit: int = 80):
+            '''统一任务/计划/动作轨迹，供 Monitor 和用户端解释执行进度'''
+            return self._get_task_trace(limit=limit)
         
         @app.get("/api/export/events")
         async def export_events():
@@ -767,23 +792,15 @@ class MonitorAPI:
     
     def _on_any_event(self, event):
         '''记录事件到历史，并实时推送到 WebSocket 客户端'''
+        from core.event_envelope import normalize_event
+
         event_type_name = type(event).__name__
-        event_info = {
-            'timestamp': time.time(),
-            'type': event_type_name,
-            'source': getattr(event, 'source', 'unknown'),
-            'event_id': str(getattr(event, 'event_id', '')),
-        }
-        
+        envelope = normalize_event(event)
+        event_info = envelope.to_dict()
+
         # 捕获事件的可序列化字段
-        for k, v in vars(event).items():
-            if k.startswith('_') or k in ('source', 'event_id', 'timestamp'):
-                continue
-            try:
-                json.dumps(v)
-                event_info[k] = v
-            except (TypeError, ValueError):
-                event_info[k] = str(v)
+        for k, v in event_info.get('payload', {}).items():
+            event_info[k] = v
         
         # 添加订阅者信息（哪些 handler 会处理此事件）
         event_class = type(event)
@@ -1190,6 +1207,43 @@ class MonitorAPI:
             return self._simplify_type(inner)
         return 'str'
     
+    def _get_telemetry_summary(self) -> dict:
+        '''获取归一化遥测摘要'''
+        from core.pub.states.telemetry import (
+            KEY_TELEMETRY_BATTERY,
+            KEY_TELEMETRY_CAMERA,
+            KEY_TELEMETRY_HEALTH,
+            KEY_TELEMETRY_IMU,
+            KEY_TELEMETRY_LAST_ACTION,
+            KEY_TELEMETRY_LAST_CONTROL,
+            KEY_TELEMETRY_LIDAR,
+            KEY_TELEMETRY_MAP,
+            KEY_TELEMETRY_POSE,
+        )
+
+        ss = self.state_store
+        source_mode = self._get_current_source_mode()
+        return {
+            "source_mode": source_mode,
+            "pose": ss.get(KEY_TELEMETRY_POSE, {}),
+            "battery": ss.get(KEY_TELEMETRY_BATTERY, {}),
+            "imu": ss.get(KEY_TELEMETRY_IMU, {}),
+            "health": ss.get(KEY_TELEMETRY_HEALTH, {}),
+            "camera": ss.get(KEY_TELEMETRY_CAMERA, {}),
+            "lidar": ss.get(KEY_TELEMETRY_LIDAR, {}),
+            "map": ss.get(KEY_TELEMETRY_MAP, {}),
+            "last_action": ss.get(KEY_TELEMETRY_LAST_ACTION, {}),
+            "last_control": ss.get(KEY_TELEMETRY_LAST_CONTROL, {}),
+        }
+
+    def _get_task_trace(self, limit: int = 80) -> dict:
+        '''获取归一化任务轨迹'''
+        from core.monitor_trace import build_task_trace
+
+        with self._event_history_lock:
+            events = list(self._event_history)
+        return build_task_trace(events, limit=limit)
+
     def _get_hal_status(self) -> dict:
         '''获取 HAL 设备状态'''
         devices = {}
@@ -1696,6 +1750,77 @@ class MonitorAPI:
             'events_per_type': counts_copy,
             'top_events': top_events,
         }
+
+    def _get_event_runtime_diagnostics(self) -> dict:
+        '''事件运行时诊断'''
+        diagnostics = {
+            'handler_diagnostics': self.event_bus.get_handler_diagnostics()
+            if hasattr(self.event_bus, 'get_handler_diagnostics') else [],
+            'event_runtime': None,
+        }
+        if self._main_controller is not None:
+            module = getattr(self._main_controller, 'submodules', {}).get('event_runtime')
+            if module is not None and hasattr(module, 'get_diagnostics'):
+                diagnostics['event_runtime'] = module.get_diagnostics()
+        return diagnostics
+
+    def _get_capabilities(self) -> dict:
+        '''能力矩阵'''
+        try:
+            from core.capability_manifest import load_default_manifest
+            manifest = load_default_manifest()
+            platform = self._get_effective_platform()
+            source_mode = self._get_current_source_mode()
+            return {
+                'version': manifest.version,
+                'source_mode': source_mode,
+                'production_source': manifest.is_production_source(source_mode),
+                'capabilities': manifest.evaluate_all(self.state_store, platform, source_mode),
+            }
+        except Exception as e:
+            logger.error(f"[Capabilities] load failed: {e}")
+            return {'error': str(e)}
+
+    def _get_action_registry(self) -> dict:
+        '''动作目录'''
+        try:
+            from core.action_registry import load_default_registry
+            from core.capability_manifest import load_default_manifest
+            registry = load_default_registry()
+            manifest = load_default_manifest()
+            platform = self._get_effective_platform()
+            source_mode = self._get_current_source_mode()
+            return {
+                'version': registry.version,
+                'source_mode': source_mode,
+                'actions': registry.evaluate_actions(manifest, self.state_store, platform, source_mode),
+            }
+        except Exception as e:
+            logger.error(f"[ActionRegistry] load failed: {e}")
+            return {'error': str(e)}
+
+    def _get_effective_platform(self) -> int:
+        if self._main_controller is not None and hasattr(self._main_controller, 'get_effective_platform'):
+            return self._main_controller.get_effective_platform()
+        if self._main_controller is not None and hasattr(self._main_controller, 'get_platform'):
+            return self._main_controller.get_platform()
+        try:
+            from core.pub.states.system import KEY_SYSTEM_EFFECTIVE_PLATFORM, KEY_SYSTEM_PLATFORM, PLATFORM_TEST
+            return self.state_store.get(
+                KEY_SYSTEM_EFFECTIVE_PLATFORM,
+                self.state_store.get(KEY_SYSTEM_PLATFORM, PLATFORM_TEST),
+            )
+        except Exception:
+            return 0
+
+    def _get_current_source_mode(self) -> str:
+        try:
+            from core.pub.states.system import KEY_SYSTEM_SIMULATION_MODE
+            if self.state_store.get(KEY_SYSTEM_SIMULATION_MODE, False):
+                return 'sim'
+        except Exception:
+            pass
+        return str(self.state_store.get('system.source_mode', 'real') or 'real')
     
     def _export_events(self):
         '''导出事件历史为JSON'''
@@ -2535,6 +2660,8 @@ class MonitorAPI:
         ss = self.state_store
         try:
             from core.pub.event.simulation import SimulationModeEnterEvent
+            from sub.controller.events import ChassisStopEvent
+            from sub.teleop import TeleopEnableEvent
             platform_type = body.get("platform_type", "car")
             if platform_type == "dog":
                 logger.warning("[Sim] dog 仿真平台已归档，自动回退到 car")
@@ -2544,16 +2671,21 @@ class MonitorAPI:
             
             if ss.get("system.simulation_mode", False):
                 return {"status": "already_active", "platform": ss.get("system.simulation_platform", "car")}
-            
-            ss.set("system.simulation_mode", True)
-            ss.set("system.simulation_platform", platform_type)
-            self._sync_platform_state_snapshot(active=True, platform_type=platform_type)
-            
+
+            self.event_bus.publish(ChassisStopEvent(source="MonitorAPI.simulation_takeover", emergency=False))
+            self.event_bus.publish(TeleopEnableEvent(source="MonitorAPI.simulation_takeover", enabled=False))
+
             self.event_bus.publish(SimulationModeEnterEvent(
                 source="MonitorAPI",
                 platform_type=platform_type,
                 reason="Web simulation entered",
             ))
+
+            ss.set("system.simulation_mode", True)
+            ss.set("system.simulation_platform", platform_type)
+            ss.set("simulation.takeover.active", True)
+            ss.set("teleop.real_car_reenable_required", True)
+            self._sync_platform_state_snapshot(active=True, platform_type=platform_type)
             
             logger.info(f"[Sim] 进入仿真模式, 平台: {platform_type}")
             self._broadcast_ws({"type": "simulation_mode", "active": True, "platform": platform_type})
@@ -2572,15 +2704,18 @@ class MonitorAPI:
             
             if not ss.get("system.simulation_mode", False):
                 return {"status": "not_active"}
-            
-            ss.set("system.simulation_mode", False)
-            ss.set("system.simulation_platform", "")
-            self._sync_platform_state_snapshot(active=False)
-            
+
             self.event_bus.publish(SimulationModeExitEvent(
                 source="MonitorAPI",
                 reason="Web simulation exited",
             ))
+
+            ss.set("system.simulation_mode", False)
+            ss.set("system.simulation_platform", "")
+            ss.set("simulation.takeover.active", False)
+            ss.set("teleop.real_car_reenable_required", True)
+            ss.set("teleop.input_latch_cleared_at", time.time())
+            self._sync_platform_state_snapshot(active=False)
             
             logger.info("[Sim] 退出仿真模式")
             self._broadcast_ws({"type": "simulation_mode", "active": False})

@@ -122,6 +122,7 @@ def _mount_routers() -> None:
         ("backend.devices.router", "/api/devices", "设备"),
         ("backend.control.router", "/api/control", "控制"),
         ("backend.mapping.router", "/api/maps", "地图"),
+        ("backend.streaming.router", "/api/streams", "流式数据"),
         ("backend.analytics.router", "/api/analytics", "分析"),
         ("backend.fitness.router", "/api/fitness", "健身"),
         ("backend.conversation.router", "/api/conversation", "对话"),

@@ -261,6 +261,25 @@ body {
   letter-spacing: 0.5px;
 }
 
+.runtime-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.runtime-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.45);
+  font-size: 12px;
+}
+
+.runtime-row:last-child {
+  border-bottom: none;
+}
+
 .card-content {
   padding: 16px;
   max-height: 400px;

@@ -34,6 +34,7 @@ backend/
 │   ├── schemas.py             # 控制指令数据模型
 │   ├── command_builder.py     # 标准命令构建器
 │   └── __init__.py
+├── shared_action_registry.py   # 共享 Action Registry 加载、alias 归一化、Planner tool 生成
 ├── mapping/                   # SLAM 地图
 │   ├── router.py              # 地图 CRUD + 启停建图 路由
 │   ├── schemas.py             # 地图数据模型
@@ -74,7 +75,7 @@ backend/
 │   ├── schemas.py             # 教师端数据模型
 │   └── __init__.py
 ├── database/                  # 数据层
-│   ├── models.py              # SQLAlchemy ORM 模型 (13 个模型)
+│   ├── models.py              # SQLAlchemy ORM 模型
 │   ├── session.py             # 数据库会话工厂
 │   ├── init_db.py             # 数据库初始化 + 默认管理员创建
 │   └── __init__.py
@@ -88,6 +89,8 @@ backend/
 │   │   └── __init__.py
 │   └── __init__.py
 ├── streaming/                 # 流式数据
+│   ├── router.py              # 相机状态/latest/MJPEG 路由
+│   ├── camera_relay.py        # 最新真实相机帧缓存，不生成占位帧
 │   ├── ws_server.py           # WebSocket 连接管理器
 │   ├── lidar_receiver.py      # LiDAR 数据接收 (msgpack)
 │   ├── map_broadcaster.py     # 地图数据广播
@@ -163,20 +166,13 @@ docker compose up -d
 
 | 方法 | 路径 | 说明 | 认证 |
 |------|------|------|------|
+| GET | `/actions` | 查询共享 Action Registry 中后端可见动作 | JWT |
 | POST | `/{device_id}/command` | 发送控制指令 | JWT |
 | POST | `/{device_id}/stop` | 紧急停止 | JWT |
 
-**支持的指令** (`action` 字段):
+**支持的指令** (`action` 字段) 以仓库根目录 `config/action_registry.json` 为准。后端会归一化兼容旧别名（如 `forward`、`stop`、`set_led`）到产品级 op（如 `move.forward`、`move.stop`、`peripheral.led`），并拒绝 registry 之外的动作。后端返回或持久化的 `accepted` 只表示命令已被后端发送到设备通道，不代表机器人动作最终成功；最终成功必须由机器人侧 action result/observation 回传确认。
 
-| action | 参数 (params) | 说明 |
-|--------|---------------|------|
-| `move` | `{linear_speed, angular_speed}` | 运动控制 |
-| `stop` | 无 | 停止运动 |
-| `set_led` | `{r, g, b}` | LED 控制 |
-| `play_sound` | `{text}` | 播放语音 |
-| `start_mapping` | 无 | 启动 SLAM 建图 |
-| `stop_mapping` | 无 | 停止 SLAM 建图 |
-| `calibrate` | `{type}` | 传感器校准 (默认 `imu`) |
+MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `command_id` 字段。车端 MQTT 客户端收到产品级 op 后会生成 `PlanCandidateEvent` 和 `PlanAcceptedEvent`，后续能力校验、命令仲裁、适配器事件、观察等待和最终结果由车端 `plan_executor` 负责。车端最终 `RuntimeActionResultEvent` 会通过 `ac_fs32/{device_id}/events` 上报为 `action_result`，后端按 `command_id` 更新 `action_result_records` 并通过设备级 WebSocket 广播给前端。
 
 ### SLAM 地图 (`/api/maps`)
 
@@ -185,9 +181,24 @@ docker compose up -d
 | GET | `/` | 地图列表 | JWT |
 | GET | `/{map_id}` | 地图详情 + Base64 栅格数据 | JWT |
 | GET | `/{map_id}/image` | 地图 PNG 图片 | JWT |
+| POST | `/{device_id}/sessions` | 创建后端协调的建图会话和算力任务合同 | JWT |
+| GET | `/sessions` | 查询建图会话列表 | JWT |
+| GET | `/sessions/{session_id}` | 查询建图会话和算力任务状态 | JWT |
+| GET | `/compute/jobs` | 查询算力建图任务列表 | JWT |
+| POST | `/compute/jobs/{job_id}/progress` | 算力端上报任务进度 | JWT |
+| POST | `/compute/jobs/{job_id}/artifacts` | 算力端上报候选地图产物 | JWT |
+| GET | `/artifacts` | 查询候选/激活地图产物列表 | JWT |
+| POST | `/artifacts/{artifact_id}/activation` | 质量门 + 车端验证 + 用户确认后激活候选地图 | JWT |
+| POST | `/artifacts/{artifact_id}/regions` | 算力端上报房间/空间区域建议 | JWT |
+| GET | `/artifacts/{artifact_id}/regions` | 查询地图产物区域建议 | JWT |
+| POST | `/regions/{region_id}/confirmation` | 用户确认/拒绝区域建议并记录车端接受状态 | JWT |
 | POST | `/{device_id}/start` | 启动建图 | JWT |
 | POST | `/{device_id}/stop` | 停止建图并保存 | JWT |
 | DELETE | `/{map_id}` | 删除地图 | JWT |
+
+建图会话 API 返回 `RobotStreamFrame` 合同，机器人上行帧使用 msgpack，必须包含 `device_id`、`stream`、`timestamp`、`sequence`、`source_mode`、`payload`。当前后端接收 `lidar_scan` 并保留 `odometry`、`imu`、`health`、`camera_frame` 等流的合同字段；生产 UI 必须根据 `source_mode` 标记 real/replay/debug，不得把 replay/debug 当作真实车端数据。
+
+算力端只上报 `queued/running/uploading_artifact/succeeded/failed/cancelled/fallback_local` 任务状态和候选地图产物。候选产物不会自动激活为可导航地图，后续仍需要质量门、车端本地验证和用户确认。激活接口会将同设备旧 active 产物归档，保持单 active map 语义；工程 override 仅限管理员。区域建议同样是候选数据，必须用户确认并由车端接受后才进入 `confirmed` 状态，不能在 `suggested` 状态作为可执行导航目标。
 
 ### 遥测分析 (`/api/analytics`)
 
@@ -196,6 +207,16 @@ docker compose up -d
 | GET | `/telemetry` | 查询遥测数据 | JWT |
 | GET | `/summary/{device_id}` | 设备遥测摘要 | JWT |
 | DELETE | `/cleanup` | 清理旧数据 | Admin |
+
+### 流式数据 (`/api/streams`)
+
+| 方法 | 路径 | 说明 | 认证 |
+|------|------|------|------|
+| GET | `/{device_id}/camera/status` | 查询后端相机中继状态 | JWT |
+| GET | `/{device_id}/camera/latest` | 获取最新真实 JPEG 帧 | JWT |
+| GET | `/{device_id}/camera.mjpg` | 后端中继 MJPEG 流 | JWT |
+
+相机帧来自机器人 msgpack `RobotStreamFrame(stream="camera_frame")`。如果没有真实 JPEG 帧或帧已过期，接口返回 `503`，不会生成占位图或假视频。MJPEG 默认按最新帧中继，目标首版为 640x480/10fps，但实际宽高/FPS 以机器人帧元数据为准。
 
 ### 健身互动 (`/api/fitness`)
 
@@ -217,6 +238,7 @@ docker compose up -d
 | POST | `/voice/upload` | 语音对话 (文件上传) | JWT |
 | GET | `/history/list` | 用户会话列表 | JWT |
 | GET | `/history` | 指定会话的对话历史 | JWT |
+| GET | `/history/{conversation_id}/actions` | 指定会话的动作受理/失败记录 | JWT |
 | DELETE | `/history/{conversation_id}` | 删除指定会话 | JWT |
 | DELETE | `/history` | 清空对话历史 | JWT |
 | WS | `/ws/{device_id}` | 实时对话 WebSocket | Token |
@@ -295,7 +317,7 @@ docker compose up -d
 |------|------|
 | `/ws` | 通用系统监控广播 |
 | `/ws/fitness` | 健身实时数据广播 |
-| `/ws/stream/{device_id}` | 机器人 LiDAR 流数据上报 (msgpack) |
+| `/ws/stream/{device_id}` | 机器人 LiDAR/相机等流数据上报 (msgpack RobotStreamFrame) |
 | `/ws/monitor/{device_id}` | 前端监控数据推送 |
 | `/api/conversation/ws/{device_id}` | 实时对话 (Token 认证) |
 
@@ -309,7 +331,7 @@ docker compose up -d
 
 ## 数据库模型
 
-使用 SQLAlchemy 2.0 ORM + Pydantic v2，默认 SQLite (`data/ac_fs32.db`)，共 **13 个模型**。
+使用 SQLAlchemy 2.0 ORM + Pydantic v2，默认 SQLite (`data/ac_fs32.db`)。
 
 | 表名 | 模型类 | 说明 | 关键字段 |
 |------|--------|------|---------|
@@ -317,7 +339,12 @@ docker compose up -d
 | `devices` | Device | 注册设备 | id, device_id (unique), name, platform_type (1=小车, 2=小狗), is_online, last_heartbeat, config_json |
 | `telemetry_records` | TelemetryRecord | 遥测数据 | id, device_id (FK), timestamp, battery_mv, cpu_temp, imu_data (JSON), extras |
 | `maps` | Map | SLAM 地图 | id, device_id (FK), name, resolution, width, height, grid_data (BLOB), created_at, updated_at |
+| `mapping_sessions` | MappingSession | 建图会话 | session_key, status, source_mode, required_streams_json, optional_streams_json, stream_contract_json |
+| `compute_mapping_jobs` | ComputeMappingJob | 算力建图任务 | session_id, device_id, status, progress, message, source_mode, trace_id |
+| `map_artifacts` | MapArtifact | 候选地图产物 | job_id, session_id, device_id, artifact_uri, checksum, map_version, status, quality_json, metadata_json |
+| `map_region_suggestions` | MapRegionSuggestion | 房间/空间区域建议 | artifact_id, session_id, device_id, map_version, suggested_name, confirmed_name, region_type, geometry_json, confidence, status |
 | `conversation_messages` | ConversationMessage | 对话记录 | id, user_id (FK), device_id, conversation_id, role, content, created_at |
+| `action_result_records` | ActionResultRecord | 后端动作通道受理记录 | command_id, user_id, device_id, conversation_id, action, status, params_json, result_message |
 | `exercise_sessions` | ExerciseSession | 运动记录 | id, device_id (FK), user_id (FK), class_name, task_name, exercise_type, duration_sec, rep_count, avg_interval, direction, created_at |
 | `teachers` | Teacher | 教师 | id, user_id (FK), name, employee_id, phone, status, created_at |
 | `classes` | Class | 班级 | id, name, grade, head_teacher_id (FK), student_count, created_at |

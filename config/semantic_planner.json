@@ -1,0 +1,125 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "semantic_planner",
+    "description": "本地确定性语义热命令路由。只生成候选计划，不直接执行动作。"
+  },
+  "mode": "router",
+  "source_mode": "real",
+  "confidence": 0.92,
+  "action_aliases": {
+    "stop": {
+      "op": "move.stop",
+      "summary": "停止小车移动",
+      "params": {"emergency": false},
+      "requires_confirmation": false
+    },
+    "forward": {
+      "op": "move.forward",
+      "summary": "小车向前移动",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "param_names": ["speed", "duration"],
+      "requires_confirmation": true
+    },
+    "backward": {
+      "op": "move.backward",
+      "summary": "小车向后移动",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "param_names": ["speed", "duration"],
+      "requires_confirmation": true
+    },
+    "turn_left": {
+      "op": "move.turn_left",
+      "summary": "小车左转",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "param_names": ["speed", "duration"],
+      "requires_confirmation": true
+    },
+    "turn_right": {
+      "op": "move.turn_right",
+      "summary": "小车右转",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "param_names": ["speed", "duration"],
+      "requires_confirmation": true
+    },
+    "rotate_left": {
+      "op": "move.rotate_left",
+      "summary": "小车原地左旋",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "param_names": ["duration"],
+      "requires_confirmation": true
+    },
+    "rotate_right": {
+      "op": "move.rotate_right",
+      "summary": "小车原地右旋",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "param_names": ["duration"],
+      "requires_confirmation": true
+    },
+    "arc_left": {
+      "op": "move.arc_left",
+      "summary": "小车左弧线行驶",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "param_names": ["speed", "duration"],
+      "requires_confirmation": true
+    },
+    "arc_right": {
+      "op": "move.arc_right",
+      "summary": "小车右弧线行驶",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "param_names": ["speed", "duration"],
+      "requires_confirmation": true
+    },
+    "buzzer": {
+      "op": "peripheral.buzzer",
+      "summary": "播放蜂鸣器提示音",
+      "params": {"frequency": 1000, "duration": 0.5},
+      "param_names": ["frequency", "duration"],
+      "requires_confirmation": false
+    }
+  },
+  "routes": [
+    {
+      "keywords": ["停止", "停下", "别动", "刹车", "stop"],
+      "op": "move.stop",
+      "summary": "停止小车移动",
+      "params": {"emergency": false},
+      "requires_confirmation": false
+    },
+    {
+      "keywords": ["前进", "往前", "向前"],
+      "op": "move.forward",
+      "summary": "小车向前移动",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "requires_confirmation": true
+    },
+    {
+      "keywords": ["后退", "往后", "倒车"],
+      "op": "move.backward",
+      "summary": "小车向后移动",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "requires_confirmation": true
+    },
+    {
+      "keywords": ["左转", "向左"],
+      "op": "move.turn_left",
+      "summary": "小车左转",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "requires_confirmation": true
+    },
+    {
+      "keywords": ["右转", "向右"],
+      "op": "move.turn_right",
+      "summary": "小车右转",
+      "params": {"speed": 0.2, "duration": 1.0},
+      "requires_confirmation": true
+    },
+    {
+      "keywords": ["蜂鸣", "响一下", "提示音"],
+      "op": "peripheral.buzzer",
+      "summary": "播放蜂鸣器提示音",
+      "params": {"frequency": 1000, "duration": 0.5},
+      "requires_confirmation": false
+    }
+  ]
+}

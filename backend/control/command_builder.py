@@ -19,7 +19,7 @@ class CommandBuilder:
     '''
     :brief 设备控制指令构建器
     :desc 将高层操作转换为统一的 MQTT 命令格式:
-          {"action": str, "params": dict, "command_id": str}
+          {"command": str, "action": str, "op": str, "params": dict, "command_id": str}
     '''
 
     @staticmethod
@@ -31,7 +31,9 @@ class CommandBuilder:
         :return 标准命令字典
         '''
         return {
+            "command": action,
             "action": action,
+            "op": action,
             "params": params or {},
             "command_id": uuid.uuid4().hex[:12],
         }

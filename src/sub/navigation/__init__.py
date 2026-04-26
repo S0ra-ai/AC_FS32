@@ -31,7 +31,9 @@ from core.pub.event.navigation import (
     NavigationStatusEvent,
     ObstacleDetectedEvent,
 )
+from core.pub.event.localization import LocalizationPoseEvent
 from sub.controller.events import ChassisMoveEvent, OdometryUpdateEvent
+from sub.perception_fusion.events import FusedSceneEvent
 
 # 公共状态键
 from core.pub.states.navigation import (
@@ -40,6 +42,13 @@ from core.pub.states.navigation import (
     KEY_NAV_GOAL_Y,
     KEY_NAV_GOAL_YAW,
     KEY_NAV_SLAM_MAP_READY,
+)
+from core.pub.states.localization import (
+    KEY_LOCALIZATION_ACTIVE_MAP_ID,
+    KEY_LOCALIZATION_CONFIDENCE,
+    KEY_LOCALIZATION_MAP_ACCEPTED,
+    KEY_LOCALIZATION_POSE_VALID,
+    KEY_LOCALIZATION_REASON,
 )
 
 # SLAM 状态键（用于获取地图数据）
@@ -58,6 +67,8 @@ from .states import (
     KEY_NAV_POSE_X,
     KEY_NAV_POSE_Y,
     KEY_NAV_POSE_YAW,
+    KEY_NAV_DYNAMIC_OBSTACLE_COUNT,
+    KEY_NAV_LAST_FAILURE_REASON,
 )
 
 # 内部组件
@@ -116,7 +127,7 @@ class NavigationModule(SubModule):
         self._running = False
         self._nav_active = False
         self._control_thread: Optional[threading.Thread] = None
-        self._nav_lock = threading.Lock()
+        self._nav_lock = threading.RLock()
 
         # 恢复行为
         self._recovery_enabled: bool = True
@@ -131,6 +142,20 @@ class NavigationModule(SubModule):
 
         # 航点前瞻距离
         self._lookahead_distance: float = 0.5
+
+        # 定位/地图门禁
+        self._localization_gate_enabled: bool = True
+        self._require_accepted_map: bool = True
+        self._min_pose_confidence: float = 0.55
+        self._use_fused_pose: bool = True
+
+        # 动态障碍物与卡滞检测
+        self._dynamic_obstacles: Dict[str, Tuple[float, float, float]] = {}
+        self._dynamic_obstacle_ttl_s: float = 1.5
+        self._progress_timeout_s: float = 2.5
+        self._min_progress_delta: float = 0.03
+        self._last_distance_remaining: Optional[float] = None
+        self._last_progress_time: float = 0.0
 
     # ============ 生命周期 ============
 
@@ -166,10 +191,24 @@ class NavigationModule(SubModule):
         # 前瞻距离
         self._lookahead_distance = local_cfg.get("lookahead_distance", 0.5)
 
+        localization_gate = config.get("localization_gate", {})
+        self._localization_gate_enabled = localization_gate.get("enabled", True)
+        self._require_accepted_map = localization_gate.get("require_accepted_map", True)
+        self._min_pose_confidence = float(localization_gate.get("min_pose_confidence", 0.55))
+        self._use_fused_pose = localization_gate.get("use_fused_pose", True)
+
+        dynamic_cfg = config.get("dynamic_obstacles", {})
+        self._dynamic_obstacle_ttl_s = float(dynamic_cfg.get("ttl_s", 1.5))
+        self._progress_timeout_s = float(dynamic_cfg.get("progress_timeout_s", 2.5))
+        self._min_progress_delta = float(dynamic_cfg.get("min_progress_delta", 0.03))
+
         # 订阅事件
         self.eventBus.subscribe(GoalPoseEvent, self._on_goal_pose)
         self.eventBus.subscribe(OdometryUpdateEvent, self._on_odometry)
+        self.eventBus.subscribe(LocalizationPoseEvent, self._on_localization_pose)
         self.eventBus.subscribe(MapUpdateEvent, self._on_map_update)
+        self.eventBus.subscribe(ObstacleDetectedEvent, self._on_obstacle_detected)
+        self.eventBus.subscribe(FusedSceneEvent, self._on_fused_scene)
         self.eventBus.subscribe(NavigationCancelEvent, self._on_cancel)
 
         # 初始化状态
@@ -182,6 +221,8 @@ class NavigationModule(SubModule):
         self.stateStore.set(KEY_NAV_DISTANCE_REMAINING, 0.0)
         self.stateStore.set(KEY_NAV_RECOVERY_ATTEMPTS, 0)
         self.stateStore.set(KEY_NAV_CONTROL_RUNNING, False)
+        self.stateStore.set(KEY_NAV_DYNAMIC_OBSTACLE_COUNT, 0)
+        self.stateStore.set(KEY_NAV_LAST_FAILURE_REASON, "")
 
         # 启动控制循环线程
         self._running = True
@@ -214,7 +255,10 @@ class NavigationModule(SubModule):
         # 取消订阅事件
         self.eventBus.unsubscribe(GoalPoseEvent, self._on_goal_pose)
         self.eventBus.unsubscribe(OdometryUpdateEvent, self._on_odometry)
+        self.eventBus.unsubscribe(LocalizationPoseEvent, self._on_localization_pose)
         self.eventBus.unsubscribe(MapUpdateEvent, self._on_map_update)
+        self.eventBus.unsubscribe(ObstacleDetectedEvent, self._on_obstacle_detected)
+        self.eventBus.unsubscribe(FusedSceneEvent, self._on_fused_scene)
         self.eventBus.unsubscribe(NavigationCancelEvent, self._on_cancel)
 
         # 更新状态
@@ -263,13 +307,29 @@ class NavigationModule(SubModule):
                 f"yaw={event.yaw:.2f})"
             )
 
+            ready, reason = self._navigation_preconditions()
+            if not ready:
+                self.logger.warning(f"[Nav] 导航前置条件未满足: {reason}")
+                self.stateStore.set(KEY_NAV_LAST_FAILURE_REASON, reason)
+                self._set_status(STATUS_FAILED)
+                self.eventBus.publish(NavigationStatusEvent(
+                    source="navigation",
+                    status=STATUS_FAILED,
+                    distance_remaining=0.0,
+                    reason=reason,
+                ))
+                return
+
             # 尝试规划路径
             if not self._plan_path():
                 self.logger.warning("[Nav] 初始路径规划失败")
+                self.stateStore.set(KEY_NAV_LAST_FAILURE_REASON, "plan_failed")
                 self._set_status(STATUS_FAILED)
                 return
 
             self._nav_active = True
+            self._last_distance_remaining = None
+            self._last_progress_time = time.monotonic()
             self._set_status(STATUS_NAVIGATING)
             self.stateStore.set(KEY_NAV_RECOVERY_ATTEMPTS, 0)
 
@@ -277,6 +337,29 @@ class NavigationModule(SubModule):
         '''
         :brief 更新当前位姿
         '''
+        if self._use_fused_pose and self.stateStore.get(KEY_LOCALIZATION_POSE_VALID, False):
+            with self._pose_lock:
+                self._current_v = event.linear_speed
+                self._current_w = event.angular_speed
+            return
+
+        with self._pose_lock:
+            self._pose_x = event.x
+            self._pose_y = event.y
+            self._pose_yaw = event.yaw
+            self._current_v = event.linear_speed
+            self._current_w = event.angular_speed
+
+        self.stateStore.set(KEY_NAV_POSE_X, event.x)
+        self.stateStore.set(KEY_NAV_POSE_Y, event.y)
+        self.stateStore.set(KEY_NAV_POSE_YAW, event.yaw)
+
+    def _on_localization_pose(self, event: LocalizationPoseEvent) -> None:
+        '''
+        :brief 使用融合定位位姿更新导航当前位姿
+        '''
+        if not self._use_fused_pose:
+            return
         with self._pose_lock:
             self._pose_x = event.x
             self._pose_y = event.y
@@ -325,6 +408,39 @@ class NavigationModule(SubModule):
             f"分辨率={resolution:.3f}"
         )
 
+    def _on_obstacle_detected(self, event: ObstacleDetectedEvent) -> None:
+        '''
+        :brief 将 LiDAR 反应式障碍物转为导航临时约束
+        '''
+        if event.distance <= 0:
+            return
+        with self._pose_lock:
+            px, py, pyaw = self._pose_x, self._pose_y, self._pose_yaw
+        angle = pyaw + math.radians(event.angle)
+        x = px + event.distance * math.cos(angle)
+        y = py + event.distance * math.sin(angle)
+        self._dynamic_obstacles["lidar_nearest"] = (x, y, time.monotonic() + self._dynamic_obstacle_ttl_s)
+        self._prune_dynamic_obstacles()
+
+    def _on_fused_scene(self, event: FusedSceneEvent) -> None:
+        '''
+        :brief 接收感知融合对象，维护动态障碍物层
+        '''
+        now = time.monotonic()
+        for index, obj in enumerate(event.objects or []):
+            if obj.get("object_type") not in {"obstacle", "person", "object"}:
+                continue
+            confidence = float(obj.get("confidence", 0.0) or 0.0)
+            if confidence < 0.35:
+                continue
+            object_id = str(obj.get("id") or obj.get("object_id") or f"fused_{index}")
+            self._dynamic_obstacles[object_id] = (
+                float(obj.get("x", 0.0)),
+                float(obj.get("y", 0.0)),
+                now + self._dynamic_obstacle_ttl_s,
+            )
+        self._prune_dynamic_obstacles()
+
     def _on_cancel(self, event: NavigationCancelEvent) -> None:
         '''
         :brief 取消当前导航任务
@@ -337,6 +453,31 @@ class NavigationModule(SubModule):
                 self.logger.info(
                     f"[Nav] 导航已取消: {event.reason or '用户取消'}"
                 )
+
+    def _navigation_preconditions(self) -> Tuple[bool, str]:
+        '''
+        :brief 检查导航前定位质量和地图激活门禁
+        '''
+        if not self._localization_gate_enabled:
+            return True, ""
+        pose_valid = bool(self.stateStore.get(KEY_LOCALIZATION_POSE_VALID, False))
+        confidence = float(self.stateStore.get(KEY_LOCALIZATION_CONFIDENCE, 0.0) or 0.0)
+        if not pose_valid or confidence < self._min_pose_confidence:
+            reason = self.stateStore.get(KEY_LOCALIZATION_REASON, "pose_not_valid")
+            return False, f"pose_not_valid:{reason}"
+        if self._require_accepted_map and not bool(self.stateStore.get(KEY_LOCALIZATION_MAP_ACCEPTED, False)):
+            map_id = self.stateStore.get(KEY_LOCALIZATION_ACTIVE_MAP_ID, "")
+            return False, f"map_not_accepted:{map_id}"
+        if not bool(self.stateStore.get(KEY_NAV_SLAM_MAP_READY, False)):
+            return False, "map_not_ready"
+        return True, ""
+
+    def _prune_dynamic_obstacles(self) -> None:
+        now = time.monotonic()
+        expired = [key for key, value in self._dynamic_obstacles.items() if value[2] < now]
+        for key in expired:
+            del self._dynamic_obstacles[key]
+        self.stateStore.set(KEY_NAV_DYNAMIC_OBSTACLE_COUNT, len(self._dynamic_obstacles))
 
     # ============ 控制循环 ============
 
@@ -363,6 +504,22 @@ class NavigationModule(SubModule):
         '''
         :brief 单步导航控制
         '''
+        ready, reason = self._navigation_preconditions()
+        if not ready:
+            self.logger.warning(f"[Nav] 导航中止，前置条件失效: {reason}")
+            self.stateStore.set(KEY_NAV_LAST_FAILURE_REASON, reason)
+            self._send_stop()
+            self._set_status(STATUS_FAILED)
+            with self._nav_lock:
+                self._nav_active = False
+            self.eventBus.publish(NavigationStatusEvent(
+                source="navigation",
+                status=STATUS_FAILED,
+                distance_remaining=self.stateStore.get(KEY_NAV_DISTANCE_REMAINING, 0.0),
+                reason=reason,
+            ))
+            return
+
         with self._pose_lock:
             px, py, pyaw = self._pose_x, self._pose_y, self._pose_yaw
             cv, cw = self._current_v, self._current_w
@@ -375,6 +532,9 @@ class NavigationModule(SubModule):
         # 检查是否到达目标
         dist_to_goal = math.hypot(goal_x - px, goal_y - py)
         self.stateStore.set(KEY_NAV_DISTANCE_REMAINING, dist_to_goal)
+        if not self._record_progress(dist_to_goal):
+            self._handle_stuck("no_progress")
+            return
 
         if dist_to_goal < self._xy_tolerance:
             # 检查航向角
@@ -408,7 +568,7 @@ class NavigationModule(SubModule):
 
         # 检测是否卡住（速度持续为零）
         if abs(v) < 0.01 and abs(w) < 0.01 and dist_to_goal > self._xy_tolerance:
-            self._handle_stuck()
+            self._handle_stuck("local_planner_zero_velocity")
             return
 
         self._send_velocity(v, w)
@@ -422,6 +582,8 @@ class NavigationModule(SubModule):
                 source="navigation",
                 status=STATUS_NAVIGATING,
                 distance_remaining=dist_to_goal,
+                progress=progress,
+                recovery_attempts=self._recovery_attempts,
             )
         )
 
@@ -534,7 +696,12 @@ class NavigationModule(SubModule):
             origin = self._map_origin
 
         if grid is None:
-            return []
+            self._prune_dynamic_obstacles()
+            return [
+                (ox, oy)
+                for ox, oy, _expires_at in self._dynamic_obstacles.values()
+                if math.hypot(ox - px, oy - py) <= radius
+            ]
 
         height, width = grid.shape
         obstacles: List[Tuple[float, float]] = []
@@ -558,14 +725,37 @@ class NavigationModule(SubModule):
                     wy = gy * resolution + origin[1]
                     obstacles.append((wx, wy))
 
+        self._prune_dynamic_obstacles()
+        for ox, oy, _expires_at in self._dynamic_obstacles.values():
+            if math.hypot(ox - px, oy - py) <= radius:
+                obstacles.append((ox, oy))
+
         return obstacles
 
     # ============ 恢复行为 ============
 
-    def _handle_stuck(self) -> None:
+    def _record_progress(self, dist_to_goal: float) -> bool:
+        '''
+        :brief 记录导航进展，判断是否长时间无进展
+        '''
+        now = time.monotonic()
+        if self._last_distance_remaining is None:
+            self._last_distance_remaining = dist_to_goal
+            self._last_progress_time = now
+            return True
+        if self._last_distance_remaining - dist_to_goal >= self._min_progress_delta:
+            self._last_distance_remaining = dist_to_goal
+            self._last_progress_time = now
+            return True
+        if now - self._last_progress_time >= self._progress_timeout_s:
+            return False
+        return True
+
+    def _handle_stuck(self, reason: str = "stuck") -> None:
         '''
         :brief 检测到卡住时执行恢复行为
         '''
+        self.stateStore.set(KEY_NAV_LAST_FAILURE_REASON, reason)
         if not self._recovery_enabled:
             self.logger.warning("[Recovery] 恢复行为已禁用，导航失败")
             self._nav_active = False
@@ -599,8 +789,13 @@ class NavigationModule(SubModule):
         # 重新规划
         if self._plan_path():
             self.logger.info("[Recovery] 重新规划成功")
+            self._last_distance_remaining = None
+            self._last_progress_time = time.monotonic()
         else:
             self.logger.warning("[Recovery] 重新规划失败")
+            self._nav_active = False
+            self._send_stop()
+            self._set_status(STATUS_FAILED)
 
     def _execute_timed_motion(
         self, linear: float, angular: float, duration: float
@@ -653,6 +848,8 @@ class NavigationModule(SubModule):
                 source="navigation",
                 status=status,
                 distance_remaining=dist,
+                recovery_attempts=self._recovery_attempts,
+                reason=self.stateStore.get(KEY_NAV_LAST_FAILURE_REASON, "") if status == STATUS_FAILED else "",
             )
         )
 

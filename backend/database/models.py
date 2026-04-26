@@ -113,6 +113,92 @@ class Map(Base):
     device = relationship("Device", back_populates="maps")
 
 
+class MappingSession(Base):
+    '''建图会话表：记录机器人、后端、算力端之间的一次真实建图数据会话'''
+
+    __tablename__ = "mapping_sessions"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    device_id = Column(String(32), ForeignKey("devices.id"), nullable=False, index=True)
+    session_key = Column(String(64), unique=True, nullable=False, index=True)
+    status = Column(String(24), nullable=False, default="recording", index=True)
+    source_mode = Column(String(16), nullable=False, default="real", index=True)
+    required_streams_json = Column(Text, nullable=False, default="[]")
+    optional_streams_json = Column(Text, nullable=True)
+    stream_contract_json = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    device = relationship("Device")
+
+
+class ComputeMappingJob(Base):
+    '''算力端建图任务表：记录 compute worker 对建图会话的处理状态'''
+
+    __tablename__ = "compute_mapping_jobs"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    session_id = Column(String(32), ForeignKey("mapping_sessions.id"), nullable=False, index=True)
+    device_id = Column(String(32), ForeignKey("devices.id"), nullable=False, index=True)
+    status = Column(String(32), nullable=False, default="queued", index=True)
+    progress = Column(Float, nullable=False, default=0.0)
+    message = Column(Text, nullable=True)
+    source_mode = Column(String(16), nullable=False, default="real", index=True)
+    trace_id = Column(String(64), nullable=True, index=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    session = relationship("MappingSession")
+    device = relationship("Device")
+
+
+class MapArtifact(Base):
+    '''地图产物表：记录算力端返回的候选地图/质量报告/校验信息'''
+
+    __tablename__ = "map_artifacts"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    job_id = Column(String(32), ForeignKey("compute_mapping_jobs.id"), nullable=False, index=True)
+    session_id = Column(String(32), ForeignKey("mapping_sessions.id"), nullable=False, index=True)
+    device_id = Column(String(32), ForeignKey("devices.id"), nullable=False, index=True)
+    artifact_uri = Column(Text, nullable=False)
+    checksum = Column(String(128), nullable=False)
+    map_version = Column(String(64), nullable=False, index=True)
+    status = Column(String(24), nullable=False, default="candidate", index=True)
+    quality_json = Column(Text, nullable=True)
+    metadata_json = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+    job = relationship("ComputeMappingJob")
+    session = relationship("MappingSession")
+    device = relationship("Device")
+
+
+class MapRegionSuggestion(Base):
+    '''地图区域建议表：记录算力端建议和用户/车端确认状态'''
+
+    __tablename__ = "map_region_suggestions"
+
+    id = Column(String(32), primary_key=True, default=_gen_uuid)
+    artifact_id = Column(String(32), ForeignKey("map_artifacts.id"), nullable=False, index=True)
+    session_id = Column(String(32), ForeignKey("mapping_sessions.id"), nullable=False, index=True)
+    device_id = Column(String(32), ForeignKey("devices.id"), nullable=False, index=True)
+    map_version = Column(String(64), nullable=False, index=True)
+    suggested_name = Column(String(128), nullable=False, default="")
+    confirmed_name = Column(String(128), nullable=False, default="")
+    region_type = Column(String(32), nullable=False, default="room")
+    geometry_json = Column(Text, nullable=False, default="{}")
+    confidence = Column(Float, nullable=False, default=0.0)
+    status = Column(String(24), nullable=False, default="suggested", index=True)
+    metadata_json = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    artifact = relationship("MapArtifact")
+    session = relationship("MappingSession")
+    device = relationship("Device")
+
+
 class ConversationMessage(Base):
     '''对话消息表：LLM 会话记录'''
 
@@ -127,6 +213,26 @@ class ConversationMessage(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False)
 
     user = relationship("User", back_populates="messages")
+
+
+class ActionResultRecord(Base):
+    '''动作发送/受理结果表：记录后端命令是否被发送到设备通道'''
+
+    __tablename__ = "action_result_records"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    command_id = Column(String(32), nullable=False, unique=True, index=True)
+    user_id = Column(String(32), ForeignKey("users.id"), nullable=True, index=True)
+    device_id = Column(String(64), nullable=True, index=True)
+    conversation_id = Column(String(32), nullable=True, index=True)
+    action = Column(String(64), nullable=False, index=True)
+    status = Column(String(24), nullable=False, index=True)
+    params_json = Column(Text, nullable=True)
+    result_message = Column(Text, nullable=True)
+    source = Column(String(32), nullable=False, default="conversation")
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+    user = relationship("User")
 
 
 class ExerciseSession(Base):

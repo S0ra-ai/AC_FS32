@@ -11,6 +11,7 @@
 - [通用说明](#通用说明)
 - [system.json — 系统级配置](#systemjson--系统级配置)
 - [submodules.json — 子模块注册与启用](#submodulesjson--子模块注册与启用)
+- [runtime_profiles.json — 运行 Profile 配置](#runtime_profilesjson--运行-profile-配置)
 - [hal.json — 硬件抽象层配置](#haljson--硬件抽象层配置)
 - [controller.json — 底盘控制器配置](#controllerjson--底盘控制器配置)
 - [voice_recognition.json — 语音识别配置](#voice_recognitionjson--语音识别配置)
@@ -26,9 +27,12 @@
 - [lidar_controller.json — LiDAR 控制器配置](#lidar_controllerjson--lidar-控制器配置)
 - [calibration.json — 校准工具配置](#calibrationjson--校准工具配置)
 - [models.json — 模型管理配置](#modelsjson--模型管理配置)
+- [action_registry.json — 共享动作目录](#action_registryjson--共享动作目录)
 - [llm_agent.json — LLM Agent 配置](#llm_agentjson--llm-agent-配置v20-升级)
 - [prompts/robot_assistant.md — 系统提示词](#promptsrobot_assistantmd--系统提示词)
 - [slam.json — SLAM 建图配置](#slamjson--slam-建图配置)
+- [autonomous_exploration.json — 自主探索配置](#autonomous_explorationjson--自主探索配置)
+- [localization_fusion.json — 定位融合配置](#localization_fusionjson--定位融合配置)
 - [navigation.json — 自主导航配置](#navigationjson--自主导航配置)
 - [llm_service.json — LLM 接口管理配置](#llm_servicejson--llm-接口管理配置)
 - [simulation_runtime.json — 后端仿真接管配置](#simulation_runtimejson--后端仿真接管配置)
@@ -148,6 +152,8 @@
 | `hand_gesture` | `HandGestureRecognizer` | 手势识别 |
 | `lidar_controller` | `LidarController` | LiDAR 控制器 |
 | `slam` | `SlamModule` | SLAM 建图 |
+| `autonomous_exploration` | `AutonomousExploration` | 前沿自主探索，生成导航目标，完成后返航并触发地图保存 |
+| `localization_fusion` | `LocalizationFusion` | 融合命令里程计、IMU 和 LiDAR 扫描质量，输出导航定位门禁 |
 | `navigation` | `NavigationModule` | 自主导航 |
 | `llm_service` | `LLMService` | LLM 接口管理 |
 | `llm_agent` | `LLMAgent` | LLM 对话 Agent |
@@ -166,10 +172,31 @@
 
 | 模式 | 模块 | 说明 |
 |------|------|------|
-| `auto_start: true` | logger, wakeup_word, text_to_speech, controller, simulation_runtime, teleop, llm_service, interaction_manager, mqtt_client, ws_streamer, perception_fusion | 服务型/常驻型，初始化后自动启动 |
+| `auto_start: true` | logger, event_runtime, telemetry_bridge, localization_fusion, wakeup_word, text_to_speech, controller, simulation_runtime, teleop, llm_service, semantic_planner, plan_executor, interaction_manager, mqtt_client, ws_streamer, perception_fusion | 服务型/常驻型，初始化后自动启动 |
 | `auto_start: false` | voice_recognition, object_tracking, line_following, yolo_detector, hand_gesture, lidar_controller, slam, navigation, llm_agent, person_follower, nano_tracker, fall_detection, qr_detector, calibration | 事件触发型，初始化并订阅事件，收到特定事件后启动 |
 
 > **effective platform 语义**：`system.platform` / `system.effective_platform` 表示当前业务层应按哪个平台运行；硬件真实平台保留在 `system.physical_platform`，主要用于 HAL 初始化和诊断。进入仿真后，`simulation_runtime` 会把 effective platform 切到所选 `car` / `test`。
+
+---
+
+## runtime_profiles.json — 运行 Profile 配置
+
+运行 Profile 在加载 `submodules.json` 后按部署场景覆盖启用模块，不改写原始配置。选择优先级：环境变量 `AC_FS32_PROFILE` > `system.json` 的 `runtime.profile` > `runtime_profiles.json.default_profile`。
+
+| Profile | 说明 |
+|---------|------|
+| `minimal_car` | 车端最小安全运行：日志、事件治理、底盘、定位、遥控、MQTT |
+| `dev_car` | 开发车端：使用 `submodules.json` 的默认模块集合 |
+| `simulation_dev` | 开发机仿真：启用仿真接管、语义规划和 Monitor 调试 |
+| `full_ai_car` | 完整 AI 车端：启用语音、LLM、视觉、语义计划、探索和云通信 |
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `default_profile` | string | 未显式指定时使用的 Profile |
+| `profiles.*.enabled_modules` | string[] | 覆盖启用模块列表；为 `null` 时沿用 `submodules.json` |
+| `profiles.*.extra_modules` | string[] | 在当前启用列表基础上追加模块 |
+| `profiles.*.disable_modules` | string[] | 从启用列表移除并标记 disabled |
+| `profiles.*.module_overrides` | object | 对 `modules.<name>` 条目进行浅合并覆盖 |
 
 ---
 
@@ -653,15 +680,34 @@ AI 模型注册和管理。
 
 ---
 
+## action_registry.json — 共享动作目录
+
+`config/action_registry.json` 是机器人端、后端、Monitor 和前端共同使用的产品级动作目录。生产路径必须以该文件为动作来源，不应再从 `config/llm_agent.json` 维护单独的生产动作表。
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `registry_version` | string | 动作目录版本，随项目 release 管理 |
+| `actions[].op` | string | 产品级动作 ID，如 `move.forward`、`mapping.start` |
+| `actions[].params_schema` | object | 参数 JSON Schema，用于 planner/backend/frontend 校验 |
+| `actions[].risk_level` | string | 风险等级，用于确认卡、语音确认和 Monitor 权限 |
+| `actions[].capability_required` | string | 所需能力，结合 capability manifest 判定 available/degraded/unavailable/unsupported |
+| `actions[].adapter_type` | string | 执行适配类型，当前以 EventBus adapter 为主 |
+| `actions[].adapter_target` | object | 机器人侧真实事件/工作流目标 |
+| `actions[].observation` | object | 成功/失败观察事件和超时规则 |
+
+后端通过 `backend/shared_action_registry.py` 读取同一份 registry，生成 LLM tool schema，并把旧别名（如 `forward`、`stop`、`set_led`）归一化为产品级 op。后端返回的 `accepted` 只表示命令已发往设备通道，不表示机器人动作最终成功。
+
+---
+
 ## llm_agent.json — LLM Agent 配置（v2.0 升级）
 
-### 新增字段
+### 生产语义管线
 
-v2.0 版本新增了前置条件检查和更多动作注册。
+`llm_agent` 现在是语义入口/兼容层。生产默认配置应开启 `semantic_pipeline.enabled=true`，并保持 `semantic_pipeline.legacy_direct_dispatch_enabled=false`。关键词和 LLM action 输出应提交 `SemanticRequestEvent`，由 `semantic_planner` 和 `plan_executor` 按共享 Action Registry 执行。
 
 #### preconditions — 前置条件
 
-每个 `action_registry` 条目可配置 `preconditions` 字段：
+每个 `action_registry.json` 条目可配置 `preconditions` 字段：
 
 ```json
 {
@@ -726,7 +772,7 @@ LLM 返回 JSON 格式，包含以下字段：
 
 | 变量 | 说明 |
 |------|------|
-| `{{actions}}` | 运行时注入的可用动作列表（来自 `action_registry`） |
+| `{{actions}}` | 运行时注入的可用动作列表（来自共享 `config/action_registry.json`） |
 | `{{platform}}` | 当前平台类型（测试/小车） |
 | `{{knowledge}}` | RAG 知识库检索结果 |
 
@@ -746,6 +792,45 @@ LLM 返回 JSON 格式，包含以下字段：
 
 ---
 
+## autonomous_exploration.json — 自主探索配置
+
+自主探索模块消费 SLAM 栅格、融合定位位姿和导航状态，从已知空闲区域边缘选择 frontiers，发布 `GoalPoseEvent` 驱动导航。frontier 队列为空后可返回起点并触发 `SlamSaveMapEvent`；可恢复失败会按比例收缩探索半径，no-go 区域不会被选为目标。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `frontier_stride` | int | `3` | 扫描栅格前沿的步长，越小越精细但越耗时 |
+| `min_frontier_distance` | float | `0.35` | 目标距离当前位姿的最小距离 |
+| `goal_yaw` | float | `0.0` | 下发探索目标时使用的默认航向 |
+| `failure_shrink_ratio` | float | `0.75` | 导航失败后探索半径收缩比例 |
+| `min_radius_m` | float | `1.0` | 探索半径低于该值后判定探索失败 |
+| `no_go_zones` | array | `[]` | 简单 no-go 区域，支持 `circle` 和 `rect` |
+
+---
+
+## localization_fusion.json — 定位融合配置
+
+定位融合模块消费 `OdometryUpdateEvent`、`SensorDataEvent(imu)`、`LidarScanEvent` 和 `MapUpdateEvent`，输出 `LocalizationPoseEvent`、`LocalizationQualityEvent` 以及 `localization.*` 状态键。当前实现基于代码已确认的命令里程计、IMU 和 LiDAR scan-to-scan 匹配，不伪造外部 RF2O 或轮速反馈；只有当真实 LiDAR scan 匹配置信度达标时，扫描增量才参与位姿融合。
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `quality.confidence_min` | float | `0.55` | 导航可用的最低定位置信度 |
+| `quality.odom_timeout_s` | float | `1.0` | 命令里程计最大新鲜度窗口 |
+| `quality.imu_timeout_s` | float | `2.0` | IMU 最大新鲜度窗口 |
+| `quality.scan_timeout_s` | float | `2.0` | LiDAR 扫描质量最大新鲜度窗口 |
+| `quality.min_scan_points` | int | `12` | LiDAR 扫描质量满分所需最少点数 |
+| `fusion.yaw_gyro_alpha` | float | `0.25` | 航向融合中 IMU 陀螺积分权重 |
+| `scan_matching.enabled` | bool | `true` | 是否启用 LiDAR scan-to-scan 增量匹配 |
+| `scan_matching.min_points` | int | `24` | 参与匹配所需最少有效扫描点 |
+| `scan_matching.acceptance` | float | `0.45` | 扫描匹配参与融合的最低置信度 |
+| `scan_matching.pose_weight` | float | `0.45` | 扫描匹配位姿对融合位姿的权重 |
+| `scan_matching.max_translation_m` | float | `0.35` | 单帧扫描匹配允许的最大平移增量 |
+| `scan_matching.max_yaw_rad` | float | `0.35` | 单帧扫描匹配允许的最大航向增量 |
+| `scan_matching.profile_bins` | int | `90` | 扫描距离轮廓角度分桶数量 |
+| `map_gate.required` | bool | `true` | 是否要求已接受/激活地图才能给出导航可用位姿 |
+| `map_gate.accept_local_map_updates` | bool | `false` | 是否把本地 `MapUpdateEvent` 直接视为已接受地图；生产默认关闭 |
+
+---
+
 ## navigation.json — 自主导航配置
 
 | 字段 | 类型 | 默认值 | 说明 |
@@ -759,6 +844,13 @@ LLM 返回 JSON 格式，包含以下字段：
 | `local_planner.lookahead_distance` | float | `0.5` | 前瞻距离 (m) |
 | `goal_tolerance.xy` | float | `0.1` | 目标位置容差 (m) |
 | `goal_tolerance.yaw` | float | `0.1` | 目标航向容差 (rad) |
+| `localization_gate.enabled` | bool | `true` | 是否启用导航前定位/地图门禁 |
+| `localization_gate.use_fused_pose` | bool | `true` | 是否优先使用 `LocalizationPoseEvent` 作为导航当前位姿 |
+| `localization_gate.min_pose_confidence` | float | `0.55` | 导航启动和运行期间要求的最低定位置信度 |
+| `localization_gate.require_accepted_map` | bool | `true` | 是否要求 `localization.map.accepted=true` 才允许导航 |
+| `dynamic_obstacles.ttl_s` | float | `1.5` | 感知融合/LiDAR 临时障碍物在导航层保留时间 |
+| `dynamic_obstacles.progress_timeout_s` | float | `2.5` | 导航距离长期无进展后触发卡滞恢复的超时 |
+| `dynamic_obstacles.min_progress_delta` | float | `0.03` | 认为导航有进展所需的最小剩余距离下降量 |
 
 ---
 

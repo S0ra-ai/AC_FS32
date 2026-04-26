@@ -3,7 +3,7 @@
 :desc
     集成大语言模型实现语音控制机器人交互。
     通过 llm_service 获取 Provider，使用 PromptManager 动态组装提示词，
-    通过配置驱动的 ActionDispatcher 分发动作事件。
+    通过 SemanticRequestEvent 接入语义规划/PlanExecutor；旧 ActionDispatcher 仅作为显式兼容路径。
 
     支持功能：
     - 纯文本对话
@@ -39,6 +39,7 @@ import threading
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from core.init.submod import SubModule
+from core.pub.event.semantic import SemanticRequestEvent
 from sub.logger import Logger
 from core.pub.event.ai import AgentRequestEvent, AgentResponseEvent
 from sub.text_to_speech.events import TTSRequestEvent
@@ -82,6 +83,8 @@ class LLMAgent(SubModule):
         self._max_history: int = 20
         self._system_prompt: str = ""
         self._enable_vision: bool = False
+        self._semantic_pipeline_enabled: bool = True
+        self._legacy_direct_dispatch_enabled: bool = False
         self._video_channel = None
         self._frame_data_id = "llm_agent.latest_frame"
         self._processing_lock = threading.Lock()
@@ -97,6 +100,9 @@ class LLMAgent(SubModule):
 
             self._max_history = config.get("max_history", 20)
             self._enable_vision = config.get("enable_vision", False)
+            semantic_config = config.get("semantic_pipeline", {})
+            self._semantic_pipeline_enabled = semantic_config.get("enabled", True)
+            self._legacy_direct_dispatch_enabled = semantic_config.get("legacy_direct_dispatch_enabled", False)
 
             # 1. 初始化动作注册表（从配置加载）
             registry_config = config.get("action_registry", {})
@@ -260,8 +266,11 @@ class LLMAgent(SubModule):
         action_id = match_result.action_id
         action_def = self._action_registry.get_action(action_id) if self._action_registry else None
 
-        if not action_def or not self._dispatcher:
-            logger.warning(f"[LLMAgent] 关键词匹配的动作 '{action_id}' 在注册表中未找到")
+        if not action_def:
+            if self._semantic_pipeline_enabled:
+                self._submit_semantic_request(text, "llm_agent.keyword", {})
+            else:
+                logger.warning(f"[LLMAgent] 关键词匹配的动作 '{action_id}' 在注册表中未找到")
             return
 
         # 构建动作字符串用于分发
@@ -277,7 +286,21 @@ class LLMAgent(SubModule):
         else:
             action_str = action_id
 
-        # 分发动作
+        if self._semantic_pipeline_enabled and not self._legacy_direct_dispatch_enabled:
+            self._submit_semantic_request(
+                text,
+                "llm_agent.keyword",
+                {"legacy_action": action_str, "keyword_action_id": action_id},
+                response_hint=f"已提交计划预览：{action_def.get('description', action_id)}",
+            )
+            self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, True)
+            return
+
+        if not self._dispatcher:
+            logger.warning("[LLMAgent] legacy ActionDispatcher 不可用")
+            return
+
+        # 兼容路径：只在 semantic_pipeline.legacy_direct_dispatch_enabled=true 时直接分发
         dispatch_results = self._dispatcher.dispatch([action_str])
 
         # 生成简单反馈（无需 LLM）
@@ -342,10 +365,19 @@ class LLMAgent(SubModule):
                 need_vision=need_vision,
             ))
 
-            # 5. 分发动作
-            if actions and self._dispatcher:
-                dispatch_results = self._dispatcher.dispatch(actions)
-                logger.info(f"[LLMAgent] 动作分发结果: {dispatch_results}")
+            # 5. 提交语义规划；旧 direct dispatch 仅作为显式兼容路径
+            if actions:
+                if self._semantic_pipeline_enabled and not self._legacy_direct_dispatch_enabled:
+                    self._submit_semantic_request(
+                        text,
+                        "llm_agent.llm",
+                        {"llm_actions": actions, "llm_response": response_text},
+                        publish_response=False,
+                    )
+                    logger.info("[LLMAgent] LLM 动作已提交语义规划: %s", actions)
+                elif self._dispatcher:
+                    dispatch_results = self._dispatcher.dispatch(actions)
+                    logger.info(f"[LLMAgent] legacy 动作分发结果: {dispatch_results}")
 
             # 6. TTS 播报
             if response_text:
@@ -371,6 +403,36 @@ class LLMAgent(SubModule):
             self._history.clear()
         self.stateStore.set(KEY_LLM_AGENT_HISTORY_LENGTH, 0)
         logger.info("[LLMAgent] 对话历史已清除")
+
+    def _submit_semantic_request(
+        self,
+        text: str,
+        entrypoint: str,
+        context: Dict[str, Any],
+        response_hint: str = "已提交语义规划，等待计划确认或执行结果",
+        publish_response: bool = True,
+    ) -> None:
+        '''
+        :brief 提交语义规划请求，避免 llm_agent 直接执行硬件动作
+        '''
+        self.eventBus.publish(SemanticRequestEvent(
+            source=self.module_name,
+            text=text,
+            entrypoint=entrypoint,
+            context=context,
+        ))
+        if publish_response:
+            self.eventBus.publish(AgentResponseEvent(
+                source=self.module_name,
+                response_text=response_hint,
+                actions=[context.get("legacy_action")] if context.get("legacy_action") else [],
+                intent="command",
+                need_confirm=True,
+            ))
+            self.eventBus.publish(TTSRequestEvent(
+                source=self.module_name,
+                text=response_hint,
+            ))
 
     def _emit_parsing_result(self, raw_text: str, intent: str, params: dict, method: str) -> None:
         '''

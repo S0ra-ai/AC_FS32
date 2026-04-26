@@ -35,9 +35,12 @@ import json
 import platform
 import threading
 import time
+import uuid
 from typing import Any, Dict, Optional
 
 from core.init.submod import SubModule
+from core.pub.event.runtime import RuntimeActionResultEvent
+from core.pub.event.semantic import PlanAcceptedEvent, PlanCandidateEvent
 from sub.logger import Logger
 from core.pub.event.errors import BaseErrorEvent
 from .events import (
@@ -263,10 +266,12 @@ class MqttClientModule(SubModule):
 
     def subscribe_events(self) -> None:
         self.eventBus.subscribe(TelemetryPublishEvent, self._on_telemetry_publish)
+        self.eventBus.subscribe(RuntimeActionResultEvent, self._on_action_result_publish)
         self.eventBus.subscribe(BaseErrorEvent, self._on_system_error)
 
     def unsubscribe_events(self) -> None:
         self.eventBus.unsubscribe(TelemetryPublishEvent, self._on_telemetry_publish)
+        self.eventBus.unsubscribe(RuntimeActionResultEvent, self._on_action_result_publish)
         self.eventBus.unsubscribe(BaseErrorEvent, self._on_system_error)
 
     # ============ MQTT 回调 ============
@@ -386,7 +391,7 @@ class MqttClientModule(SubModule):
         :brief 处理远程控制指令
         :param payload: 指令 JSON 数据
         '''
-        command_type = payload.get("command", "")
+        command_type = payload.get("op") or payload.get("command") or payload.get("action", "")
         command_id = payload.get("command_id", "")
         params = payload.get("params", {})
 
@@ -402,6 +407,57 @@ class MqttClientModule(SubModule):
             command_id=command_id,
             params=params,
             device_id=self._device_id,
+        ))
+        self._publish_plan_for_remote_command(command_type, command_id, params, payload)
+
+    def _publish_plan_for_remote_command(
+        self,
+        command_type: str,
+        command_id: str,
+        params: Dict[str, Any],
+        payload: Dict[str, Any],
+    ) -> None:
+        '''
+        :brief 将云端下发的产品级 op 转入 PlanExecutor 执行链路
+        :desc 仅生成候选与接受事件，真实能力、仲裁、适配器执行和结果由 PlanExecutor 负责。
+        '''
+        if "." not in command_type:
+            logger.warning("[MQTT] 远程指令不是产品级 op，跳过 PlanExecutor: %s", command_type)
+            return
+
+        request_id = payload.get("request_id") or command_id or uuid.uuid4().hex
+        plan_id = payload.get("plan_id") or f"mqtt-{request_id}"
+        step_id = command_id or f"{plan_id}:step-1"
+        trace_id = payload.get("trace_id") or request_id
+        candidate = PlanCandidateEvent(
+            source=self.module_name,
+            trace_id=trace_id,
+            correlation_id=request_id,
+            request_id=request_id,
+            plan_id=plan_id,
+            summary=payload.get("summary", command_type),
+            risk_level=payload.get("risk_level", "needs_confirm"),
+            confidence=float(payload.get("confidence", 1.0)),
+            requires_confirmation=False,
+            steps=[
+                {
+                    "id": step_id,
+                    "op": command_type,
+                    "params": params if isinstance(params, dict) else {},
+                    "source_mode": payload.get("source_mode", "real"),
+                }
+            ],
+        )
+        self.eventBus.publish(candidate)
+        self.eventBus.publish(PlanAcceptedEvent(
+            source=self.module_name,
+            trace_id=trace_id,
+            correlation_id=request_id,
+            causation_id=candidate.event_id,
+            request_id=request_id,
+            plan_id=plan_id,
+            accepted_by=payload.get("accepted_by", "backend"),
+            confirmation_id=payload.get("confirmation_id", command_id),
         ))
 
     def _handle_config_message(self, payload: Dict) -> None:
@@ -447,6 +503,28 @@ class MqttClientModule(SubModule):
             "error_code": event.error_code,
             "module": event.source,
             "message": event.message,
+            "timestamp": event.timestamp,
+        }, qos=1)
+
+    def _on_action_result_publish(self, event: RuntimeActionResultEvent) -> None:
+        '''
+        :brief 将机器人侧动作结果转发到后端 MQTT events topic
+        '''
+        if not self._connected:
+            return
+
+        self._publish("events", {
+            "type": "action_result",
+            "command_id": event.command_id,
+            "op": event.op,
+            "status": event.status,
+            "message": event.message,
+            "observation": event.observation,
+            "elapsed_ms": event.elapsed_ms,
+            "error_code": event.error_code,
+            "trace_id": event.trace_id,
+            "correlation_id": event.correlation_id,
+            "source_mode": event.source_mode,
             "timestamp": event.timestamp,
         }, qos=1)
 

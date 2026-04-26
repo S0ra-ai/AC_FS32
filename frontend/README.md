@@ -77,7 +77,7 @@ src/
 │       ├── teacher.ts      # 教师端 (学生/运动类型/任务/统计)
 │       └── achievement.ts  # 成就系统 (我的/可获得/检查)
 ├── utils/
-│   └── websocket.ts        # WebSocket 封装 (自动重连/ping-pong)
+│   └── websocket.ts        # WebSocket 封装 (自动重连/ping-pong, 设备级 /ws/monitor/{device_id})
 ├── uni_modules/
 │   └── tm-ui/              # TMUI 3.2 组件库
 ├── static/                 # 静态资源 (TabBar 图标)
@@ -133,13 +133,13 @@ src/
 
 | 配置项 | 值 | 说明 |
 |--------|------|------|
-| 默认 Base URL | `http://localhost:9090` | 可在设置页运行时修改，存入 localStorage |
+| 默认 Base URL | `http://localhost:8000` | 可在设置页运行时修改，存入 localStorage |
 | API 前缀 | `/api/*` | 所有接口以 `/api/` 开头 |
 | 超时时间 | 15 秒 (15000ms) | — |
 | 认证方式 | `Authorization: Bearer <token>` | Token 从 `localStorage('token')` 读取 |
 | 401 处理 | 清除 token + user → 跳转登录页 | 自动重定向 |
 
-> **注意**：前端代码默认 Base URL 为 `http://localhost:9090`。后端 FastAPI 默认运行在 `8000` 端口，部署时需确保前端配置的 URL 与后端实际地址一致（可通过设置页修改，无需重新构建）。本项目**不使用 Vite 代理**，所有请求在运行时直接发往配置的后端地址。
+> **注意**：前端代码默认 Base URL 为 `http://localhost:8000`。部署时需确保前端配置的 URL 与后端实际地址一致（可通过设置页修改，无需重新构建）。本项目**不使用 Vite 代理**，所有请求在运行时直接发往配置的后端地址。
 
 ### API 端点总览 (9 个模块)
 
@@ -161,12 +161,23 @@ src/
 |------|------|------|
 | `list()` | `GET /api/devices` | 设备列表 |
 | `get(id)` | `GET /api/devices/{id}` | 设备详情 |
-| `register(data)` | `POST /api/devices/register` | 注册设备 |
+| `register(data)` | `POST /api/devices` | 注册设备 |
 | `update(id, data)` | `PUT /api/devices/{id}` | 更新设备 |
 | `remove(id)` | `DELETE /api/devices/{id}` | 删除设备 |
-| `sendCommand(id, cmd)` | `POST /api/devices/{id}/command` | 发送控制指令 |
+| `listActions()` | `GET /api/control/actions` | 查询共享 Action Registry |
+| `sendAction(id, action, params?)` | `POST /api/control/{id}/command` | 发送产品级 op 控制指令 |
+| `sendCommand(id, cmd)` | `POST /api/control/{id}/command` | 发送 `{ action, params }` 控制指令 |
+| `sendDriveCommand(id, direction, speed)` | `POST /api/control/{id}/command` | 将摇杆方向转换为 `move.*` op |
+| `stopMovement(id, emergency?)` | `POST /api/control/{id}/command` | 发送 `move.stop` |
+| `setLed(id, on, blink?)` | `POST /api/control/{id}/command` | 发送 `peripheral.led` |
+| `setRgb(id, r, g, b)` | `POST /api/control/{id}/command` | 发送 `peripheral.rgb` |
+| `startMapping(id)` | `POST /api/control/{id}/command` | 发送 `mapping.start` |
+| `stopMapping(id)` | `POST /api/control/{id}/command` | 发送 `mapping.stop` |
+| `calibrateImu(id)` | `POST /api/control/{id}/command` | 发送 `calibration.imu` |
 
 导出接口：`Device`
+
+控制调用必须使用 `config/action_registry.json` 中的产品级 op。前端不再发送旧的 `{ type: "mapping" }`、`{ direction, speed }` 或 `{ type: "led" }` 作为后端控制协议；这些 UI 事件应在前端 API 层转换为 `{ action: "move.forward", params: {...} }` 等共享 Action Registry 形态。
 
 #### system.ts — 系统状态
 
@@ -188,7 +199,14 @@ src/
 | `uploadVoice(filePath, deviceId?)` | `POST /api/conversation/voice/upload` | 语音上传 |
 | `listConversations(limit?)` | `GET /api/conversation/history/list` | 对话列表 (默认 20 条) |
 | `getHistory(id, page?, limit?)` | `GET /api/conversation/history` | 对话历史 (默认第 1 页, 50 条) |
+| `getActionResults(id, limit?)` | `GET /api/conversation/history/{id}/actions` | 会话动作受理/失败记录 |
 | `deleteConversation(id)` | `DELETE /api/conversation/history/{id}` | 删除对话 |
+
+对话页中的 action 卡片区分 `accepted`、`rejected`、`failed`、`running`、`succeeded`、`timeout` 和 `aborted`。其中 `accepted` 只表示后端命令通道已经受理或发送，不能显示为机器人执行成功；最终成功必须来自车端 action result/observation。
+
+设备详情页使用设备级 WebSocket `/ws/monitor/{device_id}` 接收 `action_result` 消息，并显示最近指令状态。前端 `/ws` 仍保留为通用系统监控通道，不应用来承载单设备动作结果。
+
+云端相机查看使用后端 `/api/streams/{device_id}/camera.mjpg` 或 `/camera/latest`。没有真实机器人帧时后端返回不可用状态，前端应显示断流/不可用原因，不得展示占位视频当作真实画面。
 
 #### fitness.ts — 健身追踪
 
@@ -207,8 +225,13 @@ src/
 | 方法 | 端点 | 说明 |
 |------|------|------|
 | `list()` | `GET /api/maps` | 地图列表 |
+| `createSession(deviceId, data?)` | `POST /api/maps/{device_id}/sessions` | 创建建图会话和算力任务合同 |
+| `getSession(sessionId)` | `GET /api/maps/sessions/{session_id}` | 查询建图会话状态 |
+| `stopMapping(deviceId, name?)` | `POST /api/maps/{device_id}/stop` | 停止建图并保存当前地图 |
 | `getImage(id)` | `GET /api/maps/{id}/image` | 地图图片 |
 | `remove(id)` | `DELETE /api/maps/{id}` | 删除地图 |
+
+地图页启动建图时调用 `createSession()`，由后端返回机器人上行流地址、设备级 WebSocket、算力任务 ID、source mode 和流帧合同。页面不得只把 `mapping.start` 当作成功建图；算力端返回候选产物后仍需质量门、车端验证和用户确认。
 
 #### admin.ts — 管理后台 (22+ 方法)
 

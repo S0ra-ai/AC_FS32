@@ -89,9 +89,11 @@ class ConversationEngine:
             executed_actions = await self.cmd_builder.execute_actions(
                 actions, mqtt_bridge
             )
+            self.ctx.add_action_results(conv_id, executed_actions, user_id=user_id)
         elif actions:
             # 无 MQTT 桥接时标记为 pending
             executed_actions = actions
+            self.ctx.add_action_results(conv_id, executed_actions, user_id=user_id)
             logger.warning("[Engine] MQTT 桥接不可用，动作未执行")
 
         # 记录助手回复

@@ -212,6 +212,14 @@ initialize_models()
 - 子模块在 `initialize()` 中检测模型可用性（如 NanoTracker 的 `_model_available` 标志）
 - 运行时请求使用不可用的模型时，发布 `SubmoduleErrorEvent` 而非崩溃
 
+### 4.5 定位融合与导航门禁
+
+`localization_fusion` 是车端导航前的质量合同层，消费底盘命令里程计、IMU、LiDAR scan-to-scan 匹配和地图更新，发布 `LocalizationPoseEvent`、`LocalizationQualityEvent` 与 `localization.*` 状态。当前实现只基于 `bak/` 和 `src/` 已确认的真实信号，不伪造外部 RF2O、轮速编码器或专用定位结果；扫描匹配只在真实 LiDAR 点数和匹配置信度达标时参与融合。
+
+`navigation` 默认启用 `localization_gate`：收到 `GoalPoseEvent` 后，必须同时满足融合位姿有效、置信度达到阈值、SLAM 地图就绪，并且当前地图已通过接受/激活门禁，才会进入 A*/DWA 规划与控制循环。运行中门禁失效时，导航发布停止指令并进入 `FAILED`，避免候选地图或低置信位姿直接驱动车体。
+
+导航层同时订阅 `ObstacleDetectedEvent` 和 `FusedSceneEvent`，把 LiDAR/感知融合障碍物维护为带 TTL 的临时约束，供 DWA 局部规划避让。控制循环记录剩余距离进展；如果长时间无进展或局部规划持续给出零速度，会进入恢复流程并写入 `navigation.failure.reason`，方便 Monitor 和后端任务轨迹解释失败原因。
+
 ---
 
 ## 5. 事件系统
@@ -353,12 +361,9 @@ if motor and motor.is_connected():
 
 ### 7.2 ActionRegistry
 
-动作注册表通过 `config/llm_agent.json` 的 `action_registry` 字段配置驱动，完整流程见上方 [事件流水线图](#55-典型事件流) 下半部分（ActionRegistry 详细流程）。
+动作注册表以仓库根目录 `config/action_registry.json` 为共享来源，由机器人端、后端、Monitor 和前端共同消费。`config/llm_agent.json` 中的旧动作配置仅作为兼容迁移面，不再是生产动作目录的权威来源。
 
-支持的动作格式：
-- 函数调用：`object_tracking('red')`
-- 简单关键字：`stop`、`forward`、`backward`
-- RGB 控制：`(255, 0, 0)`
+动作目录使用产品级 op 命名，例如 `move.forward`、`move.stop`、`peripheral.buzzer`、`mapping.start`。旧函数调用或简单关键字（如 `forward(0.3, 2.0)`、`stop`）必须先经 `semantic_planner` 或后端共享 registry alias 归一化，再进入 PlanExecutor/后端控制通道。
 
 ---
 
@@ -928,13 +933,13 @@ LLM 根据系统提示词将用户输入分为 4 种意图：
 | 意图 | 说明 | 处理方式 |
 |------|------|----------|
 | `question` | 纯问答，不执行动作 | LLM 直接生成回答，通过 TTS 播报 |
-| `command` | 执行机器人动作 | 经前置条件检查后，由 ActionDispatcher 分发事件 |
+| `command` | 执行机器人动作 | 生成语义请求/候选计划，经 PlanExecutor 验证、仲裁和观察后输出结果 |
 | `calibration` | 硬件校准操作 | 触发 HardwareCalibrationStartEvent，进入校准流程 |
 | `config` | 系统配置修改 | 修改唤醒词、切换模式等运行时配置变更 |
 
 ### 11.4 前置条件检查
 
-每个注册动作可配置 `preconditions` 字段，在执行前自动检查系统状态：
+每个注册动作可配置 `preconditions`、`capability_required`、`risk_level`、`observation`、`timeout_ms` 等字段，在执行前由 PlanExecutor 和运行时仲裁器检查：
 
 ```json
 {
@@ -952,26 +957,30 @@ LLM 根据系统提示词将用户输入分为 4 种意图：
 ```
 
 检查流程：
-1. ActionDispatcher 解析 LLM 输出中的动作
-2. 查询 `action_registry` 获取该动作的 `preconditions`
-3. 逐项检查 `state_key` 是否等于 `expected` 值
-4. 任一检查失败 → TTS 播报 `message` 并中止执行
-5. 全部通过 → 动态导入事件类并发布到 EventBus
+1. `llm_agent`、后端或 Monitor 提交 `SemanticRequestEvent`
+2. `semantic_planner` 将文本/旧 action alias 归一化为共享 Action Registry op 并生成候选计划
+3. 用户或调试端确认后发布 `PlanAcceptedEvent`
+4. `plan_executor` 查询 `action_registry` 与 `capability_manifest`，检查 source mode、能力、风险、前置条件和仲裁状态
+5. 任一检查失败 → 发布 rejected/failed 结果，说明原因，不伪造执行成功
+6. 全部通过 → 发布真实 EventBus adapter 事件并等待配置的 observation/result 事件
 
 ### 11.5 执行反馈闭环 (ActionResultEvent)
 
-动作执行后，子模块通过 `ActionResultEvent` 报告结果：
+动作执行后，子模块或 PlanExecutor 通过 normalized runtime/semantic result 报告结果。事件发布成功只表示“已分发/已受理”，不表示机器人动作成功：
 
 ```
-ActionDispatcher → 发布动作事件 → 目标子模块执行
+SemanticPlanner → PlanCandidateEvent → PlanAcceptedEvent
                                        │
                                        ▼
-                              ActionResultEvent(success, message)
+                              PlanExecutor 验证/仲裁/发布 adapter event
                                        │
                                        ▼
-                              LLM Agent 接收结果
-                              ├── 成功: TTS 确认 + 注入 LLM 对话历史
-                              └── 失败: TTS 告警 + 注入 LLM 对话历史（含错误信息）
+                              Observation / RuntimeActionResultEvent
+                                       │
+                                       ▼
+                              PlanStepFinishedEvent / PlanFinishedEvent
+                              ├── succeeded: 可播报任务完成
+                              └── failed/rejected/timeout: 播报原因并进入恢复/确认流程
 ```
 
 反馈注入 LLM 历史的目的是让后续对话具备上下文，例如用户说"刚才为什么失败了"，LLM 可以基于历史回答。

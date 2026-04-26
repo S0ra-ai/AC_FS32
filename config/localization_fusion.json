@@ -1,0 +1,32 @@
+{
+  "_meta": {
+    "version": "0.1.0",
+    "module": "localization_fusion",
+    "description": "融合命令里程计、IMU 和 LiDAR 扫描质量，输出导航可用的定位质量门禁。"
+  },
+  "enabled": true,
+  "auto_start": true,
+  "quality": {
+    "confidence_min": 0.55,
+    "odom_timeout_s": 1.0,
+    "imu_timeout_s": 2.0,
+    "scan_timeout_s": 2.0,
+    "min_scan_points": 12
+  },
+  "fusion": {
+    "yaw_gyro_alpha": 0.25
+  },
+  "scan_matching": {
+    "enabled": true,
+    "min_points": 24,
+    "acceptance": 0.45,
+    "pose_weight": 0.45,
+    "max_translation_m": 0.35,
+    "max_yaw_rad": 0.35,
+    "profile_bins": 90
+  },
+  "map_gate": {
+    "required": true,
+    "accept_local_map_updates": false
+  }
+}

@@ -22,6 +22,11 @@ import re
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from core.pub.event.ai import AgentActionEvent, ActionResultEvent
+from core.pub.event.runtime import (
+    RuntimeActionResultEvent,
+    STATUS_ACCEPTED,
+    STATUS_REJECTED,
+)
 from sub.logger import Logger
 
 if TYPE_CHECKING:
@@ -174,11 +179,11 @@ class ActionDispatcher:
                     ok, msg = self._check_preconditions(func_name, action_def)
                     if not ok:
                         logger.warning(f"[ActionDispatcher] 前置条件不满足 '{func_name}': {msg}")
-                        self._publish_action_result(func_name, False, msg)
+                        self._publish_action_result(func_name, False, msg, status=STATUS_REJECTED)
                         return False
                     result = self._dispatch_by_config(func_name, action_def, args)
                     self._publish_action_result(func_name, result,
-                                                "动作执行成功" if result else "动作分发失败")
+                                                "动作已分发，等待执行结果" if result else "动作分发失败")
                     return result
 
             # 2. 简单关键词匹配（action 本身就是动作名）
@@ -188,11 +193,11 @@ class ActionDispatcher:
                 ok, msg = self._check_preconditions(action_lower, action_def)
                 if not ok:
                     logger.warning(f"[ActionDispatcher] 前置条件不满足 '{action_lower}': {msg}")
-                    self._publish_action_result(action_lower, False, msg)
+                    self._publish_action_result(action_lower, False, msg, status=STATUS_REJECTED)
                     return False
                 result = self._dispatch_by_config(action_lower, action_def, [])
                 self._publish_action_result(action_lower, result,
-                                            "动作执行成功" if result else "动作分发失败")
+                                            "动作已分发，等待执行结果" if result else "动作分发失败")
                 return result
 
             # 3. RGB 正则 fallback: (R, G, B)
@@ -217,12 +222,12 @@ class ActionDispatcher:
                 action_type="unknown",
                 action_params={"raw": action},
             ))
-            self._publish_action_result("unknown", False, f"未识别的动作: {action}")
+            self._publish_action_result("unknown", False, f"未识别的动作: {action}", status=STATUS_REJECTED)
             return False
 
         except Exception as e:
             logger.error(f"[ActionDispatcher] 分发动作失败 '{action}': {e}")
-            self._publish_action_result(action, False, str(e))
+            self._publish_action_result(action, False, str(e), status=STATUS_REJECTED)
             return False
 
     def _dispatch_by_config(
@@ -304,13 +309,20 @@ class ActionDispatcher:
 
         return (True, "")
 
-    def _publish_action_result(self, action_type: str, success: bool, message: str) -> None:
+    def _publish_action_result(
+        self,
+        action_type: str,
+        success: bool,
+        message: str,
+        status: str = "",
+    ) -> None:
         '''
-        :brief 发布动作执行结果事件
+        :brief 发布动作分发结果事件
         :param action_type: 动作类型
-        :param success: 是否成功
+        :param success: 是否成功分发
         :param message: 结果描述
         '''
+        runtime_status = status or (STATUS_ACCEPTED if success else STATUS_REJECTED)
         try:
             self._event_bus.publish(ActionResultEvent(
                 source=self._source,
@@ -318,8 +330,15 @@ class ActionDispatcher:
                 success=success,
                 message=message,
             ))
+            self._event_bus.publish(RuntimeActionResultEvent(
+                source=self._source,
+                domain="llm_agent",
+                op=action_type,
+                status=runtime_status,
+                message=message,
+            ))
         except Exception as e:
-            logger.error(f"[ActionDispatcher] 发布 ActionResultEvent 失败: {e}")
+            logger.error(f"[ActionDispatcher] 发布动作结果事件失败: {e}")
 
     @staticmethod
     def _cast_param(value: str, param_spec: Dict) -> Any:

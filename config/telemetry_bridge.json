@@ -1,0 +1,8 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "telemetry_bridge",
+    "description": "归一化机器人低频遥测摘要，供 Monitor、后端和用户端共用。"
+  },
+  "enabled": true
+}

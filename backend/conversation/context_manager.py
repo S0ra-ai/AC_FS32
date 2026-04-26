@@ -14,6 +14,7 @@
 
 import uuid
 import logging
+import json
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,43 @@ class ContextManager:
                 self._persist_message(conversation_id, role, content, user_id, device_id)
             except Exception as e:
                 logger.error("[Context] DB 写入失败: %s", e)
+
+    def add_action_results(
+        self,
+        conversation_id: str,
+        actions: list,
+        user_id: Optional[str] = None,
+        source: str = "conversation",
+    ) -> None:
+        '''
+        :brief 写入对话动作受理结果，记录的是后端通道受理状态而非机器人执行成功
+        '''
+        if not self._session_factory or not user_id:
+            return
+
+        from backend.database.models import ActionResultRecord
+
+        db = self._session_factory()
+        try:
+            for action in actions:
+                command_id = getattr(action, "command_id", None) or uuid.uuid4().hex
+                db.add(ActionResultRecord(
+                    command_id=command_id,
+                    user_id=user_id,
+                    device_id=getattr(action, "device_id", None),
+                    conversation_id=conversation_id,
+                    action=getattr(action, "action", ""),
+                    status=getattr(action, "status", "pending"),
+                    params_json=json.dumps(getattr(action, "params", {}) or {}, ensure_ascii=False),
+                    result_message=getattr(action, "result_message", None),
+                    source=source,
+                ))
+            db.commit()
+        except Exception as e:
+            db.rollback()
+            logger.error("[Context] 动作结果 DB 写入失败: %s", e)
+        finally:
+            db.close()
 
     def _persist_message(
         self, conversation_id: str, role: str, content: str,
@@ -234,6 +272,47 @@ class ContextManager:
                 for r in rows
             ]
             return {"messages": messages, "total": total, "page": page, "limit": limit}
+        finally:
+            db.close()
+
+    def get_action_results(self, conversation_id: str, user_id: str, limit: int = 50) -> dict:
+        '''
+        :brief 获取会话关联的动作受理/失败记录
+        :param conversation_id: 会话 ID
+        :param user_id: 用户 ID（权限校验）
+        :param limit: 最大返回条数
+        :return: {actions, total}
+        '''
+        if not self._session_factory:
+            return {"actions": [], "total": 0}
+
+        from backend.database.models import ActionResultRecord
+
+        db = self._session_factory()
+        try:
+            base_q = db.query(ActionResultRecord).filter(
+                ActionResultRecord.conversation_id == conversation_id,
+                ActionResultRecord.user_id == user_id,
+            )
+            total = base_q.count()
+            rows = (
+                base_q.order_by(ActionResultRecord.created_at.desc())
+                .limit(limit)
+                .all()
+            )
+            actions = [
+                {
+                    "id": r.id,
+                    "command_id": r.command_id,
+                    "action": r.action,
+                    "status": r.status,
+                    "result_message": r.result_message,
+                    "params": json.loads(r.params_json) if r.params_json else {},
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                }
+                for r in rows
+            ]
+            return {"actions": actions, "total": total}
         finally:
             db.close()
 

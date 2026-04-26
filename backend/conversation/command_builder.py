@@ -11,7 +11,10 @@
 '''
 
 import logging
+import uuid
 from typing import Any, Protocol
+
+from backend.shared_action_registry import normalize_action_name
 
 from .schemas import CommandAction
 
@@ -26,6 +29,16 @@ class MqttBridgeProtocol(Protocol):
 
 # 动作名到 MQTT 命令字的映射
 _ACTION_CMD_MAP: dict[str, str] = {
+    "move.stop": "stop",
+    "move.forward": "move",
+    "move.backward": "move",
+    "move.turn_left": "move",
+    "move.turn_right": "move",
+    "peripheral.led": "set_led",
+    "peripheral.buzzer": "play_sound",
+    "mapping.start": "start_mapping",
+    "mapping.stop": "stop_mapping",
+    "calibration.imu": "calibrate",
     "move": "move",
     "stop": "stop",
     "set_led": "set_led",
@@ -60,16 +73,24 @@ class ConversationCommandBuilder:
         results: list[CommandAction] = []
 
         for action in actions:
-            cmd_name = _ACTION_CMD_MAP.get(action.action)
+            normalized_action = normalize_action_name(action.action)
+            cmd_name = _ACTION_CMD_MAP.get(normalized_action)
             if cmd_name is None:
-                logger.warning("[CmdBuilder] 未知动作: %s", action.action)
-                results.append(action.model_copy(update={"status": "failed"}))
+                logger.warning("[CmdBuilder] 未知动作: %s", normalized_action)
+                results.append(action.model_copy(update={
+                    "action": normalized_action,
+                    "status": "rejected",
+                    "result_message": "unsupported_action",
+                }))
                 continue
 
             topic = f"ac_fs32/control/{action.device_id}/command"
+            command_id = action.command_id or uuid.uuid4().hex
             payload = {
                 "cmd": cmd_name,
                 "params": action.params,
+                "op": normalized_action,
+                "command_id": command_id,
             }
 
             try:
@@ -77,11 +98,21 @@ class ConversationCommandBuilder:
                 logger.info(
                     "[CmdBuilder] 已发送命令 %s → %s", cmd_name, action.device_id
                 )
-                results.append(action.model_copy(update={"status": "success"}))
+                results.append(action.model_copy(update={
+                    "action": normalized_action,
+                    "status": "accepted",
+                    "command_id": command_id,
+                    "result_message": "mqtt_publish_accepted",
+                }))
             except Exception as e:
                 logger.error(
                     "[CmdBuilder] 发送命令失败 %s: %s", cmd_name, e
                 )
-                results.append(action.model_copy(update={"status": "failed"}))
+                results.append(action.model_copy(update={
+                    "action": normalized_action,
+                    "status": "failed",
+                    "command_id": command_id,
+                    "result_message": str(e),
+                }))
 
         return results

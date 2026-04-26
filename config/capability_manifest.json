@@ -1,0 +1,216 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "module": "capability_manifest",
+    "description": "车端能力与 source_mode 契约。能力必须来自当前代码或 bak 代码确认，不得伪造。"
+  },
+  "source_modes": {
+    "real": {
+      "name_zh": "真实设备",
+      "production_acceptance": true
+    },
+    "replay": {
+      "name_zh": "真实数据回放",
+      "production_acceptance": false
+    },
+    "debug": {
+      "name_zh": "调试",
+      "production_acceptance": false
+    },
+    "sim": {
+      "name_zh": "仿真",
+      "production_acceptance": false
+    }
+  },
+  "capabilities": {
+    "motion.control": {
+      "name_zh": "底盘运动控制",
+      "owner": "controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": ["chassis.communication_ok"],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "当前平台不支持底盘运动控制"
+    },
+    "motion.presets": {
+      "name_zh": "底盘预制动作",
+      "owner": "controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": ["chassis.communication_ok"],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "当前平台不支持预制动作"
+    },
+    "peripheral.buzzer": {
+      "name_zh": "蜂鸣器",
+      "owner": "controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "当前平台不支持蜂鸣器控制"
+    },
+    "peripheral.led": {
+      "name_zh": "LED",
+      "owner": "controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "当前平台不支持 LED 控制"
+    },
+    "peripheral.rgb": {
+      "name_zh": "RGB 灯",
+      "owner": "controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "当前平台不支持 RGB 控制"
+    },
+    "peripheral.oled": {
+      "name_zh": "OLED 显示",
+      "owner": "controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "当前平台不支持 OLED 显示"
+    },
+    "sensor.imu": {
+      "name_zh": "IMU",
+      "owner": "controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "replay", "sim", "debug"],
+      "unsupported_reason": "当前硬件未确认 IMU"
+    },
+    "sensor.battery_voltage": {
+      "name_zh": "电池电压",
+      "owner": "controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "replay", "sim", "debug"],
+      "unsupported_reason": "当前硬件未确认电池电压读取"
+    },
+    "camera.stream": {
+      "name_zh": "摄像头视频",
+      "owner": "hal",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.camera.available"],
+      "optional_states": ["system.video_enabled"],
+      "source_modes_allowed": ["real", "replay", "debug"],
+      "unsupported_reason": "当前平台未检测到摄像头"
+    },
+    "vision.tracking": {
+      "name_zh": "目标追踪",
+      "owner": "object_tracking",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.camera.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "replay", "debug"],
+      "unsupported_reason": "目标追踪需要真实或回放摄像头输入"
+    },
+    "vision.follow_person": {
+      "name_zh": "人员跟随",
+      "owner": "person_follower",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.camera.available", "hal.motor_driver.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "人员跟随需要摄像头和底盘控制"
+    },
+    "lidar.stream": {
+      "name_zh": "LiDAR 扫描",
+      "owner": "lidar_controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.lidar.available"],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "replay", "sim", "debug"],
+      "unsupported_reason": "当前平台未检测到 LiDAR"
+    },
+    "lidar.avoidance": {
+      "name_zh": "LiDAR 避障",
+      "owner": "lidar_controller",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.lidar.available"],
+      "optional_states": ["hal.motor_driver.available"],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "LiDAR 避障需要 LiDAR"
+    },
+    "slam.mapping": {
+      "name_zh": "建图",
+      "owner": "slam",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.lidar.available"],
+      "optional_states": ["hal.camera.available"],
+      "source_modes_allowed": ["real", "replay", "sim", "debug"],
+      "unsupported_reason": "建图至少需要 LiDAR 或真实回放数据"
+    },
+    "navigation.goal": {
+      "name_zh": "目标导航",
+      "owner": "navigation",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.motor_driver.available"],
+      "optional_states": ["hal.lidar.available"],
+      "source_modes_allowed": ["real", "sim", "debug"],
+      "unsupported_reason": "导航需要底盘控制能力"
+    },
+    "voice.asr": {
+      "name_zh": "语音识别",
+      "owner": "voice_recognition",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.microphone.available"],
+      "optional_states": ["system.audio_in_enabled"],
+      "source_modes_allowed": ["real", "debug"],
+      "unsupported_reason": "语音识别需要麦克风"
+    },
+    "voice.wakeup": {
+      "name_zh": "唤醒词",
+      "owner": "wakeup_word",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.microphone.available"],
+      "optional_states": ["system.audio_in_enabled"],
+      "source_modes_allowed": ["real", "debug"],
+      "unsupported_reason": "唤醒词需要麦克风"
+    },
+    "voice.tts": {
+      "name_zh": "语音合成",
+      "owner": "text_to_speech",
+      "platforms": ["car", "test"],
+      "required_states": ["hal.speaker.available"],
+      "optional_states": ["system.audio_out_enabled"],
+      "source_modes_allowed": ["real", "debug"],
+      "unsupported_reason": "语音合成需要扬声器"
+    },
+    "semantic.llm_agent": {
+      "name_zh": "语义理解兼容入口",
+      "owner": "llm_agent",
+      "platforms": ["car", "test"],
+      "required_states": [],
+      "optional_states": [],
+      "source_modes_allowed": ["real", "debug"],
+      "unsupported_reason": "语义理解模块未启用"
+    },
+    "simulation.runtime": {
+      "name_zh": "仿真运行时",
+      "owner": "simulation_runtime",
+      "platforms": ["car", "test"],
+      "required_states": [],
+      "optional_states": [],
+      "source_modes_allowed": ["sim", "debug"],
+      "unsupported_reason": "仿真仅限开发模式"
+    },
+    "event_runtime.trace": {
+      "name_zh": "事件追踪",
+      "owner": "event_runtime",
+      "platforms": ["car", "test"],
+      "required_states": ["event_runtime.initialized"],
+      "optional_states": ["event_runtime.trace.enabled"],
+      "source_modes_allowed": ["real", "replay", "sim", "debug"],
+      "unsupported_reason": "事件运行时未初始化"
+    }
+  }
+}

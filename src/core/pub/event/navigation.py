@@ -56,6 +56,9 @@ class NavigationStatusEvent(Event):
     '''导航状态事件'''
     status: str = "IDLE"       # IDLE | NAVIGATING | REACHED | FAILED
     distance_remaining: float = 0.0
+    progress: float = 0.0
+    recovery_attempts: int = 0
+    reason: str = ""
 
 
 @dataclass

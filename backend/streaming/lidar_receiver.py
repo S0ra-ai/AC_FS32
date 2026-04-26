@@ -12,15 +12,19 @@
 '''
 
 import logging
+import time
 from typing import Dict
 
 import msgpack
 from fastapi import WebSocket, WebSocketDisconnect
 
 from backend.mapping.slam_processor import slam_processor
+from backend.streaming.camera_relay import camera_relay
 from backend.streaming.map_broadcaster import map_broadcaster
 
 logger = logging.getLogger(__name__)
+
+_VALID_SOURCE_MODES = {"real", "replay", "debug"}
 
 
 class LidarReceiver:
@@ -66,8 +70,46 @@ class LidarReceiver:
             logger.warning("[LiDAR] msgpack 解码失败 device=%s: %s", device_id, e)
             return
 
-        scan_data = frame.get("scan", {})
-        pose = frame.get("pose", {})
+        source_mode = frame.get("source_mode", "real")
+        if source_mode not in _VALID_SOURCE_MODES:
+            logger.warning("[LiDAR] 非法 source_mode device=%s source_mode=%s", device_id, source_mode)
+            return
+
+        stream = frame.get("stream", "lidar_scan" if "scan" in frame else "")
+        frame_device_id = frame.get("device_id", device_id)
+        if frame_device_id != device_id:
+            logger.warning("[LiDAR] device_id 不匹配 path=%s frame=%s", device_id, frame_device_id)
+            return
+
+        payload = frame.get("payload", {}) if isinstance(frame.get("payload", {}), dict) else {}
+
+        if stream == "camera_frame":
+            try:
+                camera_data = payload.get("data") or payload.get("jpeg") or payload.get("frame")
+                camera_relay.update_frame(
+                    device_id,
+                    camera_data,
+                    content_type=payload.get("content_type", "image/jpeg"),
+                    timestamp=frame.get("timestamp", time.time()),
+                    sequence=int(frame.get("sequence", 0)),
+                    source_mode=source_mode,
+                    width=int(payload.get("width", 0) or 0),
+                    height=int(payload.get("height", 0) or 0),
+                    fps=float(payload.get("fps", 0.0) or 0.0),
+                    session_id=str(frame.get("session_id", "") or ""),
+                )
+            except (TypeError, ValueError) as e:
+                logger.warning("[Camera] 相机帧无效 device=%s: %s", device_id, e)
+            return
+
+        if stream != "lidar_scan":
+            logger.debug("[Stream] 已接收非建图帧 device=%s stream=%s", device_id, stream)
+            return
+
+        scan_data = payload.get("scan", frame.get("scan", {}))
+        pose = payload.get("pose", frame.get("pose", {}))
+        timestamp = frame.get("timestamp", time.time())
+        sequence = frame.get("sequence", 0)
 
         if not scan_data.get("ranges"):
             return
@@ -80,6 +122,11 @@ class LidarReceiver:
         if grid is not None:
             metadata = {
                 "device_id": device_id,
+                "stream": stream,
+                "timestamp": timestamp,
+                "sequence": sequence,
+                "source_mode": source_mode,
+                "session_id": frame.get("session_id"),
                 "width": grid.shape[1],
                 "height": grid.shape[0],
                 "resolution": slam_processor._resolution,

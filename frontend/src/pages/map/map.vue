@@ -36,6 +36,17 @@
             :round="4"
           >⏹️ 停止建图</tm-button>
         </view>
+        <tm-sheet
+          v-if="currentSession"
+          :round="4"
+          :margin="[0, 16]"
+          :padding="[24, 24]"
+          :shadow="1"
+        >
+          <tm-text :label="`会话: ${currentSession.session_key}`" :fontSize="24" color="#333" />
+          <tm-text :label="`算力任务: ${currentSession.compute_status}`" :fontSize="22" color="#666" />
+          <tm-text :label="`数据源: ${currentSession.source_mode}`" :fontSize="22" color="#666" />
+        </tm-sheet>
       </view>
 
       <!-- 实时地图 -->
@@ -84,7 +95,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useDeviceStore } from '@/store/device'
-import { deviceApi } from '@/api/modules/device'
 import { mapApi } from '@/api/modules/map'
 
 const deviceStore = useDeviceStore()
@@ -92,6 +102,7 @@ const selectedDevice = ref('')
 const mapping = ref(false)
 const mapImageUrl = ref('')
 const savedMaps = ref<any[]>([])
+const currentSession = ref<any>(null)
 
 const deviceNames = computed(() => deviceStore.devices.map((d) => d.name))
 const selectedDeviceName = computed(() => {
@@ -112,15 +123,18 @@ function onDeviceChange(e: any) {
 async function startMapping() {
   if (!selectedDevice.value) return
   mapping.value = true
-  await deviceApi.sendCommand(selectedDevice.value, { type: 'mapping', action: 'start' })
-  uni.showToast({ title: '建图已启动', icon: 'success' })
+  const res = await mapApi.createSession(selectedDevice.value)
+  const data = (res as any)?.data || res
+  currentSession.value = data?.data || data
+  uni.showToast({ title: '建图会话已创建', icon: 'success' })
 }
 
 async function stopMapping() {
   if (!selectedDevice.value) return
   mapping.value = false
-  await deviceApi.sendCommand(selectedDevice.value, { type: 'mapping', action: 'stop' })
-  uni.showToast({ title: '建图已停止', icon: 'success' })
+  await mapApi.stopMapping(selectedDevice.value, selectedDeviceName.value || 'default')
+  currentSession.value = null
+  uni.showToast({ title: '停止建图指令已发送', icon: 'success' })
   loadSavedMaps()
 }
 

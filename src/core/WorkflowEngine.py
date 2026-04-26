@@ -590,6 +590,18 @@ class WorkflowEngine:
         try:
             event = event_cls(source="workflow_engine", **step.params)
             self._event_bus.publish(event)
+            try:
+                from core.pub.event.runtime import RuntimeActionResultEvent, STATUS_ACCEPTED
+                self._event_bus.publish(RuntimeActionResultEvent(
+                    source="workflow_engine",
+                    domain="workflow",
+                    op=step.event_type,
+                    status=STATUS_ACCEPTED,
+                    message="Workflow event published; explicit observation/result still required for product success",
+                    observation={"step_type": step.type},
+                ))
+            except Exception as e:
+                self._log(f"Failed to publish runtime accepted result for {step.event_type}: {e}")
             return True
         except Exception as e:
             self._log(f"Failed to publish {step.event_type}: {e}")

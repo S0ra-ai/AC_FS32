@@ -38,6 +38,11 @@ export const conversationApi = {
       limit,
     }),
 
+  getActionResults: (conversationId: string, limit: number = 50) =>
+    http.get<{ actions: any[]; total: number }>(`/api/conversation/history/${conversationId}/actions`, {
+      limit,
+    }),
+
   deleteConversation: (conversationId: string) =>
     http.del(`/api/conversation/history/${conversationId}`),
 }

@@ -6,6 +6,9 @@
 
   "enabled_modules": [
     "logger",
+    "event_runtime",
+    "telemetry_bridge",
+    "localization_fusion",
     "voice_recognition",
     "wakeup_word",
     "text_to_speech",
@@ -17,9 +20,12 @@
     "hand_gesture",
     "lidar_controller",
     "slam",
+    "autonomous_exploration",
     "navigation",
     "llm_service",
+    "semantic_planner",
     "llm_agent",
+    "plan_executor",
     "interaction_manager",
     "person_follower",
     "mqtt_client",
@@ -39,6 +45,27 @@
         "log_dir": "logs",
         "default_level": "INFO"
       }
+    },
+    "event_runtime": {
+      "enabled": true,
+      "auto_start": true,
+      "class_name": "EventRuntimeModule",
+      "config_file": "event_runtime.json",
+      "comment": "事件运行时治理：Envelope/Trace、慢 handler 诊断、慢路径 dispatcher、命令仲裁基础"
+    },
+    "telemetry_bridge": {
+      "enabled": true,
+      "auto_start": true,
+      "class_name": "TelemetryBridge",
+      "config_file": "telemetry_bridge.json",
+      "comment": "归一化低频遥测摘要：pose/battery/health/camera/lidar/map/action/control"
+    },
+    "localization_fusion": {
+      "enabled": true,
+      "auto_start": true,
+      "class_name": "LocalizationFusion",
+      "config_file": "localization_fusion.json",
+      "comment": "定位融合与质量门禁：融合命令里程计、IMU、LiDAR 扫描质量，导航前校验已接受地图和有效位姿"
     },
     "voice_recognition": {
       "enabled": true,
@@ -114,6 +141,13 @@
       "config_file": "slam.json",
       "comment": "简化 SLAM，SlamStartEvent 触发"
     },
+    "autonomous_exploration": {
+      "enabled": true,
+      "auto_start": false,
+      "class_name": "AutonomousExploration",
+      "config_file": "autonomous_exploration.json",
+      "comment": "自主探索生命周期：从 SLAM 栅格前沿生成导航目标，完成后返航并可触发地图保存"
+    },
     "navigation": {
       "enabled": true,
       "auto_start": false,
@@ -128,12 +162,26 @@
       "config_file": "llm_service.json",
       "comment": "LLM 接口管理服务，管理 Provider 连接和模型选择"
     },
+    "semantic_planner": {
+      "enabled": true,
+      "auto_start": true,
+      "class_name": "SemanticPlanner",
+      "config_file": "semantic_planner.json",
+      "comment": "语义规划器：本地确定性热命令路由，输出 PlanCandidateEvent，不直接执行动作"
+    },
     "llm_agent": {
       "enabled": true,
       "auto_start": false,
       "class_name": "LLMAgent",
       "config_file": "llm_agent.json",
       "comment": "LLM Agent，AgentRequestEvent 触发（依赖 llm_service）"
+    },
+    "plan_executor": {
+      "enabled": true,
+      "auto_start": true,
+      "class_name": "PlanExecutor",
+      "config_file": "plan_executor.json",
+      "comment": "语义计划执行器：按 Action Registry 校验能力、发布真实动作事件并等待 Observation"
     },
     "interaction_manager": {
       "enabled": true,

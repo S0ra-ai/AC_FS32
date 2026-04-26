@@ -20,6 +20,8 @@ class CommandAction(BaseModel):
     action: str
     params: dict = {}
     status: str = "pending"
+    command_id: Optional[str] = None
+    result_message: Optional[str] = None
 
 
 class ChatRequest(BaseModel):

@@ -20,5 +20,16 @@
     "goal_tolerance": {
         "xy": 0.1,
         "yaw": 0.1
+    },
+    "localization_gate": {
+        "enabled": true,
+        "use_fused_pose": true,
+        "min_pose_confidence": 0.55,
+        "require_accepted_map": true
+    },
+    "dynamic_obstacles": {
+        "ttl_s": 1.5,
+        "progress_timeout_s": 2.5,
+        "min_progress_delta": 0.03
     }
 }

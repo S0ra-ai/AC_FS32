@@ -18,17 +18,32 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.auth.jwt_handler import get_current_user
-from backend.config import settings
 from backend.control.command_builder import CommandBuilder
 from backend.control.schemas import ControlCommand, ControlResponse
 from backend.database.models import Device, User
 from backend.database.session import get_db
 from backend.mqtt_bridge.handlers.control import send_control_command
 from backend.schemas.common import ApiResponse
+from backend.shared_action_registry import get_action, normalize_action_name, public_actions, registry_version
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+@router.get("/actions", response_model=ApiResponse)
+async def list_actions(_current_user: User = Depends(get_current_user)):
+    '''
+    :brief 返回共享 Action Registry 的后端可见动作目录
+    '''
+    return ApiResponse(
+        success=True,
+        message="ok",
+        data={
+            "registry_version": registry_version(),
+            "actions": public_actions(),
+        },
+    )
 
 
 def _get_bridge():
@@ -78,9 +93,27 @@ async def send_command(
     :return 统一 API 响应
     '''
     _get_online_device(device_id, db)
+    normalized_action = normalize_action_name(cmd.action)
+    action_def = get_action(normalized_action)
+    if action_def is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"不支持的指令: {cmd.action}",
+        )
 
     # 通过 CommandBuilder 构建标准命令
     builder_map = {
+        "move.stop": lambda _: CommandBuilder.build_stop_command(),
+        "move.forward": lambda p: CommandBuilder._make("move.forward", p),
+        "move.backward": lambda p: CommandBuilder._make("move.backward", p),
+        "move.turn_left": lambda p: CommandBuilder._make("move.turn_left", p),
+        "move.turn_right": lambda p: CommandBuilder._make("move.turn_right", p),
+        "peripheral.led": lambda p: CommandBuilder._make("peripheral.led", p),
+        "peripheral.rgb": lambda p: CommandBuilder._make("peripheral.rgb", p),
+        "peripheral.buzzer": lambda p: CommandBuilder._make("peripheral.buzzer", p),
+        "mapping.start": lambda _: CommandBuilder._make("mapping.start"),
+        "mapping.stop": lambda _: CommandBuilder._make("mapping.stop"),
+        "calibration.imu": lambda p: CommandBuilder._make("calibration.imu", p),
         "move": lambda p: CommandBuilder.build_move_command(
             p.get("linear_speed", 0.0), p.get("angular_speed", 0.0),
         ),
@@ -94,11 +127,11 @@ async def send_command(
         "calibrate": lambda p: CommandBuilder.build_calibrate_command(p.get("type", "imu")),
     }
 
-    build_fn = builder_map.get(cmd.action)
+    build_fn = builder_map.get(normalized_action)
     if build_fn is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"不支持的指令: {cmd.action}",
+            detail=f"不支持的指令: {normalized_action}",
         )
 
     command = build_fn(cmd.params)
@@ -117,8 +150,8 @@ async def send_command(
         )
 
     logger.info(
-        "[Control] user=%s action=%s → device=%s",
-        current_user.username, cmd.action, device_id,
+        "[Control] user=%s action=%s registry_version=%s → device=%s",
+        current_user.username, normalized_action, registry_version(), device_id,
     )
 
     return ApiResponse(

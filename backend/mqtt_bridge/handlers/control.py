@@ -26,7 +26,7 @@ def send_control_command(bridge: "MqttBridge", device_id: str, command: dict) ->
     :brief 向设备发送控制指令
     :param bridge: MQTT 桥接实例
     :param device_id: 目标设备标识符
-    :param command: 命令字典，格式 {"action": "move", "params": {...}}
+    :param command: 命令字典，格式 {"command": "move.forward", "action": "move.forward", "params": {...}}
     :return 发送成功返回 True
     '''
     topic = f"ac_fs32/{device_id}/control"

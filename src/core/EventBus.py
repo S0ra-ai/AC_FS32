@@ -15,7 +15,7 @@ import time
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Type, TypeVar, Generic
+from typing import Callable, Dict, List, Optional, Type, TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,7 @@ class EventBus:
             2. 线程安全。
             3. 异常隔离。
     '''
+    DEFAULT_HANDLER_WARNING_BUDGET_MS = 50.0
 
     def __init__(self):
         # 存储订阅关系：EventClass -> List[Handler]
@@ -66,6 +67,9 @@ class EventBus:
         self._subscribers: Dict[Type[Event], List[EventHandler]] = defaultdict(list)
         # 读写锁，保证线程安全
         self._lock = threading.RLock()
+        self._handler_warning_budget_ms = self.DEFAULT_HANDLER_WARNING_BUDGET_MS
+        self._handler_diagnostics: List[Dict[str, object]] = []
+        self._max_handler_diagnostics = 100
 
     def subscribe(self, event_type: Type[EventVar], handler: EventHandler) -> None:
         '''
@@ -115,6 +119,24 @@ class EventBus:
         '''
         with self._lock:
             return {et: list(handlers) for et, handlers in self._subscribers.items()}
+
+    def set_handler_warning_budget_ms(self, budget_ms: float) -> None:
+        '''
+        :brief 设置同步 handler 耗时告警阈值。
+        :param budget_ms: 毫秒，必须大于 0
+        '''
+        if budget_ms <= 0:
+            raise ValueError("handler warning budget must be > 0")
+        with self._lock:
+            self._handler_warning_budget_ms = float(budget_ms)
+
+    def get_handler_diagnostics(self) -> List[Dict[str, object]]:
+        '''
+        :brief 获取最近的慢 handler 诊断记录。
+        :return 诊断记录副本
+        '''
+        with self._lock:
+            return list(self._handler_diagnostics)
 
     def find_event_class(self, class_name: str) -> Optional[Type[Event]]:
         '''
@@ -184,6 +206,7 @@ class EventBus:
 
         # 执行回调
         for handler in unique_handlers:
+            handler_start = time.perf_counter()
             try:
                 handler(event)
             except Exception as e:
@@ -192,6 +215,42 @@ class EventBus:
                     f"Error handling event {event_type.__name__} "
                     f"(ID: {event.event_id}) in {handler.__name__}: {e}"
                 )
+            finally:
+                elapsed_ms = (time.perf_counter() - handler_start) * 1000
+                self._record_handler_elapsed(event, handler, elapsed_ms)
+
+    def _record_handler_elapsed(self, event: Event, handler: EventHandler, elapsed_ms: float) -> None:
+        '''
+        :brief 记录慢 handler 诊断，不发布事件以避免递归。
+        '''
+        with self._lock:
+            budget_ms = self._handler_warning_budget_ms
+        if elapsed_ms <= budget_ms:
+            return
+
+        handler_name = getattr(handler, "__name__", repr(handler))
+        event_type = type(event).__name__
+        diagnostic = {
+            "timestamp": time.time(),
+            "event_type": event_type,
+            "event_id": event.event_id,
+            "handler": handler_name,
+            "elapsed_ms": round(elapsed_ms, 3),
+            "budget_ms": budget_ms,
+        }
+
+        with self._lock:
+            self._handler_diagnostics.append(diagnostic)
+            if len(self._handler_diagnostics) > self._max_handler_diagnostics:
+                del self._handler_diagnostics[:len(self._handler_diagnostics) - self._max_handler_diagnostics]
+
+        logger.warning(
+            "[EventBus] Handler %s for %s took %.1fms (budget %.1fms)",
+            handler_name,
+            event_type,
+            elapsed_ms,
+            budget_ms,
+        )
 
 if __name__ == "__main__":
     # 配置日志以便看到输出

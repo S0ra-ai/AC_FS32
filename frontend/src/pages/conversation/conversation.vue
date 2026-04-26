@@ -32,13 +32,23 @@
           </view>
           <!-- 动作卡片 -->
           <view class="action-cards" v-if="msg.actions && msg.actions.length">
-            <tm-button
+            <view
               v-for="(action, aIdx) in msg.actions"
               :key="aIdx"
-              size="s"
-              skin="outlined"
-              @click="executeAction(action)"
-            >{{ action.label || action.type }}</tm-button>
+              class="action-card"
+              :class="'status-' + actionStatus(action)"
+            >
+              <text class="action-title">{{ actionTitle(action) }}</text>
+              <text class="action-status">{{ actionStatusText(action) }}</text>
+              <text v-if="action.command_id" class="action-id">ID: {{ action.command_id }}</text>
+              <text v-if="action.result_message" class="action-message">{{ action.result_message }}</text>
+              <tm-button
+                v-if="isExecutableAction(action)"
+                size="s"
+                skin="outlined"
+                @click="executeAction(action)"
+              >执行</tm-button>
+            </view>
           </view>
         </view>
       </view>
@@ -246,14 +256,16 @@ async function handleVoiceInput(filePath: string) {
 }
 
 async function executeAction(action: any) {
+  if (action.status) {
+    uni.showToast({ title: actionStatusText(action), icon: 'none' })
+    return
+  }
+
   try {
     switch (action.type) {
       case 'device_control': {
         const deviceId = action.device_id || 'default'
-        await deviceApi.sendCommand(deviceId, {
-          action: action.action || action.command,
-          params: action.params || {}
-        })
+        await deviceApi.sendAction(deviceId, action.action || action.command, action.params || {})
         uni.showToast({ title: '指令已发送', icon: 'success' })
         break
       }
@@ -293,6 +305,33 @@ async function executeAction(action: any) {
     uni.showToast({ title: '操作失败: ' + (e.message || '未知错误'), icon: 'none' })
   }
 }
+
+function actionTitle(action: any) {
+  return action.label || action.name || action.action || action.command || action.type || '动作'
+}
+
+function actionStatus(action: any) {
+  return action.status || (action.type ? 'pending' : 'accepted')
+}
+
+function actionStatusText(action: any) {
+  const status = actionStatus(action)
+  const textMap: Record<string, string> = {
+    accepted: '指令通道已受理，等待小车回传结果',
+    rejected: '指令已拒绝',
+    failed: '指令发送失败',
+    succeeded: '执行成功',
+    running: '执行中',
+    timeout: '执行超时',
+    aborted: '已中止',
+    pending: '待确认执行',
+  }
+  return textMap[status] || status
+}
+
+function isExecutableAction(action: any) {
+  return !action.status && action.type !== 'command'
+}
 </script>
 
 <style scoped>
@@ -315,7 +354,26 @@ async function executeAction(action: any) {
 .bubble-wrap { max-width: 75%; }
 .text-white { color: #ffffff; font-size: 28rpx; line-height: 1.5; }
 .text-dark { color: #333333; font-size: 28rpx; line-height: 1.5; }
-.action-cards { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
+.action-cards { display: flex; flex-direction: column; gap: 12rpx; margin-top: 12rpx; }
+.action-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  background: #ffffff;
+  border: 1rpx solid #e5e5e5;
+}
+.action-title { font-size: 26rpx; color: #222222; font-weight: 600; }
+.action-status { font-size: 24rpx; color: #666666; }
+.action-id,
+.action-message { font-size: 22rpx; color: #888888; }
+.status-accepted { border-color: #4c9ffe; background: #f3f8ff; }
+.status-rejected,
+.status-failed,
+.status-timeout,
+.status-aborted { border-color: #ff6b6b; background: #fff5f5; }
+.status-succeeded { border-color: #31c48d; background: #f0fff8; }
 .input-area {
   background: #ffffff; padding: 16rpx 24rpx;
   padding-bottom: calc(16rpx + env(safe-area-inset-bottom));

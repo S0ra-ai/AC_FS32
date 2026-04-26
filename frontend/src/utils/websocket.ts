@@ -181,6 +181,16 @@ export function createMonitorWs(options?: Partial<WsOptions>): WebSocketManager 
   return ws
 }
 
+/** 创建设备级状态 WebSocket (/ws/monitor/{device_id}) */
+export function createDeviceWs(deviceId: string, options?: Partial<WsOptions>): WebSocketManager {
+  const ws = new WebSocketManager({
+    url: `${getWsBaseUrl()}/ws/monitor/${encodeURIComponent(deviceId)}`,
+    ...options,
+  })
+  ws.connect()
+  return ws
+}
+
 /** 创建健身 WebSocket (/ws/fitness) */
 export function createFitnessWs(options?: Partial<WsOptions>): WebSocketManager {
   const ws = new WebSocketManager({

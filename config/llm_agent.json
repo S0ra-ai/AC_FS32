@@ -9,6 +9,11 @@
     "max_history": 20,
     "enable_vision": true,
     "system_prompt": "",
+    "semantic_pipeline": {
+        "enabled": true,
+        "legacy_direct_dispatch_enabled": false,
+        "description": "生产路径通过 SemanticRequestEvent -> semantic_planner -> plan_executor；旧 ActionDispatcher 仅用于显式兼容调试。"
+    },
     "understanding_strategy": {
         "keyword_match_enabled": true,
         "keyword_min_confidence": 0.7,

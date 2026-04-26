@@ -139,6 +139,22 @@ async def delete_conversation(
     }
 
 
+@router.get("/history/{conversation_id}/actions")
+async def get_action_results(
+    conversation_id: str,
+    current_user: User = Depends(get_current_user),
+    limit: int = Query(50, ge=1, le=200, description="最大返回数"),
+):
+    '''
+    :brief 获取会话动作受理/失败记录
+    :desc 这些记录表示后端命令通道结果，不表示机器人动作最终成功。
+    '''
+    if _engine is None:
+        return JSONResponse(status_code=503, content={"detail": "对话引擎未就绪"})
+
+    return _engine.ctx.get_action_results(conversation_id, current_user.id, limit)
+
+
 @router.delete("/history")
 async def clear_history(
     conversation_id: str = Query(..., description="会话 ID"),

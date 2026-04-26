@@ -45,6 +45,31 @@
         </tm-sheet>
       </view>
 
+      <!-- 最近动作结果 -->
+      <view class="section" v-if="lastActionResult">
+        <tm-text label="最近指令" fontSize="30" fontWeight="bold" color="#333" />
+        <tm-sheet :round="16" :padding="[24,24,24,24]" :margin="[8,0,0,0]" :shadow="2">
+          <view class="action-result-row">
+            <tm-text :label="lastActionResult.op || lastActionResult.command_id || '动作结果'" :fontSize="26" color="#333" />
+            <tm-tag size="s" :bgColor="actionStatusColor(lastActionResult.status)">
+              {{ actionStatusText(lastActionResult.status) }}
+            </tm-tag>
+          </view>
+          <tm-text
+            v-if="lastActionResult.message"
+            :label="lastActionResult.message"
+            :fontSize="24"
+            color="#666"
+          />
+          <tm-text
+            v-if="lastActionResult.command_id"
+            :label="`ID: ${lastActionResult.command_id}`"
+            :fontSize="22"
+            color="#999"
+          />
+        </tm-sheet>
+      </view>
+
       <!-- 控制面板 -->
       <view class="section">
         <tm-text label="遥控" fontSize="30" fontWeight="bold" color="#333" />
@@ -112,7 +137,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { deviceApi } from '@/api/modules/device'
-import { createMonitorWs, type WebSocketManager } from '@/utils/websocket'
+import { createDeviceWs, type WebSocketManager } from '@/utils/websocket'
 
 const props = defineProps<{ id?: string }>()
 const deviceId = ref('')
@@ -126,6 +151,7 @@ const telemetry = ref<any>({
 })
 
 const telemetryHistory = ref<Array<{time: string, battery: number|null, cpuTemp: number|null}>>([])
+const lastActionResult = ref<any>(null)
 
 const ledColors = [
   { name: '红', hex: '#ef4444', r: 255, g: 0, b: 0 },
@@ -150,7 +176,7 @@ onUnmounted(() => {
 })
 
 function connectWs() {
-  monitorWs = createMonitorWs({
+  monitorWs = createDeviceWs(deviceId.value, {
     onConnect: () => { wsConnected.value = true },
     onClose: () => { wsConnected.value = false },
     onMessage: (msg) => {
@@ -163,6 +189,9 @@ function connectWs() {
         const d = msg.data
         if (d?.battery !== undefined) telemetry.value.battery = d.battery
         if (d?.imu) telemetry.value.imu = d.imu
+      }
+      if (msg.type === 'action_result') {
+        lastActionResult.value = msg.data || msg
       }
 
       // Add to history
@@ -185,26 +214,46 @@ function f(v: number | undefined) {
 }
 
 function sendCommand(cmd: { direction: string; speed: number }) {
-  deviceApi.sendCommand(deviceId.value, cmd)
+  deviceApi.sendDriveCommand(deviceId.value, cmd.direction, cmd.speed)
 }
 
 function setLed(r: number, g: number, b: number) {
-  deviceApi.sendCommand(deviceId.value, { type: 'led', r, g, b })
+  deviceApi.setRgb(deviceId.value, r, g, b)
 }
 
 function startMapping() {
-  deviceApi.sendCommand(deviceId.value, { type: 'mapping', action: 'start' })
-  uni.showToast({ title: '建图已启动', icon: 'success' })
+  deviceApi.startMapping(deviceId.value)
+  uni.showToast({ title: '建图指令已发送', icon: 'success' })
 }
 
 function calibrate() {
-  deviceApi.sendCommand(deviceId.value, { type: 'calibrate' })
+  deviceApi.calibrateImu(deviceId.value)
   uni.showToast({ title: '校准指令已发送', icon: 'success' })
 }
 
 function emergencyStop() {
-  deviceApi.sendCommand(deviceId.value, { type: 'emergency_stop' })
+  deviceApi.stopMovement(deviceId.value, true)
   uni.showToast({ title: '急停!', icon: 'none' })
+}
+
+function actionStatusText(status: string) {
+  const textMap: Record<string, string> = {
+    accepted: '已受理',
+    running: '执行中',
+    succeeded: '已完成',
+    failed: '失败',
+    rejected: '已拒绝',
+    timeout: '超时',
+    aborted: '已中止',
+  }
+  return textMap[status] || status || '未知'
+}
+
+function actionStatusColor(status: string) {
+  if (status === 'succeeded') return 'success'
+  if (status === 'running' || status === 'accepted') return 'primary'
+  if (status === 'failed' || status === 'rejected' || status === 'timeout' || status === 'aborted') return 'error'
+  return 'grey'
 }
 </script>
 
@@ -218,4 +267,5 @@ function emergencyStop() {
 .imu-row { display: flex; justify-content: space-between; align-items: center; padding: 12rpx 0; }
 .imu-divider { height: 1rpx; background: #f0f0f0; }
 .led-grid { display: flex; gap: 12rpx; margin-top: 8rpx; }
+.action-result-row { display: flex; justify-content: space-between; align-items: center; gap: 16rpx; margin-bottom: 12rpx; }
 </style>
