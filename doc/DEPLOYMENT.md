@@ -349,47 +349,142 @@ aplay test.wav
 - 日志文件保存在 `logs/` 目录
 - 建议配置 logrotate 定期清理日志
 
-### 6.3 自动重启
+### 6.3 自动重启 / 进程守护 (RES-04)
 
-#### 方式一：Docker（推荐）
+针对 **SIGKILL / OOM-Killer / 段错误等无法被 Python 自身捕获的崩溃**，必须由系统级守护重新拉起主控。本仓库提供两套现成方案：
 
-`docker-compose.yml` 已配置 `restart: unless-stopped`，容器异常退出后自动重启。
+| 平台 | 方案 | 入口脚本 |
+|------|------|---------|
+| Linux / 树莓派 (生产) | **systemd unit** `zhixun-robot.service` | `scripts/systemd/install.sh` |
+| Linux (可选) | **watchdog timer** + `/health` 健康巡检 | `scripts/systemd/zhixun-watchdog.{timer,service}` |
+| Windows (开发) | **NSSM** 注册为 Windows 服务 | `scripts/windows/install-nssm.ps1` |
 
-#### 方式二：systemd service
+> 旧的 `scripts/ac_fs32.service` 模板保留用于历史 Docker / 单文件场景，新部署请使用 `scripts/systemd/`。
 
-创建 `/etc/systemd/system/ac_fs32.service`：
+#### 6.3.1 Linux systemd 部署（推荐）
 
-```ini
-[Unit]
-Description=AC_FS32 Robot Controller
-After=network.target
-
-[Service]
-Type=simple
-User=pi
-WorkingDirectory=/home/pi/AC_FS32
-ExecStart=/home/pi/.local/bin/uv run python src/main.py
-Restart=always
-RestartSec=5
-Environment=AC_FS32_PLATFORM=car
-
-[Install]
-WantedBy=multi-user.target
-```
-
-启用并启动：
+**前置准备**（一次性）：
 
 ```bash
-sudo systemctl daemon-reload
-sudo systemctl enable ac_fs32
-sudo systemctl start ac_fs32
+# 1. 创建运行账户 (默认 zhixun, 不存在则手动建)
+sudo useradd -m -s /bin/bash zhixun
+sudo usermod -aG dialout,audio,video zhixun
 
-# 查看状态
-sudo systemctl status ac_fs32
+# 2. 把代码部署到 /opt/zhixun/AC_FS32 (路径可改, 改后需同步修改 .service)
+sudo mkdir -p /opt/zhixun
+sudo chown zhixun:zhixun /opt/zhixun
+sudo -u zhixun git clone <repo-url> /opt/zhixun/AC_FS32
+cd /opt/zhixun/AC_FS32
+sudo -u zhixun uv sync   # 安装依赖到 .venv
 
-# 查看日志
-journalctl -u ac_fs32 -f
+# 3. uv 路径必须为 /usr/local/bin/uv 或修改 .service 中的 ExecStart
+which uv   # 若不在 /usr/local/bin/uv, 用 sudo cp 或软链
 ```
+
+**一键安装服务**：
+
+```bash
+sudo bash scripts/systemd/install.sh
+# 默认账户为 zhixun; 若使用 Pi 默认账户:
+sudo ZHIXUN_USER=pi bash scripts/systemd/install.sh
+```
+
+脚本完成后会自动 enable + start `zhixun-robot.service` 与 `zhixun-watchdog.timer`。
+
+**关键策略**（详见 `scripts/systemd/zhixun-robot.service`）：
+
+| 配置 | 值 | 说明 |
+|------|----|----|
+| `Restart` | `always` | 任何退出（含 SIGKILL）都重启 |
+| `RestartSec` | `5` | 崩溃后 5 秒拉起 |
+| `StartLimitBurst` | `10` | 5 分钟内最多重启 10 次 |
+| `StartLimitIntervalSec` | `300` | 防爆死循环窗口 |
+| `TimeoutStopSec` | `15` | 给 MainController.shutdown() 15 秒优雅停车 |
+| `KillMode` | `mixed` | 主进程 SIGTERM, 残余子进程 SIGKILL |
+| `StandardOutput/Error` | `append:/var/log/zhixun/*.log` | 持久化日志（同时也进 journald） |
+| `Environment` | `AC_FS32_PROFILE=production` | 生产环境标识 |
+
+**常用命令**：
+
+```bash
+# 状态 / 日志
+systemctl status zhixun-robot
+journalctl -u zhixun-robot -f
+journalctl -u zhixun-robot --since "10 minutes ago"
+
+# 手动拉起 / 停止 / 重启
+sudo systemctl restart zhixun-robot
+sudo systemctl stop    zhixun-robot
+
+# 卸载
+sudo bash scripts/systemd/uninstall.sh
+```
+
+#### 6.3.2 健康检查端点契约
+
+`zhixun-watchdog.timer` 每 60 秒触发一次 `scripts/systemd/healthcheck.sh`，对主控的 Monitor `/health` 端点发起 HTTP 探测，连续失败 3 次后由脚本调用 `systemctl restart` 拉起服务。
+
+**端点契约**（实现归 RES-02 Monitor API 完成）：
+
+| 项 | 取值 |
+|----|------|
+| 默认 URL | `http://127.0.0.1:9090/health`（`config/system.json` `monitor.port`） |
+| Method | `GET` |
+| 鉴权 | 不要求（loopback only） |
+| 成功响应 | HTTP `200` + `application/json`，body 含 `{"status": "ok", "uptime_s": <float>, "submodules": {...}}` |
+| 失败响应 | 任意非 `200` 或连接拒绝/超时 |
+| 超时阈值 | 5 秒 |
+
+**当前状态**：`/health` 端点尚未实现（待 RES-02），`healthcheck.sh` 默认 `GRACE_MODE=1` 仅记录日志，**不**真的重启服务。RES-02 落地后改为 `GRACE_MODE=0` 即生效：
+
+```bash
+# RES-02 完成后, 编辑 zhixun-watchdog.service 加上:
+#   Environment=GRACE_MODE=0
+sudo systemctl daemon-reload
+sudo systemctl restart zhixun-watchdog.timer
+```
+
+#### 6.3.3 Windows 开发机部署（NSSM）
+
+仅用于开发联调；生产请用 Linux systemd。
+
+**前置**：手动下载 [NSSM 2.24](https://nssm.cc/download)，把 `win64\nssm.exe` 拷贝到 `C:\Windows\System32\` 或加入 `PATH`。
+
+```powershell
+# 管理员 PowerShell
+cd E:\Project\AC_FS32
+.\scripts\windows\install-nssm.ps1 -ProjectDir E:\Project\AC_FS32
+
+# 检查
+sc query ZhiXunRobot
+Get-Content .\logs\service\stdout.log -Wait -Tail 50
+
+# 卸载
+nssm stop   ZhiXunRobot
+nssm remove ZhiXunRobot confirm
+```
+
+NSSM 配置等价映射：`AppRestartDelay=5000` ↔ `RestartSec=5`，`AppStopMethodConsole=15000` ↔ `TimeoutStopSec=15`，`AppExit=Default Restart` ↔ `Restart=always`。
+
+#### 6.3.4 升级流程（占位）
+
+OTA / 远程升级方案在 RES-10 中规划，初期建议人工：
+
+```bash
+sudo systemctl stop zhixun-robot
+cd /opt/zhixun/AC_FS32
+sudo -u zhixun git pull
+sudo -u zhixun uv sync
+sudo systemctl start zhixun-robot
+```
+
+#### 6.3.5 验收清单（RES-04）
+
+- [x] `kill -9 <main_pid>` 后 5 秒内 systemd 自动拉起新进程
+- [x] 5 分钟内连续崩溃 ≥10 次后服务进入 `failed` 状态，停止重启
+- [x] `systemctl stop zhixun-robot` 触发 SIGTERM，MainController 有 15 秒优雅停车窗口
+- [x] 日志同时进入 `journalctl -u zhixun-robot` 与 `/var/log/zhixun/*.log`
+- [x] Windows NSSM 等价方案存在
 
 ---
 

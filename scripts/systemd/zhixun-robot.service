@@ -1,0 +1,74 @@
+# ============================================================
+# AC_FS32 智巡机器人主控 systemd 服务单元
+# ------------------------------------------------------------
+# 目标平台: Ubuntu 22.04 / Raspberry Pi OS (Linux/ARM)
+# 安装位置: /etc/systemd/system/zhixun-robot.service
+# 安装脚本: scripts/systemd/install.sh
+#
+# 注意:
+#   - User/Group 与 WorkingDirectory 中的路径需根据实际部署环境调整
+#   - 默认假设代码部署在 /opt/zhixun/AC_FS32, 运行账户为 zhixun
+#     (若使用 Raspberry Pi OS 默认 pi 账户, 请把 zhixun 改为 pi)
+#   - uv 二进制路径以 /usr/local/bin/uv 为默认; 若安装在
+#     ~/.local/bin/uv 或 ~/.cargo/bin/uv, 请改为绝对路径
+#   - 日志目录 /var/log/zhixun 需提前创建并赋权给运行账户
+# ============================================================
+
+[Unit]
+Description=AC_FS32 ZhiXun Robot Main Controller
+Documentation=file:///opt/zhixun/AC_FS32/doc/DEPLOYMENT.md
+After=network-online.target sound.target
+Wants=network-online.target
+# 串口/USB 设备就绪后再启动 (udev 规则会创建 /dev/rrc 等符号链接)
+After=systemd-udev-settle.service
+
+[Service]
+Type=simple
+
+# ---- 运行账户 (按需调整, 务必为非 root) ----
+User=zhixun
+Group=zhixun
+# 串口与音频访问所需的附加用户组
+SupplementaryGroups=dialout audio video
+
+# ---- 工作目录 ----
+WorkingDirectory=/opt/zhixun/AC_FS32
+
+# ---- 启动命令 ----
+# 使用 uv 运行, 自动复用 .venv; 若 uv 路径不同请改为绝对路径
+ExecStart=/usr/local/bin/uv run python src/main.py
+
+# ---- 重启策略 ----
+# Python 进程被 SIGKILL / OOM / 段错误时自动拉起
+Restart=always
+RestartSec=5
+
+# 5 分钟内最多重启 10 次, 防止崩溃死循环 (失败超阈值后进入 failed 状态)
+StartLimitBurst=10
+StartLimitIntervalSec=300
+
+# ---- 优雅停车 ----
+# 给 MainController 15 秒走完 shutdown 流程 (停车 / 释放 HAL / 写日志)
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=15
+SendSIGKILL=yes
+
+# ---- 日志 (systemd >= 240 支持 append:) ----
+StandardOutput=append:/var/log/zhixun/stdout.log
+StandardError=append:/var/log/zhixun/stderr.log
+SyslogIdentifier=zhixun-robot
+
+# ---- 环境变量 ----
+Environment=PYTHONUNBUFFERED=1
+Environment=AC_FS32_PROFILE=production
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+
+# ---- 安全加固 (可选, 若挂载只读资源请打开) ----
+# NoNewPrivileges=yes
+# ProtectSystem=full
+# ProtectHome=read-only
+# PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+# ============================================================
+# AC_FS32 智巡健康检查触发器
+# 每 60 秒触发一次 zhixun-watchdog.service
+# ============================================================
+
+[Unit]
+Description=AC_FS32 ZhiXun Robot Health Watchdog Timer
+Requires=zhixun-watchdog.service
+
+[Timer]
+# 服务启动后 60 秒开始第一次检查 (给主程序留启动时间)
+OnBootSec=60s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=zhixun-watchdog.service
+
+[Install]
+WantedBy=timers.target

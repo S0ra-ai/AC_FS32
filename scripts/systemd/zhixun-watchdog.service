@@ -1,0 +1,22 @@
+# ============================================================
+# AC_FS32 智巡健康检查 watchdog (oneshot)
+# ------------------------------------------------------------
+# 由 zhixun-watchdog.timer 周期触发, 调用 healthcheck.sh
+# 连续失败 N 次后会重启 zhixun-robot.service
+# ============================================================
+
+[Unit]
+Description=AC_FS32 ZhiXun Robot Health Watchdog
+After=zhixun-robot.service
+# 仅当主服务正在运行时才执行健康检查
+Requisite=zhixun-robot.service
+
+[Service]
+Type=oneshot
+# 失败计数器目录归属与主服务一致
+User=zhixun
+Group=zhixun
+ExecStart=/opt/zhixun/AC_FS32/scripts/systemd/healthcheck.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=zhixun-watchdog
