@@ -1,4 +1,4 @@
-v0.7.5 - 2026-04-27 (d7e7cdb) [feature/zhixun-ds-02-typography]
+v0.7.5 - 2026-04-27 (e7eb82b) [develop]
 
 ### Added
 - **DS-02: 字体与 Type Ramp** (commit d7e7cdb)
@@ -7,10 +7,27 @@ v0.7.5 - 2026-04-27 (d7e7cdb) [feature/zhixun-ds-02-typography]
   - 新增 `frontend/src/theme/typography.scss`，提供 `.text-largeTitle` 到 `.text-caption2` 全局工具类；`main.ts` 已全局引入
   - 更新 `frontend/src/theme/README.md` Typography 文档与 `__demo__/Tokens.vue` Type Ramp 预览
   - 验证：`npm run build:h5` 成功；`npm run type-check` 仍为 16 个既存基线错误，无 DS-02 新增类型错误
+- **RES-02: 子模块 Liveness Heartbeat 与软件 Watchdog** (commit 66ca06c)
+  - 新增 `src/core/WatchdogService.py`：线程安全注册、心跳、超时检测、后台监控线程与 fatal 事件发布
+  - 扩展 `SubModule` 心跳辅助接口，并在 `MainController` 中接入注册、启动、停止与配置加载
+  - `EventBus` 调度时对具备心跳方法的 handler owner 执行轻量 auto-tick，避免只在异常路径才暴露卡死
+  - `config/system.json` 新增软件 watchdog 配置，默认关闭以避免旧模块误报
+  - 新增 `src/sub/test/test_watchdog_service.py`，覆盖 stale fatal、fresh heartbeat、register/unregister 等行为
+- **DS-06: Pinia 领域 Store 重组** (commit 03d555e)
+  - 新增/整理 `auth`、`devices`、`conversation`、`tasks`、`notifications`、`me` 领域 store 与统一导出
+  - 保留 `device` alias 兼容现有页面，降低 PG 页面重写前的破坏面
+  - 更新 `frontend/README.md` store 地图与使用约定
+  - `tasks` 中 autonomy task API 暂以本地占位保持运行，等待后续 API 层重写接入真实后端
+- **BE-04: WebSocket 心跳、超时与重连策略统一** (commit e44b39c)
+  - 新增 `backend/ws/protocol.py` 定义共享消息类型、close code、心跳与 idle timeout 契约
+  - 后端 main、streaming、conversation WS 路由接入一致的 app-level JSON heartbeat 与 idle timeout 处理
+  - 前端新增 `frontend/src/utils/ReconnectingWS.ts`，支持指数退避、jitter、心跳、idle 检测与 auth close code 不重连策略
+  - 新增 `docs/api/WEBSOCKET_PROTOCOL.md` 并扩展 smoke test 覆盖 WS 握手契约
 
 ### Notes
-- 仅变更 frontend theme 相关文件，未触碰 backend/core
-- `type-check` 基线错误集中在既有 Button/BottomTabBar/TrendChart/useLoading/pages/tm-ui 文件，DS-02 修改文件未产生类型错误
+- Wave 2 代码以 squash merge 合并到 develop：DS-02=`2ca819a`，RES-02=`560e3fe`，DS-06=`39aacb0`，BE-04=`e7eb82b`
+- `type-check` 基线错误仍为 16 个；本批新增文件未引入额外阻塞错误
+- Browser 端心跳使用 app-level JSON 消息，不使用协议级 ping/pong
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
