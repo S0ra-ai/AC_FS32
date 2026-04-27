@@ -6,22 +6,22 @@
       <!-- KPI 卡片 2x2 -->
       <view class="kpi-grid">
         <view class="kpi-card kpi-indigo">
-          <text class="kpi-emoji">📊</text>
+          <BaseIcon class="kpi-emoji" name="chart" :size="24" aria-hidden />
           <text class="kpi-value">{{ stats.avg_score ?? '85.4' }}</text>
           <text class="kpi-label">班级平均分</text>
         </view>
         <view class="kpi-card kpi-teal">
-          <text class="kpi-emoji">📈</text>
+          <BaseIcon class="kpi-emoji" name="trending-up" :size="24" aria-hidden />
           <text class="kpi-value">{{ stats.pass_rate ?? '78%' }}</text>
           <text class="kpi-label">本周达标率</text>
         </view>
         <view class="kpi-card kpi-amber">
-          <text class="kpi-emoji">⚠️</text>
+          <BaseIcon class="kpi-emoji" name="alert" :size="24" aria-hidden />
           <text class="kpi-value">{{ stats.pending_tasks ?? 0 }}</text>
           <text class="kpi-label">未完成任务</text>
         </view>
         <view class="kpi-card kpi-purple">
-          <text class="kpi-emoji">📝</text>
+          <BaseIcon class="kpi-emoji" name="file" :size="24" aria-hidden />
           <text class="kpi-value">{{ stats.total_tasks ?? 0 }}</text>
           <text class="kpi-label">已布置任务</text>
         </view>
@@ -47,15 +47,15 @@
       </view>
       <view class="action-grid">
         <view class="action-card" @click="nav('/pages/teacher/tasks')">
-          <text class="action-emoji">📝</text>
+          <BaseIcon class="action-emoji" name="file" :size="28" aria-hidden />
           <text class="action-label">发布任务</text>
         </view>
         <view class="action-card" @click="nav('/pages/teacher/grades')">
-          <text class="action-emoji">📋</text>
+          <BaseIcon class="action-emoji" name="clipboard" :size="28" aria-hidden />
           <text class="action-label">学生成绩</text>
         </view>
         <view class="action-card" @click="nav('/pages/teacher/profile')">
-          <text class="action-emoji">👤</text>
+          <BaseIcon class="action-emoji" name="user" :size="28" aria-hidden />
           <text class="action-label">个人资料</text>
         </view>
       </view>
@@ -67,7 +67,7 @@
       <tm-sheet :round="16" :margin="[24, 0, 24, 0]" :padding="[0, 0, 0, 0]" :shadow="2">
         <tm-cell v-for="(alert, i) in alerts" :key="i" :title="alert.text" :link="false" :showBottomBorder="i < alerts.length - 1">
           <template #avatar>
-            <text style="font-size: 18px; margin-right: 8px;">{{ alert.icon }}</text>
+            <BaseIcon class="alert-icon" :name="alert.icon" :size="18" aria-hidden />
           </template>
           <template #right>
             <tm-tag size="xs" :bgColor="alert.color">{{ alert.badge }}</tm-tag>
@@ -84,6 +84,7 @@
 import { ref, reactive, onMounted } from 'vue'
 // BE-01: 模块已弃用（v1.35），路径迁至 _deprecated/，待 PG-01~12 重写时移除
 import { teacherApi } from '@/api/_deprecated/teacher'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const stats = reactive<Record<string, any>>({})
 
@@ -96,9 +97,9 @@ const capabilities = ref([
 ])
 
 const alerts = [
-  { icon: '📋', text: '3份成绩待审批', badge: '待处理', color: 'orange' },
-  { icon: '⚠️', text: '2名学生活跃度预警', badge: '预警', color: 'red' },
-  { icon: '📅', text: '期中考核提醒', badge: '即将', color: 'primary' },
+  { icon: 'clipboard', text: '3份成绩待审批', badge: '待处理', color: 'orange' },
+  { icon: 'alert', text: '2名学生活跃度预警', badge: '预警', color: 'red' },
+  { icon: 'calendar', text: '期中考核提醒', badge: '即将', color: 'primary' },
 ]
 
 function nav(url: string) {
@@ -144,7 +145,7 @@ onMounted(async () => {
 .kpi-teal   { background: linear-gradient(135deg, #0d9488, #10b981); }
 .kpi-amber  { background: linear-gradient(135deg, #f59e0b, #fb923c); }
 .kpi-purple { background: linear-gradient(135deg, #8b5cf6, #a78bfa); }
-.kpi-emoji  { font-size: 24px; }
+.kpi-emoji  { display: inline-flex; }
 .kpi-value  { font-size: 36px; font-weight: 700; }
 .kpi-label  { font-size: 13px; opacity: 0.9; }
 
@@ -188,7 +189,8 @@ onMounted(async () => {
   cursor: pointer;
 }
 .action-card:active { opacity: 0.7; }
-.action-emoji { font-size: 28px; }
+.action-emoji { display: inline-flex; color: #4361ee; }
+.alert-icon { margin-right: 8px; color: #4361ee; }
 .action-label { font-size: 14px; color: #333; }
 
 @media screen and (min-width: 768px) {

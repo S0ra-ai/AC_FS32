@@ -35,10 +35,10 @@
             </view>
             <view class="conv-actions">
               <button class="action-btn" @click.stop="togglePin(conv.id)">
-                {{ conv.pinned ? '📌' : '📍' }}
+                <BaseIcon :name="conv.pinned ? 'pin-off' : 'pin'" :size="16" aria-hidden />
               </button>
               <button class="action-btn" @click.stop="deleteConv(conv.id)">
-                🗑️
+                <BaseIcon name="trash" :size="16" aria-hidden />
               </button>
             </view>
           </view>
@@ -46,7 +46,7 @@
 
         <!-- 空状态 -->
         <view v-if="Object.keys(groupedConversations).length === 0" class="empty-state">
-          <text class="empty-icon">💬</text>
+          <BaseIcon class="empty-icon" name="message" :size="32" :stroke-width="1.8" aria-hidden />
           <text class="empty-text">暂无对话历史</text>
         </view>
       </view>
@@ -62,6 +62,7 @@
 import { ref, computed, onMounted, reactive } from 'vue'
 import { conversationApi } from '@/api/modules/conversation'
 import Toast from '@/components/Toast.vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 interface Conversation {
   id: string
@@ -300,6 +301,9 @@ onMounted(() => {
   background: transparent;
   font-size: 24rpx;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .empty-state {
@@ -312,8 +316,8 @@ onMounted(() => {
 }
 
 .empty-icon {
-  font-size: 80rpx;
   margin-bottom: 16rpx;
+  color: #999;
 }
 
 .empty-text {

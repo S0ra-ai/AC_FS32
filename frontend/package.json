@@ -21,6 +21,7 @@
     "antd-mobile": "^5.30.0",
     "echarts": "^5.4.0",
     "localforage": "^1.10.0",
+    "lucide-vue-next": "^1.0.0",
     "pinia": "^2.2.0",
     "vue": "^3.4.21",
     "vue-virtual-scroller": "^1.0.0"

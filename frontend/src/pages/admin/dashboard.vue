@@ -7,22 +7,22 @@
       <view class="section">
         <view class="stat-grid">
           <view class="stat-card stat-card--blue">
-            <text class="stat-card__icon">👨‍🎓</text>
+            <BaseIcon class="stat-card__icon" name="users" :size="28" aria-hidden />
             <text class="stat-card__value">{{ dashboard.student_count }}</text>
             <text class="stat-card__label">学生总数</text>
           </view>
           <view class="stat-card stat-card--green">
-            <text class="stat-card__icon">✅</text>
+            <BaseIcon class="stat-card__icon" name="check" :size="28" aria-hidden />
             <text class="stat-card__value">{{ dashboard.active_students }}</text>
             <text class="stat-card__label">活跃学生</text>
           </view>
           <view class="stat-card stat-card--orange">
-            <text class="stat-card__icon">👩‍🏫</text>
+            <BaseIcon class="stat-card__icon" name="teacher" :size="28" aria-hidden />
             <text class="stat-card__value">{{ dashboard.teacher_count }}</text>
             <text class="stat-card__label">在职教师</text>
           </view>
           <view class="stat-card stat-card--purple">
-            <text class="stat-card__icon">🏫</text>
+            <BaseIcon class="stat-card__icon" name="school" :size="28" aria-hidden />
             <text class="stat-card__value">{{ dashboard.class_count }}</text>
             <text class="stat-card__label">班级数量</text>
           </view>
@@ -33,7 +33,10 @@
       <view class="section">
         <view class="panel">
           <view class="panel__header">
-            <text class="panel__title">📊 打卡趋势</text>
+            <view class="panel__title">
+              <BaseIcon name="chart" :size="18" aria-hidden />
+              <text>打卡趋势</text>
+            </view>
             <text class="panel__subtitle">近7天打卡记录</text>
           </view>
           <view class="bar-chart" v-if="trendHasData">
@@ -55,7 +58,7 @@
             </view>
           </view>
           <view class="chart-empty" v-else>
-            <text class="chart-empty__icon">📊</text>
+            <BaseIcon class="chart-empty__icon" name="chart" :size="32" aria-hidden />
             <text class="chart-empty__text">暂无打卡数据</text>
           </view>
         </view>
@@ -65,31 +68,34 @@
       <view class="section">
         <view class="panel">
           <view class="panel__header">
-            <text class="panel__title">⚡ 快捷操作</text>
+            <view class="panel__title">
+              <BaseIcon name="zap" :size="18" aria-hidden />
+              <text>快捷操作</text>
+            </view>
           </view>
           <view class="quick-grid">
             <view class="quick-item" @click="navigateTo('/pages/admin/teachers')">
-              <text class="quick-item__icon">👩‍🏫</text>
+              <BaseIcon class="quick-item__icon" name="teacher" :size="28" aria-hidden />
               <text class="quick-item__text">教师管理</text>
             </view>
             <view class="quick-item" @click="navigateTo('/pages/admin/students')">
-              <text class="quick-item__icon">👨‍🎓</text>
+              <BaseIcon class="quick-item__icon" name="users" :size="28" aria-hidden />
               <text class="quick-item__text">学生管理</text>
             </view>
             <view class="quick-item" @click="navigateTo('/pages/admin/classes')">
-              <text class="quick-item__icon">🏫</text>
+              <BaseIcon class="quick-item__icon" name="school" :size="28" aria-hidden />
               <text class="quick-item__text">班级管理</text>
             </view>
             <view class="quick-item" @click="navigateTo('/pages/admin/exercises')">
-              <text class="quick-item__icon">🏋️</text>
+              <BaseIcon class="quick-item__icon" name="dumbbell" :size="28" aria-hidden />
               <text class="quick-item__text">运动项目</text>
             </view>
             <view class="quick-item" @click="navigateTo('/pages/admin/logs')">
-              <text class="quick-item__icon">📋</text>
+              <BaseIcon class="quick-item__icon" name="clipboard" :size="28" aria-hidden />
               <text class="quick-item__text">系统日志</text>
             </view>
             <view class="quick-item" @click="navigateTo('/pages/settings/settings')">
-              <text class="quick-item__icon">⚙️</text>
+              <BaseIcon class="quick-item__icon" name="settings" :size="28" aria-hidden />
               <text class="quick-item__text">系统设置</text>
             </view>
           </view>
@@ -104,6 +110,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { adminApi } from '@/api/modules/admin'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const refreshing = ref(false)
 
@@ -233,8 +240,7 @@ function navigateTo(url: string) {
 }
 
 .stat-card__icon {
-  font-size: 36rpx;
-  display: block;
+  display: inline-flex;
   margin-bottom: 8rpx;
 }
 
@@ -268,7 +274,9 @@ function navigateTo(url: string) {
   font-size: 30rpx;
   font-weight: bold;
   color: #333;
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
 }
 
 .panel__subtitle {
@@ -342,8 +350,8 @@ function navigateTo(url: string) {
 }
 
 .chart-empty__icon {
-  font-size: 64rpx;
   margin-bottom: 16rpx;
+  color: #999;
 }
 
 .chart-empty__text {
@@ -373,8 +381,8 @@ function navigateTo(url: string) {
 }
 
 .quick-item__icon {
-  font-size: 48rpx;
   margin-bottom: 12rpx;
+  color: #4361ee;
 }
 
 .quick-item__text {

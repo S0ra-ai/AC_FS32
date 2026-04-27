@@ -2,7 +2,7 @@
   <view :class="['device-card', `device-card--${device.status}`]">
     <view class="device-card__header">
       <view class="device-card__title-group">
-        <text class="device-card__icon">{{ getDeviceIcon(device.platform) }}</text>
+        <BaseIcon class="device-card__icon" :name="getDeviceIcon(device.platform)" :size="20" :stroke-width="2.2" aria-hidden />
         <view class="device-card__info">
           <text class="device-card__name">{{ device.name }}</text>
           <text class="device-card__id">{{ device.id }}</text>
@@ -37,15 +37,22 @@
     </view>
 
     <view class="device-card__actions">
-      <button class="action-btn" @click="emit('favorite')">❤️</button>
-      <button class="action-btn" @click="emit('control')">🎮</button>
-      <button class="action-btn" @click="emit('detail')">→</button>
+      <button class="action-btn" @click="emit('favorite')" aria-label="收藏">
+        <BaseIcon name="heart" :size="16" aria-hidden />
+      </button>
+      <button class="action-btn" @click="emit('control')" aria-label="控制">
+        <BaseIcon name="gamepad" :size="16" aria-hidden />
+      </button>
+      <button class="action-btn" @click="emit('detail')" aria-label="详情">
+        <BaseIcon name="chevron" :size="16" aria-hidden />
+      </button>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import type { Device } from '@/api/modules/device'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 export interface DeviceCardProps {
   device: Device
@@ -61,11 +68,11 @@ const emit = defineEmits<{
 
 function getDeviceIcon(platform: number | undefined): string {
   const icons: Record<number, string> = {
-    0: '🧪',
-    1: '🚗',
-    2: '🐕',
+    0: 'test',
+    1: 'car',
+    2: 'dog',
   }
-  return icons[platform ?? 1] || '📱'
+  return icons[platform ?? 1] || 'device'
 }
 
 function getPlatformName(platform: number | undefined): string {
@@ -236,6 +243,9 @@ function getRelativeTime(timestamp: string | undefined): string {
   font-size: 24rpx;
   cursor: pointer;
   transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .action-btn:active {

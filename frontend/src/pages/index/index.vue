@@ -33,7 +33,7 @@
       <view class="section">
         <view class="stats-grid">
           <stats-card
-            icon="🔥"
+            icon="flame"
             label="运动总时长"
             :value="stats.week_exercise_time || 0"
             unit="分钟"
@@ -42,21 +42,21 @@
             @click="goToFitness"
           />
           <stats-card
-            icon="🏅"
+            icon="medal"
             label="获得勋章"
             :value="stats.badge_count || 0"
             unit="枚"
             color="gold"
           />
           <stats-card
-            icon="📈"
+            icon="trending-up"
             label="任务完成率"
             :value="stats.completion_rate || 0"
             unit="%"
             color="teal"
           />
           <stats-card
-            icon="💪"
+            icon="dumbbell"
             label="本周运动"
             :value="stats.week_sessions || 0"
             unit="次"
@@ -72,19 +72,19 @@
         <text class="section-title">快捷操作</text>
         <view class="action-grid">
           <view class="action-card" @click="goToMap">
-            <text class="action-icon">🗺️</text>
+            <BaseIcon class="action-icon" name="map" :size="28" :stroke-width="2.2" aria-hidden />
             <text class="action-label">建图</text>
           </view>
           <view class="action-card action-card--danger" @click="emergencyStop">
-            <text class="action-icon">🛑</text>
+            <BaseIcon class="action-icon" name="siren" :size="28" :stroke-width="2.2" aria-hidden />
             <text class="action-label">急停</text>
           </view>
           <view class="action-card" @click="goToConversation">
-            <text class="action-icon">💬</text>
+            <BaseIcon class="action-icon" name="message" :size="28" :stroke-width="2.2" aria-hidden />
             <text class="action-label">对话</text>
           </view>
           <view class="action-card" @click="goToDevices">
-            <text class="action-icon">📱</text>
+            <BaseIcon class="action-icon" name="device" :size="28" :stroke-width="2.2" aria-hidden />
             <text class="action-label">设备</text>
           </view>
         </view>
@@ -150,6 +150,7 @@ import { useDeviceStore } from '@/store/device'
 import { useSystemStore } from '@/store/system'
 import { statsApi } from '@/api/modules/stats'
 import Toast from '@/components/Toast.vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const statusBarHeight = getStatusBarHeight()
 const deviceStore = useDeviceStore()

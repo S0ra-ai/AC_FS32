@@ -44,7 +44,7 @@
       <!-- 空状态 -->
       <tm-sheet v-else-if="!loading" :margin="[32, 80]" :padding="[48, 48]" :round="12">
         <view class="empty-state">
-          <text class="empty-emoji">🏋️</text>
+          <BaseIcon class="empty-emoji" name="dumbbell" :size="40" aria-hidden />
           <tm-text :font-size="30" color="grey" label="暂无运动项目" class="empty-title" />
           <tm-text :font-size="24" color="grey" label="点击上方按钮新增项目" />
         </view>
@@ -84,6 +84,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { adminApi } from '@/api/modules/admin'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const emojiMap: Record<string, string> = {
   '仰卧起坐': '🏋️', '俯卧撑': '💪', '深蹲': '🦵',
@@ -178,7 +179,7 @@ async function toggleStatus(ex: any) {
 .meta-line { margin-top: 6rpx; }
 .exercise-actions { display: flex; gap: 12rpx; margin-top: 20rpx; justify-content: flex-end; }
 .empty-state { display: flex; flex-direction: column; align-items: center; padding: 40rpx 0; }
-.empty-emoji { font-size: 60px; }
+.empty-emoji { color: #999; }
 .empty-title { margin: 16rpx 0 8rpx; }
 .modal-body { padding: 16rpx 0; }
 .field-label { margin: 16rpx 0 8rpx; }

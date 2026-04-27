@@ -18,7 +18,9 @@
         :value="searchQuery"
         @input="onSearchInput"
       />
-      <button class="search-clear" v-if="searchQuery" @click="searchQuery = ''">✕</button>
+      <button class="search-clear" v-if="searchQuery" @click="searchQuery = ''" aria-label="清除搜索">
+        <BaseIcon name="x" :size="16" aria-hidden />
+      </button>
     </view>
 
     <!-- 分组选项 -->
@@ -48,7 +50,7 @@
       <skeleton v-if="loading" variant="list" :lines="5" />
 
       <view v-else-if="Object.keys(groupedDevices).length === 0" class="empty-state">
-        <text class="empty-icon">📱</text>
+        <BaseIcon class="empty-icon" name="device" :size="32" :stroke-width="1.8" aria-hidden />
         <text class="empty-text">{{ searchQuery ? '未找到匹配的设备' : '暂无设备' }}</text>
         <button class="empty-btn" @click="showRegisterModal = true">
           {{ searchQuery ? '清除搜索' : '注册新设备' }}
@@ -121,6 +123,7 @@ import { useDeviceList } from '@/composables/useDeviceList'
 import { useDeviceStore } from '@/store/device'
 import { deviceApi } from '@/api/modules/device'
 import Toast from '@/components/Toast.vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const deviceStore = useDeviceStore()
 const deviceList = useDeviceList()
@@ -134,7 +137,7 @@ const searchQuery = ref('')
 const groupBy = ref<'status' | 'type'>('status')
 
 const newDevice = reactive({ name: '', platform: 1 })
-const platformOptions = ['🧪 测试', '🚗 小车', '🐕 小狗']
+const platformOptions = ['测试平台', '小车', '小狗']
 
 const groupedDevices = deviceList.groupedDevices
 const loading_list = deviceList.loading
@@ -323,8 +326,8 @@ onMounted(async () => {
 }
 
 .empty-icon {
-  font-size: 80rpx;
   margin-bottom: 16rpx;
+  color: #999;
 }
 
 .empty-text {

@@ -20,6 +20,11 @@ Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 v0.7.5 - 2026-04-27 (e7eb82b) [develop]
 
 ### Added
+- **DS-03: Lucide 图标系统** (commit a605c6a)
+  - 新增 `frontend/src/components/_base/Icon.vue`，通过 curated Lucide map 暴露机器人产品常用语义图标，支持 `name`、`size`、`strokeWidth`、`color` 与可访问性标题/隐藏属性
+  - 新增 `lucide-vue-next` 依赖，并用基础图标包装替换主导航、桌面侧栏、首页快捷操作、设备卡片、Toast/Error/空状态、管理/教师快捷卡片等明显 emoji-as-icon 用法
+  - 更新 `frontend/src/theme/README.md` Icon 使用约定，并在 `frontend/src/theme/__demo__/Tokens.vue` 增加 DS-03 图标网格预览
+  - 验证：`npm run type-check` 仍为 16 个既存基线错误，无 DS-03 新增类型错误；`npm run build:h5` 成功
 - **DS-02: 字体与 Type Ramp** (commit d7e7cdb)
   - 扩展 `frontend/src/theme/tokens.ts` typography namespace：新增 Apple/PingFang/Helvetica 回退字体栈、`fontWeight`、`lineHeight`、`letterSpacing`，并为 11 档 iOS HIG type ramp 补齐字距
   - 扩展 `frontend/src/theme/tokens.scss` CSS 变量：`--font-family-*`、`--font-weight-*`、`--line-height-*`、`--letter-spacing-*`

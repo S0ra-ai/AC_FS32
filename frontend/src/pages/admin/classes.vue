@@ -21,8 +21,14 @@
             <tm-tag color="blue" size="xs">{{ getGradeName(cls.grade) }}</tm-tag>
           </view>
           <view class="card-meta">
-            <tm-text :font-size="24" color="grey" :label="'👩‍🏫 ' + (cls.head_teacher_name || '暂未分配')" />
-            <tm-text :font-size="24" color="grey" :label="'👨‍🎓 学生: ' + (cls.student_count ?? 0)" />
+            <view class="meta-line">
+              <BaseIcon name="teacher" :size="14" aria-hidden />
+              <tm-text :font-size="24" color="grey" :label="cls.head_teacher_name || '暂未分配'" />
+            </view>
+            <view class="meta-line">
+              <BaseIcon name="users" :size="14" aria-hidden />
+              <tm-text :font-size="24" color="grey" :label="'学生: ' + (cls.student_count ?? 0)" />
+            </view>
           </view>
           <view class="card-actions">
             <tm-button size="xs" skin="outlined" @click="openEdit(cls)">编辑</tm-button>
@@ -35,7 +41,7 @@
       <!-- 空状态 -->
       <tm-sheet v-else-if="!loading" :margin="[32, 80]" :padding="[48, 48]" :round="12">
         <view class="empty-state">
-          <text class="empty-emoji">🏫</text>
+          <BaseIcon class="empty-emoji" name="school" :size="40" aria-hidden />
           <tm-text :font-size="30" color="grey" label="暂无班级" class="empty-title" />
           <tm-text :font-size="24" color="grey" label="点击上方按钮新建班级" />
         </view>
@@ -152,6 +158,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { adminApi } from '@/api/modules/admin'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const gradeNames = ['', '一年级', '二年级', '三年级', '四年级', '五年级', '六年级']
 function getGradeName(g: number) { return gradeNames[g] || `${g}年级` }
@@ -310,10 +317,10 @@ async function handleBind() {
 .class-grid { padding: 0 8rpx; }
 .card-header { display: flex; align-items: center; gap: 12rpx; }
 .card-meta { margin-top: 16rpx; }
-.card-meta > :deep(*) { margin-top: 6rpx; }
+.meta-line { display: flex; align-items: center; gap: 8rpx; margin-top: 6rpx; color: #999; }
 .card-actions { display: flex; gap: 12rpx; margin-top: 20rpx; flex-wrap: wrap; }
 .empty-state { display: flex; flex-direction: column; align-items: center; padding: 40rpx 0; }
-.empty-emoji { font-size: 60px; }
+.empty-emoji { color: #999; }
 .empty-title { margin: 16rpx 0 8rpx; }
 .modal-body { padding: 16rpx 0; }
 .field-label { margin: 16rpx 0 8rpx; }

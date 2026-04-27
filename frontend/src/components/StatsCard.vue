@@ -1,6 +1,8 @@
 <template>
   <view :class="['stats-card', `stats-card--${color}`]" @click="handleClick">
-    <view class="stats-card__icon">{{ icon }}</view>
+    <view class="stats-card__icon">
+      <BaseIcon :name="icon" :size="28" :stroke-width="2.2" aria-hidden />
+    </view>
     <view class="stats-card__content">
       <view class="stats-card__value">{{ value }}</view>
       <view class="stats-card__unit">{{ unit }}</view>
@@ -13,6 +15,8 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from '@/components/_base/Icon.vue'
+
 export interface StatsCardProps {
   icon: string
   label: string

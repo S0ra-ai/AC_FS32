@@ -14,7 +14,7 @@
               class="toast__icon"
               :class="`toast__icon--${toast.type}`"
             >
-              {{ getIcon(toast.type) }}
+              <BaseIcon :name="getIcon(toast.type)" :size="16" :stroke-width="2.4" aria-hidden />
             </text>
             <view v-else class="toast__loading-spinner" />
           </view>
@@ -30,6 +30,7 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'loading'
 export type ToastPosition = 'top' | 'center' | 'bottom'
@@ -59,10 +60,10 @@ const position = ref<ToastPosition>('center')
 
 function getIcon(type: ToastType): string {
   const icons: Record<ToastType, string> = {
-    success: '✓',
-    error: '✕',
-    warning: '⚠',
-    info: 'ⓘ',
+    success: 'check',
+    error: 'x',
+    warning: 'alert',
+    info: 'info',
     loading: '',
   }
   return icons[type] || ''

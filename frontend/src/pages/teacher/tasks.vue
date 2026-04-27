@@ -49,7 +49,7 @@
               <picker mode="date" :value="form.deadline" @change="onDateChange">
                 <view class="picker-box">
                   <text class="picker-text">{{ form.deadline || '请选择日期' }}</text>
-                  <text class="picker-arrow">📅</text>
+                  <BaseIcon class="picker-arrow" name="calendar" :size="18" aria-hidden />
                 </view>
               </picker>
             </view>
@@ -82,7 +82,7 @@
               :link="false"
             >
               <template #avatar>
-                <text style="font-size: 18px; margin-right: 8px;">📝</text>
+                <BaseIcon class="task-icon" name="file" :size="18" aria-hidden />
               </template>
               <template #right>
                 <view class="task-meta">
@@ -105,6 +105,7 @@
 import { ref, computed, onMounted } from 'vue'
 // BE-01: 模块已弃用（v1.35），路径迁至 _deprecated/，待 PG-01~12 重写时移除
 import { teacherApi } from '@/api/_deprecated/teacher'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const students = ref<any[]>([])
 const exercises = ref<any[]>([])

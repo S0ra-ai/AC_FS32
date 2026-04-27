@@ -184,6 +184,23 @@ console.log(fontWeight.medium)   // 500
 console.log(fontFamily.sans)     // '-apple-system, BlinkMacSystemFont, "SF Pro Display", ...'
 ```
 
+### Icon（DS-03 Lucide）
+
+统一使用 `frontend/src/components/_base/Icon.vue` 包装 Lucide 图标，业务组件传语义化 `name`，不要继续把 emoji 当作导航、状态或操作图标。
+
+```vue
+<script setup lang="ts">
+import BaseIcon from '@/components/_base/Icon.vue'
+</script>
+
+<template>
+  <BaseIcon name="device" :size="24" title="设备" />
+  <BaseIcon name="refresh" :size="18" aria-hidden />
+</template>
+```
+
+当前 curated map 覆盖机器人产品常用语义：`home`、`device`、`map`、`message`、`settings`、`alert`、`battery`、`wifi`、`activity`、`play`、`pause`、`stop`、`mic`、`volume`、`camera`、`navigation`、`shield`、`refresh`、`check`、`x`、`chevron`。需要新增图标时，先扩展 `Icon.vue` 的 map，避免页面直接从 `lucide-vue-next` 散落导入。
+
 ### Radius
 
 | Token | 值 | CSS |

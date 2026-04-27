@@ -31,6 +31,7 @@ import {
   type SpacingKey,
   type ShadowKey,
 } from '@/theme'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const { preference, current, setTheme } = useTheme()
 
@@ -45,6 +46,29 @@ const fontWeightKeys = Object.keys(fontWeight) as FontWeightKey[]
 const radiusKeys = Object.keys(radius) as RadiusKey[]
 const spacingKeys = Object.keys(spacing) as SpacingKey[]
 const shadowKeys = Object.keys(shadow) as ShadowKey[]
+const iconSamples = [
+  'home',
+  'device',
+  'map',
+  'message',
+  'settings',
+  'alert',
+  'battery',
+  'wifi',
+  'activity',
+  'play',
+  'pause',
+  'stop',
+  'mic',
+  'volume',
+  'camera',
+  'navigation',
+  'shield',
+  'refresh',
+  'check',
+  'x',
+  'chevron',
+]
 
 const brandSwatches = computed(() =>
   Object.entries(brand).map(([k, v]) => ({ name: k, value: v as string })),
@@ -242,6 +266,19 @@ const darkSwatches = computed(() =>
           </div>
           <code>{{ key }}</code>
           <span>{{ fontWeight[key] }}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo-section">
+      <h2>Icon（DS-03 Lucide）</h2>
+      <p class="demo-sub">
+        通过 <code>BaseIcon</code> 包装组件消费，业务侧只传入语义化 name，避免直接散落 emoji 或全量导入图标库。
+      </p>
+      <div class="icon-grid">
+        <div v-for="name in iconSamples" :key="name" class="icon-cell">
+          <BaseIcon :name="name" :size="24" :stroke-width="2" aria-hidden />
+          <code>{{ name }}</code>
         </div>
       </div>
     </section>
@@ -486,6 +523,29 @@ const darkSwatches = computed(() =>
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-16);
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--spacing-12);
+}
+
+.icon-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  padding: var(--spacing-12);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+
+  code {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-caption-1);
+    color: var(--text-secondary);
+  }
 }
 
 .chip {

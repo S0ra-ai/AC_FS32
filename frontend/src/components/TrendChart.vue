@@ -4,7 +4,7 @@
       <skeleton :loading="true" variant="card" :lines="5" />
     </view>
     <view v-else-if="!hasData" class="chart-empty">
-      <text class="chart-empty__icon">📊</text>
+      <BaseIcon class="chart-empty__icon" name="chart" :size="32" :stroke-width="1.8" aria-hidden />
       <text class="chart-empty__text">暂无数据</text>
     </view>
     <canvas
@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from 'vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 export interface TrendChartProps {
   type?: 'line' | 'bar' | 'pie'

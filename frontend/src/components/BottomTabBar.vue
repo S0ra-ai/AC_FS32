@@ -8,7 +8,7 @@
         @click="navigateTo(item.path)"
       >
         <view class="tab-item__icon">
-          <text>{{ item.icon }}</text>
+          <BaseIcon :name="item.icon" :size="22" :stroke-width="2.2" aria-hidden />
           <view v-if="item.badge" class="tab-item__badge">{{ item.badge }}</view>
         </view>
         <text class="tab-item__label">{{ item.label }}</text>
@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 interface TabItem {
   path: string
@@ -28,12 +29,12 @@ interface TabItem {
 }
 
 const tabs: TabItem[] = [
-  { path: '/pages/index/index', label: '首页', icon: '🏠' },
-  { path: '/pages/devices/devices', label: '设备', icon: '📱' },
-  { path: '/pages/map/map', label: '地图', icon: '🗺️' },
-  { path: '/pages/conversation/conversation', label: '对话', icon: '💬' },
-  { path: '/pages/fitness/fitness', label: '任务', icon: '✓' },
-  { path: '/pages/settings/settings', label: '我的', icon: '⚙️' },
+  { path: '/pages/index/index', label: '首页', icon: 'home' },
+  { path: '/pages/devices/devices', label: '设备', icon: 'device' },
+  { path: '/pages/map/map', label: '地图', icon: 'map' },
+  { path: '/pages/conversation/conversation', label: '对话', icon: 'message' },
+  { path: '/pages/fitness/fitness', label: '任务', icon: 'check' },
+  { path: '/pages/settings/settings', label: '我的', icon: 'settings' },
 ]
 
 const currentPath = ref('')

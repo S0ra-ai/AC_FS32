@@ -8,7 +8,7 @@
     />
     <view v-else class="error-boundary">
       <view class="error-boundary__content">
-        <text class="error-boundary__icon">⚠️</text>
+        <BaseIcon class="error-boundary__icon" name="alert" :size="40" color="#f59e0b" title="错误" />
         <text class="error-boundary__title">{{ title }}</text>
         <text v-if="message" class="error-boundary__message">{{ message }}</text>
         <text v-else class="error-boundary__message">{{ errorMessage }}</text>
@@ -34,6 +34,7 @@
 
 <script setup lang="ts">
 import { ref, onErrorCaptured, computed } from 'vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 interface Props {
   title?: string

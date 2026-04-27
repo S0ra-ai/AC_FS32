@@ -17,7 +17,7 @@
       <view class="timeline" v-if="logs.length > 0">
         <view v-for="log in logs" :key="log.id" class="timeline-item">
           <view class="timeline-dot">
-            <text class="dot-emoji">{{ getActionEmoji(log.action_type) }}</text>
+            <BaseIcon class="dot-emoji" :name="getActionIcon(log.action_type)" :size="18" aria-hidden />
           </view>
           <view class="timeline-content">
             <view class="log-main">
@@ -35,7 +35,7 @@
       <!-- 空状态 -->
       <tm-sheet v-else-if="!loading" :margin="[32, 80]" :padding="[48, 48]" :round="12">
         <view class="empty-state">
-          <text class="empty-emoji">📋</text>
+          <BaseIcon class="empty-emoji" name="clipboard" :size="40" aria-hidden />
           <tm-text :font-size="30" color="grey" label="暂无日志" class="empty-title" />
         </view>
       </tm-sheet>
@@ -55,13 +55,14 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { adminApi } from '@/api/modules/admin'
+import BaseIcon from '@/components/_base/Icon.vue'
 
-const actionEmojiMap: Record<string, string> = {
-  '新增教师': '👩‍🏫', '创建班级': '🏫', '封禁账号': '🚫',
-  '解封账号': '✅', '重置密码': '🔑', '学生调班': '🔄',
-  '新增学生': '👨‍🎓', '编辑': '✏️',
+const actionIconMap: Record<string, string> = {
+  '新增教师': 'teacher', '创建班级': 'school', '封禁账号': 'shield',
+  '解封账号': 'check', '重置密码': 'refresh', '学生调班': 'users',
+  '新增学生': 'users', '编辑': 'file',
 }
-function getActionEmoji(type: string) { return actionEmojiMap[type] || '📝' }
+function getActionIcon(type: string) { return actionIconMap[type] || 'file' }
 
 function relativeTime(ts: string): string {
   if (!ts) return ''
@@ -146,13 +147,13 @@ async function loadMore() {
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
-.dot-emoji { font-size: 28px; }
+.dot-emoji { color: #4361ee; }
 .timeline-content { flex: 1; min-width: 0; }
 .log-main { display: flex; align-items: center; flex-wrap: wrap; }
 .log-target { margin-top: 8rpx; }
 .log-time { margin-top: 6rpx; }
 .empty-state { display: flex; flex-direction: column; align-items: center; padding: 40rpx 0; }
-.empty-emoji { font-size: 60px; }
+.empty-emoji { color: #999; }
 .empty-title { margin: 16rpx 0 8rpx; }
 .load-more { display: flex; justify-content: center; padding: 24rpx 0; }
 </style>

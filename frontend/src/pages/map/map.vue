@@ -56,7 +56,7 @@
             @click="selectMap(map.id)"
           >
             <view class="map-preview">
-              <text>🗺️</text>
+              <BaseIcon name="map" :size="28" :stroke-width="1.8" aria-hidden />
             </view>
             <text class="map-name">{{ map.name }}</text>
             <text class="map-date">{{ formatDate(map.created_at) }}</text>
@@ -78,6 +78,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import Toast from '@/components/Toast.vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 interface MapData {
   id: string

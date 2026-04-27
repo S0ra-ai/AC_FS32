@@ -11,7 +11,7 @@
         :class="{ active: currentPath.includes(item.path) }"
         @click="navigate(item)"
       >
-        <text class="nav-emoji">{{ item.emoji }}</text>
+        <BaseIcon class="nav-icon" :name="item.icon" :size="20" :stroke-width="2.2" aria-hidden />
         <text class="nav-label">{{ item.label }}</text>
       </view>
     </view>
@@ -23,16 +23,17 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const currentPath = ref('')
 
 const navItems = [
-  { path: '/pages/index/index', label: '首页', emoji: '🏠' },
-  { path: '/pages/devices/devices', label: '设备', emoji: '📱' },
-  { path: '/pages/map/map', label: '地图', emoji: '🗺️' },
-  { path: '/pages/conversation/conversation', label: '对话', emoji: '💬' },
-  { path: '/pages/fitness/fitness', label: '任务', emoji: '✓' },
-  { path: '/pages/settings/settings', label: '我的', emoji: '⚙️' },
+  { path: '/pages/index/index', label: '首页', icon: 'home' },
+  { path: '/pages/devices/devices', label: '设备', icon: 'device' },
+  { path: '/pages/map/map', label: '地图', icon: 'map' },
+  { path: '/pages/conversation/conversation', label: '对话', icon: 'message' },
+  { path: '/pages/fitness/fitness', label: '任务', icon: 'check' },
+  { path: '/pages/settings/settings', label: '我的', icon: 'settings' },
 ]
 
 onMounted(() => {
@@ -102,8 +103,8 @@ function navigate(item: typeof navItems[0]) {
   background: rgba(255,255,255,0.2);
 }
 
-.nav-emoji {
-  font-size: 20px;
+.nav-icon {
+  color: rgba(255,255,255,0.9);
 }
 
 .nav-label {

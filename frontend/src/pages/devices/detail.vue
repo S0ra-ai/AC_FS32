@@ -28,7 +28,10 @@
             </view>
             <view class="camera-controls">
               <button @click="toggleFullscreen">全屏</button>
-              <button @click="startRecording">📹 录制</button>
+              <button class="icon-button" @click="startRecording">
+                <BaseIcon name="video" :size="16" aria-hidden />
+                <text>录制</text>
+              </button>
             </view>
           </view>
         </view>
@@ -64,7 +67,7 @@
       </view>
 
       <view v-else class="empty-state">
-        <text class="empty-icon">📱</text>
+        <BaseIcon class="empty-icon" name="device" :size="32" :stroke-width="1.8" aria-hidden />
         <text class="empty-text">设备未找到</text>
       </view>
 
@@ -80,6 +83,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useDeviceStore } from '@/store/device'
 import { deviceApi } from '@/api/modules/device'
 import Toast from '@/components/Toast.vue'
+import BaseIcon from '@/components/_base/Icon.vue'
 
 const deviceStore = useDeviceStore()
 const toastRef = ref<InstanceType<typeof Toast>>()
@@ -252,6 +256,13 @@ onMounted(() => {
   cursor: pointer;
 }
 
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  justify-content: center;
+}
+
 .data-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -289,8 +300,8 @@ onMounted(() => {
 }
 
 .empty-icon {
-  font-size: 80rpx;
   margin-bottom: 16rpx;
+  color: #999;
 }
 
 .empty-text {
