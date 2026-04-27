@@ -228,6 +228,40 @@ uv run python src/main.py
 | 控制 | 方向控制、外设、预制指令、事件发布 |
 | 硬件 | HAL 设备状态面板 |
 
+### 4.5 RES-02 软件 Liveness 看门狗
+
+RES-02 在核心层新增 `WatchdogService`，用于检测“子模块线程卡死 / 停止推进但未抛异常”的故障。主控启动后会创建软件看门狗服务；子模块加载成功后按模块名注册，关闭或热重载时注销。
+
+配置位于 `config/system.json` 的 `resilience.watchdog`：
+
+```json
+{
+  "resilience": {
+    "watchdog": {
+      "enabled": false,
+      "heartbeat_interval_seconds": 5,
+      "timeout_seconds": 15,
+      "check_interval_seconds": 1
+    }
+  }
+}
+```
+
+| 字段 | 说明 |
+|------|------|
+| `enabled` | 是否启用软件看门狗；默认关闭，生产启用前需确认关键子模块已定期 heartbeat |
+| `heartbeat_interval_seconds` | 建议子模块心跳周期 |
+| `timeout_seconds` | 超过该时间未收到心跳即判定 liveness timeout |
+| `check_interval_seconds` | 后台监控线程扫描周期 |
+
+故障路径：
+1. 子模块长循环可主动调用 `self.tick_heartbeat()`（或别名 `self.heartbeat()`）。
+2. EventBus 对属于 `SubModule` 的 bound handler 分发完成后，会自动 tick 一次。
+3. `WatchdogService` 发现超时后发布 `FatalSubsystemErrorEvent(error_code="RES_WD_TIMEOUT")`。
+4. `MainController` 复用既有 fatal error monitor：记录日志、尝试错误播报/后端上报，并走系统重启路径。
+
+> 注意：软件看门狗不同于 RES-01 STM32 硬件看门狗。RES-01 保护“Python 进程崩溃后电机继续按旧速度运行”；RES-02 保护“进程仍在但子模块不再推进”。启用 RES-02 前，应为关键 worker loop 增加 `tick_heartbeat()`，否则纯空闲且无事件处理的旧模块可能被误判。
+
 ---
 
 ## 5. 硬件配置

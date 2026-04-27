@@ -57,6 +57,7 @@ from .RestartCounter import RestartCounter
 from .init import initialize_all
 from .MonitorAPI import MonitorAPI
 from .WorkflowEngine import WorkflowEngine
+from .WatchdogService import WatchdogService
 
 # HAL (硬件抽象层) — 直接导入基础设施
 from .hal import (
@@ -185,6 +186,7 @@ class MainController:
         # 3. 平台与私有状态
         self._load_platform_config()
         self._load_resilience_config()
+        self._init_watchdog_service()
         self._init_private_states()
         self._subscribe_events()
         self._run_initializers()
@@ -586,6 +588,21 @@ class MainController:
         except Exception as e:
             self.logger.warning(f"Failed to load resilience config: {e}, using defaults")
 
+    def _init_watchdog_service(self):
+        '''
+        :brief 初始化 RES-02 软件 liveness 看门狗
+        :desc 从 config/system.json resilience.watchdog 读取配置并启动后台监控线程。
+        '''
+        watchdog_cfg: Dict[str, Any] = {}
+        try:
+            if self.config_manager:
+                system_cfg = self.config_manager.load("system")
+                watchdog_cfg = (system_cfg.get("resilience", {}) or {}).get("watchdog", {}) or {}
+        except Exception as e:
+            self.logger.warning(f"[Watchdog] Failed to load watchdog config: {e}, using defaults")
+        self.watchdog_service = WatchdogService.from_config(self.event_bus, watchdog_cfg)
+        self.watchdog_service.start()
+
     def get_platform(self) -> int:
         '''
         :brief 获取当前平台类型
@@ -798,6 +815,7 @@ class MainController:
             # 保存实例
             self.submodules[module_name] = instance
             self.submodule_configs[module_name] = module_cfg
+            self._register_watchdog_submodule(module_name, instance, module_cfg)
             
             # 更新状态
             self._update_submodule_status(module_name, "initialized")
@@ -825,7 +843,44 @@ class MainController:
             raise
         except Exception as e:
             self.logger.error(f"Failed to load module '{module_name}': {e}")
+            self._unregister_watchdog_submodule(module_name)
             raise
+
+    def _register_watchdog_submodule(self, module_name: str, instance: Any, module_cfg: Dict[str, Any]) -> None:
+        '''
+        :brief 将子模块注册到 RES-02 软件看门狗
+        :param module_name: 子模块名称
+        :param instance: 子模块实例
+        :param module_cfg: submodules.json 中该模块配置
+        '''
+        watchdog = getattr(self, "watchdog_service", None)
+        if watchdog is None:
+            return
+        try:
+            wd_cfg = (module_cfg.get("watchdog", {}) or {})
+            timeout = wd_cfg.get("timeout_seconds")
+            interval = wd_cfg.get("heartbeat_interval_seconds")
+            watchdog.register(
+                module_name,
+                timeout_seconds=timeout,
+                heartbeat_interval_seconds=interval,
+            )
+            if hasattr(instance, "tick_heartbeat"):
+                instance.tick_heartbeat()
+        except Exception as e:
+            self.logger.warning(f"[Watchdog] Failed to register submodule '{module_name}': {e}")
+
+    def _unregister_watchdog_submodule(self, module_name: str) -> None:
+        '''
+        :brief 从 RES-02 软件看门狗注销子模块
+        '''
+        watchdog = getattr(self, "watchdog_service", None)
+        if watchdog is None:
+            return
+        try:
+            watchdog.unregister(module_name)
+        except Exception as e:
+            self.logger.warning(f"[Watchdog] Failed to unregister submodule '{module_name}': {e}")
     
     def _load_module_init_config(self, module_name: str, module_cfg: Dict[str, Any]) -> Dict[str, Any]:
         '''
@@ -882,6 +937,8 @@ class MainController:
                     ))
             except Exception as e:
                 self.logger.error(f"Error shutting down module '{module_name}': {e}")
+            finally:
+                self._unregister_watchdog_submodule(module_name)
         
         self.submodules.clear()
         self.logger.info("All submodules shut down")
@@ -970,6 +1027,7 @@ class MainController:
                 
                 # 2. 关闭现有实例
                 if old_instance and hasattr(old_instance, 'shutdown'):
+                    self._unregister_watchdog_submodule(module_name)
                     old_instance.shutdown()
                     self.logger.debug(f"Old instance of '{module_name}' shut down")
                 
@@ -1447,6 +1505,10 @@ class MainController:
         :param skip_startup_notify: 跳过启动播报（测试模式使用）
         '''
         self.logger.debug("Starting system main loop...")
+        watchdog = getattr(self, "watchdog_service", None)
+        if watchdog is not None:
+            watchdog.start()
+
         # 发布系统启动中事件
         self.event_bus.publish(SystemStartingEvent(reason="main_controller_start"))
         
@@ -1595,6 +1657,10 @@ class MainController:
         self.logger.debug(f"Stopping system... Reason: {reason}, Detail: {detail}")
         # 发布系统停止中事件
         self.event_bus.publish(SystemStoppingEvent(reason=reason, detail=detail))
+
+        watchdog = getattr(self, "watchdog_service", None)
+        if watchdog is not None:
+            watchdog.stop()
         
         # 停止 fatal error monitor
         self._fatal_monitor_running = False
@@ -1759,6 +1825,7 @@ class MainController:
                 
                 if old_instance:
                     try:
+                        self._unregister_watchdog_submodule(module_name)
                         if hasattr(old_instance, 'shutdown'):
                             old_instance.shutdown()
                     except Exception as e:

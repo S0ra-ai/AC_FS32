@@ -218,6 +218,7 @@ class EventBus:
             finally:
                 elapsed_ms = (time.perf_counter() - handler_start) * 1000
                 self._record_handler_elapsed(event, handler, elapsed_ms)
+                self._auto_tick_handler_owner(handler)
 
     def _record_handler_elapsed(self, event: Event, handler: EventHandler, elapsed_ms: float) -> None:
         '''
@@ -251,6 +252,26 @@ class EventBus:
             elapsed_ms,
             budget_ms,
         )
+
+    def _auto_tick_handler_owner(self, handler: EventHandler) -> None:
+        '''
+        :brief handler 属于 SubModule 时自动上报一次 liveness heartbeat。
+        :desc 仅做 O(1) bound-method owner 检查；失败只记录日志，不影响事件分发。
+        '''
+        owner = getattr(handler, "__self__", None)
+        if owner is None:
+            return
+        if not hasattr(owner, "_last_heartbeat_ts"):
+            return
+        tick = getattr(owner, "tick_heartbeat", None)
+        if not callable(tick):
+            tick = getattr(owner, "heartbeat", None)
+        if not callable(tick):
+            return
+        try:
+            tick()
+        except Exception as exc:
+            logger.warning("[EventBus] Auto heartbeat tick failed for %r: %s", owner, exc)
 
 if __name__ == "__main__":
     # 配置日志以便看到输出

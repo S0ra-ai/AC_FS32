@@ -54,7 +54,14 @@
     "_comment": "子模块重启韧性配置：滑动窗口策略避免长时间运行后所有模块陆续被永久标 failed",
     "restart_window_seconds": 300,
     "max_restart_attempts": 3,
-    "stable_runtime_threshold_seconds": 60
+    "stable_runtime_threshold_seconds": 60,
+    "watchdog": {
+      "_comment": "RES-02 软件 liveness 看门狗：启用后监控子模块 heartbeat，超时发布 FatalSubsystemErrorEvent 进入重启链路；默认关闭以避免未适配模块误报",
+      "enabled": false,
+      "heartbeat_interval_seconds": 5,
+      "timeout_seconds": 15,
+      "check_interval_seconds": 1
+    }
   },
   "env_imported": true
 }

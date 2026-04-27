@@ -32,6 +32,7 @@
 '''
 from __future__ import annotations
 import logging
+import time
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
@@ -123,6 +124,9 @@ class SubModule(ABC):
         
         # 主控引用（由 MainController 注入）
         self._main_controller: Optional[Any] = None
+
+        # RES-02: 子模块 liveness heartbeat 最近时间戳
+        self._last_heartbeat_ts: float = time.time()
     
     def set_main_controller(self, controller: Any) -> None:
         '''
@@ -265,6 +269,36 @@ class SubModule(ABC):
         :return: 已初始化返回 True，否则返回 False
         '''
         return self._initialized
+
+    def tick_heartbeat(self) -> None:
+        '''
+        :brief 上报子模块 liveness heartbeat
+        :desc
+            子模块长循环/后台线程应定期调用；EventBus 对 SubModule bound handler
+            分发完成后也会自动调用一次。若 MainController 已注入软件看门狗，
+            同步将心跳写入 WatchdogService。
+        '''
+        now = time.time()
+        self._last_heartbeat_ts = now
+        controller = self._main_controller
+        if controller is None:
+            return
+        watchdog = getattr(controller, "watchdog_service", None)
+        if watchdog is None:
+            return
+        watchdog.heartbeat(self.module_name, timestamp=now)
+
+    def heartbeat(self) -> None:
+        '''
+        :brief tick_heartbeat 的兼容别名
+        '''
+        self.tick_heartbeat()
+
+    def get_last_heartbeat_ts(self) -> float:
+        '''
+        :brief 获取最近一次子模块 heartbeat Unix 时间戳
+        '''
+        return self._last_heartbeat_ts
     
     def subscribe_events(self) -> None:
         '''
