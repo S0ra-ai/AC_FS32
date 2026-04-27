@@ -7,11 +7,15 @@
  *
  * :author Copilot (DS-01)
  * :date 2026-04-30
- * :version 1.0.0
+ * :version 1.1.0
  * :history
  *   1.0.0 - 2026-04-30
  *     :brief DS-01 首版：brand / neutralLight / neutralDark / material / typography
  *            / radius / spacing / shadow / motion 九组令牌
+ *   1.1.0 - 2026-04-30
+ *     :brief DS-02 扩充 Type Ramp：新增 fontWeight / lineHeight / letterSpacing
+ *            三组独立映射，typography 每条增加 letterSpacing 字段；
+ *            fontFamily 新增 sans 别名（与 system 等价）
  */
 
 // ============================================================================
@@ -121,39 +125,99 @@ export const fontFamily = {
   /** 系统字体栈：iOS/macOS 用 SF Pro，Android/Win 回退到平台无衬线 */
   system:
     '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", Helvetica, Arial, "Microsoft YaHei", sans-serif',
+  /** sans 字体栈别名（DS-02 引入，等价于 system） */
+  sans:
+    '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", Helvetica, Arial, "Microsoft YaHei", sans-serif',
   /** 等宽字体栈 */
-  mono: '"SF Mono", Monaco, Menlo, Consolas, "Liberation Mono", monospace',
+  mono: '"SF Mono", "JetBrains Mono", Monaco, Menlo, Consolas, "Liberation Mono", monospace',
 } as const
 
-export type FontFamilyToken = typeof fontFamily[keyof typeof fontFamily]
+export type FontFamilyKey = keyof typeof fontFamily
+export type FontFamilyToken = typeof fontFamily[FontFamilyKey]
 
 /**
- * iOS HIG Type Ramp。每条三元组：[fontSize, lineHeight, fontWeight]
- * 单位：px（数值），fontWeight 数字。
+ * 字重梯度（iOS HIG：常用 4 档）。
+ * regular 正文 / medium 强调 / semibold 标题/按钮 / bold 大标题
+ */
+export const fontWeight = {
+  regular: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+} as const
+
+export type FontWeightKey = keyof typeof fontWeight
+export type FontWeightToken = typeof fontWeight[FontWeightKey]
+
+/**
+ * 11 档行高（与字号一一对应，单位 px）。
+ * 用 px 而非倍数：iOS HIG 的 type ramp 是绝对像素，避免 rem/em 漂移。
+ */
+export const lineHeight = {
+  largeTitle: 41,
+  title1: 34,
+  title2: 28,
+  title3: 25,
+  headline: 22,
+  body: 22,
+  callout: 21,
+  subhead: 20,
+  footnote: 18,
+  caption1: 16,
+  caption2: 13,
+} as const
+
+export type LineHeightKey = keyof typeof lineHeight
+export type LineHeightToken = typeof lineHeight[LineHeightKey]
+
+/**
+ * 11 档字距 letter-spacing（单位 px，参考 Apple HIG 官方表）。
+ * 大字号字距更松（正值），正文/小字可微调（多为负或 0）。
+ */
+export const letterSpacing = {
+  largeTitle: 0.37,
+  title1: 0.36,
+  title2: 0.35,
+  title3: 0.38,
+  headline: -0.43,
+  body: -0.43,
+  callout: -0.32,
+  subhead: -0.24,
+  footnote: -0.08,
+  caption1: 0,
+  caption2: 0.07,
+} as const
+
+export type LetterSpacingKey = keyof typeof letterSpacing
+export type LetterSpacingToken = typeof letterSpacing[LetterSpacingKey]
+
+/**
+ * iOS HIG Type Ramp。每条四元组：[fontSize, lineHeight, fontWeight, letterSpacing]
+ * 单位：fontSize / lineHeight / letterSpacing 为 px（数值），fontWeight 为数字。
  */
 export const typography = {
   /** iOS Large Title */
-  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: 700 },
+  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: 700, letterSpacing: 0.37 },
   /** iOS Title 1 */
-  title1: { fontSize: 28, lineHeight: 34, fontWeight: 700 },
+  title1: { fontSize: 28, lineHeight: 34, fontWeight: 700, letterSpacing: 0.36 },
   /** iOS Title 2 */
-  title2: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  title2: { fontSize: 22, lineHeight: 28, fontWeight: 700, letterSpacing: 0.35 },
   /** iOS Title 3 */
-  title3: { fontSize: 20, lineHeight: 25, fontWeight: 600 },
+  title3: { fontSize: 20, lineHeight: 25, fontWeight: 600, letterSpacing: 0.38 },
   /** iOS Headline */
-  headline: { fontSize: 17, lineHeight: 22, fontWeight: 600 },
+  headline: { fontSize: 17, lineHeight: 22, fontWeight: 600, letterSpacing: -0.43 },
   /** iOS Body（正文默认） */
-  body: { fontSize: 17, lineHeight: 22, fontWeight: 400 },
+  body: { fontSize: 17, lineHeight: 22, fontWeight: 400, letterSpacing: -0.43 },
   /** iOS Callout */
-  callout: { fontSize: 16, lineHeight: 21, fontWeight: 400 },
+  callout: { fontSize: 16, lineHeight: 21, fontWeight: 400, letterSpacing: -0.32 },
   /** iOS Subheadline */
-  subhead: { fontSize: 15, lineHeight: 20, fontWeight: 400 },
+  subhead: { fontSize: 15, lineHeight: 20, fontWeight: 400, letterSpacing: -0.24 },
   /** iOS Footnote */
-  footnote: { fontSize: 13, lineHeight: 18, fontWeight: 400 },
+  footnote: { fontSize: 13, lineHeight: 18, fontWeight: 400, letterSpacing: -0.08 },
   /** iOS Caption 1 */
-  caption1: { fontSize: 12, lineHeight: 16, fontWeight: 400 },
+  caption1: { fontSize: 12, lineHeight: 16, fontWeight: 400, letterSpacing: 0 },
   /** iOS Caption 2 */
-  caption2: { fontSize: 11, lineHeight: 13, fontWeight: 400 },
+  caption2: { fontSize: 11, lineHeight: 13, fontWeight: 400, letterSpacing: 0.07 },
 } as const
 
 export type TypographyKey = keyof typeof typography
@@ -263,6 +327,9 @@ export const tokens = {
   neutralDark,
   material,
   fontFamily,
+  fontWeight,
+  lineHeight,
+  letterSpacing,
   typography,
   radius,
   spacing,

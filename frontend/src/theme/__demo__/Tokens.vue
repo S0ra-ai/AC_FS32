@@ -18,6 +18,7 @@ import {
   neutralDark,
   material,
   typography,
+  fontWeight,
   radius,
   spacing,
   shadow,
@@ -25,6 +26,7 @@ import {
   useTheme,
   type ThemePreference,
   type TypographyKey,
+  type FontWeightKey,
   type RadiusKey,
   type SpacingKey,
   type ShadowKey,
@@ -39,6 +41,7 @@ const segments: { value: ThemePreference; label: string }[] = [
 ]
 
 const typographyKeys = Object.keys(typography) as TypographyKey[]
+const fontWeightKeys = Object.keys(fontWeight) as FontWeightKey[]
 const radiusKeys = Object.keys(radius) as RadiusKey[]
 const spacingKeys = Object.keys(spacing) as SpacingKey[]
 const shadowKeys = Object.keys(shadow) as ShadowKey[]
@@ -58,7 +61,7 @@ const darkSwatches = computed(() =>
   <div class="demo-root">
     <header class="demo-header">
       <div>
-        <h1>Design Tokens — DS-01</h1>
+        <h1>Design Tokens — DS-01 / DS-02</h1>
         <p class="demo-sub">
           实际生效：<strong>{{ current }}</strong> · 用户偏好：
           <strong>{{ preference }}</strong>
@@ -140,7 +143,10 @@ const darkSwatches = computed(() =>
     </section>
 
     <section class="demo-section">
-      <h2>Typography</h2>
+      <h2>Typography — Type Ramp（DS-02）</h2>
+      <p class="demo-sub">
+        通过 token 直接消费（fontSize/lineHeight/fontWeight/letterSpacing）
+      </p>
       <div class="type-list">
         <div v-for="key in typographyKeys" :key="key" class="type-row">
           <code class="type-name">{{ key }}</code>
@@ -150,13 +156,92 @@ const darkSwatches = computed(() =>
               fontSize: typography[key].fontSize + 'px',
               lineHeight: typography[key].lineHeight + 'px',
               fontWeight: typography[key].fontWeight,
+              letterSpacing: typography[key].letterSpacing + 'px',
             }"
           >
             智巡 ZhiXun · The quick brown fox jumps over the lazy dog
           </div>
           <span class="type-spec">
-            {{ typography[key].fontSize }}/{{ typography[key].lineHeight }} · {{ typography[key].fontWeight }}
+            {{ typography[key].fontSize }}/{{ typography[key].lineHeight }} ·
+            {{ typography[key].fontWeight }} ·
+            {{ typography[key].letterSpacing }}
           </span>
+        </div>
+      </div>
+
+      <h2 style="margin-top: 24px">Type Ramp — Utility Classes</h2>
+      <p class="demo-sub">
+        通过 <code>typography.scss</code> 工具类消费（推荐）
+      </p>
+      <div class="type-list">
+        <div class="type-row">
+          <code class="type-name">.text-largeTitle</code>
+          <div class="text-largeTitle">智巡 ZhiXun · largeTitle</div>
+          <span class="type-spec">34/41/700</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-title1</code>
+          <div class="text-title1">智巡 ZhiXun · title1</div>
+          <span class="type-spec">28/34/700</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-title2</code>
+          <div class="text-title2">智巡 ZhiXun · title2</div>
+          <span class="type-spec">22/28/700</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-title3</code>
+          <div class="text-title3">智巡 ZhiXun · title3</div>
+          <span class="type-spec">20/25/600</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-headline</code>
+          <div class="text-headline">智巡 ZhiXun · headline</div>
+          <span class="type-spec">17/22/600</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-body</code>
+          <div class="text-body">智巡 ZhiXun · body 正文默认</div>
+          <span class="type-spec">17/22/400</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-callout</code>
+          <div class="text-callout">智巡 ZhiXun · callout</div>
+          <span class="type-spec">16/21/400</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-subhead</code>
+          <div class="text-subhead">智巡 ZhiXun · subhead</div>
+          <span class="type-spec">15/20/400</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-footnote</code>
+          <div class="text-footnote">智巡 ZhiXun · footnote</div>
+          <span class="type-spec">13/18/400</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-caption1</code>
+          <div class="text-caption1">智巡 ZhiXun · caption1</div>
+          <span class="type-spec">12/16/400</span>
+        </div>
+        <div class="type-row">
+          <code class="type-name">.text-caption2</code>
+          <div class="text-caption2">智巡 ZhiXun · caption2</div>
+          <span class="type-spec">11/13/400</span>
+        </div>
+      </div>
+
+      <h2 style="margin-top: 24px">Font Weight Ramp</h2>
+      <div class="weight-grid">
+        <div v-for="key in fontWeightKeys" :key="key" class="weight-cell">
+          <div
+            class="weight-sample"
+            :style="{ fontWeight: fontWeight[key] }"
+          >
+            智巡 ZhiXun
+          </div>
+          <code>{{ key }}</code>
+          <span>{{ fontWeight[key] }}</span>
         </div>
       </div>
     </section>
@@ -506,4 +591,43 @@ const darkSwatches = computed(() =>
     }
   }
 }
+
+.weight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--spacing-12);
+}
+
+.weight-cell {
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-12);
+  background: var(--bg-tertiary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-4);
+
+  .weight-sample {
+    font-size: 22px;
+    color: var(--text-primary);
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-footnote);
+    color: var(--text-secondary);
+  }
+
+  span {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-caption-1);
+    color: var(--text-tertiary);
+  }
+}
+</style>
+
+<!-- 引入 type ramp 工具类（非 scoped，确保 .text-* 在模板中生效） -->
+<style lang="scss">
+@import '@/theme/typography.scss';
 </style>

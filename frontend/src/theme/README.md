@@ -19,7 +19,7 @@ frontend/src/theme/
 
 ### 1. SCSS 引用（CSS 变量，推荐 99% 场景）
 
-`frontend/src/main.ts` 已自动引入 `tokens.scss` + `dark.scss`，组件内直接使用即可：
+`frontend/src/main.ts` 已自动引入 `tokens.scss` + `dark.scss` + `typography.scss`，组件内直接使用即可：
 
 ```vue
 <style lang="scss" scoped>
@@ -121,21 +121,68 @@ const { preference, current, setTheme } = useTheme()
 
 ### Typography（字号梯度，单位 px）
 
-| Style | size/line/weight | CSS 变量前缀 |
-|---|---|---|
-| largeTitle | 34/41/700 | `--font-size-large-title`, `--line-height-large-title`, `--font-weight-large-title` |
-| title1 | 28/34/700 | `--font-size-title-1` … |
-| title2 | 22/28/700 | `--font-size-title-2` … |
-| title3 | 20/25/600 | `--font-size-title-3` … |
-| headline | 17/22/600 | `--font-size-headline` … |
-| body | 17/22/400 | `--font-size-body` … |
-| callout | 16/21/400 | `--font-size-callout` … |
-| subhead | 15/20/400 | `--font-size-subhead` … |
-| footnote | 13/18/400 | `--font-size-footnote` … |
-| caption1 | 12/16/400 | `--font-size-caption-1` … |
-| caption2 | 11/13/400 | `--font-size-caption-2` … |
+| Style | size/line/weight/letter | CSS 变量前缀 | Utility Class |
+|---|---|---|---|
+| largeTitle | 34/41/700/0.37 | `--font-size-large-title` | `.text-largeTitle` |
+| title1 | 28/34/700/0.36 | `--font-size-title-1` | `.text-title1` |
+| title2 | 22/28/700/0.35 | `--font-size-title-2` | `.text-title2` |
+| title3 | 20/25/600/0.38 | `--font-size-title-3` | `.text-title3` |
+| headline | 17/22/600/-0.43 | `--font-size-headline` | `.text-headline` |
+| body | 17/22/400/-0.43 | `--font-size-body` | `.text-body` |
+| callout | 16/21/400/-0.32 | `--font-size-callout` | `.text-callout` |
+| subhead | 15/20/400/-0.24 | `--font-size-subhead` | `.text-subhead` |
+| footnote | 13/18/400/-0.08 | `--font-size-footnote` | `.text-footnote` |
+| caption1 | 12/16/400/0 | `--font-size-caption-1` | `.text-caption1` |
+| caption2 | 11/13/400/0.07 | `--font-size-caption-2` | `.text-caption2` |
 
-字体栈：`--font-system`（SF Pro 回退）/ `--font-mono`（SF Mono 回退）。
+字体栈：`--font-family-sans`（SF Pro 回退，与 `--font-system` 等价）/ `--font-family-mono`（SF Mono 回退，与 `--font-mono` 等价）。
+
+字重梯度（DS-02）：
+
+| Token | 值 | CSS 变量 |
+|---|---|---|
+| `fontWeight.regular` | 400 | `--font-weight-regular` |
+| `fontWeight.medium` | 500 | `--font-weight-medium` |
+| `fontWeight.semibold` | 600 | `--font-weight-semibold` |
+| `fontWeight.bold` | 700 | `--font-weight-bold` |
+
+#### Type Ramp 工具类（DS-02）
+
+`frontend/src/theme/typography.scss` 提供 11 档字号工具类（`.text-largeTitle`…`.text-caption2`），每个类一次性设置 font-family / font-size / line-height / font-weight / letter-spacing。该文件已由 `main.ts` 全局引入，业务组件可直接使用。
+
+用法示例：
+
+```vue
+<template>
+  <view class="card">
+    <text class="text-headline">设备状态</text>
+    <text class="text-body">小车 #001 正在巡检</text>
+    <text class="text-footnote">最近上线 3 分钟前</text>
+  </view>
+</template>
+```
+
+或者通过 CSS 变量直接组合（更细粒度）：
+
+```scss
+.custom-label {
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-headline);
+  line-height: var(--line-height-headline);
+  font-weight: var(--font-weight-medium);   // 强调用 medium 替代 semibold
+  letter-spacing: var(--letter-spacing-headline);
+}
+```
+
+或在 TS / Composable 中：
+
+```ts
+import { typography, fontWeight, fontFamily } from '@/theme'
+
+console.log(typography.headline) // { fontSize: 17, lineHeight: 22, fontWeight: 600, letterSpacing: -0.43 }
+console.log(fontWeight.medium)   // 500
+console.log(fontFamily.sans)     // '-apple-system, BlinkMacSystemFont, "SF Pro Display", ...'
+```
 
 ### Radius
 

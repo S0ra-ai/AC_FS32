@@ -1,0 +1,118 @@
+/**
+ * :brief 智巡 ZhiXun Type Ramp 工具类
+ * :desc 基于 iOS HIG 11 档字号梯度，统一正文、标题、辅助文本排版。
+ *
+ * :author Copilot (DS-02)
+ * :date 2026-04-30
+ * :version 1.0.0
+ * :history
+ *   1.0.0 - 2026-04-30
+ *     :brief 首版 Type Ramp utility classes
+ */
+
+@mixin type-ramp($size, $line-height, $weight, $letter-spacing) {
+  font-family: var(--font-family-sans);
+  font-size: var($size);
+  line-height: var($line-height);
+  font-weight: var($weight);
+  letter-spacing: var($letter-spacing);
+}
+
+.text-largeTitle {
+  @include type-ramp(
+    --font-size-large-title,
+    --line-height-large-title,
+    --font-weight-large-title,
+    --letter-spacing-large-title
+  );
+}
+
+.text-title1 {
+  @include type-ramp(
+    --font-size-title-1,
+    --line-height-title-1,
+    --font-weight-title-1,
+    --letter-spacing-title-1
+  );
+}
+
+.text-title2 {
+  @include type-ramp(
+    --font-size-title-2,
+    --line-height-title-2,
+    --font-weight-title-2,
+    --letter-spacing-title-2
+  );
+}
+
+.text-title3 {
+  @include type-ramp(
+    --font-size-title-3,
+    --line-height-title-3,
+    --font-weight-title-3,
+    --letter-spacing-title-3
+  );
+}
+
+.text-headline {
+  @include type-ramp(
+    --font-size-headline,
+    --line-height-headline,
+    --font-weight-headline,
+    --letter-spacing-headline
+  );
+}
+
+.text-body {
+  @include type-ramp(
+    --font-size-body,
+    --line-height-body,
+    --font-weight-body,
+    --letter-spacing-body
+  );
+}
+
+.text-callout {
+  @include type-ramp(
+    --font-size-callout,
+    --line-height-callout,
+    --font-weight-callout,
+    --letter-spacing-callout
+  );
+}
+
+.text-subhead {
+  @include type-ramp(
+    --font-size-subhead,
+    --line-height-subhead,
+    --font-weight-subhead,
+    --letter-spacing-subhead
+  );
+}
+
+.text-footnote {
+  @include type-ramp(
+    --font-size-footnote,
+    --line-height-footnote,
+    --font-weight-footnote,
+    --letter-spacing-footnote
+  );
+}
+
+.text-caption1 {
+  @include type-ramp(
+    --font-size-caption-1,
+    --line-height-caption-1,
+    --font-weight-caption-1,
+    --letter-spacing-caption-1
+  );
+}
+
+.text-caption2 {
+  @include type-ramp(
+    --font-size-caption-2,
+    --line-height-caption-2,
+    --font-weight-caption-2,
+    --letter-spacing-caption-2
+  );
+}

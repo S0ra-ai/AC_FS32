@@ -44,52 +44,73 @@
   // ==========================================================================
   --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
     "PingFang SC", "Helvetica Neue", Helvetica, Arial, "Microsoft YaHei", sans-serif;
-  --font-mono: "SF Mono", Monaco, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-mono: "SF Mono", "JetBrains Mono", Monaco, Menlo, Consolas, "Liberation Mono", monospace;
 
-  // 字号梯度（fontSize / lineHeight / fontWeight）
+  // DS-02 别名（任务约定命名）
+  --font-family-sans: var(--font-system);
+  --font-family-mono: var(--font-mono);
+
+  // 字重梯度（DS-02）
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  // 字号梯度（fontSize / lineHeight / fontWeight / letterSpacing）
   --font-size-large-title: 34px;
   --line-height-large-title: 41px;
   --font-weight-large-title: 700;
+  --letter-spacing-large-title: 0.37px;
 
   --font-size-title-1: 28px;
   --line-height-title-1: 34px;
   --font-weight-title-1: 700;
+  --letter-spacing-title-1: 0.36px;
 
   --font-size-title-2: 22px;
   --line-height-title-2: 28px;
   --font-weight-title-2: 700;
+  --letter-spacing-title-2: 0.35px;
 
   --font-size-title-3: 20px;
   --line-height-title-3: 25px;
   --font-weight-title-3: 600;
+  --letter-spacing-title-3: 0.38px;
 
   --font-size-headline: 17px;
   --line-height-headline: 22px;
   --font-weight-headline: 600;
+  --letter-spacing-headline: -0.43px;
 
   --font-size-body: 17px;
   --line-height-body: 22px;
   --font-weight-body: 400;
+  --letter-spacing-body: -0.43px;
 
   --font-size-callout: 16px;
   --line-height-callout: 21px;
   --font-weight-callout: 400;
+  --letter-spacing-callout: -0.32px;
 
   --font-size-subhead: 15px;
   --line-height-subhead: 20px;
   --font-weight-subhead: 400;
+  --letter-spacing-subhead: -0.24px;
 
   --font-size-footnote: 13px;
   --line-height-footnote: 18px;
   --font-weight-footnote: 400;
+  --letter-spacing-footnote: -0.08px;
 
   --font-size-caption-1: 12px;
   --line-height-caption-1: 16px;
   --font-weight-caption-1: 400;
+  --letter-spacing-caption-1: 0px;
 
   --font-size-caption-2: 11px;
   --line-height-caption-2: 13px;
   --font-weight-caption-2: 400;
+  --letter-spacing-caption-2: 0.07px;
 
   // ==========================================================================
   // Radius —— 圆角

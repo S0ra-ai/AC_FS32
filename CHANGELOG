@@ -1,3 +1,21 @@
+v0.7.5 - 2026-04-27 (d7e7cdb) [feature/zhixun-ds-02-typography]
+
+### Added
+- **DS-02: 字体与 Type Ramp** (commit d7e7cdb)
+  - 扩展 `frontend/src/theme/tokens.ts` typography namespace：新增 Apple/PingFang/Helvetica 回退字体栈、`fontWeight`、`lineHeight`、`letterSpacing`，并为 11 档 iOS HIG type ramp 补齐字距
+  - 扩展 `frontend/src/theme/tokens.scss` CSS 变量：`--font-family-*`、`--font-weight-*`、`--line-height-*`、`--letter-spacing-*`
+  - 新增 `frontend/src/theme/typography.scss`，提供 `.text-largeTitle` 到 `.text-caption2` 全局工具类；`main.ts` 已全局引入
+  - 更新 `frontend/src/theme/README.md` Typography 文档与 `__demo__/Tokens.vue` Type Ramp 预览
+  - 验证：`npm run build:h5` 成功；`npm run type-check` 仍为 16 个既存基线错误，无 DS-02 新增类型错误
+
+### Notes
+- 仅变更 frontend theme 相关文件，未触碰 backend/core
+- `type-check` 基线错误集中在既有 Button/BottomTabBar/TrendChart/useLoading/pages/tm-ui 文件，DS-02 修改文件未产生类型错误
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+---
+
 v0.7.4 - 2026-04-27 (72134e1) [develop]
 
 ### Added
