@@ -40,6 +40,7 @@ from typing import Any, Dict, Optional
 
 from core.init.submod import SubModule
 from core.pub.event.runtime import RuntimeActionResultEvent
+from core.pub.event.remote_rescue import RemoteRescueCommandEvent, RemoteRescueResultEvent
 from core.pub.event.semantic import PlanAcceptedEvent, PlanCandidateEvent
 from sub.logger import Logger
 from core.pub.event.errors import BaseErrorEvent
@@ -268,11 +269,13 @@ class MqttClientModule(SubModule):
         self.eventBus.subscribe(TelemetryPublishEvent, self._on_telemetry_publish)
         self.eventBus.subscribe(RuntimeActionResultEvent, self._on_action_result_publish)
         self.eventBus.subscribe(BaseErrorEvent, self._on_system_error)
+        self.eventBus.subscribe(RemoteRescueResultEvent, self._on_remote_rescue_result)
 
     def unsubscribe_events(self) -> None:
         self.eventBus.unsubscribe(TelemetryPublishEvent, self._on_telemetry_publish)
         self.eventBus.unsubscribe(RuntimeActionResultEvent, self._on_action_result_publish)
         self.eventBus.unsubscribe(BaseErrorEvent, self._on_system_error)
+        self.eventBus.unsubscribe(RemoteRescueResultEvent, self._on_remote_rescue_result)
 
     # ============ MQTT 回调 ============
 
@@ -407,7 +410,20 @@ class MqttClientModule(SubModule):
             command_id=command_id,
             params=params,
             device_id=self._device_id,
+            auth=payload.get("auth", {}) if isinstance(payload.get("auth", {}), dict) else {},
+            raw_payload=payload,
         ))
+        if self._is_remote_rescue_command(command_type, payload):
+            self.eventBus.publish(RemoteRescueCommandEvent(
+                source=self.module_name,
+                command_type=command_type,
+                command_id=command_id,
+                params=params if isinstance(params, dict) else {},
+                device_id=self._device_id,
+                operator_id=str(payload.get("operator_id", "")),
+                auth=payload.get("auth", {}) if isinstance(payload.get("auth", {}), dict) else {},
+                raw_payload=payload,
+            ))
         self._publish_plan_for_remote_command(command_type, command_id, params, payload)
 
     def _publish_plan_for_remote_command(
@@ -460,6 +476,18 @@ class MqttClientModule(SubModule):
             confirmation_id=payload.get("confirmation_id", command_id),
         ))
 
+    @staticmethod
+    def _is_remote_rescue_command(command_type: str, payload: Dict[str, Any]) -> bool:
+        rescue_commands = {
+            "get_logs",
+            "restart_module",
+            "dump_state",
+            "full_restart",
+            "enter_safe_mode",
+            "exit_degraded",
+        }
+        return bool(payload.get("remote_rescue") or command_type in rescue_commands)
+
     def _handle_config_message(self, payload: Dict) -> None:
         '''
         :brief 处理远程配置更新
@@ -503,6 +531,26 @@ class MqttClientModule(SubModule):
             "error_code": event.error_code,
             "module": event.source,
             "message": event.message,
+            "timestamp": event.timestamp,
+        }, qos=1)
+
+    def _on_remote_rescue_result(self, event: RemoteRescueResultEvent) -> None:
+        '''
+        :brief 将 RES-06 远程救援结果发布到 MQTT。
+        '''
+        if not self._connected:
+            return
+        self._publish("rescue/result", {
+            "type": "remote_rescue_result",
+            "command": event.command_type,
+            "command_id": event.command_id,
+            "success": event.success,
+            "status": event.status,
+            "message": event.message,
+            "result": event.result,
+            "device_id": event.device_id or self._device_id,
+            "operator_id": event.operator_id,
+            "error_code": event.error_code,
             "timestamp": event.timestamp,
         }, qos=1)
 

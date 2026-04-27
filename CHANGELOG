@@ -1,3 +1,20 @@
+Unreleased - 2026-04-27 [feature/zhixun-res-06-remote-rescue]
+
+### Added
+- **RES-06: 远程救援通道** (commit pending)
+  - 新增 `RemoteRescueCommandEvent` / `RemoteRescueResultEvent` 与 `RemoteRescueService`，支持 `get_logs`、`restart_module`、`dump_state`、`full_restart`、`enter_safe_mode`、`exit_degraded`。
+  - 车端要求 HMAC-SHA256 shared-secret 签名，缺少密钥或签名无效时返回显式失败；日志拉取带大小限制和敏感字段遮蔽。
+  - MQTT 客户端识别救援命令并发布结果到 `rescue/result` topic；后端 `CommandBuilder` 增加签名救援命令 helper。
+  - `config/system.json` 新增 `resilience.remote_rescue`，`doc/DEPLOYMENT.md` 增加 RES-06 运维 runbook。
+
+### Validation
+- `python -m py_compile src\core\RemoteRescueService.py src\core\MainController.py src\core\pub\event\remote_rescue.py src\sub\mqtt_client\__init__.py src\sub\mqtt_client\events.py backend\control\command_builder.py src\sub\test\test_remote_rescue.py`
+- `python -m pytest -q src\sub\test\test_remote_rescue.py` → 4 passed
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+---
+
 v0.7.6 - 2026-04-27 (b0fde89) [develop]
 
 ### Added

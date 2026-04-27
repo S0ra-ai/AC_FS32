@@ -84,6 +84,36 @@
         "communication",
         "heartbeat"
       ]
+    },
+    "remote_rescue": {
+      "_comment": "RES-06 远程救援通道。生产环境必须通过环境变量 AC_FS32_REMOTE_RESCUE_SECRET 或此处 shared_secret 配置共享密钥；空密钥会拒绝所有命令。",
+      "enabled": true,
+      "allowed_commands": [
+        "get_logs",
+        "restart_module",
+        "dump_state",
+        "full_restart",
+        "enter_safe_mode",
+        "exit_degraded"
+      ],
+      "auth": {
+        "mode": "shared_secret",
+        "shared_secret": "",
+        "_comment_shared_secret": "建议留空并通过 AC_FS32_REMOTE_RESCUE_SECRET 注入；签名算法 HMAC-SHA256。",
+        "max_clock_skew_seconds": 300
+      },
+      "topic": {
+        "command_suffix": "control",
+        "result_suffix": "rescue/result",
+        "qos": 1
+      },
+      "log_dir": "logs",
+      "log_limits": {
+        "max_bytes": 65536,
+        "max_lines": 500,
+        "max_files": 3
+      },
+      "full_restart_timeout_seconds": 10.0
     }
   },
   "env_imported": true

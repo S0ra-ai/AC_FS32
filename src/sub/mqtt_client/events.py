@@ -36,6 +36,8 @@ class RemoteCommandEvent(Event):
     command_id: str = ""
     params: Dict[str, Any] = field(default_factory=dict)
     device_id: str = ""
+    auth: Dict[str, Any] = field(default_factory=dict)
+    raw_payload: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

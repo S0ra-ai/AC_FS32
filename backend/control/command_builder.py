@@ -12,6 +12,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
+import time
 import uuid
 
 
@@ -88,3 +92,44 @@ class CommandBuilder:
         :return 命令字典
         '''
         return CommandBuilder._make("calibrate", {"type": calibration_type})
+
+    @staticmethod
+    def build_remote_rescue_command(
+        command: str,
+        params: dict | None = None,
+        *,
+        device_id: str = "",
+        operator_id: str = "",
+        shared_secret: str | None = None,
+    ) -> dict:
+        """
+        :brief 构建 RES-06 远程救援命令。
+        :desc shared_secret 非空时生成车端 RemoteRescueService 校验的 HMAC-SHA256 签名。
+        """
+        payload = CommandBuilder._make(command, params or {})
+        payload["remote_rescue"] = True
+        payload["operator_id"] = operator_id
+        if shared_secret:
+            timestamp = time.time()
+            nonce = uuid.uuid4().hex
+            canonical = {
+                "command": command,
+                "command_id": payload["command_id"],
+                "device_id": device_id,
+                "nonce": nonce,
+                "params": payload["params"],
+                "timestamp": float(timestamp),
+            }
+            canonical_text = json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            signature = hmac.new(
+                shared_secret.encode("utf-8"),
+                canonical_text.encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()
+            payload["auth"] = {
+                "mode": "shared_secret",
+                "timestamp": timestamp,
+                "nonce": nonce,
+                "signature": signature,
+            }
+        return payload

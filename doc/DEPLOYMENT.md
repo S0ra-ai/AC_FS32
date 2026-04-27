@@ -295,7 +295,60 @@ RES-02 在核心层新增 `WatchdogService`，用于检测“子模块线程卡�
 - 进入 `SAFE` 后应先排查 fatal 日志和 watchdog stale 来源，再重启进程或清理故障模块。
 - 如需保留特定通信模块，可追加到 `safe_allowed_modules`；如需在 `DEGRADED` 停止更多工作负载，可追加到 `degraded_disabled_modules`。
 
-### 4.7 BE-06 Compute Worker
+### 4.7 RES-06 远程救援通道
+
+RES-06 允许运维在车端故障时通过 MQTT 下发受认证的救援命令。车端只处理 `RemoteRescueCommandEvent`，并对每条命令发布 `RemoteRescueResultEvent`；MQTT 子模块会把结果发布到 `ac_fs32/{device_id}/rescue/result`。
+
+支持命令：
+
+| command/op | 参数 | 行为 |
+|------|------|------|
+| `get_logs` | `max_bytes`, `max_lines`, `max_files`, `file` | 拉取最近日志，受大小/行数限制，并遮蔽 token/password/secret/api_key 等明显敏感字段 |
+| `dump_state` | 无 | 返回 `StateStore` 快照、`system.mode`、子模块状态和 HAL 可用性 |
+| `restart_module` | `module` 或 `module_name` | 发布 `SubmoduleReloadRequestEvent`，复用主控热重载路径 |
+| `full_restart` | `timeout` | 发布优雅 `SystemShutdownRequestEvent`；生产环境应由 systemd/Docker/进程管理器拉起新进程 |
+| `enter_safe_mode` | 无 | 切换到 `SAFE`，触发 RES-03 安全停机收敛 |
+| `exit_degraded` | 无 | 从 `DEGRADED/SAFE` 显式切回 `NORMAL`（仅在现场风险已排除后使用） |
+
+配置位于 `config/system.json -> resilience.remote_rescue`。默认 `enabled=true` 但 `shared_secret` 留空，因此会拒绝所有命令；生产部署必须通过环境变量 `AC_FS32_REMOTE_RESCUE_SECRET` 或配置文件注入共享密钥。
+
+```json
+{
+  "resilience": {
+    "remote_rescue": {
+      "enabled": true,
+      "auth": {
+        "mode": "shared_secret",
+        "shared_secret": "",
+        "max_clock_skew_seconds": 300
+      },
+      "log_limits": {"max_bytes": 65536, "max_lines": 500, "max_files": 3}
+    }
+  }
+}
+```
+
+MQTT 命令 topic 复用现有控制 topic：`ac_fs32/{device_id}/control`。救援 payload 示例：
+
+```json
+{
+  "op": "dump_state",
+  "command_id": "res-001",
+  "remote_rescue": true,
+  "operator_id": "ops-user",
+  "params": {},
+  "auth": {
+    "mode": "shared_secret",
+    "timestamp": 1714200000.0,
+    "nonce": "unique-random",
+    "signature": "hmac-sha256-hex"
+  }
+}
+```
+
+签名明文为按键排序 JSON：`command`、`command_id`、`device_id`、`nonce`、`params`、`timestamp`。后端可使用 `backend.control.command_builder.CommandBuilder.build_remote_rescue_command(..., shared_secret=...)` 生成同一格式。审计日志通过 `RemoteRescue.audit` logger 记录“收到/成功/失败”，禁止把未认证命令当作成功。
+
+### 4.8 BE-06 Compute Worker
 
 后端建图 / 自主任务不在 FastAPI 请求处理线程中执行长耗时计算。`/api/maps/{device_id}/sessions` 只创建建图会话和 `compute_mapping_jobs` 队列记录，实际处理由 compute worker 轮询数据库完成。
 

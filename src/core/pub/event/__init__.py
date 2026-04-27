@@ -119,6 +119,10 @@ from .semantic import (
     PlanAbortEvent,
     PlanTraceEvent,
 )
+from .remote_rescue import (
+    RemoteRescueCommandEvent,
+    RemoteRescueResultEvent,
+)
 from .telemetry import (
     RobotPoseTelemetryEvent,
     RobotBatteryTelemetryEvent,
@@ -232,4 +236,6 @@ __all__ = [
     'MapSummaryTelemetryEvent',
     'ActionSummaryTelemetryEvent',
     'ControlInputTelemetryEvent',
+    'RemoteRescueCommandEvent',
+    'RemoteRescueResultEvent',
 ]

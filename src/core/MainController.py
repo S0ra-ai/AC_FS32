@@ -58,6 +58,7 @@ from .init import initialize_all
 from .MonitorAPI import MonitorAPI
 from .WorkflowEngine import WorkflowEngine
 from .WatchdogService import WatchdogService
+from .RemoteRescueService import RemoteRescueService
 
 # HAL (硬件抽象层) — 直接导入基础设施
 from .hal import (
@@ -192,6 +193,7 @@ class MainController:
         self._load_platform_config()
         self._load_resilience_config()
         self._init_watchdog_service()
+        self._init_remote_rescue_service()
         self._init_private_states()
         self._subscribe_events()
         self._run_initializers()
@@ -243,6 +245,7 @@ class MainController:
         
         # 工作流引擎 (在 EventBus/StateStore 之后, 子模块之前)
         self.workflow_engine: Optional[WorkflowEngine] = None
+        self.remote_rescue_service: Optional[RemoteRescueService] = None
         
         # .env 首次引导
         try:
@@ -661,6 +664,26 @@ class MainController:
             self.logger.warning(f"[Watchdog] Failed to load watchdog config: {e}, using defaults")
         self.watchdog_service = WatchdogService.from_config(self.event_bus, watchdog_cfg)
         self.watchdog_service.start()
+
+    def _init_remote_rescue_service(self):
+        '''
+        :brief 初始化 RES-06 远程救援服务
+        :desc 从 config/system.json resilience.remote_rescue 读取配置；未配置密钥时服务会拒绝执行命令。
+        '''
+        try:
+            system_cfg: Dict[str, Any] = {}
+            if self.config_manager:
+                system_cfg = self.config_manager.load("system")
+            self.remote_rescue_service = RemoteRescueService.from_system_config(
+                self.event_bus,
+                self.state_store,
+                system_cfg,
+                main_controller=self,
+            )
+            self.remote_rescue_service.start()
+        except Exception as e:
+            self.logger.warning(f"[RemoteRescue] Failed to initialize service: {e}")
+            self.remote_rescue_service = None
 
     def get_platform(self) -> int:
         '''
