@@ -1,7 +1,7 @@
-v0.7.4 - 2026-04-27 (dd1096f) [feature/zhixun-ds-01-tokens]
+v0.7.4 - 2026-04-27 (72134e1) [develop]
 
 ### Added
-- **DS-01: 前端 iOS HIG 设计令牌系统**
+- **DS-01: 前端 iOS HIG 设计令牌系统** (commit dd1096f)
   - 新增 `frontend/src/theme/` 模块：`tokens.ts`、`tokens.scss`、`dark.scss`、`index.ts`、`README.md`、`__demo__/Tokens.vue`
   - 9 组令牌：brand / neutralLight / neutralDark / material / typography / radius / spacing / shadow / motion，TS 端 `as const` + 命名联合类型导出
   - CSS 变量命名约定 `--<group>-<kebab-case>`（如 `--brand-primary`、`--font-size-headline`、`--spacing-16`）
@@ -18,7 +18,27 @@ Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
 ---
 
-v0.7.3 - 2026-04-27 (d8f517c) [develop]
+v0.7.3 - 2026-04-27 (34262ec) [develop]
+
+### Added
+- **RES-04: systemd/NSSM 进程守护脚本与文档** (commit ea9fcf4)
+  - Linux systemd 三文件：`zhixun-robot.service`（主服务，ExecStart=`uv run src/main.py`）、`zhixun-watchdog.timer`（定期探针）、`zhixun-watchdog.service`
+  - `scripts/systemd/{install,uninstall}.sh`：自动化注册/注销（需 sudo）；安装时复制脚本到 `/usr/local/bin/zhixun-*`
+  - `healthcheck.sh`：持续探测 `/health` 和 `/ready` 端点，支持 `GRACE_MODE`（启动后 120s 内跳过失败），失败后 `systemctl restart zhixun-robot`
+  - Windows NSSM 集成：`scripts/windows/install-nssm.ps1`（需管理员），自动下载 NSSM 并注册 `ZhiXunRobot` 服务
+  - 新增 `doc/DEPLOYMENT.md`（一级、二级 Heading，完整说明 systemd/NSSM 流程、健康检查逻辑、故障转移）
+  - 后端配置：`/health` 和 `/ready` 端点由 BE-02 提供
+
+### Notes
+- `healthcheck.sh` GRACE_MODE=1 时启动后 120s 内 health check 失败不触发重启，避免启动期间的瞬时失败
+- NSSM 服务名 `ZhiXunRobot`，启动类型 `SERVICE_AUTO_START`
+- 仍需与运维确认 systemd 目标单元（通常 `multi-user.target`）与开机启动优先级
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+---
+
+v0.7.2 - 2026-04-27 (e852687) [develop]
 
 ### Added
 - **BE-02: 后端启动验证 + OpenAPI 输出 + 端到端 smoke test**
@@ -87,12 +107,11 @@ Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
 ---
 
-v0.7.1 - 2026-04-30 (TBD) [feature/zhixun-res-01-watchdog]
-
+v0.7.1 - 2026-04-27 (4a5f6ca) [develop]
 
 ### Added
 
-- **RES-01: STM32 硬件看门狗喂狗机制** — 应对主控 Python 进程崩溃后 STM32 仍按最后速度运行电机的致命安全问题。
+- **RES-01: STM32 硬件看门狗喂狗机制** — 应对主控 Python 进程崩溃后 STM32 仍按最后速度运行电机的致命安全问题。 (commit 4a5f6ca)
   - `MotorDriver` 新增 `feed_watchdog()` / `start_watchdog()` / `stop_watchdog()` / `_watchdog_feeder_loop()`：默认 200ms 喂狗一次，启动时先发 RESET 帧握手解除 STM32 急停闭锁。
   - 新增 `MotorDriver.attach_runtime(event_bus, state_store)` / `configure_watchdog(...)` 注入运行时句柄与配置。
   - 串口写入失败不再 raise，改为 warning + 失败计数；连续 5 次失败发布 `SubsystemErrorEvent(error_code="HAL_WD_FAIL")`。
