@@ -1,0 +1,51 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e3]:
+    - generic [ref=e36]:
+      - generic [ref=e38]:
+        - generic [ref=e39]:
+          - generic [ref=e40]: AC_FS32
+          - generic [ref=e41]: 智能机器人控制系统
+        - generic [ref=e43]: 离线
+      - generic [ref=e48]:
+        - generic [ref=e51]:
+          - generic [ref=e52]: 快捷操作
+          - generic [ref=e53]:
+            - generic [ref=e54] [cursor=pointer]:
+              - generic [ref=e55]: 🗺️
+              - generic [ref=e56]: 建图
+            - generic [ref=e57] [cursor=pointer]:
+              - generic [ref=e58]: 🛑
+              - generic [ref=e59]: 急停
+            - generic [ref=e60] [cursor=pointer]:
+              - generic [ref=e61]: 💬
+              - generic [ref=e62]: 对话
+            - generic [ref=e63] [cursor=pointer]:
+              - generic [ref=e64]: 📱
+              - generic [ref=e65]: 设备
+        - generic [ref=e67]: 本周运动趋势
+        - generic [ref=e68]:
+          - generic [ref=e69]: 设备状态
+          - generic [ref=e72]: 暂无设备
+      - generic [ref=e75]:
+        - generic [ref=e76]: ✕
+        - generic [ref=e77]: 加载数据失败
+    - generic [ref=e7]:
+      - generic [ref=e10] [cursor=pointer]:
+        - img [ref=e12]
+        - generic [ref=e13]: 首页
+      - generic [ref=e15] [cursor=pointer]:
+        - img [ref=e17]
+        - generic [ref=e18]: 设备
+      - generic [ref=e20] [cursor=pointer]:
+        - img [ref=e22]
+        - generic [ref=e23]: 对话
+      - generic [ref=e25] [cursor=pointer]:
+        - img [ref=e27]
+        - generic [ref=e28]: 健身
+      - generic [ref=e30] [cursor=pointer]:
+        - img [ref=e32]
+        - generic [ref=e33]: 我的
+  - generic:
+    - generic:
+      - generic:
+        - paragraph: Not Found

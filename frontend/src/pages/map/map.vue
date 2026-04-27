@@ -1,178 +1,353 @@
 <template>
-  <tm-sheet :margin="[0, 0]" :padding="[0, 0]" color="grey-5">
-    <scroll-view scroll-y class="content">
-      <!-- 设备选择 -->
-      <view class="section">
-        <tm-text label="SLAM 建图" :fontSize="30" fontWeight="bold" />
-        <tm-sheet :round="4" :margin="[0, 16]" :padding="[0, 0]" :shadow="2">
-          <picker :range="deviceNames" @change="onDeviceChange">
-            <tm-cell
-              title="选择设备"
-              :desc="selectedDeviceName || '请选择'"
-              :showBottomBorder="false"
-            />
-          </picker>
-        </tm-sheet>
-      </view>
+  <view class="page">
+    <desktop-sidebar />
+    <bottom-tab-bar />
 
-      <!-- 建图控制 -->
-      <view class="section">
-        <view class="map-controls">
-          <tm-button
-            block
-            :disabled="!selectedDevice || mapping"
-            :loading="mapping"
-            @click="startMapping"
-            size="g"
-            :round="4"
-          >{{ mapping ? '建图中...' : '🗺️ 开始建图' }}</tm-button>
-          <tm-button
-            block
-            bgColor="red"
-            fontColor="white"
-            :disabled="!mapping"
-            @click="stopMapping"
-            size="g"
-            :round="4"
-          >⏹️ 停止建图</tm-button>
+    <!-- 头部 -->
+    <view class="header">
+      <text class="header-title">地图</text>
+      <button class="header-btn" @click="startMapping">
+        {{ isMappinging ? '暂停' : '开始' }}
+      </button>
+    </view>
+
+    <!-- 进度卡片 -->
+    <view v-if="isMappinging" class="progress-card">
+      <view class="progress-header">
+        <text class="progress-title">建图进度</text>
+        <text class="progress-percent">{{ mapProgress }}%</text>
+      </view>
+      <view class="progress-bar">
+        <view class="progress-fill" :style="{ width: mapProgress + '%' }" />
+      </view>
+      <view class="progress-stats">
+        <view class="stat">
+          <text class="stat-label">扫描面积</text>
+          <text class="stat-value">{{ scannedArea }}㎡</text>
         </view>
-        <tm-sheet
-          v-if="currentSession"
-          :round="4"
-          :margin="[0, 16]"
-          :padding="[24, 24]"
-          :shadow="1"
-        >
-          <tm-text :label="`会话: ${currentSession.session_key}`" :fontSize="24" color="#333" />
-          <tm-text :label="`算力任务: ${currentSession.compute_status}`" :fontSize="22" color="#666" />
-          <tm-text :label="`数据源: ${currentSession.source_mode}`" :fontSize="22" color="#666" />
-        </tm-sheet>
+        <view class="stat">
+          <text class="stat-label">采样帧数</text>
+          <text class="stat-value">{{ frameCount }}</text>
+        </view>
+        <view class="stat">
+          <text class="stat-label">预估完成时间</text>
+          <text class="stat-value">{{ estimatedTime }}</text>
+        </view>
       </view>
+    </view>
 
-      <!-- 实时地图 -->
-      <view class="section" v-if="mapImageUrl">
-        <tm-text label="实时地图" :fontSize="30" fontWeight="bold" />
-        <tm-sheet :round="4" :margin="[0, 16]" :padding="[24, 24]" :shadow="2">
-          <tm-image :src="mapImageUrl" :width="650" :height="400" :round="4" />
-        </tm-sheet>
-      </view>
-
-      <!-- 已保存的地图 -->
+    <scroll-view class="content" scroll-y>
+      <!-- 地图预览 -->
       <view class="section">
-        <tm-text label="已保存的地图" :fontSize="30" fontWeight="bold" />
-        <tm-sheet
-          v-if="savedMaps.length > 0"
-          :round="4"
-          :margin="[0, 16]"
-          :padding="[0, 0]"
-          :shadow="2"
-        >
-          <tm-cell
-            v-for="m in savedMaps"
-            :key="m.id"
-            :title="m.name || m.id"
-            :label="formatDate(m.created_at)"
-            :showBottomBorder="true"
+        <text class="section-title">地图预览</text>
+        <canvas id="mapCanvas" class="map-canvas" />
+      </view>
+
+      <!-- 保存的地图列表 -->
+      <view class="section">
+        <text class="section-title">已保存地图</text>
+        <skeleton v-if="loading" variant="list" :lines="3" />
+        
+        <view v-else class="maps-grid">
+          <view
+            v-for="map in maps"
+            :key="map.id"
+            class="map-item"
+            @click="selectMap(map.id)"
           >
-            <template #right>
-              <view class="map-actions">
-                <tm-text label="查看" color="primary" @click="viewMap(m)" />
-                <tm-text label="删除" color="red" @click="deleteMap(m.id)" />
-              </view>
-            </template>
-          </tm-cell>
-        </tm-sheet>
-        <view v-else class="empty-state">
-          <tm-text label="暂无保存的地图" color="grey" />
+            <view class="map-preview">
+              <text>🗺️</text>
+            </view>
+            <text class="map-name">{{ map.name }}</text>
+            <text class="map-date">{{ formatDate(map.created_at) }}</text>
+          </view>
+        </view>
+
+        <view v-if="maps.length === 0" class="empty-state">
+          <text class="empty-text">暂无保存的地图</text>
         </view>
       </view>
 
-      <view style="height: 40rpx" />
+      <view style="height: 100rpx;" />
     </scroll-view>
-  </tm-sheet>
+
+    <toast ref="toastRef" />
+  </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useDeviceStore } from '@/store/device'
-import { mapApi } from '@/api/modules/map'
+import { ref, onMounted } from 'vue'
+import Toast from '@/components/Toast.vue'
 
-const deviceStore = useDeviceStore()
-const selectedDevice = ref('')
-const mapping = ref(false)
-const mapImageUrl = ref('')
-const savedMaps = ref<any[]>([])
-const currentSession = ref<any>(null)
-
-const deviceNames = computed(() => deviceStore.devices.map((d) => d.name))
-const selectedDeviceName = computed(() => {
-  const d = deviceStore.devices.find((d) => d.id === selectedDevice.value)
-  return d?.name || ''
-})
-
-onMounted(async () => {
-  await deviceStore.fetchDevices()
-  loadSavedMaps()
-})
-
-function onDeviceChange(e: any) {
-  const idx = e.detail.value
-  selectedDevice.value = deviceStore.devices[idx]?.id || ''
+interface MapData {
+  id: string
+  name: string
+  created_at: string
 }
 
-async function startMapping() {
-  if (!selectedDevice.value) return
-  mapping.value = true
-  const res = await mapApi.createSession(selectedDevice.value)
-  const data = (res as any)?.data || res
-  currentSession.value = data?.data || data
-  uni.showToast({ title: '建图会话已创建', icon: 'success' })
+const toastRef = ref<InstanceType<typeof Toast>>()
+const loading = ref(true)
+const isMappinging = ref(false)
+const maps = ref<MapData[]>([])
+
+const mapProgress = ref(0)
+const scannedArea = ref(0)
+const frameCount = ref(0)
+const estimatedTime = ref('--')
+
+function formatDate(dateStr: string): string {
+  const date = new Date(dateStr)
+  return date.toLocaleDateString('zh-CN')
 }
 
-async function stopMapping() {
-  if (!selectedDevice.value) return
-  mapping.value = false
-  await mapApi.stopMapping(selectedDevice.value, selectedDeviceName.value || 'default')
-  currentSession.value = null
-  uni.showToast({ title: '停止建图指令已发送', icon: 'success' })
-  loadSavedMaps()
-}
-
-async function loadSavedMaps() {
+async function loadMaps() {
+  loading.value = true
   try {
-    savedMaps.value = await mapApi.list()
-  } catch (_) {}
+    // TODO: 调用实际 API
+    maps.value = []
+  } catch (e: any) {
+    toastRef.value?.show({
+      message: '加载地图失败',
+      type: 'error',
+    })
+  } finally {
+    loading.value = false
+  }
 }
 
-function viewMap(m: any) {
-  const url = mapApi.getImage(m.id)
-  uni.previewImage({ urls: [url] })
+function startMapping() {
+  if (isMappinging.value) {
+    isMappinging.value = false
+    toastRef.value?.show({
+      message: '已暂停建图',
+      type: 'info',
+    })
+  } else {
+    isMappinging.value = true
+    mapProgress.value = 0
+    toastRef.value?.show({
+      message: '开始建图...',
+      type: 'success',
+    })
+    simulateProgress()
+  }
 }
 
-async function deleteMap(id: string) {
-  uni.showModal({
-    title: '确认删除',
-    content: '删除后不可恢复',
-    success: async (res) => {
-      if (res.confirm) {
-        await mapApi.remove(id)
-        savedMaps.value = savedMaps.value.filter((m) => m.id !== id)
-        uni.showToast({ title: '已删除', icon: 'success' })
-      }
-    },
+function simulateProgress() {
+  if (!isMappinging.value) return
+  
+  mapProgress.value = Math.min(mapProgress.value + Math.random() * 15, 99)
+  scannedArea.value = Math.round(mapProgress.value * 1.5)
+  frameCount.value = Math.round(mapProgress.value * 100)
+  
+  const remainingPercent = 100 - mapProgress.value
+  const estimatedSeconds = Math.round(remainingPercent * 30)
+  const minutes = Math.floor(estimatedSeconds / 60)
+  estimatedTime.value = minutes > 0 ? `${minutes}分钟` : '即将完成'
+  
+  setTimeout(simulateProgress, 1000)
+}
+
+function selectMap(id: string) {
+  toastRef.value?.show({
+    message: '地图编辑功能开发中',
+    type: 'info',
   })
 }
 
-function formatDate(ts: string) {
-  if (!ts) return ''
-  return new Date(ts).toLocaleDateString()
-}
+onMounted(() => {
+  loadMaps()
+})
 </script>
 
 <style scoped>
-.content { height: 100vh; }
-.section { padding: 24rpx 24rpx 0; }
-.map-controls { display: flex; gap: 16rpx; }
-.map-actions { display: flex; gap: 24rpx; align-items: center; }
-.empty-state { padding: 40rpx 0; text-align: center; }
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.header {
+  background: #fff;
+  padding: 16rpx 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #f0f0f0;
+  margin-top: 44px;
+}
+
+.header-title {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.header-btn {
+  padding: 8rpx 16rpx;
+  background: #4361ee;
+  color: #fff;
+  border: none;
+  border-radius: 8rpx;
+  font-size: 24rpx;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.progress-card {
+  background: #fff;
+  padding: 24rpx;
+  margin: 12rpx;
+  border-radius: 12rpx;
+  border-left: 4rpx solid #4361ee;
+}
+
+.progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+
+.progress-title {
+  font-size: 28rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.progress-percent {
+  font-size: 24rpx;
+  color: #4361ee;
+  font-weight: bold;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 8rpx;
+  background: #e0e0e0;
+  border-radius: 4rpx;
+  overflow: hidden;
+  margin-bottom: 16rpx;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4361ee, #3a51d4);
+  border-radius: 4rpx;
+  transition: width 0.3s ease;
+}
+
+.progress-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #f5f7fa;
+  padding: 12rpx;
+  border-radius: 8rpx;
+}
+
+.stat-label {
+  font-size: 22rpx;
+  color: #999;
+  margin-bottom: 4rpx;
+}
+
+.stat-value {
+  font-size: 24rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.content {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.section {
+  padding: 24rpx;
+  background: #fff;
+  margin-bottom: 12rpx;
+}
+
+.section-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 16rpx;
+}
+
+.map-canvas {
+  width: 100%;
+  height: 300rpx;
+  background: #f0f0f0;
+  border-radius: 12rpx;
+}
+
+.maps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+}
+
+.map-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16rpx;
+  background: #f9f9f9;
+  border-radius: 12rpx;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.map-item:active {
+  background: #f0f0f0;
+  transform: scale(0.98);
+}
+
+.map-preview {
+  width: 80rpx;
+  height: 80rpx;
+  background: linear-gradient(135deg, #4361ee, #3a51d4);
+  border-radius: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40rpx;
+  margin-bottom: 8rpx;
+}
+
+.map-name {
+  font-size: 24rpx;
+  font-weight: bold;
+  color: #333;
+  text-align: center;
+  margin-bottom: 4rpx;
+}
+
+.map-date {
+  font-size: 20rpx;
+  color: #999;
+}
+
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40rpx 0;
+  text-align: center;
+}
+
+.empty-text {
+  font-size: 26rpx;
+  color: #999;
+}
 </style>

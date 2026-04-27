@@ -1,0 +1,229 @@
+/**
+ * 响应式设计规则
+ * 基于移动优先的响应式方法
+ */
+
+/* ============ 移动优先设计 ============ */
+
+/* ---- 小于 576px：手机 ---- */
+@media (max-width: 575px) {
+  .container-sm {
+    padding: 0 var(--spacing-3);
+  }
+
+  .grid-2,
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  h1 {
+    font-size: 24px;
+  }
+
+  h2 {
+    font-size: 20px;
+  }
+
+  body {
+    font-size: var(--font-size-body-sm);
+  }
+}
+
+/* ---- 576px 及以上：平板 (landscape) ---- */
+@media (min-width: 576px) {
+  .container {
+    max-width: 540px;
+  }
+
+  .grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ---- 768px 及以上：平板 (portrait) ---- */
+@media (min-width: 768px) {
+  .container {
+    max-width: 720px;
+  }
+
+  .hidden-tablet {
+    display: block !important;
+  }
+
+  .hidden-mobile {
+    display: block !important;
+  }
+
+  body {
+    font-size: var(--font-size-body-md);
+  }
+}
+
+/* ---- 992px 及以上：小桌面 ---- */
+@media (min-width: 992px) {
+  .container {
+    max-width: 960px;
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .hidden-lg {
+    display: none !important;
+  }
+}
+
+/* ---- 1200px 及以上：桌面 ---- */
+@media (min-width: 1200px) {
+  .container {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 0 var(--spacing-4);
+  }
+
+  .grid-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .hidden-xl {
+    display: none !important;
+  }
+}
+
+/* ---- 1400px 及以上：超大桌面 ---- */
+@media (min-width: 1400px) {
+  .container {
+    max-width: 1320px;
+  }
+}
+
+/* ============ 特殊 Breakpoint ============ */
+
+/* 仅限小屏幕 */
+@media (max-width: 991px) {
+  .hidden-until-lg {
+    display: none !important;
+  }
+}
+
+/* 仅限中等屏幕及以上 */
+@media (min-width: 768px) and (max-width: 991px) {
+  .hidden-tablet-only {
+    display: none !important;
+  }
+}
+
+/* 仅限桌面 */
+@media (min-width: 1200px) {
+  .desktop-only {
+    display: block !important;
+  }
+}
+
+/* ============ 触摸设备优化 ============ */
+
+/* 响应触摸的点击区域 */
+@media (hover: none) and (pointer: coarse) {
+  /* 增大可点击区域 */
+  button,
+  a,
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* 移除 hover 效果，使用 active */
+  button:hover {
+    opacity: 1;
+  }
+
+  button:active {
+    opacity: 0.8;
+  }
+}
+
+/* 台式设备优化 */
+@media (hover: hover) and (pointer: fine) {
+  button:hover {
+    opacity: 0.8;
+  }
+}
+
+/* ============ 高分辨率屏幕优化 ============ */
+
+/* Retina 显示屏 */
+@media (-webkit-min-device-pixel-ratio: 2),
+  (min-resolution: 192dpi) {
+  /* 可选：针对高分辨率的优化 */
+}
+
+/* ============ 打印样式 ============ */
+
+@media print {
+  body {
+    background-color: white;
+    color: black;
+  }
+
+  a {
+    color: black;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .container {
+    max-width: 100%;
+  }
+}
+
+/* ============ 暗色模式响应式 ============ */
+
+@media (prefers-color-scheme: dark) {
+  /* 暗色模式特定的响应式调整 */
+  .shadow-sm {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  }
+
+  .shadow-md {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* ============ 减少动画模式 ============ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============ 高对比度模式 ============ */
+
+@media (prefers-contrast: more) {
+  /* 增加文字对比度 */
+  body {
+    font-weight: 500;
+  }
+
+  /* 加强边框颜色 */
+  .border {
+    border-color: var(--color-neutral-900);
+  }
+}
+
+/* ============ 用户自定义颜色 ============ */
+
+@supports (color: var(--user-color-primary)) {
+  :root {
+    /* 用户可以定义自己的颜色 */
+  }
+}

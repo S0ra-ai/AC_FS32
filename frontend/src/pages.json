@@ -53,6 +53,12 @@
       }
     },
     {
+      "path": "pages/conversation/history",
+      "style": {
+        "navigationBarTitleText": "对话历史"
+      }
+    },
+    {
       "path": "pages/fitness/fitness",
       "style": {
         "navigationStyle": "custom"

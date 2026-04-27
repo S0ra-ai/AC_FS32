@@ -1,0 +1,8 @@
+- generic [ref=e186]:
+  - generic [ref=e189]: 服务器配置
+  - generic [ref=e197]:
+    - textbox [ref=e201]: http://localhost:8000
+    - generic [ref=e202]: 
+  - generic [ref=e203]:
+    - generic: 取消
+    - generic: 确认

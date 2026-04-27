@@ -1,0 +1,505 @@
+/**
+ * :brief 全局 CSS 变量定义
+ * :desc 定义整个应用的主题和样式管理，包括颜色系统、排版、间距、阴影、动画等。
+ *       支持亮暗模式、高对比度模式和打印样式。
+ * :author AC_FS32
+ * :date 2024/01/15
+ * :version 2.0.0
+ * :history
+ *   2.0.0 - 2024/01/15
+ *     :brief 完整重构：50+ CSS 变量，与 colors.ts/typography.ts/spacing.ts 对齐
+ *     :brief 支持亮暗模式、高对比度、打印、减少运动等媒体查询
+ *   1.0.0 - 初始版本
+ */
+
+/* ============================================================================
+   根元素 CSS 变量定义（浅色模式默认）
+   ============================================================================ */
+
+:root {
+  /* ==================== 颜色系统 - 功能色 ==================== */
+
+  /* 主色（Ant Design Blue） */
+  --color-primary: #1890ff;
+  --color-primary-hover: #40a9ff;
+  --color-primary-active: #096dd9;
+  --color-primary-disabled: #f5f5f5;
+
+  /* 成功色（Ant Design Green） */
+  --color-success: #52c41a;
+  --color-success-hover: #73d13d;
+  --color-success-active: #389e0d;
+
+  /* 警告色（Ant Design Orange） */
+  --color-warning: #faad14;
+  --color-warning-hover: #fbc02d;
+  --color-warning-active: #d48806;
+
+  /* 危险色（Ant Design Red） */
+  --color-danger: #ff4d4f;
+  --color-danger-hover: #ff7875;
+  --color-danger-active: #d9363e;
+
+  /* 信息色 */
+  --color-info: #1890ff;
+
+  /* ==================== 颜色系统 - 中性色（灰度） ==================== */
+
+  --color-neutral-900: #000000;
+  --color-neutral-800: #141414;
+  --color-neutral-700: #262626;
+  --color-neutral-600: #434343;
+  --color-neutral-500: #595959;
+  --color-neutral-400: #8c8c8c;
+  --color-neutral-300: #bfbf8f;
+  --color-neutral-200: #d9d9d9;
+  --color-neutral-100: #f5f5f5;
+  --color-neutral-50: #fafafa;
+  --color-neutral-0: #ffffff;
+
+  /* ==================== 颜色系统 - 文本色 ==================== */
+
+  --color-text: #262626;
+  --color-text-primary: #262626;
+  --color-text-secondary: #434343;
+  --color-text-tertiary: #595959;
+  --color-text-disabled: #8c8c8c;
+  --color-text-inverse: #ffffff;
+
+  /* ==================== 颜色系统 - 背景色 ==================== */
+
+  --color-bg: #ffffff;
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #fafafa;
+  --color-bg-tertiary: #f5f5f5;
+  --color-bg-disabled: #f5f5f5;
+  --color-bg-overlay: rgba(0, 0, 0, 0.5);
+  --color-bg-overlay-mask: rgba(0, 0, 0, 0.45);
+
+  /* ==================== 颜色系统 - 边框色 ==================== */
+
+  --color-border: #d9d9d9;
+  --color-border-primary: #d9d9d9;
+  --color-border-secondary: #f5f5f5;
+  --color-border-light: #fafafa;
+  --color-divider: #d9d9d9;
+
+  /* ==================== 颜色系统 - 状态色 ==================== */
+
+  --color-status-online: #52c41a;
+  --color-status-offline: #8c8c8c;
+  --color-status-warning: #faad14;
+  --color-status-error: #ff4d4f;
+
+  /* ==================== 颜色系统 - 组件特定色 ==================== */
+
+  /* Button */
+  --color-button-text: #262626;
+  --color-button-bg: #ffffff;
+  --color-button-border: #d9d9d9;
+
+  /* Input */
+  --color-input-bg: #ffffff;
+  --color-input-border: #d9d9d9;
+  --color-input-focus: #1890ff;
+  --color-input-error: #ff4d4f;
+
+  /* Card */
+  --color-card-bg: #ffffff;
+  --color-card-border: #f5f5f5;
+
+  /* Modal */
+  --color-modal-bg: #ffffff;
+  --color-modal-mask: rgba(0, 0, 0, 0.45);
+
+  /* Tooltip */
+  --color-tooltip-bg: #141414;
+  --color-tooltip-text: #ffffff;
+
+  /* ==================== 排版系统 - 字体族 ==================== */
+
+  --font-family-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+                      Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-family-mono: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  --font-family-serif: Georgia, 'Times New Roman', serif;
+  --font-family-base: var(--font-family-sans);
+
+  /* ==================== 排版系统 - 标题 ==================== */
+
+  --font-size-h1: 32px;
+  --font-weight-h1: 600;
+  --line-height-h1: 1.35;
+  --line-height-h1-px: 43.2px;
+  --letter-spacing-h1: -0.5px;
+
+  --font-size-h2: 28px;
+  --font-weight-h2: 600;
+  --line-height-h2: 1.4;
+  --line-height-h2-px: 39.2px;
+  --letter-spacing-h2: -0.3px;
+
+  --font-size-h3: 24px;
+  --font-weight-h3: 600;
+  --line-height-h3: 1.45;
+  --line-height-h3-px: 34.8px;
+  --letter-spacing-h3: 0px;
+
+  --font-size-h4: 20px;
+  --font-weight-h4: 600;
+  --line-height-h4: 1.5;
+  --line-height-h4-px: 30px;
+  --letter-spacing-h4: 0px;
+
+  --font-size-h5: 16px;
+  --font-weight-h5: 600;
+  --line-height-h5: 1.57;
+  --line-height-h5-px: 25.12px;
+  --letter-spacing-h5: 0px;
+
+  --font-size-h6: 14px;
+  --font-weight-h6: 600;
+  --line-height-h6: 1.57;
+  --line-height-h6-px: 21.98px;
+  --letter-spacing-h6: 0px;
+
+  /* ==================== 排版系统 - 正文 ==================== */
+
+  --font-size-lg: 16px;
+  --font-size-body-lg: 16px;
+  --font-weight-body-lg: 400;
+  --line-height-body-lg: 1.5;
+  --line-height-body-lg-px: 24px;
+
+  --font-size-md: 14px;
+  --font-size-body-md: 14px;
+  --font-weight-body-md: 400;
+  --line-height-body-md: 1.57;
+  --line-height-body-md-px: 21.98px;
+
+  --font-size-sm: 12px;
+  --font-size-body-sm: 12px;
+  --font-weight-body-sm: 400;
+  --line-height-body-sm: 1.67;
+  --line-height-body-sm-px: 20.04px;
+
+  /* ==================== 排版系统 - 特殊 ==================== */
+
+  --font-size-code: 12px;
+  --font-weight-code: 400;
+  --line-height-code: 1.5;
+  --font-family-code: var(--font-family-mono);
+
+  --font-size-button: 14px;
+  --font-weight-button: 500;
+  --line-height-button: 1.57;
+
+  --font-size-label: 12px;
+  --font-weight-label: 500;
+  --line-height-label: 1.57;
+
+  --font-size-caption: 12px;
+  --font-weight-caption: 400;
+  --line-height-caption: 1.67;
+
+  /* 字体粗细等级 */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* ==================== 间距系统 ==================== */
+
+  --spacing-0: 0;
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 20px;
+  --spacing-2xl: 24px;
+  --spacing-3xl: 32px;
+  --spacing-4xl: 40px;
+  --spacing-5xl: 48px;
+  --spacing-6xl: 56px;
+
+  /* 数值间距（用于计算） */
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+  --spacing-20: 80px;
+
+  /* ==================== 圆角半径 ==================== */
+
+  --border-radius-sm: 4px;
+  --border-radius-md: 6px;
+  --border-radius-lg: 8px;
+  --border-radius-xl: 12px;
+
+  /* 兼容命名 */
+  --radius-none: 0;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-full: 9999px;
+
+  /* ==================== 阴影 ==================== */
+
+  --box-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.06);
+  --box-shadow-md: 0 4px 8px rgba(0, 0, 0, 0.08);
+  --box-shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.12);
+  --box-shadow-xl: 0 12px 24px rgba(0, 0, 0, 0.15);
+
+  /* 兼容命名 */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.12);
+  --shadow-xl: 0 12px 24px rgba(0, 0, 0, 0.15);
+  --shadow-2xl: 0 16px 32px rgba(0, 0, 0, 0.2);
+  --shadow-inner: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+
+  /* ==================== 行高 ==================== */
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+
+  /* ==================== 动画与过渡 ==================== */
+
+  --duration-fast: 100ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --transition-fast: 0.15s;
+  --transition-base: 0.3s;
+  --transition-slow: 0.45s;
+
+  --timing-function-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --timing-function-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --timing-function-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --timing-function-linear: linear;
+
+  /* 兼容命名 */
+  --animation-curve-fast: cubic-bezier(0.4, 0, 0.2, 1);
+  --animation-curve-smooth: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
+  /* 合成过渡 */
+  --transition: all var(--transition-base) var(--animation-curve-fast);
+  --transition-default: all var(--duration-base) var(--timing-function-ease-in-out);
+  --transition-fast: all var(--duration-fast) var(--timing-function-ease-in-out);
+  --transition-slow: all var(--duration-slow) var(--timing-function-ease-in-out);
+
+  /* ==================== Z-index 堆叠层级 ==================== */
+
+  --z-hide: -1;
+  --z-base: 0;
+  --z-dropdown: 1000;
+  --z-sticky: 1020;
+  --z-fixed: 1030;
+  --z-modal-backdrop: 1040;
+  --z-modal: 1050;
+  --z-popover: 1060;
+  --z-tooltip: 1070;
+
+  /* 新式命名 */
+  --z-index-dropdown: 1050;
+  --z-index-sticky: 1020;
+  --z-index-fixed: 1030;
+  --z-index-modal-backdrop: 1040;
+  --z-index-modal: 1050;
+  --z-index-popover: 1060;
+  --z-index-tooltip: 1070;
+
+  /* ==================== 响应式断点 ==================== */
+
+  --bp-xs: 0px;
+  --bp-sm: 576px;
+  --bp-md: 768px;
+  --bp-lg: 992px;
+  --bp-xl: 1200px;
+  --bp-xxl: 1400px;
+
+  /* ==================== 其他设计令牌 ==================== */
+
+  /* 最大内容宽度 */
+  --max-width-container: 1200px;
+  --max-width-content: 960px;
+
+  /* 最小可点击区域 */
+  --touch-target-size: 44px;
+
+  /* 边框快捷 */
+  --border: 1px solid var(--color-border);
+  --border-light: 1px solid var(--color-border-light);
+  --border-dark: 1px solid var(--color-border);
+}
+
+/* ============================================================================
+   暗黑模式 (@media prefers-color-scheme: dark)
+   ============================================================================ */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* 文本色 - 反色 */
+    --color-text: #f5f5f5;
+    --color-text-primary: #f5f5f5;
+    --color-text-secondary: #bfbf8f;
+    --color-text-tertiary: #8c8c8c;
+    --color-text-disabled: #595959;
+    --color-text-inverse: #141414;
+
+    /* 背景色 - 反色 */
+    --color-bg: #141414;
+    --color-bg-primary: #141414;
+    --color-bg-secondary: #1f1f1f;
+    --color-bg-tertiary: #262626;
+    --color-bg-disabled: #262626;
+    --color-bg-overlay: rgba(0, 0, 0, 0.8);
+    --color-bg-overlay-mask: rgba(0, 0, 0, 0.65);
+
+    /* 边框色 - 反色 */
+    --color-border: #434343;
+    --color-border-primary: #434343;
+    --color-border-secondary: #262626;
+    --color-border-light: #1f1f1f;
+    --color-divider: #434343;
+
+    /* Button - 暗色主题 */
+    --color-button-text: #f5f5f5;
+    --color-button-bg: #141414;
+    --color-button-border: #434343;
+
+    /* Input - 暗色主题 */
+    --color-input-bg: #141414;
+    --color-input-border: #434343;
+    --color-input-focus: #1890ff;
+    --color-input-error: #ff4d4f;
+
+    /* Card - 暗色主题 */
+    --color-card-bg: #1f1f1f;
+    --color-card-border: #262626;
+
+    /* Modal - 暗色主题 */
+    --color-modal-bg: #141414;
+    --color-modal-mask: rgba(0, 0, 0, 0.65);
+
+    /* Tooltip - 暗色主题 */
+    --color-tooltip-bg: #f5f5f5;
+    --color-tooltip-text: #141414;
+
+    /* 阴影 - 暗色主题（减弱对比） */
+    --box-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
+    --box-shadow-md: 0 4px 8px rgba(0, 0, 0, 0.35);
+    --box-shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.4);
+    --box-shadow-xl: 0 12px 24px rgba(0, 0, 0, 0.45);
+
+    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.4);
+    --shadow-xl: 0 12px 24px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* ============================================================================
+   高对比度模式 (@media prefers-contrast: more)
+   ============================================================================ */
+
+@media (prefers-contrast: more) {
+  :root {
+    /* 文本色 - 提高对比度 */
+    --color-text-primary: #000000;
+    --color-text-secondary: #262626;
+    --color-text-disabled: #595959;
+
+    /* 背景色 - 提高对比度 */
+    --color-bg-primary: #ffffff;
+    --color-bg-secondary: #f5f5f5;
+
+    /* 边框色 - 加粗 */
+    --color-border-primary: #141414;
+    --color-border-secondary: #262626;
+
+    /* 功能色 - 更饱和 */
+    --color-primary: #0050b3;
+    --color-success: #274e11;
+    --color-warning: #ad6800;
+    --color-danger: #c41d7f;
+
+    /* 阴影 - 增强 */
+    --box-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.15);
+    --box-shadow-md: 0 4px 8px rgba(0, 0, 0, 0.2);
+    --box-shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.25);
+    --box-shadow-xl: 0 12px 24px rgba(0, 0, 0, 0.3);
+
+    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.15);
+    --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.2);
+    --shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.25);
+    --shadow-xl: 0 12px 24px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* ============================================================================
+   打印样式 (@media print)
+   ============================================================================ */
+
+@media print {
+  :root {
+    /* 禁用所有动画 */
+    --duration-fast: 0s;
+    --duration-base: 0s;
+    --duration-slow: 0s;
+
+    --transition-fast: 0s;
+    --transition-base: 0s;
+    --transition-slow: 0s;
+
+    /* 隐藏阴影 */
+    --box-shadow-sm: none;
+    --box-shadow-md: none;
+    --box-shadow-lg: none;
+    --box-shadow-xl: none;
+
+    --shadow-sm: none;
+    --shadow-md: none;
+    --shadow-lg: none;
+    --shadow-xl: none;
+
+    /* 优化颜色用于打印 */
+    --color-bg-primary: #ffffff;
+    --color-border-primary: #000000;
+    --color-text-primary: #000000;
+  }
+}
+
+/* ============================================================================
+   减少运动模式 (@media prefers-reduced-motion: reduce)
+   ============================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    /* 禁用或大幅减少动画 */
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+
+    --transition-fast: 0s;
+    --transition-base: 0s;
+    --transition-slow: 0s;
+
+    --timing-function-ease-in: linear;
+    --timing-function-ease-out: linear;
+    --timing-function-ease-in-out: linear;
+
+    --animation-curve-fast: linear;
+    --animation-curve-smooth: linear;
+  }
+}

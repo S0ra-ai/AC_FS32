@@ -1,0 +1,22 @@
+- generic [ref=e83]:
+  - generic [ref=e84]:
+    - generic [ref=e85]: AC_FS32
+    - generic [ref=e86]: 智能机器人控制系统
+  - generic [ref=e87]:
+    - generic [ref=e89]:
+      - generic [ref=e92]:
+        - generic: 请输入用户名
+        - textbox [ref=e93]
+      - generic [ref=e94]: 
+    - generic [ref=e97]:
+      - generic [ref=e100]:
+        - generic: 请输入密码
+        - textbox [ref=e101]
+      - generic [ref=e102]: 
+      - generic [ref=e103]: 
+    - generic [ref=e104]:
+      - generic [ref=e106]: 记住密码
+      - generic [ref=e107]: 忘记密码？
+    - generic: 登录
+    - generic [ref=e110]: "服务器: http://localhost:8000"
+    - generic [ref=e112]: 没有账号？立即注册

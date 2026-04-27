@@ -16,9 +16,20 @@ export interface MappingSessionInfo {
   created_at: string
 }
 
+export interface MapMetadata {
+  id: string
+  name: string
+  created_at: string
+  size?: number
+  grid_quality?: 'high' | 'medium' | 'low'
+}
+
 export const mapApi = {
   list: () =>
     http.get<any[]>('/api/maps'),
+
+  getMaps: () =>
+    http.get<MapMetadata[]>('/api/maps'),
 
   createSession: (deviceId: string, data: {
     source_mode?: string

@@ -29,9 +29,10 @@ const currentPath = ref('')
 const navItems = [
   { path: '/pages/index/index', label: '首页', emoji: '🏠' },
   { path: '/pages/devices/devices', label: '设备', emoji: '📱' },
+  { path: '/pages/map/map', label: '地图', emoji: '🗺️' },
   { path: '/pages/conversation/conversation', label: '对话', emoji: '💬' },
-  { path: '/pages/fitness/fitness', label: '健身', emoji: '🏋️' },
-  { path: '/pages/settings/settings', label: '设置', emoji: '⚙️' },
+  { path: '/pages/fitness/fitness', label: '任务', emoji: '✓' },
+  { path: '/pages/settings/settings', label: '我的', emoji: '⚙️' },
 ]
 
 onMounted(() => {

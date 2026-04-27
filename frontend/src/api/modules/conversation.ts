@@ -32,6 +32,9 @@ export const conversationApi = {
       limit,
     }),
 
+  getConversations: () =>
+    http.get<any[]>('/api/conversations'),
+
   getHistory: (conversationId: string, page: number = 1, limit: number = 50) =>
     http.get('/api/conversation/history', {
       conversation_id: conversationId,
@@ -46,6 +49,9 @@ export const conversationApi = {
 
   deleteConversation: (conversationId: string) =>
     http.del(`/api/conversation/history/${conversationId}`),
+
+  exportConversation: (conversationId: string, format: 'pdf' | 'txt' = 'txt') =>
+    http.post(`/api/conversations/${conversationId}/export`, { format }),
 }
 
 /**

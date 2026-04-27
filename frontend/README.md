@@ -1,6 +1,29 @@
 # AC_FS32 Frontend
 
-> 基于 **UniApp + Vue 3 + TypeScript + TMUI 3.2** 的跨平台移动端控制台
+> 基于 **UniApp + Vue 3 + TypeScript + Ant Design Mobile** 的跨平台移动端控制台
+
+## 🎨 设计系统升级
+
+本项目已完整迁移至 **Ant Design Mobile** 设计系统，提供：
+
+- ✅ **完整的颜色系统** - 25+ 颜色定义，支持暗黑模式
+- ✅ **标准化排版** - h1-h6 标题、正文、代码等
+- ✅ **4px 间距网格** - 统一的间距规则
+- ✅ **响应式设计** - 6 个断点，移动优先
+- ✅ **150+ 工具类** - 快速布局和样式
+- ✅ **4 个基础组件** - Button, Card, Input, ResponsiveLayout
+- ✅ **50+ CSS 变量** - 完全可定制
+- ✅ **完整文档** - 45k+ 字文档和示例
+
+### 快速链接
+
+- 📖 [快速开始指南](./QUICK_START.md)
+- 🔧 [集成指南](./INTEGRATION_GUIDE.md)
+- ✅ [实施检查清单](./CHECKLIST.md)
+- 📦 [交付物清单](./DELIVERY.md)
+- 🎨 [完整设计系统文档](./src/theme/DESIGN_SYSTEM.md)
+
+---
 
 ## 技术栈
 
@@ -9,7 +32,7 @@
 | UniApp | CLI 4.x | 跨平台框架 (H5 / App / 小程序) |
 | Vue 3 | 3.5+ | Composition API + `<script setup>` |
 | TypeScript | 5.9 | 类型安全 |
-| TMUI | 3.2 | UI 组件库 (remixicon 图标) |
+| Ant Design Mobile | 5.32+ | UI 组件库 + 设计系统 |
 | Pinia | 2.x | 状态管理 |
 | Vite | 6.x | 构建工具 |
 

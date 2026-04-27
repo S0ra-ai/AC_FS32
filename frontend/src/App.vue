@@ -1,10 +1,23 @@
 <script setup lang="ts">
+import { ref, onMounted } from 'vue'
 import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/store/auth'
 import { useSystemStore } from '@/store/system'
+import Toast from '@/components/Toast.vue'
+import { initToast } from '@/utils/toast'
+
+// Toast 组件引用
+const toastRef = ref()
 
 // 不需要登录即可访问的页面
 const PUBLIC_PAGES = ['/pages/login/login', '/pages/register/register']
+
+onMounted(() => {
+  // 初始化 Toast 实例
+  if (toastRef.value) {
+    initToast(toastRef.value)
+  }
+})
 
 onLaunch(() => {
   console.log('[App] Launch')
@@ -45,16 +58,23 @@ onHide(() => {
 })
 </script>
 
+<template>
+  <Toast ref="toastRef" />
+</template>
+
 <style>
 @import url(@/uni_modules/tm-ui/css/remixicon.min.css);
 @import url(@/uni_modules/tm-ui/css/tmui.css);
+@import '@/theme/variables.css';
+@import '@/styles/global.css';
+@import '@/styles/utilities.css';
+@import '@/styles/responsive.css';
 
 page {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  font-size: 28rpx;
-  color: #333333;
-  background-color: #f5f5f5;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-body-md);
+  color: var(--color-text);
+  background-color: var(--color-bg);
 }
 
 .container {
