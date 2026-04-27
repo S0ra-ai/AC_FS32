@@ -40,6 +40,33 @@ class SystemModeChangeEvent(SystemLifecycleEvent):
 
 
 @dataclass
+class ConnectivityHeartbeatEvent(SystemLifecycleEvent):
+    '''后端/MQTT/WS 连通性心跳事件'''
+    channel: str = "backend"
+    connected: bool = True
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class ConnectivityStatusEvent(SystemLifecycleEvent):
+    '''系统连通性状态变化事件'''
+    status: str = "online"
+    offline: bool = False
+    channels: Dict[str, Any] = field(default_factory=dict)
+    buffer_size: int = 0
+
+
+@dataclass
+class OfflineBufferFlushEvent(SystemLifecycleEvent):
+    '''离线缓冲 flush 尝试结果事件'''
+    record_count: int = 0
+    dropped_count: int = 0
+    flushed: bool = False
+    status: str = ""
+    cache_path: str = ""
+
+
+@dataclass
 class SystemStoppingEvent(SystemLifecycleEvent):
     '''系统停止中事件
     

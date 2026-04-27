@@ -59,10 +59,14 @@ from .MonitorAPI import MonitorAPI
 from .WorkflowEngine import WorkflowEngine
 from .WatchdogService import WatchdogService
 <<<<<<< HEAD
+<<<<<<< HEAD
 from .RemoteRescueService import RemoteRescueService
 =======
 from .ResourceGuard import ResourceGuard
 >>>>>>> origin/feature/zhixun-res-07-resource-guard
+=======
+from .OfflineModeService import OfflineModeService
+>>>>>>> origin/feature/zhixun-res-08-offline-mode
 
 # HAL (硬件抽象层) — 直接导入基础设施
 from .hal import (
@@ -211,8 +215,13 @@ class MainController:
         # 5. 子模块与硬件变量
         self._init_submodule_vars()
         self._init_hal_vars()
+<<<<<<< HEAD
         self._init_resource_guard()
         
+=======
+        self._init_offline_mode_service()
+
+>>>>>>> origin/feature/zhixun-res-08-offline-mode
         # 6. 监控服务
         self._init_monitor_server()
         
@@ -265,6 +274,7 @@ class MainController:
         self._platform_type: int = PLATFORM_TEST
         self._system_mode: str = SYSTEM_MODE_NORMAL
         self._system_mode_lock = threading.RLock()
+        self.offline_mode_service: Optional[OfflineModeService] = None
         self._safe_mode_enabled: bool = True
         self._degraded_after_fatal_count: int = 2
         self._safe_after_fatal_count: int = 4
@@ -675,6 +685,7 @@ class MainController:
         self.watchdog_service.start()
 
 <<<<<<< HEAD
+<<<<<<< HEAD
     def _init_remote_rescue_service(self):
         '''
         :brief 初始化 RES-06 远程救援服务
@@ -731,6 +742,67 @@ class MainController:
         self.state_store.set(KEY_RESOURCE_LAST_ACTION, "")
         self.state_store.set(KEY_RESOURCE_LOG_HEAVY_PAUSED, False)
 >>>>>>> origin/feature/zhixun-res-07-resource-guard
+=======
+    def _init_offline_mode_service(self):
+        '''
+        :brief 初始化 RES-08 离线模式服务
+        :desc 读取 resilience.offline_mode 配置；服务启动在 start() 中执行，避免初始化期误判离线。
+        '''
+        offline_cfg: Dict[str, Any] = {}
+        try:
+            if self.config_manager:
+                system_cfg = self.config_manager.load("system")
+                offline_cfg = (system_cfg.get("resilience", {}) or {}).get("offline_mode", {}) or {}
+        except Exception as e:
+            self.logger.warning(f"[OfflineMode] Failed to load offline config: {e}, using defaults")
+        try:
+            from config import PROJECT_ROOT
+            self.offline_mode_service = OfflineModeService.from_config(
+                self.event_bus,
+                self.state_store,
+                offline_cfg,
+                mode_transition_hook=self._transition_system_mode,
+                flush_hook=self._flush_offline_buffer_to_backend,
+                has_active_fatal_hook=self._has_active_fatal_condition,
+                project_root=PROJECT_ROOT,
+            )
+        except Exception as e:
+            self.offline_mode_service = None
+            self.logger.warning(f"[OfflineMode] Failed to initialize service: {e}")
+
+    def _flush_offline_buffer_to_backend(self, summary: Dict[str, Any]) -> bool:
+        '''
+        :brief 通过 MQTT hook 将离线摘要放入后端发送队列；无连接时显式保留本地缓存
+        '''
+        if not self.state_store.get("mqtt_client.connected", False):
+            self.logger.warning("[OfflineMode] MQTT unavailable; offline buffer remains cached locally")
+            return False
+        try:
+            from sub.mqtt_client.events import TelemetryPublishEvent
+            self.event_bus.publish(TelemetryPublishEvent(
+                source="OfflineModeService",
+                topic_suffix="events/offline-buffer",
+                payload=summary,
+                qos=1,
+            ))
+            self.logger.info(
+                "[OfflineMode] Queued %s offline record(s) for backend replay",
+                summary.get("record_count", 0),
+            )
+            return True
+        except Exception as exc:
+            self.logger.warning(f"[OfflineMode] Failed to queue offline buffer replay: {exc}")
+            return False
+
+    def _has_active_fatal_condition(self) -> bool:
+        '''
+        :brief 判断是否仍存在阻止恢复 NORMAL 的活动致命状态
+        '''
+        if self.get_system_mode() == SYSTEM_MODE_SAFE:
+            return True
+        statuses = self.state_store.get(KEY_INTERNAL_SUBMODULES_STATUS, {}) or {}
+        return any(status in ("failed", "error") for status in statuses.values())
+>>>>>>> origin/feature/zhixun-res-08-offline-mode
 
     def get_platform(self) -> int:
         '''
@@ -1802,9 +1874,15 @@ class MainController:
         watchdog = getattr(self, "watchdog_service", None)
         if watchdog is not None:
             watchdog.start()
+<<<<<<< HEAD
         resource_guard = getattr(self, "resource_guard", None)
         if resource_guard is not None:
             resource_guard.start()
+=======
+        offline_service = getattr(self, "offline_mode_service", None)
+        if offline_service is not None:
+            offline_service.start()
+>>>>>>> origin/feature/zhixun-res-08-offline-mode
 
         # 发布系统启动中事件
         self.event_bus.publish(SystemStartingEvent(reason="main_controller_start"))
@@ -1962,6 +2040,9 @@ class MainController:
         watchdog = getattr(self, "watchdog_service", None)
         if watchdog is not None:
             watchdog.stop()
+        offline_service = getattr(self, "offline_mode_service", None)
+        if offline_service is not None:
+            offline_service.stop()
         
         # 停止 fatal error monitor
         self._fatal_monitor_running = False

@@ -62,6 +62,20 @@
       "timeout_seconds": 15,
       "check_interval_seconds": 1
     },
+    "offline_mode": {
+      "_comment": "RES-08 离线模式：后端/MQTT/WS 全部超过 timeout 未连接时进入 DEGRADED，本地缓存轻量事件/日志，重连后尝试通过 MQTT replay",
+      "enabled": true,
+      "timeout_seconds": 30,
+      "check_interval_seconds": 1,
+      "monitored_channels": [
+        "backend",
+        "mqtt",
+        "ws"
+      ],
+      "buffer_max_records": 500,
+      "persist_enabled": true,
+      "cache_file": "logs/offline-buffer.jsonl"
+    },
     "safe_mode": {
       "_comment": "RES-03 三级降级模式：NORMAL -> DEGRADED -> SAFE；SAFE 仅保留监控/通信/安全停机链路",
       "enabled": true,

@@ -106,6 +106,69 @@ KEY_SYSTEM_EFFECTIVE_PLATFORM = "system.effective_platform"
 KEY_SYSTEM_MODE = "system.mode"
 
 '''
+系统是否处于后端离线状态
+:type bool
+:values True - 后端/MQTT/WS 链路超时，启用本地降级 | False - 至少一条后端链路在线
+'''
+KEY_SYSTEM_OFFLINE = "system.offline"
+
+'''
+后端连通性摘要状态
+:type str
+:values online | offline
+'''
+KEY_SYSTEM_CONNECTIVITY = "system.connectivity"
+
+'''
+后端连通性通道详情
+:type dict
+:values backend/mqtt/ws 等通道的 connected、age_seconds、last_heartbeat_ts
+'''
+KEY_SYSTEM_CONNECTIVITY_DETAIL = "system.connectivity.detail"
+
+'''
+最近后端心跳时间
+:type float
+:values Unix 时间戳
+'''
+KEY_SYSTEM_LAST_BACKEND_HEARTBEAT = "system.connectivity.last_backend_heartbeat"
+
+'''
+离线本地缓冲当前记录数
+:type int
+:values 0..buffer_max_records
+'''
+KEY_SYSTEM_OFFLINE_BUFFER_SIZE = "system.offline_buffer.size"
+
+'''
+离线本地缓冲累计丢弃记录数
+:type int
+:values 非负整数
+'''
+KEY_SYSTEM_OFFLINE_BUFFER_DROPPED = "system.offline_buffer.dropped"
+
+'''
+离线本地缓冲文件缓存路径
+:type str
+:values logs/offline-buffer.jsonl 或配置路径
+'''
+KEY_SYSTEM_OFFLINE_CACHE_PATH = "system.offline_buffer.cache_path"
+
+'''
+离线缓冲是否仍等待后端 flush
+:type bool
+:values True - 等待可用后端 hook | False - 无待 flush 数据或已进入发送队列
+'''
+KEY_SYSTEM_OFFLINE_FLUSH_PENDING = "system.offline_buffer.flush_pending"
+
+'''
+离线缓冲最近 flush 状态
+:type str
+:values never | empty | queued | pending_no_backend_hook
+'''
+KEY_SYSTEM_OFFLINE_LAST_FLUSH_STATUS = "system.offline_buffer.last_flush_status"
+
+'''
 系统初始化状态
 :type bool
 :values True - 系统已完成初始化 | False - 系统未初始化

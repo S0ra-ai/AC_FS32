@@ -218,6 +218,35 @@ uv run python src/main.py
 
 启用后访问 `http://<robot-ip>:9090` 即可打开 7 页 Web 控制面板：
 
+### 4.5 RES-08 离线模式与本地降级
+
+`resilience.offline_mode` 默认启用。机器人侧持续跟踪 `backend` / `mqtt` / `ws` 三类后端连通性；当所有链路超过 `timeout_seconds`（默认 30 秒）无有效心跳或连接时：
+
+- 设置 `system.offline=true`、`system.connectivity=offline`，并发布 `ConnectivityStatusEvent`；
+- 通过 RES-03 切入 `DEGRADED`，保留 HAL、底盘控制、急停、安全/避障等本地链路，不主动进入 `SAFE`；
+- 将离线期间的轻量事件与 INFO+ 日志摘要写入固定大小内存 ring buffer；
+- 如 `persist_enabled=true`，同步缓存到 `logs/offline-buffer.jsonl`（或 `cache_file` 配置路径）。
+
+后端恢复时，发布 `ConnectivityStatusEvent(status=online)`，并尝试通过 MQTT `events/offline-buffer` topic replay 缓冲摘要。若 MQTT/backend hook 不可用，不会伪造成功；`system.offline_buffer.flush_pending=true` 且文件缓存继续保留，便于运维手动收集。
+
+可由后端/通信模块发布 `ConnectivityHeartbeatEvent(channel="backend"|"mqtt"|"ws", connected=True)` 刷新心跳；MQTT 子模块的 `MqttConnectedEvent` / `MqttDisconnectedEvent` 会被自动识别。
+
+```json
+{
+  "resilience": {
+    "offline_mode": {
+      "enabled": true,
+      "timeout_seconds": 30,
+      "check_interval_seconds": 1,
+      "monitored_channels": ["backend", "mqtt", "ws"],
+      "buffer_max_records": 500,
+      "persist_enabled": true,
+      "cache_file": "logs/offline-buffer.jsonl"
+    }
+  }
+}
+```
+
 | 页面 | 功能 |
 |------|------|
 | 仪表盘 | 事件统计、CPU/内存/运行时长 |
