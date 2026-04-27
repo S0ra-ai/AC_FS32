@@ -50,5 +50,11 @@
   "debug": {
     "enabled": true
   },
+  "resilience": {
+    "_comment": "子模块重启韧性配置：滑动窗口策略避免长时间运行后所有模块陆续被永久标 failed",
+    "restart_window_seconds": 300,
+    "max_restart_attempts": 3,
+    "stable_runtime_threshold_seconds": 60
+  },
   "env_imported": true
 }

@@ -53,6 +53,7 @@ from .StreamChannel import StreamChannel
 # 内部模块 — 直接导入
 from .ConfigManager import ConfigManager
 from .ModelManager import get_model_manager
+from .RestartCounter import RestartCounter
 from .init import initialize_all
 from .MonitorAPI import MonitorAPI
 from .WorkflowEngine import WorkflowEngine
@@ -163,8 +164,12 @@ class MainController:
         负责系统初始化、资源调度、硬件生命周期管理及子模块统一管理
     '''
     
-    # 子模块最大重启尝试次数
+    # 子模块最大重启尝试次数（默认值，可被 system.json resilience.max_restart_attempts 覆盖）
     MAX_RESTART_ATTEMPTS = 3
+    # 滑动窗口宽度（秒），可被 system.json resilience.restart_window_seconds 覆盖
+    RESTART_WINDOW_SECONDS = 300.0
+    # 模块稳定运行多久后清零计数（秒），可被 system.json resilience.stable_runtime_threshold_seconds 覆盖
+    STABLE_RUNTIME_THRESHOLD_SECONDS = 60.0
     
     def __init__(self, debug: bool = False):
         self._start_time = time.time()
@@ -179,6 +184,7 @@ class MainController:
         
         # 3. 平台与私有状态
         self._load_platform_config()
+        self._load_resilience_config()
         self._init_private_states()
         self._subscribe_events()
         self._run_initializers()
@@ -286,6 +292,11 @@ class MainController:
         self.submodules: Dict[str, Any] = {}
         self.submodule_configs: Dict[str, Dict] = {}
         self._submodule_lock = threading.RLock()
+        # 滑动窗口重启计数器（替代旧的永不归零累加）
+        self._restart_counter = RestartCounter(window_seconds=self.RESTART_WINDOW_SECONDS)
+        # 稳定运行后清零的延迟定时器（按模块名）
+        self._stable_reset_timers: Dict[str, threading.Timer] = {}
+        self._stable_reset_lock = threading.Lock()
     
     def _init_hal_vars(self):
         '''
@@ -545,6 +556,36 @@ class MainController:
             self.logger.warning("[Platform] 或设置环境变量: AC_FS32_PLATFORM=car")
             self.logger.warning("=" * 60)
     
+    def _load_resilience_config(self):
+        '''
+        :brief 加载子模块韧性（重启窗口）配置
+        :desc 从 config/system.json 的 resilience 段读取，覆盖类常量默认值
+        '''
+        from config import CONFIG_PATH
+        config_file = CONFIG_PATH / "system.json"
+        if not config_file.exists():
+            return
+        try:
+            with open(config_file, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+            res_cfg = config.get("resilience", {}) or {}
+            window = res_cfg.get("restart_window_seconds")
+            if isinstance(window, (int, float)) and window > 0:
+                self.RESTART_WINDOW_SECONDS = float(window)
+            max_attempts = res_cfg.get("max_restart_attempts")
+            if isinstance(max_attempts, int) and max_attempts > 0:
+                self.MAX_RESTART_ATTEMPTS = max_attempts
+            stable = res_cfg.get("stable_runtime_threshold_seconds")
+            if isinstance(stable, (int, float)) and stable > 0:
+                self.STABLE_RUNTIME_THRESHOLD_SECONDS = float(stable)
+            self.logger.info(
+                f"[Resilience] window={self.RESTART_WINDOW_SECONDS}s "
+                f"max_attempts={self.MAX_RESTART_ATTEMPTS} "
+                f"stable_threshold={self.STABLE_RUNTIME_THRESHOLD_SECONDS}s"
+            )
+        except Exception as e:
+            self.logger.warning(f"Failed to load resilience config: {e}, using defaults")
+
     def get_platform(self) -> int:
         '''
         :brief 获取当前平台类型
@@ -1252,6 +1293,8 @@ class MainController:
                         self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, True)
                         self.state_store.set(KEY_HAL_MOTOR_DRIVER_PORT, try_port)
                         self.logger.info(f"MotorDriver initialized successfully on {try_port}")
+                        # RES-01: 注入运行时句柄并启动硬件看门狗
+                        self._setup_motor_watchdog(motor_config)
                         return
                     else:
                         self.logger.debug(f"MotorDriver on {try_port}: opened but not connected")
@@ -1273,6 +1316,42 @@ class MainController:
             self.logger.warning(f"Failed to initialize MotorDriver: {e}")
             self.state_store.set(KEY_HAL_MOTOR_DRIVER_AVAILABLE, False)
             self.motor_driver = None
+
+    def _setup_motor_watchdog(self, motor_config: Dict[str, Any]) -> None:
+        '''
+        :brief 配置并启动 STM32 硬件看门狗喂狗 (RES-01)
+        :desc
+            从 hal.json 的 motor.watchdog 段读取参数, 注入 EventBus/StateStore
+            后启动周期性喂狗线程; 协议契约见 doc/STM32_WATCHDOG_PROTOCOL.md。
+            默认 enabled=true; Windows 开发机可在 hal.json 中关闭。
+        :param motor_config: hal.json -> motor 段配置字典
+        '''
+        if not self.motor_driver:
+            return
+        wd_cfg = (motor_config or {}).get("watchdog", {}) or {}
+        try:
+            if hasattr(self.motor_driver, "attach_runtime"):
+                self.motor_driver.attach_runtime(
+                    event_bus=self.event_bus,
+                    state_store=self.state_store,
+                )
+            if hasattr(self.motor_driver, "configure_watchdog"):
+                self.motor_driver.configure_watchdog(
+                    enabled=wd_cfg.get("enabled", True),
+                    interval_ms=wd_cfg.get("interval_ms", 200),
+                    max_failures=wd_cfg.get("max_failures", 5),
+                    funcid=wd_cfg.get("funcid", 0x7F),
+                )
+            if hasattr(self.motor_driver, "start_watchdog"):
+                started = self.motor_driver.start_watchdog()
+                if started:
+                    self.logger.info("MotorDriver watchdog started")
+                else:
+                    self.logger.info("MotorDriver watchdog not started (disabled or unavailable)")
+        except Exception as exc:
+            # 看门狗启动失败不影响主流程, 但发布非致命错误事件
+            self.logger.warning(f"setup_motor_watchdog failed: {exc}")
+            self._publish_controller_error("setup_motor_watchdog", exc)
 
     def _setup_lidar(self):
         '''
@@ -1571,6 +1650,12 @@ class MainController:
         
         if self.motor_driver:
             try:
+                # RES-01: 关闭流程开头先停止看门狗喂狗 (motor.close() 内部亦会再调一次, 幂等)
+                if hasattr(self.motor_driver, "stop_watchdog"):
+                    try:
+                        self.motor_driver.stop_watchdog()
+                    except Exception as wd_exc:
+                        self.logger.warning(f"Failed to stop motor watchdog: {wd_exc}")
                 self.motor_driver.close()
             except Exception as e:
                 self.logger.warning(f"Failed to close motor driver: {e}")
@@ -1635,20 +1720,30 @@ class MainController:
     def _on_submodule_restart_request(self, event: SubmoduleRestartRequestEvent):
         '''
         :brief 处理子模块重启请求
+        :desc 使用滑动窗口计数器（RestartCounter）替代旧的永不归零累加：
+              在 RESTART_WINDOW_SECONDS 窗口内累计 > MAX_RESTART_ATTEMPTS 才标 failed
         '''
         module_name = event.module_name
         attempt = event.attempt
         
-        self.logger.warning(f"Restart request for module '{module_name}' (attempt {attempt})")
+        # 记录到滑动窗口计数器
+        window_count = self._restart_counter.record(module_name)
         
-        # 更新重启尝试次数
-        restart_attempts = self.state_store.get(KEY_INTERNAL_RESTART_ATTEMPTS, {})
-        restart_attempts[module_name] = attempt
-        self.state_store.set(KEY_INTERNAL_RESTART_ATTEMPTS, restart_attempts)
+        self.logger.warning(
+            f"Restart request for module '{module_name}' "
+            f"(event.attempt={attempt}, window_count={window_count}/"
+            f"{self.MAX_RESTART_ATTEMPTS} in {int(self.RESTART_WINDOW_SECONDS)}s)"
+        )
         
-        # 检查是否超过最大重启次数
-        if attempt > self.MAX_RESTART_ATTEMPTS:
-            self.logger.error(f"Module '{module_name}' exceeded max restart attempts ({self.MAX_RESTART_ATTEMPTS})")
+        # 同步 StateStore 对外语义（保持 KEY_INTERNAL_RESTART_ATTEMPTS 字段不变）
+        self.state_store.set(KEY_INTERNAL_RESTART_ATTEMPTS, self._restart_counter.snapshot())
+        
+        # 检查是否超过窗口内最大重启次数
+        if self._restart_counter.is_exceeded(module_name, self.MAX_RESTART_ATTEMPTS):
+            self.logger.error(
+                f"Module '{module_name}' exceeded max restart attempts "
+                f"({self.MAX_RESTART_ATTEMPTS}) within {int(self.RESTART_WINDOW_SECONDS)}s window"
+            )
             self._update_submodule_status(module_name, "failed")
             return
         
@@ -1677,6 +1772,8 @@ class MainController:
                 self._load_and_init_submodule(module_name, old_config)
                 self._update_submodule_status(module_name, "running")
                 self.logger.info(f"Module '{module_name}' restarted successfully (attempt {attempt})")
+                # 启动稳定运行定时器：若 STABLE_RUNTIME_THRESHOLD_SECONDS 内无新重启，清零计数
+                self._schedule_stable_reset(module_name)
             except Exception as e:
                 self.logger.error(f"Failed to restart module '{module_name}': {e}")
                 self._update_submodule_status(module_name, "error")
@@ -1688,6 +1785,44 @@ class MainController:
             daemon=True
         )
         restart_thread.start()
+    
+    def _schedule_stable_reset(self, module_name: str):
+        '''
+        :brief 安排"稳定运行后清零计数"的延迟任务
+        :desc 若 STABLE_RUNTIME_THRESHOLD_SECONDS 内未触发新的重启请求，
+              视为模块已恢复稳定，清空其窗口计数；同步 StateStore
+        :param module_name: 模块名
+        '''
+        with self._stable_reset_lock:
+            old_timer = self._stable_reset_timers.pop(module_name, None)
+            if old_timer is not None:
+                try:
+                    old_timer.cancel()
+                except Exception:
+                    pass
+            
+            def _do_reset():
+                try:
+                    self._restart_counter.reset(module_name)
+                    self.state_store.set(
+                        KEY_INTERNAL_RESTART_ATTEMPTS,
+                        self._restart_counter.snapshot()
+                    )
+                    self.logger.info(
+                        f"[Resilience] Module '{module_name}' stable for "
+                        f"{int(self.STABLE_RUNTIME_THRESHOLD_SECONDS)}s, restart counter reset"
+                    )
+                except Exception as e:
+                    self.logger.warning(f"[Resilience] Stable reset failed for '{module_name}': {e}")
+                finally:
+                    with self._stable_reset_lock:
+                        self._stable_reset_timers.pop(module_name, None)
+            
+            timer = threading.Timer(self.STABLE_RUNTIME_THRESHOLD_SECONDS, _do_reset)
+            timer.name = f"StableReset-{module_name}"
+            timer.daemon = True
+            self._stable_reset_timers[module_name] = timer
+            timer.start()
     
     def _on_submodule_reload_request(self, event: SubmoduleReloadRequestEvent):
         '''
