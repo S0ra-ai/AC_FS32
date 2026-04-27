@@ -1,79 +1,128 @@
 <template>
-  <div class="adm-card" :class="[`adm-card--shadow-${shadowLevel}`]">
-    <div v-if="title" class="adm-card__header">
-      <h3 class="adm-card__title">{{ title }}</h3>
+  <view
+    class="ios-card"
+    :class="[
+      `ios-card--${variant}`,
+      `ios-card--padding-${padding}`,
+      `ios-card--shadow-${shadowLevel}`,
+      { 'ios-card--frosted': frosted, 'ios-card--interactive': interactive },
+    ]"
+    @click="handleClick"
+  >
+    <view v-if="title || $slots['header-right']" class="ios-card__header">
+      <text v-if="title" class="ios-card__title">{{ title }}</text>
       <slot name="header-right" />
-    </div>
-    <div class="adm-card__body">
+    </view>
+    <view class="ios-card__body">
       <slot />
-    </div>
-    <div v-if="$slots.footer" class="adm-card__footer">
+    </view>
+    <view v-if="$slots.footer" class="ios-card__footer">
       <slot name="footer" />
-    </div>
-  </div>
+    </view>
+  </view>
 </template>
 
-<script lang="ts" setup>
-/**
- * :brief 卡片容器组件
- * :desc 提供统一的卡片样式和阴影级别控制
- * :version 1.0.0
- */
-
+<script setup lang="ts">
 interface Props {
-  title?: string;
-  shadowLevel?: 'sm' | 'md' | 'lg';
+  title?: string
+  variant?: 'plain' | 'grouped' | 'elevated'
+  padding?: 'none' | 'sm' | 'md' | 'lg'
+  shadowLevel?: 'none' | 'sm' | 'md' | 'lg'
+  frosted?: boolean
+  interactive?: boolean
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   title: '',
-  shadowLevel: 'md',
-});
+  variant: 'grouped',
+  padding: 'md',
+  shadowLevel: 'sm',
+  frosted: false,
+  interactive: false,
+})
+
+const emit = defineEmits<{
+  click: []
+}>()
+
+function handleClick(): void {
+  if (props.interactive) emit('click')
+}
 </script>
 
-<style lang="css" scoped>
-.adm-card {
-  background-color: var(--color-bg);
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--color-border-light);
-  overflow: hidden;
-  transition: box-shadow var(--transition-base);
-}
-
-.adm-card--shadow-sm {
-  box-shadow: var(--shadow-sm);
-}
-
-.adm-card--shadow-md {
-  box-shadow: var(--shadow-md);
-}
-
-.adm-card--shadow-lg {
-  box-shadow: var(--shadow-lg);
-}
-
-.adm-card__header {
+<style scoped>
+.ios-card {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-xl);
+  transition: transform var(--duration-fast) var(--easing-ios),
+    box-shadow var(--duration-fast) var(--easing-ios),
+    background var(--duration-fast) var(--easing-ios);
+}
+
+.ios-card--plain {
+  border-color: transparent;
+  background: var(--bg-primary);
+}
+
+.ios-card--grouped {
+  background: var(--bg-tertiary);
+}
+
+.ios-card--elevated {
+  border-color: transparent;
+  background: var(--material-thick);
+}
+
+.ios-card--frosted {
+  background: var(--material-regular);
+  backdrop-filter: var(--backdrop-filter);
+  -webkit-backdrop-filter: var(--backdrop-filter);
+}
+
+.ios-card--interactive:active {
+  transform: scale(0.985);
+  background: var(--fill-primary);
+}
+
+.ios-card--shadow-none { box-shadow: none; }
+.ios-card--shadow-sm { box-shadow: var(--shadow-sm); }
+.ios-card--shadow-md { box-shadow: var(--shadow-md); }
+.ios-card--shadow-lg { box-shadow: var(--shadow-lg); }
+
+.ios-card__header,
+.ios-card__footer {
+  display: flex;
   align-items: center;
-  padding: var(--spacing-4);
-  border-bottom: 1px solid var(--color-border-light);
+  justify-content: space-between;
+  gap: var(--spacing-12);
+  padding: var(--spacing-16);
 }
 
-.adm-card__title {
-  margin: 0;
-  font-size: var(--font-size-h5);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text);
+.ios-card__header {
+  border-bottom: 1px solid var(--separator);
 }
 
-.adm-card__body {
-  padding: var(--spacing-4);
+.ios-card__footer {
+  border-top: 1px solid var(--separator);
+  background: var(--bg-secondary);
 }
 
-.adm-card__footer {
-  padding: var(--spacing-4);
-  border-top: 1px solid var(--color-border-light);
-  background-color: var(--color-bg-secondary);
+.ios-card__title {
+  font-family: var(--font-system);
+  font-size: var(--font-size-headline);
+  line-height: var(--line-height-headline);
+  font-weight: var(--font-weight-headline);
+  letter-spacing: var(--letter-spacing-headline);
 }
+
+.ios-card__body { display: flex; flex-direction: column; }
+.ios-card--padding-none .ios-card__body { padding: 0; }
+.ios-card--padding-sm .ios-card__body { padding: var(--spacing-12); }
+.ios-card--padding-md .ios-card__body { padding: var(--spacing-16); }
+.ios-card--padding-lg .ios-card__body { padding: var(--spacing-24); }
 </style>

@@ -1,6 +1,10 @@
 v0.7.6 - 2026-04-27 (b0fde89) [develop]
 
 ### Added
+- **DS-04: iOS 核心组件库**
+  - 新增 `frontend/src/components/_base/` 核心组件：AppNavBar、TabBar、Sheet、SegmentedControl、ListSection、ListRow、Switch、ContextMenu、Card、ToastBridge、EmptyState、Skeleton、Avatar、Badge、ProgressRing、ChartCard
+  - 新增 `_base/index.ts` 统一导出与 `Demo.vue` 本地预览组件，不接入正式路由，保持现有页面兼容
+  - 组件统一使用 DS-01/02 CSS 变量与 DS-03 `BaseIcon`，提供类型化 props/events，覆盖 iOS 大标题、分组列表、毛玻璃表面与安全触控尺寸
 - **RES-03: 三级降级模式 Safe Mode** (commit b9ef879)
   - 新增系统运行模式常量与状态键：`NORMAL` / `DEGRADED` / `SAFE`、`system.mode`
   - 新增 `SystemModeChangeEvent`，模式切换时发布 `old_mode`、`new_mode`、`reason`、`source`
@@ -243,3 +247,4 @@ v0.7.0 - 2026-04-27 (9a73bd1) [develop]
   - 新增 `src/sub/test/test_restart_counter.py`（12 个用例：窗口过期、reset、模块隔离、并发线程安全、单次 < 1ms 性能约束）
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+

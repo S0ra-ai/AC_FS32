@@ -201,6 +201,37 @@ import BaseIcon from '@/components/_base/Icon.vue'
 
 当前 curated map 覆盖机器人产品常用语义：`home`、`device`、`map`、`message`、`settings`、`alert`、`battery`、`wifi`、`activity`、`play`、`pause`、`stop`、`mic`、`volume`、`camera`、`navigation`、`shield`、`refresh`、`check`、`x`、`chevron`。需要新增图标时，先扩展 `Icon.vue` 的 map，避免页面直接从 `lucide-vue-next` 散落导入。
 
+
+### Core Components（DS-04）
+
+基础组件统一从 `@/components/_base` 导入，优先使用 DS-01/02 CSS 变量和 DS-03 `BaseIcon`，避免页面散落自定义 iOS 样式。
+
+```vue
+<script setup lang="ts">
+import { AppNavBar, Card, ListSection, ListRow, Switch, TabBar } from '@/components/_base'
+import type { TabBarItem } from '@/components/_base'
+
+const tabs: TabBarItem[] = [
+  { key: 'home', label: '首页', icon: 'home' },
+  { key: 'device', label: '设备', icon: 'device', badge: 2 },
+]
+</script>
+
+<template>
+  <AppNavBar title="智巡" subtitle="在线" />
+  <Card title="设备状态" frosted>
+    <ListSection title="控制">
+      <ListRow title="安全模式" icon="shield">
+        <template #trailing><Switch :model-value="true" /></template>
+      </ListRow>
+    </ListSection>
+  </Card>
+  <TabBar model-value="home" :items="tabs" />
+</template>
+```
+
+DS-04 组件清单：`AppNavBar`、`TabBar`、`Sheet`、`SegmentedControl`、`ListSection`、`ListRow`、`Switch`、`ContextMenu`、`Card`、`ToastBridge`、`EmptyState`、`Skeleton`、`Avatar`、`Badge`、`ProgressRing`、`ChartCard`，以及既有 `Button`、`Input`、`BaseIcon`。`Demo.vue` 仅供本地手动 import，不接入正式路由。
+
 ### Radius
 
 | Token | 值 | CSS |

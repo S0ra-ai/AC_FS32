@@ -8,7 +8,7 @@
       { 'adm-button--disabled': disabled },
     ]"
     :disabled="disabled || loading"
-    @click="$emit('click')"
+    @click="$emit('click', $event)"
   >
     <span v-if="loading" class="adm-button__loading">
       <!-- Loading spinner can be added here -->
