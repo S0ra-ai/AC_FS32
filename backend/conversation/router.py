@@ -19,7 +19,6 @@
         :brief 初始版本
 '''
 
-import json
 import logging
 from typing import Any, Optional
 
@@ -28,6 +27,15 @@ from fastapi.responses import JSONResponse
 
 from backend.auth.jwt_handler import get_current_user
 from backend.database.models import User
+from backend.ws.protocol import (
+    WS_CLOSE_AUTH_INVALID,
+    WS_CLOSE_AUTH_REQUIRED,
+    WebSocketIdleTimeout,
+    make_error,
+    parse_json_text,
+    receive_text_with_heartbeat,
+    respond_to_heartbeat,
+)
 from .schemas import ChatRequest, ChatResponse, ConversationHistory, VoiceRequest
 
 logger = logging.getLogger(__name__)
@@ -248,14 +256,14 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
     '''
     token = websocket.query_params.get("token")
     if not token:
-        await websocket.close(code=4001, reason="需要认证")
+        await websocket.close(code=WS_CLOSE_AUTH_REQUIRED, reason="需要认证")
         return
 
     # 验证 token
     from backend.auth.jwt_handler import verify_token
     payload = verify_token(token)
     if payload is None:
-        await websocket.close(code=4001, reason="Token 无效或已过期")
+        await websocket.close(code=WS_CLOSE_AUTH_INVALID, reason="Token 无效或已过期")
         return
 
     await websocket.accept()
@@ -287,29 +295,27 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
 
     try:
         while True:
-            raw = await websocket.receive_text()
-            try:
-                data = json.loads(raw)
-            except json.JSONDecodeError:
-                await websocket.send_json({"error": "无效的 JSON 格式"})
+            raw = await receive_text_with_heartbeat(websocket)
+            data = parse_json_text(raw)
+            if data is None:
+                await websocket.send_json(make_error("invalid_json", "无效的 JSON 格式"))
+                continue
+
+            if await respond_to_heartbeat(websocket, data):
                 continue
 
             msg_type = data.get("type", "message")
-            if msg_type == "ping":
-                await websocket.send_json({"type": "pong"})
-                continue
-
             if msg_type == "subscribe_actions":
                 await websocket.send_json({"type": "subscribed", "channel": "action_results"})
                 continue
 
             if msg_type != "message":
-                await websocket.send_json({"error": f"未知消息类型: {msg_type}"})
+                await websocket.send_json(make_error("unknown_type", f"未知消息类型: {msg_type}"))
                 continue
 
             message = data.get("content", data.get("message", "")).strip()
             if not message:
-                await websocket.send_json({"error": "消息不能为空"})
+                await websocket.send_json(make_error("empty_message", "消息不能为空"))
                 continue
 
             request = ChatRequest(
@@ -319,7 +325,7 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
             )
 
             if _engine is None:
-                await websocket.send_json({"error": "对话引擎未就绪"})
+                await websocket.send_json(make_error("engine_unavailable", "对话引擎未就绪", retryable=True))
                 continue
 
             try:
@@ -330,10 +336,12 @@ async def websocket_conversation(websocket: WebSocket, device_id: str):
                         conv_id = event["conversation_id"]
             except Exception as e:
                 logger.error("[WS] 流式对话处理失败: %s", e)
-                await websocket.send_json({"type": "error", "error": "对话处理失败"})
+                await websocket.send_json(make_error("conversation_failed", "对话处理失败", retryable=True))
 
     except WebSocketDisconnect:
         logger.info("[WS] 用户 %s 设备 %s 已断开对话通道", user_id, device_id)
+    except WebSocketIdleTimeout:
+        logger.info("[WS] 用户 %s 设备 %s 对话通道空闲超时", user_id, device_id)
     finally:
         if action_result_unsub is not None and _event_bus is not None:
             try:

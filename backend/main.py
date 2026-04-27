@@ -24,6 +24,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import settings
 from backend.database.init_db import init_database
+from backend.ws.protocol import (
+    WebSocketIdleTimeout,
+    parse_json_text,
+    receive_text_with_heartbeat,
+    respond_to_heartbeat,
+)
 
 # 配置根日志级别，使 backend.* 模块日志可见
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s")
@@ -222,18 +228,16 @@ def _mount_websockets() -> None:
         logger.info("[WebSocket] 监控客户端已连接 /ws")
         try:
             while True:
-                data = await websocket.receive_text()
-                if data:
-                    import json
-                    try:
-                        msg = json.loads(data)
-                        if msg.get("command") == "pong":
-                            continue
-                    except (json.JSONDecodeError, AttributeError):
-                        pass
-        except (WebSocketDisconnect, Exception):
+                raw = await receive_text_with_heartbeat(websocket)
+                msg = parse_json_text(raw)
+                if await respond_to_heartbeat(websocket, msg):
+                    continue
+        except (WebSocketDisconnect, WebSocketIdleTimeout):
             _broadcast.disconnect(websocket, "monitor")
             logger.info("[WebSocket] 监控客户端已断开 /ws")
+        except Exception as e:
+            _broadcast.disconnect(websocket, "monitor")
+            logger.warning("[WebSocket] 监控客户端异常断开 /ws: %s", e)
 
     # /ws/fitness — 已废弃（BE-01）：建立后立即关闭并附 sunset 信息
     @app.websocket("/ws/fitness")
@@ -267,8 +271,14 @@ def _mount_websockets() -> None:
             await connection_manager.connect(websocket, device_id)
             try:
                 while True:
-                    await websocket.receive_text()
-            except Exception:
+                    raw = await receive_text_with_heartbeat(websocket)
+                    msg = parse_json_text(raw)
+                    if await respond_to_heartbeat(websocket, msg):
+                        continue
+            except (WebSocketDisconnect, WebSocketIdleTimeout):
+                await connection_manager.disconnect(websocket, device_id)
+            except Exception as e:
+                logger.warning("[WebSocket] 设备监控异常断开 device=%s: %s", device_id, e)
                 await connection_manager.disconnect(websocket, device_id)
 
         logger.info("[WebSocket] 已挂载 /ws, /ws/stream, /ws/monitor (/ws/fitness deprecated)")

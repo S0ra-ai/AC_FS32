@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-04-27T01:00:06.083593Z",
+  "generated_at": "2026-04-27T02:36:04.293165Z",
   "openapi": {
     "path_count": 70,
     "operation_count": 83
@@ -65,6 +65,33 @@
       "path": "/api/conversation/ws/test-device",
       "handshake": "ok-then-closed",
       "close": "WebSocketDisconnect:"
+    }
+  ],
+  "websocket_contract": [
+    {
+      "path": "/ws",
+      "check": "ping_pong",
+      "message": {
+        "type": "pong",
+        "timestamp": 123
+      },
+      "status": "ok"
+    },
+    {
+      "path": "/ws/monitor/test-device",
+      "check": "ping_pong",
+      "message": {
+        "type": "pong",
+        "timestamp": 123
+      },
+      "status": "ok"
+    },
+    {
+      "path": "/api/conversation/ws/test-device",
+      "check": "auth_close_code",
+      "close_code": 4000,
+      "reason": "需要认证",
+      "status": "ok"
     }
   ],
   "issues": []

@@ -21,6 +21,13 @@ from fastapi import WebSocket, WebSocketDisconnect
 from backend.mapping.slam_processor import slam_processor
 from backend.streaming.camera_relay import camera_relay
 from backend.streaming.map_broadcaster import map_broadcaster
+from backend.ws.protocol import (
+    WebSocketIdleTimeout,
+    make_error,
+    parse_json_text,
+    receive_message_with_heartbeat,
+    respond_to_heartbeat,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +56,20 @@ class LidarReceiver:
 
         try:
             while True:
-                raw = await websocket.receive_bytes()
+                message = await receive_message_with_heartbeat(websocket)
+                raw = message.get("bytes")
+                if raw is None:
+                    text = message.get("text")
+                    msg = parse_json_text(text) if text else None
+                    if await respond_to_heartbeat(websocket, msg):
+                        continue
+                    await websocket.send_json(make_error("invalid_stream_frame", "stream endpoint expects binary msgpack frames"))
+                    continue
                 await self._process_frame(device_id, raw)
         except WebSocketDisconnect:
             logger.info("[LiDAR] 机器人断开连接 device=%s", device_id)
+        except WebSocketIdleTimeout:
+            logger.info("[LiDAR] 机器人连接空闲超时 device=%s", device_id)
         except Exception as e:
             logger.error("[LiDAR] 处理异常 device=%s: %s", device_id, e)
         finally:

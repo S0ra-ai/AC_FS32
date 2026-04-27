@@ -1,6 +1,6 @@
 # BE-02 后端启动 Smoke 报告
 
-- 生成时间: `2026-04-27T01:00:06.083593Z`
+- 生成时间: `2026-04-27T02:36:04.293165Z`
 - OpenAPI paths: **70**, operations: **83**
 - GET 500 数量: **0**
 - 阻塞性问题: **0**
@@ -43,15 +43,24 @@
 | `/ws/monitor/test-device` | ok |  |
 | `/api/conversation/ws/test-device` | ok-then-closed | WebSocketDisconnect: |
 
+### 4.1 BE-04 WebSocket 契约
+
+| 端点 | 检查 | 结果 | 备注 |
+|------|------|------|------|
+| `/ws` | ping_pong | ok | {'type': 'pong', 'timestamp': 123} |
+| `/ws/monitor/test-device` | ping_pong | ok | {'type': 'pong', 'timestamp': 123} |
+| `/api/conversation/ws/test-device` | auth_close_code | ok | 4000 |
+
 ## 5. 阻塞性问题
 
 - 无
 
 ## 6. 修改 / 新增文件
 
-- `backend/health.py` — 新增 `/health`, `/ready` 顶层探针
-- `backend/main.py` — 完善 OpenAPI title/description/tags，挂载 health 路由
-- `scripts/smoke/backend_startup.py` — 新增 BE-02 smoke 脚本
+- `backend/health.py` — 提供 `/health`, `/ready` 顶层探针
+- `backend/main.py` — OpenAPI 元数据、health 路由与 BE-04 WebSocket 心跳接入
+- `backend/ws/protocol.py` — BE-04 WebSocket close code、ping/pong、idle timeout 契约
+- `scripts/smoke/backend_startup.py` — BE-02 smoke + BE-04 WS 契约检查
 - `docs/api/SMOKE_REPORT.md` — 本报告（可重跑覆盖）
 
 ## 7. 未解决项 / TODO

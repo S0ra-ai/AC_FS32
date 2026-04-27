@@ -252,7 +252,7 @@ MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `comman
 | type | 字段 | 说明 |
 |------|------|------|
 | `message` | `content`, `conversation_id?` | 发送文本消息 |
-| `ping` | — | 心跳 |
+| `ping` | `timestamp?` | 30s app-level 心跳 |
 | `subscribe_actions` | — | 订阅 action_result 推送 |
 
 **服务端 → 客户端**：
@@ -265,8 +265,10 @@ MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `comman
 | `reply` | `reply`, `conversation_id`, `actions[]` | 最终回复 + 动作列表 |
 | `action_result` | `command_id`, `op`, `status`, `message` | 实时动作执行结果推送 |
 | `subscribed` | `channel` | 已订阅 action_results 通道 |
-| `pong` | — | 心跳响应 |
-| `error` | `error` | 错误消息 |
+| `pong` | `timestamp?` | 心跳响应 |
+| `error` | `code`, `message`, `error`, `retryable` | 结构化错误消息 |
+
+统一 WebSocket 心跳、空闲超时与前端重连策略见 [`docs/api/WEBSOCKET_PROTOCOL.md`](../docs/api/WEBSOCKET_PROTOCOL.md)。
 
 ### 系统管理 (`/api/system`)
 
@@ -345,6 +347,8 @@ MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `comman
 | `/ws/stream/{device_id}` | 机器人 LiDAR/相机等流数据上报 (msgpack RobotStreamFrame) |
 | `/ws/monitor/{device_id}` | 前端监控数据推送 |
 | `/api/conversation/ws/{device_id}` | 实时对话 WebSocket（流式 chunk + action_result） |
+
+BE-04 统一策略：浏览器侧使用 app-level `ping`/`pong`，默认 30s 心跳、约 60s idle timeout；服务端 idle timeout close code 为 `4408`，认证失败 close code 为 `4000`/`4001`/`4002` 且前端不重连。详见 [`docs/api/WEBSOCKET_PROTOCOL.md`](../docs/api/WEBSOCKET_PROTOCOL.md)。
 
 ### 健康检查
 

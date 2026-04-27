@@ -153,6 +153,42 @@ def main() -> int:
                     issues.append(f"WS {path} 握手失败: {etxt}")
                 ws_results.append(entry)
 
+        # 4.1) BE-04 WebSocket 心跳 / 认证 close code 契约
+        ws_contract: list[dict] = []
+        for path in ["/ws", "/ws/monitor/test-device"]:
+            entry = {"path": path, "check": "ping_pong"}
+            try:
+                with client.websocket_connect(path) as ws:
+                    ws.send_json({"type": "ping", "timestamp": 123})
+                    msg = ws.receive_json()
+                    entry["message"] = msg
+                    if msg.get("type") != "pong":
+                        issues.append(f"WS {path} ping 期望 pong 实际 {msg}")
+                        entry["status"] = "fail"
+                    else:
+                        entry["status"] = "ok"
+            except Exception as e:  # noqa: BLE001
+                entry["status"] = "fail"
+                entry["error"] = type(e).__name__ + ":" + str(e)[:200]
+                issues.append(f"WS {path} ping/pong 失败: {entry['error']}")
+            ws_contract.append(entry)
+
+        auth_entry = {"path": "/api/conversation/ws/test-device", "check": "auth_close_code"}
+        try:
+            with client.websocket_connect("/api/conversation/ws/test-device"):
+                auth_entry["status"] = "fail"
+                issues.append("WS conversation 未携带 token 时不应建立连接")
+        except Exception as e:  # noqa: BLE001
+            code = getattr(e, "code", None)
+            auth_entry["close_code"] = code
+            auth_entry["reason"] = getattr(e, "reason", "")
+            if code == 4000:
+                auth_entry["status"] = "ok"
+            else:
+                auth_entry["status"] = "fail"
+                issues.append(f"WS conversation 未认证 close code 期望 4000 实际 {code}")
+        ws_contract.append(auth_entry)
+
     # ── 汇总报告 ──────────────────────────────────────────
     summary = {
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -164,6 +200,7 @@ def main() -> int:
         "skipped_get_count": len(skipped),
         "deprecated": dep_results,
         "websocket": ws_results,
+        "websocket_contract": ws_contract,
         "issues": issues,
     }
 
@@ -217,6 +254,14 @@ def main() -> int:
         note = w.get("first_message") or w.get("close") or w.get("error") or ""
         md_lines.append(f"| `{w['path']}` | {w.get('handshake')} | {str(note)[:120]} |")
     md_lines.append("")
+    md_lines.append("### 4.1 BE-04 WebSocket 契约")
+    md_lines.append("")
+    md_lines.append("| 端点 | 检查 | 结果 | 备注 |")
+    md_lines.append("|------|------|------|------|")
+    for w in ws_contract:
+        note = w.get("message") or w.get("close_code") or w.get("error") or ""
+        md_lines.append(f"| `{w['path']}` | {w.get('check')} | {w.get('status')} | {str(note)[:120]} |")
+    md_lines.append("")
     md_lines.append("## 5. 阻塞性问题")
     md_lines.append("")
     if issues:
@@ -227,9 +272,10 @@ def main() -> int:
     md_lines.append("")
     md_lines.append("## 6. 修改 / 新增文件")
     md_lines.append("")
-    md_lines.append("- `backend/health.py` — 新增 `/health`, `/ready` 顶层探针")
-    md_lines.append("- `backend/main.py` — 完善 OpenAPI title/description/tags，挂载 health 路由")
-    md_lines.append("- `scripts/smoke/backend_startup.py` — 新增 BE-02 smoke 脚本")
+    md_lines.append("- `backend/health.py` — 提供 `/health`, `/ready` 顶层探针")
+    md_lines.append("- `backend/main.py` — OpenAPI 元数据、health 路由与 BE-04 WebSocket 心跳接入")
+    md_lines.append("- `backend/ws/protocol.py` — BE-04 WebSocket close code、ping/pong、idle timeout 契约")
+    md_lines.append("- `scripts/smoke/backend_startup.py` — BE-02 smoke + BE-04 WS 契约检查")
     md_lines.append("- `docs/api/SMOKE_REPORT.md` — 本报告（可重跑覆盖）")
     md_lines.append("")
     md_lines.append("## 7. 未解决项 / TODO")
