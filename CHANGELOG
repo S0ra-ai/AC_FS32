@@ -1,11 +1,25 @@
-v0.7.0 - 2026-04-27 (a3a8adc) [develop]
+v0.7.0 - 2026-04-27 (pending) [develop]
 
 
 ### Added
 
+- **Frontend: Complete UI Redesign (WEB-10, WEB-06, WEB-01, WEB-02, WEB-03, WEB-04, WEB-05)**
+  - Error handling & feedback system: Unified error classification, Toast notifications, Skeleton loaders, ErrorBoundary (enhanced with Props, Slots, Events, fallback UI support)
+  - Navigation optimization: Bottom TabBar (mobile) + Desktop Sidebar with 6 main navigation items
+  - Home dashboard rewrite: Data-driven stats cards, 7-day trend chart, device status, quick actions
+  - Device list optimization: Search/filter, grouping by status/type, device registration modal
+  - Device detail page: MJPEG camera stream, real-time data cards, control pad integration
+  - Map building page: Progress tracking, saved maps grid, start/pause controls
+  - Conversation history page: Date-grouped conversations, pin/delete actions
+  - New components: Toast, Skeleton, ErrorBoundary, StatsCard, TrendChart, DeviceCard, DeviceGroup, BottomTabBar
+  - New composables: useLoading (async state + retry), useDeviceList (search/filter/grouping)
+  - New API modules: stats.ts enhanced, conversation.ts extended, map.ts enhanced
+  - Full TypeScript typing for all API calls and components
+  - Responsive design: Mobile-first, rpx units, grid/flex layouts, @media breakpoints
+
 - **Navigation recovery**: Stuck detection with reason classification (no_progress, zero_velocity, oscillation), safety checks before reverse, detailed failure reasons
 - **Resource-level RBAC**: Device ownership/sharing, check_device_access permission checks on control/mapping endpoints
 - **COS artifact storage**: cos_storage.py with presigned upload/download URLs, SHA256 checksum verification, local fallback when COS disabled
-- **New test suites**: 	est_navigation_recovery.py, 	est_backend_rbac.py, 	est_backend_cos_storage.py
+- **New test suites**: est_navigation_recovery.py, est_backend_rbac.py, est_backend_cos_storage.py
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
