@@ -1,4 +1,4 @@
-v0.7.6 - 2026-04-27 (b9ef879) [feature/zhixun-res-03-safe-mode]
+v0.7.6 - 2026-04-27 (b0fde89) [develop]
 
 ### Added
 - **RES-03: 三级降级模式 Safe Mode** (commit b9ef879)
@@ -8,10 +8,32 @@ v0.7.6 - 2026-04-27 (b9ef879) [feature/zhixun-res-03-safe-mode]
   - `SAFE` 入口执行底盘急停事件、MotorDriver 零速/零占空比与硬件看门狗停止（若可用），并抑制 fatal 重启循环
   - `config/system.json` 新增 `resilience.safe_mode` 配置；`doc/DEPLOYMENT.md` 补充运行模式表和运维行为
   - 新增 `src/sub/test/test_safe_mode.py`，覆盖初始化、fatal 降级、事件发布、SAFE 电机安全停机 mock 与模块 gating
+- **DS-03: Lucide 图标系统** (commit a605c6a)
+  - 新增 `frontend/src/components/_base/Icon.vue`，通过 curated Lucide map 暴露机器人产品常用语义图标
+  - 新增 `lucide-vue-next` 依赖，并替换主导航、桌面侧栏、首页快捷操作、设备卡片、Toast/Error/空状态等明显 emoji-as-icon 用法
+  - 更新 `frontend/src/theme/README.md` 和 `frontend/src/theme/__demo__/Tokens.vue`，补充 Icon 使用约定与图标网格预览
+- **BE-06: Compute Worker 集成** (commit dcea101)
+  - 新增 `backend/compute_worker.py`、`scripts/run_compute_worker.py` 与 `scripts/smoke/compute_worker.py`
+  - 建图 / 自主任务通过 `compute_mapping_jobs` 队列异步处理，FastAPI 请求线程不执行长耗时计算
+  - 新增 `docs/api/COMPUTE_WORKER.md`，说明 worker 启动方式、环境变量、API 契约、artifact 与中断恢复
+  - 默认 worker 生成 no-op JSON manifest，仅用于验证队列、artifact 与 checksum 链路，不冒充真实 SLAM 输出
+- **DS-07: 前端 Typed API 层标准化** (commit 107b105)
+  - 标准化 `frontend/src/api/index.ts`、`request.ts`、`types.ts` 与 auth/devices/control/maps/conversation/system/analytics/tasks 模块导出
+  - DS-06 stores 改接统一 API 层，统一响应归一化、错误分类、401 hook 与 typed placeholder 策略
+  - 自主巡检 API 后端缺口以 `missing_endpoint` typed placeholder 明确暴露，不返回成功形状假数据
 
 ### Validation
 - `python -m py_compile src\core\MainController.py src\core\pub\states\system.py src\core\pub\event\lifecycle.py src\core\WatchdogService.py src\core\RestartCounter.py`
 - `pytest -q src\sub\test\test_safe_mode.py src\sub\test\test_watchdog_service.py src\sub\test\test_restart_counter.py src\sub\test\test_motor_watchdog.py` → 26 passed
+- `uv run python scripts\smoke\compute_worker.py` → passed
+- `uv run python scripts\smoke\backend_startup.py` → passed
+- `npm run type-check` → known baseline only
+- `npm run build:h5` → passed
+
+### Notes
+- Wave 3 代码以 squash merge 合并到 develop：RES-03=`8efa3de`，DS-03=`481850b`，BE-06=`0f85fe6`，DS-07=`42bf580`
+- `doc/DEPLOYMENT.md` 已合并 RES-03 Safe Mode 与 BE-06 Compute Worker 部署说明
+- SAFE/DEGRADED 模块 allow/block 列表、真实 SLAM worker payload 仍需根据实车运维策略调优
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
