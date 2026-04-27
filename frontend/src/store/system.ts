@@ -45,7 +45,7 @@ export const useSystemStore = defineStore('system', () => {
           if (msg.performance) {
             performance.value = { ...performance.value, ...msg.performance }
           }
-          if (msg.modules) {
+          if (Array.isArray(msg.modules)) {
             modules.value = msg.modules
           }
           lastUpdate.value = Date.now()

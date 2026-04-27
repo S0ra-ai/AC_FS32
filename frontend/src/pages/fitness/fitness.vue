@@ -189,9 +189,11 @@ onMounted(async () => {
     onClose: () => { wsConnected.value = false },
   })
   fitnessWs.on('fitness_update', (msg) => {
-    if (msg.data) {
-      if (msg.data.count !== undefined) count.value = msg.data.count
-      if (msg.data.state === 'stopped') exercising.value = false
+    const data = msg.data
+    if (data && typeof data === 'object') {
+      const payload = data as { count?: number; state?: string }
+      if (payload.count !== undefined) count.value = payload.count
+      if (payload.state === 'stopped') exercising.value = false
     }
   })
   await Promise.all([loadSessions(), loadStats(), loadExerciseTypes()])
