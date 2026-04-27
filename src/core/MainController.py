@@ -58,7 +58,11 @@ from .init import initialize_all
 from .MonitorAPI import MonitorAPI
 from .WorkflowEngine import WorkflowEngine
 from .WatchdogService import WatchdogService
+<<<<<<< HEAD
 from .RemoteRescueService import RemoteRescueService
+=======
+from .ResourceGuard import ResourceGuard
+>>>>>>> origin/feature/zhixun-res-07-resource-guard
 
 # HAL (硬件抽象层) — 直接导入基础设施
 from .hal import (
@@ -115,6 +119,9 @@ from .pub.states import (
     KEY_HAL_LIDAR_AVAILABLE,
     KEY_HAL_LIDAR_DEVICE_PORT,
     KEY_HAL_LIDAR_TYPE,
+    KEY_RESOURCE_LAST_WARNING,
+    KEY_RESOURCE_LAST_ACTION,
+    KEY_RESOURCE_LOG_HEAVY_PAUSED,
 )
 
 # 公共事件 - 子模块也可发布/订阅
@@ -204,6 +211,7 @@ class MainController:
         # 5. 子模块与硬件变量
         self._init_submodule_vars()
         self._init_hal_vars()
+        self._init_resource_guard()
         
         # 6. 监控服务
         self._init_monitor_server()
@@ -373,6 +381,7 @@ class MainController:
         
         # 监控服务器
         self.monitor_server: Optional[Any] = None
+        self.resource_guard: Optional[ResourceGuard] = None
     
     # --- 线程安全属性访问器 ---
     
@@ -665,6 +674,7 @@ class MainController:
         self.watchdog_service = WatchdogService.from_config(self.event_bus, watchdog_cfg)
         self.watchdog_service.start()
 
+<<<<<<< HEAD
     def _init_remote_rescue_service(self):
         '''
         :brief 初始化 RES-06 远程救援服务
@@ -684,6 +694,43 @@ class MainController:
         except Exception as e:
             self.logger.warning(f"[RemoteRescue] Failed to initialize service: {e}")
             self.remote_rescue_service = None
+=======
+    def _init_resource_guard(self):
+        '''
+        :brief 初始化 RES-07 资源监控守护
+        :desc 从 config/system.json resilience.resource_guard 读取配置，默认关闭以避免开发机误触发 SAFE。
+        '''
+        system_cfg: Dict[str, Any] = {}
+        try:
+            if self.config_manager:
+                system_cfg = self.config_manager.load("system")
+        except Exception as e:
+            self.logger.warning(f"[ResourceGuard] Failed to load config: {e}, using defaults")
+
+        def _battery_reader():
+            motor = getattr(self, "motor_driver", None)
+            if motor is None or not hasattr(motor, "get_battery"):
+                return None
+            return motor.get_battery()
+
+        def _return_home_available():
+            return any(
+                hasattr(module, "return_home") or hasattr(module, "request_return_home")
+                for module in getattr(self, "submodules", {}).values()
+            )
+
+        self.resource_guard = ResourceGuard.from_system_config(
+            self.event_bus,
+            self.state_store,
+            system_cfg,
+            mode_change_callback=self._transition_system_mode,
+            battery_reader=_battery_reader,
+            return_home_available_reader=_return_home_available,
+        )
+        self.state_store.set(KEY_RESOURCE_LAST_WARNING, "")
+        self.state_store.set(KEY_RESOURCE_LAST_ACTION, "")
+        self.state_store.set(KEY_RESOURCE_LOG_HEAVY_PAUSED, False)
+>>>>>>> origin/feature/zhixun-res-07-resource-guard
 
     def get_platform(self) -> int:
         '''
@@ -1755,6 +1802,9 @@ class MainController:
         watchdog = getattr(self, "watchdog_service", None)
         if watchdog is not None:
             watchdog.start()
+        resource_guard = getattr(self, "resource_guard", None)
+        if resource_guard is not None:
+            resource_guard.start()
 
         # 发布系统启动中事件
         self.event_bus.publish(SystemStartingEvent(reason="main_controller_start"))
@@ -1904,6 +1954,10 @@ class MainController:
         self.logger.debug(f"Stopping system... Reason: {reason}, Detail: {detail}")
         # 发布系统停止中事件
         self.event_bus.publish(SystemStoppingEvent(reason=reason, detail=detail))
+
+        resource_guard = getattr(self, "resource_guard", None)
+        if resource_guard is not None:
+            resource_guard.stop()
 
         watchdog = getattr(self, "watchdog_service", None)
         if watchdog is not None:

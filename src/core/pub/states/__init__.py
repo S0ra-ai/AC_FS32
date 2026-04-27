@@ -24,6 +24,7 @@ from .localization import *
 from .workflow import *
 from .semantic import *
 from .telemetry import *
+from .resource import *
 
 __all__ = [
     # Platform constants
@@ -48,6 +49,13 @@ __all__ = [
     'KEY_SYSTEM_AUDIO_OUT_ENABLED',
     'KEY_SYSTEM_SIMULATION_MODE',
     'KEY_SYSTEM_SIMULATION_PLATFORM',
+    'KEY_RESOURCE_CPU_TEMP_C',
+    'KEY_RESOURCE_MEMORY_PERCENT',
+    'KEY_RESOURCE_DISK_PERCENT',
+    'KEY_RESOURCE_BATTERY_PERCENT',
+    'KEY_RESOURCE_LAST_WARNING',
+    'KEY_RESOURCE_LAST_ACTION',
+    'KEY_RESOURCE_LOG_HEAVY_PAUSED',
     
     # HAL states
     'KEY_HAL_CAMERA_AVAILABLE',

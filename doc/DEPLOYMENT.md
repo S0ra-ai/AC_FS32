@@ -295,6 +295,7 @@ RES-02 在核心层新增 `WatchdogService`，用于检测“子模块线程卡�
 - 进入 `SAFE` 后应先排查 fatal 日志和 watchdog stale 来源，再重启进程或清理故障模块。
 - 如需保留特定通信模块，可追加到 `safe_allowed_modules`；如需在 `DEGRADED` 停止更多工作负载，可追加到 `degraded_disabled_modules`。
 
+<<<<<<< HEAD
 ### 4.7 RES-06 远程救援通道
 
 RES-06 允许运维在车端故障时通过 MQTT 下发受认证的救援命令。车端只处理 `RemoteRescueCommandEvent`，并对每条命令发布 `RemoteRescueResultEvent`；MQTT 子模块会把结果发布到 `ac_fs32/{device_id}/rescue/result`。
@@ -311,10 +312,29 @@ RES-06 允许运维在车端故障时通过 MQTT 下发受认证的救援命令�
 | `exit_degraded` | 无 | 从 `DEGRADED/SAFE` 显式切回 `NORMAL`（仅在现场风险已排除后使用） |
 
 配置位于 `config/system.json -> resilience.remote_rescue`。默认 `enabled=true` 但 `shared_secret` 留空，因此会拒绝所有命令；生产部署必须通过环境变量 `AC_FS32_REMOTE_RESCUE_SECRET` 或配置文件注入共享密钥。
+=======
+### 4.7 RES-07 ResourceGuard 资源监控守护
+
+`ResourceGuard` 是核心层后台线程，按 `config/system.json -> resilience.resource_guard` 周期采集 CPU 温度、内存、磁盘和电池状态，并通过 `ResourceSnapshotEvent` / `ResourceWarningEvent` / `ResourceActionEvent` 暴露结果。默认关闭，实车部署建议开启。
+
+关键策略：
+
+| 资源 | 默认阈值 | 动作 |
+|------|----------|------|
+| CPU 温度 | `>75°C` | 发布告警并请求 `DEGRADED` |
+| CPU 温度 | `>85°C` | 发布严重告警并请求 `SAFE`，复用 RES-03 急停路径 |
+| 内存 | `>85%` | 调用 `gc.collect()` 并发布告警/动作事件 |
+| 磁盘 | `>90%` | 设置 `resource.log_heavy_paused=true`，发布暂停日志密集任务动作，并按安全策略清理旧日志 |
+| 电池 | `<15%` | 若返航能力可用则发布 `ResourceReturnHomeRequestEvent`，否则请求 `DEGRADED` |
+| 电池 | `<8%` | 请求 `SAFE` |
+
+示例配置：
+>>>>>>> origin/feature/zhixun-res-07-resource-guard
 
 ```json
 {
   "resilience": {
+<<<<<<< HEAD
     "remote_rescue": {
       "enabled": true,
       "auth": {
@@ -323,11 +343,23 @@ RES-06 允许运维在车端故障时通过 MQTT 下发受认证的救援命令�
         "max_clock_skew_seconds": 300
       },
       "log_limits": {"max_bytes": 65536, "max_lines": 500, "max_files": 3}
+=======
+    "resource_guard": {
+      "enabled": true,
+      "check_interval_seconds": 10,
+      "cpu_temp_degraded_c": 75,
+      "cpu_temp_safe_c": 85,
+      "memory_warning_percent": 85,
+      "disk_warning_percent": 90,
+      "battery_low_percent": 15,
+      "battery_safe_percent": 8
+>>>>>>> origin/feature/zhixun-res-07-resource-guard
     }
   }
 }
 ```
 
+<<<<<<< HEAD
 MQTT 命令 topic 复用现有控制 topic：`ac_fs32/{device_id}/control`。救援 payload 示例：
 
 ```json
@@ -347,6 +379,9 @@ MQTT 命令 topic 复用现有控制 topic：`ac_fs32/{device_id}/control`。救
 ```
 
 签名明文为按键排序 JSON：`command`、`command_id`、`device_id`、`nonce`、`params`、`timestamp`。后端可使用 `backend.control.command_builder.CommandBuilder.build_remote_rescue_command(..., shared_secret=...)` 生成同一格式。审计日志通过 `RemoteRescue.audit` logger 记录“收到/成功/失败”，禁止把未认证命令当作成功。
+=======
+平台说明：Linux 优先读取 `/sys/class/thermal` 温度，Windows/开发机在安装 `psutil` 时使用其安全 fallback；电池通过 HAL `motor_driver.get_battery()` 读取，缺失时保持未知，不会误触发 SAFE。
+>>>>>>> origin/feature/zhixun-res-07-resource-guard
 
 ### 4.8 BE-06 Compute Worker
 

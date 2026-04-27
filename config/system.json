@@ -85,6 +85,7 @@
         "heartbeat"
       ]
     },
+<<<<<<< HEAD
     "remote_rescue": {
       "_comment": "RES-06 远程救援通道。生产环境必须通过环境变量 AC_FS32_REMOTE_RESCUE_SECRET 或此处 shared_secret 配置共享密钥；空密钥会拒绝所有命令。",
       "enabled": true,
@@ -114,6 +115,25 @@
         "max_files": 3
       },
       "full_restart_timeout_seconds": 10.0
+=======
+    "resource_guard": {
+      "_comment": "RES-07 资源监控守护：默认关闭，实车部署建议开启；阈值保守避免开发机误触发 SAFE",
+      "enabled": false,
+      "check_interval_seconds": 10,
+      "cpu_temp_degraded_c": 75,
+      "cpu_temp_safe_c": 85,
+      "memory_warning_percent": 85,
+      "disk_warning_percent": 90,
+      "battery_low_percent": 15,
+      "battery_safe_percent": 8,
+      "battery_voltage_empty_mv": 9900,
+      "battery_voltage_full_mv": 12600,
+      "disk_path": ".",
+      "cleanup_logs_enabled": true,
+      "cleanup_logs_older_than_days": 14,
+      "cleanup_logs_max_files": 20,
+      "return_home_enabled": true
+>>>>>>> origin/feature/zhixun-res-07-resource-guard
     }
   },
   "env_imported": true
