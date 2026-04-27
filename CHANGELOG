@@ -1,3 +1,48 @@
+v0.7.3 - 2026-04-27 (66c0141) [develop]
+
+### Added
+- **BE-02: 后端启动验证 + OpenAPI 输出 + 端到端 smoke test**
+  - 新增 `backend/health.py`：顶层 `/health`、`/ready` 探针端点（无前缀、无鉴权），契约对齐 RES-04 systemd `healthcheck.sh`
+  - `backend/main.py` 完善 OpenAPI 元数据：`title="智巡 ZhiXun API"`, `version="0.7.1"`, 中文 `description`, `openapi_tags` 11 项；挂载 health 路由
+  - 新增 `scripts/smoke/backend_startup.py`：基于 `TestClient` 的可重跑 smoke 脚本，覆盖
+    - `/health` `/ready` `/docs` `/openapi.json` `/api/health` 基础端点
+    - 枚举 OpenAPI 中所有无路径参数 / 无必填 query 的 GET 端点并统计 status_code 分布（500 视为失败）
+    - 验证 `/api/fitness/*` `/api/teacher/*` 返回 410 + Sunset/Deprecation 头（BE-01 回归）
+    - 对 `/ws`, `/ws/fitness`, `/ws/stream/{device_id}`, `/ws/monitor/{device_id}`, `/api/conversation/ws/{device_id}` 进行 WebSocket 握手
+  - 新增报告 `docs/api/SMOKE_REPORT.md` + `docs/api/SMOKE_REPORT.json`（每次脚本运行覆盖）
+  - 端到端结果：OpenAPI 70 paths / 83 operations，GET 500 数 = **0**，22 个无参 GET 端点全部 200/401（鉴权拦截属预期），4 个 deprecated 路径全部 410，5 个 WS 端点全部握手成功（`/ws/fitness` 握手后立即 1008 关闭，符合 BE-01 设计）
+  - 真实 uvicorn 启动验证（`--port 18001`）：`/health`=200 `/docs`=200 `/openapi.json`=200（73.6 KB）
+
+### Notes
+- 含路径参数 / 必填 query 的 GET 端点未自动覆盖，需后续业务级测试补齐
+- 未发现阻塞性问题，未修改任何现有业务路由
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+---
+
+v0.7.2 - 2026-04-27 (TBD) [chore/doc-01-cleanup]
+
+### Changed
+
+- **DOC-01: 清理 frontend/ 与仓库根 AI 生成的交付报告/截图**
+  - 共归档 **57** 个文件（54 个 .md/.txt + 15 个 .png 截图，按 git rename 计数为 37 项重命名 + 20 项未跟踪迁移）
+  - `frontend/*.md` 14 个 AI 交付报告（CHECKLIST/COMMIT_GUIDE/DELIVERY/DELIVERY_CHECKLIST/ErrorBoundary-COMPLETION/IMPLEMENTATION_SUMMARY/INTEGRATION_GUIDE/OVERVIEW/PROJECT_COMPLETION_REPORT/QUICK_START/SPACING_COMPLETION/THEME_CUSTOMIZATION/TOAST_GUIDE/TOAST_IMPLEMENTATION_CHECKLIST）`git mv` → `bak/frontend-docs-v1.34/`
+  - `frontend/BUTTON_COMPONENT_DELIVERY_REPORT.md`（未跟踪）→ `bak/frontend-docs-v1.34/`
+  - `frontend/src/components/_base/*.md` 16 个（BUTTON_*/CARD_*/INPUT_*/Modal.*/*.verification.md，全部未跟踪）→ `bak/frontend-docs-v1.34/components-base/`
+  - `frontend/src/components/{ErrorBoundary.spec,Skeleton.verification}.md` `git mv` → `bak/frontend-docs-v1.34/components/`
+  - 仓库根 5 个 AI 噪音 `.md`（API_DESIGN_README / DELIVERY / DESIGN_CSS_VERIFICATION / TYPO_IMPLEMENTATION_SUMMARY / test-home-page）`git mv` → `bak/root-docs-v1.34/`
+  - 仓库根 4 个未跟踪噪音文件（DESIGN_ADM_COMPLETION.md / SKELETON_DELIVERY_CHECKLIST.md / SKELETON_QUICK_REFERENCE.md / SKELETON_VERIFICATION.txt）→ `bak/root-docs-v1.34/`
+  - 仓库根 15 张临时调试截图 `git mv` → `bak/screenshots-v1.34/`
+  - 重写 `frontend/README.md`：从 640 行 AI 膨胀文档精简为 76 行（项目简介 / 技术栈 / 目录结构 / 开发命令 / 部署与设计语言指引 / 文档约束）
+  - 新增 `bak/frontend-docs-v1.34/README.md`、`bak/root-docs-v1.34/README.md`、`bak/screenshots-v1.34/README.md` 说明归档原因与后续约束
+  - `CONTRIBUTING.md` 新增 §9「文档落地约束」：明确禁止在 `frontend/` / 源码目录 / 仓库根新增 `*_DELIVERY*` / `*_VERIFICATION*` / `*_COMPLETION*` / `SKELETON_*` 等 AI 过程性 `.md`；长期文档统一进 `doc/`；调试截图进 `doc/images/` 或 `bak/screenshots/`；禁止仓库根新增 `*.png`
+  - 全程 `git mv`，无物理删除；保留 `frontend/src/theme/DESIGN_SYSTEM.md` 与 `frontend/src/uni_modules/tm-ui/*` 等正式文档；未触动 `doc/`、`src/`、`backend/`
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+---
+
 v0.7.1 - 2026-04-27 (15dda1a) [develop]
 
 

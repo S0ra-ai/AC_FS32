@@ -96,10 +96,28 @@ async def lifespan(app: FastAPI):
 # ── 应用实例 ────────────────────────────────────────────────
 
 app = FastAPI(
-    title="AC_FS32 Control Server",
-    version="1.2.1",
-    description="智能机器人远程控制与监控平台",
+    title="智巡 ZhiXun API",
+    version="0.7.1",
+    description=(
+        "智巡 ZhiXun 机器人小车控制与监控后端。\n\n"
+        "提供设备、控制、地图、流式数据、对话、分析、系统、管理后台、成就等领域 REST 接口，"
+        "以及监控/流数据 WebSocket。fitness/teacher 路由自 v1.35 起已废弃（BE-01），"
+        "保留 30 天 410 Gone 占位至 2026-05-27。"
+    ),
     lifespan=lifespan,
+    openapi_tags=[
+        {"name": "meta", "description": "顶层健康检查与就绪探针（/health, /ready）"},
+        {"name": "认证", "description": "登录、注册、Token 刷新"},
+        {"name": "设备", "description": "机器人设备注册、列表、状态查询"},
+        {"name": "控制", "description": "设备远程控制指令下发"},
+        {"name": "地图", "description": "建图、地图查询与图片"},
+        {"name": "流式数据", "description": "摄像头 / LiDAR 等实时流"},
+        {"name": "分析", "description": "遥测数据聚合与报表"},
+        {"name": "对话", "description": "LLM 对话与语音入口"},
+        {"name": "系统", "description": "系统状态、性能、HAL、配置"},
+        {"name": "管理后台", "description": "用户、班级、设备等管理操作"},
+        {"name": "成就系统", "description": "成就规则与解锁"},
+    ],
 )
 
 # CORS
@@ -142,6 +160,11 @@ def _mount_routers() -> None:
 
 
 _mount_routers()
+
+
+# ── 顶层 meta 路由（/health, /ready）— RES-04 systemd 探针契约 ──
+from backend.health import router as _health_router
+app.include_router(_health_router)
 
 
 # ── 已弃用路由占位（BE-01：fitness / teacher，30 天 sunset） ──

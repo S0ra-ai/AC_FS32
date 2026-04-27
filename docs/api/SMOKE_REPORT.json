@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-04-27T01:00:06.083593Z",
+  "openapi": {
+    "path_count": 70,
+    "operation_count": 83
+  },
+  "basic": {
+    "/health": 200,
+    "/ready": 200,
+    "/docs": 200,
+    "/openapi.json": 200,
+    "/api/health": 200
+  },
+  "get_status_distribution": {
+    "401": 22,
+    "200": 3
+  },
+  "get_500_count": 0,
+  "get_500": [],
+  "skipped_get_count": 16,
+  "deprecated": {
+    "/api/fitness/anything": {
+      "status": 410,
+      "sunset": "Wed, 27 May 2026 00:00:00 GMT",
+      "deprecation": "true"
+    },
+    "/api/teacher/anything": {
+      "status": 410,
+      "sunset": "Wed, 27 May 2026 00:00:00 GMT",
+      "deprecation": "true"
+    },
+    "/api/fitness/": {
+      "status": 410,
+      "sunset": "Wed, 27 May 2026 00:00:00 GMT",
+      "deprecation": "true"
+    },
+    "/api/teacher/": {
+      "status": 410,
+      "sunset": "Wed, 27 May 2026 00:00:00 GMT",
+      "deprecation": "true"
+    }
+  },
+  "websocket": [
+    {
+      "path": "/ws",
+      "handshake": "ok",
+      "first_message": null
+    },
+    {
+      "path": "/ws/fitness",
+      "handshake": "ok",
+      "first_message": null
+    },
+    {
+      "path": "/ws/stream/test-device",
+      "handshake": "ok",
+      "first_message": null
+    },
+    {
+      "path": "/ws/monitor/test-device",
+      "handshake": "ok",
+      "first_message": null
+    },
+    {
+      "path": "/api/conversation/ws/test-device",
+      "handshake": "ok-then-closed",
+      "close": "WebSocketDisconnect:"
+    }
+  ],
+  "issues": []
+}
