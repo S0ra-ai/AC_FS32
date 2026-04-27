@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { systemApi } from '@/api/modules/system'
+import { systemApi } from '@/api'
 import { createMonitorWs, type WebSocketManager } from '@/utils/websocket'
 
 export const useSystemStore = defineStore('system', () => {
@@ -9,6 +9,7 @@ export const useSystemStore = defineStore('system', () => {
   const modules = ref<any[]>([])
   const halDevices = ref<any>({})
   const lastUpdate = ref(0)
+  const error = ref<string | null>(null)
 
   let ws: WebSocketManager | null = null
 
@@ -25,13 +26,15 @@ export const useSystemStore = defineStore('system', () => {
         systemApi.getModules(),
         systemApi.getHal(),
       ])
-      performance.value = perfRes?.data || perfRes || {}
-      modules.value = modsRes?.data || modsRes || []
-      halDevices.value = halRes?.data || halRes || {}
+      performance.value = perfRes.data ?? {}
+      modules.value = modsRes.data ?? []
+      halDevices.value = halRes.data ?? {}
       connected.value = true
       lastUpdate.value = Date.now()
-    } catch (_) {
+    } catch (err) {
       connected.value = false
+      error.value = err instanceof Error && err.message ? err.message : '系统状态加载失败'
+      console.warn('[SystemStore] fetchAll failed:', err)
     }
   }
 
@@ -65,6 +68,7 @@ export const useSystemStore = defineStore('system', () => {
     modules,
     halDevices,
     lastUpdate,
+    error,
     init,
     fetchAll,
     disconnect,

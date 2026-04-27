@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { conversationApi, createConversationWs } from '@/api/modules/conversation'
-import { deviceApi } from '@/api/modules/device'
+import { conversationApi, createConversationWs } from '@/api'
+import { deviceApi } from '@/api'
 import { WebSocketManager } from '@/utils/websocket'
 import { useAuthStore } from './auth'
 import { useNotificationsStore } from './notifications'
@@ -47,7 +47,7 @@ interface ConversationHistoryResponse {
 }
 
 interface ConversationListResponse {
-  conversations?: Array<Record<string, unknown>>
+  conversations?: Array<ConversationSummary | Record<string, unknown>>
   total?: number
 }
 
@@ -57,8 +57,8 @@ interface ChatResponse {
   actions?: ConversationAction[]
 }
 
-function unwrapData<T>(value: T | { data: T }): T {
-  if (value && typeof value === 'object' && 'data' in value) return (value as { data: T }).data
+function unwrapData<T>(value: T | { data?: T }): T {
+  if (value && typeof value === 'object' && 'data' in value) return (value as { data?: T }).data as T
   return value as T
 }
 
@@ -72,14 +72,15 @@ function normalizeRole(role: string | undefined): ConversationRole {
   return 'user'
 }
 
-function normalizeSummary(raw: Record<string, unknown>): ConversationSummary {
-  const id = String(raw.id || raw.conversation_id || '')
+function normalizeSummary(raw: ConversationSummary | Record<string, unknown>): ConversationSummary {
+  const record = raw as Record<string, unknown>
+  const id = String(record.id || record.conversation_id || '')
   return {
     id,
-    title: typeof raw.title === 'string' ? raw.title : undefined,
-    last_message: typeof raw.last_message === 'string' ? raw.last_message : undefined,
-    created_at: typeof raw.created_at === 'string' ? raw.created_at : new Date().toISOString(),
-    pinned: Boolean(raw.pinned),
+    title: typeof record.title === 'string' ? record.title : undefined,
+    last_message: typeof record.last_message === 'string' ? record.last_message : undefined,
+    created_at: typeof record.created_at === 'string' ? record.created_at : new Date().toISOString(),
+    pinned: Boolean(record.pinned),
   }
 }
 

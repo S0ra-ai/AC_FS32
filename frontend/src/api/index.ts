@@ -1,12 +1,18 @@
-export { authApi } from './modules/auth'
-export { deviceApi } from './modules/device'
-export { systemApi } from './modules/system'
-export { conversationApi, createConversationWs } from './modules/conversation'
-export { mapApi } from './modules/map'
+export { authApi, auth } from './modules/auth'
+export { deviceApi, devices } from './modules/device'
+export { control } from './modules/control'
+export { mapApi, maps } from './modules/map'
+export { conversationApi, conversation, createConversationWs } from './modules/conversation'
+export { systemApi, system } from './modules/system'
+export { analyticsApi, analytics, statsApi } from './modules/analytics'
+export { tasksApi, tasks } from './modules/tasks'
 export { adminApi } from './modules/admin'
 export { achievementApi } from './modules/achievement'
+export { http, request, ApiError, setBaseUrl, getBaseUrl, setUnauthorizedHandler, unwrapEnvelope } from './request'
+export type * from './types'
+export type { MappingSessionCreateParams } from './modules/map'
+export type { AutonomyTaskInfo, AutonomyTaskStartParams } from './modules/tasks'
 
-// BE-01: fitness/teacher 模块已弃用（v1.35），从 _deprecated 重新导出以保持现有页面可编译
-// 后续 PG-01~12 重写页面后将移除以下导出
+// Deprecated since BE-01: backend returns 410 Gone; keep exports only for legacy pages until they are removed.
 export { fitnessApi } from './_deprecated/fitness'
 export { teacherApi } from './_deprecated/teacher'

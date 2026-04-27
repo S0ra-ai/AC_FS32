@@ -1,27 +1,20 @@
-import http from '../request'
+import http, { unwrapEnvelope } from '../request'
+import type { ApiEnvelope, AuthUser, LoginParams, LoginResult, RegisterParams } from '../types'
 
-export interface LoginParams {
-  username: string
-  password: string
-}
-
-export interface LoginResult {
-  token: string
-  access_token: string
-  user: {
-    id: string
-    username: string
-    role: string
-  }
-}
+export type { AuthUser, LoginParams, LoginResult, RegisterParams }
 
 export const authApi = {
-  login: (data: LoginParams) =>
-    http.post<{ data: LoginResult }>('/api/auth/login', data).then(r => (r as any).data ?? r),
+  login: async (data: LoginParams): Promise<LoginResult> =>
+    unwrapEnvelope(await http.post<ApiEnvelope<LoginResult>>('/api/auth/login', data)),
 
-  register: (data: LoginParams & { role?: string }) =>
-    http.post<{ data: LoginResult }>('/api/auth/register', data).then(r => (r as any).data ?? r),
+  register: async (data: RegisterParams): Promise<LoginResult> =>
+    unwrapEnvelope(await http.post<ApiEnvelope<LoginResult>>('/api/auth/register', data)),
 
-  refreshToken: () =>
-    http.post<{ data: LoginResult }>('/api/auth/refresh').then(r => (r as any).data ?? r),
+  refreshToken: async (): Promise<LoginResult> =>
+    unwrapEnvelope(await http.post<ApiEnvelope<LoginResult>>('/api/auth/refresh')),
+
+  me: async (): Promise<AuthUser> =>
+    unwrapEnvelope(await http.get<ApiEnvelope<AuthUser>>('/api/auth/me')),
 }
+
+export const auth = authApi

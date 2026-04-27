@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { authApi, type LoginParams, type LoginResult } from '@/api/modules/auth'
+import { authApi, type LoginParams, type LoginResult } from '@/api'
 import { useNotificationsStore } from './notifications'
 
 export interface AuthUser {
@@ -170,15 +170,28 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function refreshMe(): Promise<AuthUser | null> {
     if (!token.value) return null
-    const payload = parseJwtPayload(token.value)
-    const nextUser: AuthUser = {
-      id: payload.sub || user.value?.id,
-      username: payload.username || user.value?.username || payload.sub || 'operator',
-      role: payload.role || user.value?.role || 'operator',
+    try {
+      const me = await authApi.me()
+      const nextUser: AuthUser = {
+        id: me.id,
+        username: me.username,
+        role: me.role,
+      }
+      persistSession(token.value, nextUser)
+      lastRefreshedAt.value = Date.now()
+      return nextUser
+    } catch (err) {
+      const payload = parseJwtPayload(token.value)
+      const nextUser: AuthUser = {
+        id: payload.sub || user.value?.id,
+        username: payload.username || user.value?.username || payload.sub || 'operator',
+        role: payload.role || user.value?.role || 'operator',
+      }
+      console.warn('[AuthStore] auth/me failed, falling back to JWT payload:', err)
+      persistSession(token.value, nextUser)
+      lastRefreshedAt.value = Date.now()
+      return nextUser
     }
-    persistSession(token.value, nextUser)
-    lastRefreshedAt.value = Date.now()
-    return nextUser
   }
 
   return {

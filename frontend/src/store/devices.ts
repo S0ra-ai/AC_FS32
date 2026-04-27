@@ -1,14 +1,14 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { deviceApi, type ControlApiResponse, type Device, type ProductActionCommand } from '@/api/modules/device'
+import { deviceApi, type ControlApiResponse, type Device, type ProductActionCommand } from '@/api'
 import { useNotificationsStore } from './notifications'
 
 export type DeviceStatus = 'online' | 'offline' | 'unknown' | string
 export type DeviceGroupMode = 'status' | 'type'
 
-function unwrapData<T>(value: T | { data: T }): T {
+function unwrapData<T>(value: T | { data?: T }): T {
   if (value && typeof value === 'object' && 'data' in value) {
-    return (value as { data: T }).data
+    return (value as { data?: T }).data as T
   }
   return value as T
 }

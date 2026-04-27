@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { deviceApi } from '@/api/modules/device'
-import { mapApi, type MapMetadata, type MappingSessionInfo } from '@/api/modules/map'
+import { deviceApi, tasksApi } from '@/api'
+import { mapApi, type MapMetadata, type MappingSessionInfo } from '@/api'
 import { useNotificationsStore } from './notifications'
 
 export type TaskKind = 'mapping' | 'build' | 'autonomy'
@@ -19,8 +19,8 @@ export interface ZhiXunTask {
   metadata?: Record<string, unknown>
 }
 
-function unwrapData<T>(value: T | { data: T }): T {
-  if (value && typeof value === 'object' && 'data' in value) return (value as { data: T }).data
+function unwrapData<T>(value: T | { data?: T }): T {
+  if (value && typeof value === 'object' && 'data' in value) return (value as { data?: T }).data as T
   return value as T
 }
 
@@ -133,20 +133,16 @@ export const useTasksStore = defineStore('tasks', () => {
     return task
   }
 
-  function registerAutonomyTask(deviceId: string, title = '自主巡检任务'): ZhiXunTask {
-    const task: ZhiXunTask = {
-      id: `autonomy-${deviceId}-${Date.now()}`,
-      kind: 'autonomy',
-      title,
-      deviceId,
-      status: 'queued',
-      progress: 0,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      metadata: { backendGap: 'TODO: 对接自主巡检任务 API 后替换本地占位任务。' },
+  async function registerAutonomyTask(deviceId: string, title = '自主巡检任务'): Promise<ZhiXunTask> {
+    try {
+      await tasksApi.startAutonomyTask({ deviceId, title })
+    } catch (err) {
+      const message = getErrorMessage(err, '自主巡检任务 API 尚未开放')
+      error.value = message
+      useNotificationsStore().push({ title: '自主巡检不可用', message, severity: 'warning' })
+      throw err
     }
-    upsertTask(task)
-    return task
+    throw new Error('自主巡检任务 API 返回格式未实现')
   }
 
   function clearFinished(): void {

@@ -68,6 +68,32 @@ npm run build:mp-weixin
 - WebSocket 统一通过 `src/utils/ReconnectingWS.ts` / `src/utils/websocket.ts` 创建：30s 心跳、约 60s idle timeout、指数退避重连；认证失败 close code `4000`-`4002` 不重连
 - 设计令牌（颜色、间距、字号、圆角）统一在 `src/theme/` 定义，禁止散落 `#hex` 字面量
 
+
+## API 层约定（DS-07）
+
+统一从 `@/api` 引入新代码所需的 API 模块、类型与请求工具；旧路径 `@/api/modules/*` 暂保留兼容现有页面。
+
+| 导出 | 后端前缀 | 说明 |
+|------|----------|------|
+| `auth` / `authApi` | `/api/auth` | `login`、`register`、`refreshToken`、`me`；`me` 用于刷新当前用户资料 |
+| `devices` / `deviceApi` | `/api/devices` + `/api/streams` | 设备列表/详情/注册/更新/删除，相机 MJPEG URL；列表响应会规范化 `device_id`、`platform_type`、`is_online` 为前端 `Device` |
+| `control` | `/api/control` | Action Registry、标准动作下发、移动/灯光/建图快捷命令 |
+| `maps` / `mapApi` | `/api/maps` | 地图列表、建图 session、session 查询、地图图像与删除 |
+| `conversation` / `conversationApi` | `/api/conversation` | 文本/语音对话、历史列表/详情、动作结果、对话 WebSocket |
+| `system` / `systemApi` | `/api/system` | 系统状态、性能、模块、HAL、配置、关机 |
+| `analytics` / `analyticsApi` | `/api/analytics` | 遥测查询、设备摘要；`statsApi` 是兼容首页旧统计接口的 alias |
+| `tasks` / `tasksApi` | — | 自主巡检后端未开放，`startAutonomyTask()` 明确抛出 `missing_endpoint`，禁止返回假成功 |
+
+请求统一走 `src/api/request.ts`：
+
+- `api_base_url` 运行时配置，默认 `http://localhost:8000`；`setBaseUrl()` 会写入本地存储。
+- 自动注入 `Authorization: Bearer <token>`。
+- 2xx 响应保留后端 envelope；`success: false` 会抛出 `ApiError`。模块可用 `unwrapEnvelope<T>()` 取 `data`。
+- 非 2xx 响应统一分类为 `auth` / `forbidden` / `not_found` / `conflict` / `validation` / `rate_limit` / `server` / `network` / `missing_endpoint` / `unknown`。
+- 401 默认清理 `token`、`user` 并跳转登录页；如需自定义，用 `setUnauthorizedHandler()`。
+- 不允许静默吞错；store 必须记录 `error` 或推送 `notifications` 后再按业务决定是否继续抛出。
+- BE-01 已废弃的 `fitnessApi` / `teacherApi` 仅从 `@/api` 保留兼容导出，新页面不得继续依赖。
+
 ## Pinia Store 分层（DS-06）
 
 统一从 `@/store` 或明确的 `@/store/<domain>` 引入：
@@ -83,11 +109,11 @@ npm run build:mp-weixin
 | `useMeStore` | `src/store/me.ts` | 个人偏好（theme/layout/locale）与资料摘要 |
 | `useSystemStore` | `src/store/system.ts` | 系统监控与 HAL/模块状态（既有） |
 
-约定：Store 只调用 `src/api/modules/*` 中已有 wrapper；缺失后端能力时保留本地占位状态并在代码/文档写明 TODO，不在 store 内硬编码新 endpoint。错误必须记录到 `error` 状态并通过 `notifications` 或现有 toast 暴露，不做静默吞错。
+约定：新 Store 优先从 `@/api` 导入标准 wrapper；缺失后端能力时调用 API 层 typed placeholder，不在 store 内硬编码新 endpoint 或返回假成功。错误必须记录到 `error` 状态并通过 `notifications` 或现有 toast 暴露，不做静默吞错。
 
 当前后端缺口：
-- `auth/me` 无现有 wrapper，`auth.refreshMe()` 仅从 JWT / 本地会话刷新用户摘要。
-- 自主巡检任务 API 尚未封装，`tasks.registerAutonomyTask()` 仅登记本地占位任务，待后端 wrapper 落地后替换。
+- `auth/me` 已由 `authApi.me()` 封装；离线或旧后端失败时 `auth.refreshMe()` 会记录警告并回退 JWT / 本地会话摘要。
+- 自主巡检任务 API 尚未开放；`tasksApi.startAutonomyTask()` 和 `tasks.registerAutonomyTask()` 会抛出明确错误，不再登记假成功任务。
 
 ## 部署
 

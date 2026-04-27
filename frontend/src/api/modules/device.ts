@@ -1,43 +1,72 @@
-import http from '../request'
+import http, { buildApiUrl, getAuthToken, unwrapEnvelope } from '../request'
+import type {
+  ActionCatalogResponse,
+  ApiEnvelope,
+  ControlApiResponse,
+  Device,
+  DeviceRegisterParams,
+  DeviceUpdateParams,
+  ProductActionCommand,
+} from '../types'
 
-export interface Device {
-  id: string
-  name: string
-  platform: number
-  status: string
-  last_heartbeat?: string
+export type {
+  ActionCatalogResponse,
+  ControlApiResponse,
+  Device,
+  DeviceRegisterParams,
+  DeviceUpdateParams,
+  ProductActionCommand,
+}
+
+interface BackendDevice {
+  id?: string
+  device_id?: string
+  name?: string
+  platform_type?: number
+  platform?: number
+  is_online?: boolean
+  status?: string
+  last_heartbeat?: string | null
+  battery_percentage?: number
   battery?: number
+  battery_mv?: number
   cpu_temp?: number
 }
 
-export interface BackendDataResponse<T> {
-  data: T
-}
-
-export type ActionStatus = 'accepted' | 'rejected' | 'failed' | 'succeeded' | 'running' | 'timeout' | 'aborted'
-
-export interface ControlApiResponse {
-  success: boolean
-  message: string
-  data?: {
-    success: boolean
-    message: string
-    command_id?: string
+function normalizeDevice(raw: BackendDevice): Device {
+  const deviceId = raw.device_id || raw.id || ''
+  const platform = raw.platform ?? raw.platform_type ?? 1
+  const isOnline = raw.is_online ?? raw.status === 'online'
+  return {
+    id: deviceId,
+    device_id: deviceId,
+    db_id: raw.id && raw.id !== deviceId ? raw.id : undefined,
+    name: raw.name || deviceId,
+    platform,
+    platform_type: raw.platform_type ?? platform,
+    status: raw.status || (isOnline ? 'online' : 'offline'),
+    is_online: isOnline,
+    last_heartbeat: raw.last_heartbeat ?? undefined,
+    battery: raw.battery ?? raw.battery_percentage,
+    battery_mv: raw.battery_mv,
+    cpu_temp: raw.cpu_temp,
   }
 }
 
-export interface ActionCatalogResponse {
-  success: boolean
-  message: string
-  data: {
-    registry_version: string
-    actions: Array<Record<string, any>>
-  }
+function withNormalizedData<T>(envelope: ApiEnvelope<unknown>, data: T): ApiEnvelope<T> {
+  return { ...envelope, data }
 }
 
-export interface ProductActionCommand {
-  action: string
-  params?: Record<string, any>
+function toRegisterPayload(data: DeviceRegisterParams): { device_id: string; name: string; platform_type: number } {
+  const deviceId = data.device_id?.trim()
+  if (!deviceId) {
+    throw new Error('注册设备缺少 device_id；请先在页面补充设备 ID 字段后再调用后端注册接口')
+  }
+  return {
+    device_id: deviceId,
+    name: data.name,
+    platform_type: data.platform_type ?? data.platform ?? 1,
+  }
 }
 
 function driveDirectionToAction(direction: string): string {
@@ -52,29 +81,37 @@ function driveDirectionToAction(direction: string): string {
 }
 
 export const deviceApi = {
-  list: () =>
-    http.get<any>('/api/devices'),
+  list: async (): Promise<ApiEnvelope<Device[]>> => {
+    const result = await http.get<ApiEnvelope<BackendDevice[]>>('/api/devices')
+    return withNormalizedData(result, (result.data || []).map(normalizeDevice))
+  },
 
-  get: (id: string) =>
-    http.get<any>(`/api/devices/${id}`),
+  get: async (id: string): Promise<ApiEnvelope<Device>> => {
+    const result = await http.get<ApiEnvelope<BackendDevice>>(`/api/devices/${encodeURIComponent(id)}`)
+    return withNormalizedData(result, normalizeDevice(unwrapEnvelope(result)))
+  },
 
-  register: (data: { name: string; platform: number }) =>
-    http.post<any>('/api/devices', data),
+  register: async (data: DeviceRegisterParams): Promise<ApiEnvelope<Device>> => {
+    const result = await http.post<ApiEnvelope<BackendDevice>>('/api/devices', toRegisterPayload(data))
+    return withNormalizedData(result, normalizeDevice(unwrapEnvelope(result)))
+  },
 
-  update: (id: string, data: Partial<Device>) =>
-    http.put<any>(`/api/devices/${id}`, data),
+  update: async (id: string, data: DeviceUpdateParams): Promise<ApiEnvelope<Device>> => {
+    const result = await http.put<ApiEnvelope<BackendDevice>>(`/api/devices/${encodeURIComponent(id)}`, data)
+    return withNormalizedData(result, normalizeDevice(unwrapEnvelope(result)))
+  },
 
   remove: (id: string) =>
-    http.del(`/api/devices/${id}`),
+    http.del<ApiEnvelope<null>>(`/api/devices/${encodeURIComponent(id)}`),
 
   listActions: () =>
     http.get<ActionCatalogResponse>('/api/control/actions'),
 
-  sendAction: (deviceId: string, action: string, params: Record<string, any> = {}) =>
-    http.post<ControlApiResponse>(`/api/control/${deviceId}/command`, { action, params }),
+  sendAction: (deviceId: string, action: string, params: Record<string, unknown> = {}) =>
+    http.post<ControlApiResponse>(`/api/control/${encodeURIComponent(deviceId)}/command`, { action, params }),
 
   sendCommand: (deviceId: string, command: ProductActionCommand) =>
-    http.post<ControlApiResponse>(`/api/control/${deviceId}/command`, command),
+    http.post<ControlApiResponse>(`/api/control/${encodeURIComponent(deviceId)}/command`, command),
 
   sendDriveCommand: (deviceId: string, direction: string, speed: number) => {
     const action = driveDirectionToAction(direction)
@@ -82,10 +119,10 @@ export const deviceApi = {
     return deviceApi.sendAction(deviceId, action, params)
   },
 
-  stopMovement: (deviceId: string, emergency: boolean = false) =>
+  stopMovement: (deviceId: string, emergency = false) =>
     deviceApi.sendAction(deviceId, 'move.stop', { emergency }),
 
-  setLed: (deviceId: string, on: boolean, blink: boolean = false) =>
+  setLed: (deviceId: string, on: boolean, blink = false) =>
     deviceApi.sendAction(deviceId, 'peripheral.led', { on, blink }),
 
   setRgb: (deviceId: string, r: number, g: number, b: number) =>
@@ -100,13 +137,10 @@ export const deviceApi = {
   calibrateImu: (deviceId: string) =>
     deviceApi.sendAction(deviceId, 'calibration.imu', { type: 'imu' }),
 
-  /**
-   * 获取 MJPEG 摄像头流 URL
-   * 返回带 token query parameter 的完整 URL，供 <img> 标签直接加载
-   */
   getCameraStreamUrl: (deviceId: string): string => {
-    const baseUrl = uni.getStorageSync('api_base_url') || 'http://localhost:8000'
-    const token = uni.getStorageSync('token') || ''
-    return `${baseUrl}/api/streams/${deviceId}/camera.mjpg?token=${encodeURIComponent(token)}`
+    const token = getAuthToken()
+    return `${buildApiUrl(`/api/streams/${encodeURIComponent(deviceId)}/camera.mjpg`)}?token=${encodeURIComponent(token)}`
   },
 }
+
+export const devices = deviceApi
