@@ -4,11 +4,14 @@ import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/store/auth'
 import { useSystemStore } from '@/store/system'
 import Toast from '@/components/Toast.vue'
-import { initToast } from '@/utils/toast'
+import { initToast, loadingToast, removeToast, warningToast, errorToastFromError } from '@/utils/toast'
 import { applyTheme, getThemePreference } from '@/theme'
+import { setUnauthorizedHandler } from '@/api/request'
 
 // Toast 组件引用
 const toastRef = ref()
+let routeLoadingToastId = ''
+let routeLoadingTimer: ReturnType<typeof setTimeout> | null = null
 
 // 不需要登录即可访问的页面
 const PUBLIC_PAGES = ['/pages/login/login', '/pages/register/register']
@@ -25,6 +28,28 @@ onLaunch(() => {
   console.log('[App] Launch')
   const auth = useAuthStore()
   auth.initFromStorage()
+  setUnauthorizedHandler((error) => {
+    warningToast(error.message || '登录已过期，请重新登录', 2200)
+    auth.logout({ redirect: false })
+    uni.reLaunch({ url: '/pages/login/login' })
+  })
+
+  const startRouteLoading = () => {
+    if (routeLoadingTimer) clearTimeout(routeLoadingTimer)
+    routeLoadingTimer = setTimeout(() => {
+      routeLoadingToastId = loadingToast('正在打开...')
+    }, 250)
+  }
+  const stopRouteLoading = () => {
+    if (routeLoadingTimer) {
+      clearTimeout(routeLoadingTimer)
+      routeLoadingTimer = null
+    }
+    if (routeLoadingToastId) {
+      removeToast(routeLoadingToastId)
+      routeLoadingToastId = ''
+    }
+  }
 
   // 路由守卫：未登录重定向
   const interceptor: UniApp.InterceptorOptions = {
@@ -32,9 +57,18 @@ onLaunch(() => {
       const url: string = args.url || ''
       const path = url.split('?')[0]
       if (!PUBLIC_PAGES.includes(path) && !auth.token) {
+        stopRouteLoading()
         uni.reLaunch({ url: '/pages/login/login' })
         return false
       }
+      startRouteLoading()
+    },
+    fail(err: unknown) {
+      stopRouteLoading()
+      errorToastFromError(err, '页面跳转失败')
+    },
+    complete() {
+      stopRouteLoading()
     },
   }
   uni.addInterceptor('navigateTo', interceptor)

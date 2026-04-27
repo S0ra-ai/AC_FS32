@@ -13,7 +13,7 @@
  *   showToast('Loading...', { type: 'loading', duration: 0, position: 'center' })
  */
 
-import { getCurrentInstance, ComponentPublicInstance } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'loading'
 export type ToastPosition = 'top' | 'center' | 'bottom'
@@ -22,15 +22,36 @@ export interface ToastOptions {
   type?: ToastType
   duration?: number
   position?: ToastPosition
+  title?: string
+  id?: string
 }
 
 interface ToastComponent extends ComponentPublicInstance {
-  show: (options: { message: string; type?: ToastType; duration?: number; position?: ToastPosition; id?: string }) => string
+  show: (options: {
+    message: string
+    type?: ToastType
+    duration?: number
+    position?: ToastPosition
+    title?: string
+    id?: string
+  }) => string
   remove: (id: string) => void
   clear: () => void
 }
 
 let toastInstance: ToastComponent | null = null
+let fallbackSeq = 0
+let lastToastKey = ''
+let lastToastAt = 0
+
+function shouldDedupe(message: string, type: ToastType): boolean {
+  const key = `${type}:${message}`
+  const now = Date.now()
+  if (key === lastToastKey && now - lastToastAt < 1200) return true
+  lastToastKey = key
+  lastToastAt = now
+  return false
+}
 
 /**
  * 初始化 Toast 实例
@@ -45,12 +66,21 @@ export function initToast(instance: ComponentPublicInstance): void {
 /**
  * 检查 Toast 实例是否已初始化
  */
-function ensureToastInstance(): ToastComponent {
+function ensureToastInstance(): ToastComponent | null {
   if (!toastInstance) {
-    console.warn('Toast 实例未初始化。请在 App.vue 的 onMounted 中调用 initToast()')
-    throw new Error('Toast 实例未初始化')
+    return null
   }
   return toastInstance
+}
+
+function nativeToast(message: string, type: ToastType, duration: number): string {
+  const id = `native-toast-${++fallbackSeq}`
+  uni.showToast({
+    title: message,
+    icon: type === 'success' ? 'success' : type === 'loading' ? 'loading' : 'none',
+    duration,
+  })
+  return id
 }
 
 /**
@@ -65,12 +95,19 @@ function ensureToastInstance(): ToastComponent {
  *   showToast('Done!', { type: 'success', duration: 1500, position: 'bottom' })
  */
 export function showToast(message: string, options?: ToastOptions): string {
+  const type = options?.type || 'info'
+  if (shouldDedupe(message, type)) return options?.id || ''
   const instance = ensureToastInstance()
+  if (!instance) {
+    return nativeToast(message, type, options?.duration ?? 1500)
+  }
   return instance.show({
     message,
-    type: options?.type || 'info',
+    type,
     duration: options?.duration ?? 1500,
     position: options?.position || 'center',
+    title: options?.title,
+    id: options?.id,
   })
 }
 
@@ -152,6 +189,10 @@ export function loadingToast(message: string): string {
  */
 export function removeToast(id: string): void {
   const instance = ensureToastInstance()
+  if (!instance) {
+    uni.hideToast()
+    return
+  }
   instance.remove(id)
 }
 
@@ -159,6 +200,19 @@ export function removeToast(id: string): void {
  * 清除所有 Toast
  */
 export function clearToasts(): void {
-  if (!toastInstance) return
-  toastInstance.clear()
+  if (toastInstance) toastInstance.clear()
+  uni.hideToast()
+}
+
+export function toastMessageFromError(error: unknown, fallback = '操作失败，请稍后重试'): string {
+  if (error instanceof Error && error.message) return error.message
+  if (typeof error === 'string' && error.trim()) return error
+  if (error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string') {
+    return (error as { message: string }).message
+  }
+  return fallback
+}
+
+export function errorToastFromError(error: unknown, fallback?: string, duration = 2600): string {
+  return errorToast(toastMessageFromError(error, fallback), duration)
 }

@@ -3,6 +3,7 @@
  */
 
 import type { ApiEnvelope, ApiErrorDetail } from './types'
+import { errorToastFromError } from '@/utils/toast'
 
 const BASE_URL_KEY = 'api_base_url'
 const DEFAULT_BASE_URL = 'http://localhost:8000'
@@ -146,7 +147,7 @@ function classifyStatus(statusCode: number): ApiErrorKind {
 
 function toastForError(error: ApiError, showError: boolean | undefined): void {
   if (showError === false) return
-  uni.showToast({ title: error.message, icon: 'none' })
+  errorToastFromError(error)
 }
 
 function normalizeBody<T>(body: unknown, url: string): T {

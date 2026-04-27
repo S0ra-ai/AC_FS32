@@ -1,10 +1,19 @@
-import { ref, computed } from 'vue'
+import { ref, computed, type Ref } from 'vue'
+import { getErrorMessage } from '@/utils/error'
+import { errorToast } from '@/utils/toast'
 
 export interface LoadingState {
   isLoading: boolean
   error: Error | null
   retryCount: number
   maxRetries: number
+}
+
+export interface ExecuteOptions<T> {
+  onSuccess?: (result: T) => void
+  errorMessage?: string
+  toast?: boolean
+  rethrow?: boolean
 }
 
 /**
@@ -26,21 +35,28 @@ export function useLoading(initialState = false) {
    */
   async function execute<T>(
     fn: () => Promise<T>,
-    onSuccess?: (result: T) => void,
+    onSuccessOrOptions?: ((result: T) => void) | ExecuteOptions<T>,
   ): Promise<T | null> {
     loading.value = true
     error.value = null
+    const options: ExecuteOptions<T> = typeof onSuccessOrOptions === 'function'
+      ? { onSuccess: onSuccessOrOptions }
+      : onSuccessOrOptions || {}
     try {
       const result = await fn()
       data.value = result
-      if (onSuccess) {
-        onSuccess(result)
+      if (options.onSuccess) {
+        options.onSuccess(result)
       }
       retryCount.value = 0
       return result
     } catch (e) {
       error.value = e instanceof Error ? e : new Error(String(e))
       console.error('[useLoading]', error.value)
+      if (options.toast !== false) {
+        errorToast(getErrorMessage(e, options.errorMessage || '加载失败，请稍后重试'))
+      }
+      if (options.rethrow) throw e
       return null
     } finally {
       loading.value = false
@@ -101,7 +117,7 @@ export function useLoading(initialState = false) {
  */
 export function usePaginatedLoading<T>(pageSize = 20) {
   const page = ref(1)
-  const items = ref<T[]>([])
+  const items = ref<T[]>([]) as Ref<T[]>
   const total = ref(0)
   const loading = ref(false)
   const hasMore = computed(() => items.value.length < total.value)

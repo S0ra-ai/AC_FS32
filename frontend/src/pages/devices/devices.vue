@@ -40,13 +40,14 @@
     </view>
 
     <!-- 设备列表 -->
-    <scroll-view
-      class="content"
-      scroll-y
-      @refresherrefresh="onRefresh"
-      :refresher-triggered="refreshing"
-      refresher-enabled
-    >
+    <ErrorBoundary title="设备列表暂时不可用" message="请检查网络或稍后重试。">
+      <scroll-view
+        class="content"
+        scroll-y
+        @refresherrefresh="onRefresh"
+        :refresher-triggered="refreshing"
+        refresher-enabled
+      >
       <skeleton v-if="loading" variant="list" :lines="5" />
 
       <view v-else-if="Object.keys(groupedDevices).length === 0" class="empty-state">
@@ -70,7 +71,8 @@
       </view>
 
       <view style="height: 100rpx;" />
-    </scroll-view>
+      </scroll-view>
+    </ErrorBoundary>
 
     <!-- 注册弹窗 -->
     <view v-if="showRegisterModal" class="modal-overlay" @click="showRegisterModal = false">
@@ -112,8 +114,6 @@
       </view>
     </view>
 
-    <!-- Toast -->
-    <toast ref="toastRef" />
   </view>
 </template>
 
@@ -122,12 +122,12 @@ import { ref, reactive, onMounted } from 'vue'
 import { useDeviceList } from '@/composables/useDeviceList'
 import { useDeviceStore } from '@/store/device'
 import { deviceApi } from '@/api/modules/device'
-import Toast from '@/components/Toast.vue'
 import BaseIcon from '@/components/_base/Icon.vue'
+import ErrorBoundary from '@/components/ErrorBoundary.vue'
+import { errorToastFromError, successToast, warningToast } from '@/utils/toast'
 
 const deviceStore = useDeviceStore()
 const deviceList = useDeviceList()
-const toastRef = ref<InstanceType<typeof Toast>>()
 
 const loading = ref(true)
 const refreshing = ref(false)
@@ -161,41 +161,30 @@ function onSearchInput(e: any) {
 
 function onRefresh() {
   refreshing.value = true
-  deviceList.fetchDevices().finally(() => {
-    refreshing.value = false
-    toastRef.value?.show({
-      message: '已刷新',
-      type: 'success',
-      duration: 1000,
+  deviceList.fetchDevices()
+    .then(() => successToast('已刷新', 1000))
+    .catch(error => errorToastFromError(error, '刷新设备列表失败'))
+    .finally(() => {
+      refreshing.value = false
     })
-  })
 }
 
 async function handleRegister() {
   if (!newDevice.name.trim()) {
-    toastRef.value?.show({
-      message: '请输入设备名称',
-      type: 'warning',
-    })
+    warningToast('请输入设备名称')
     return
   }
 
   registering.value = true
   try {
     await deviceApi.register(newDevice)
-    toastRef.value?.show({
-      message: '注册成功',
-      type: 'success',
-    })
+    successToast('注册成功')
     showRegisterModal.value = false
     newDevice.name = ''
     newDevice.platform = 1
     await deviceList.fetchDevices()
   } catch (e: any) {
-    toastRef.value?.show({
-      message: e.message || '注册失败',
-      type: 'error',
-    })
+    errorToastFromError(e, '注册失败')
   } finally {
     registering.value = false
   }
@@ -206,11 +195,7 @@ function goToDetail(id: string) {
 }
 
 function onFavorite(id: string) {
-  toastRef.value?.show({
-    message: '已收藏',
-    type: 'success',
-    duration: 1000,
-  })
+  successToast('已收藏', 1000)
 }
 
 function onControl(id: string) {
@@ -219,8 +204,13 @@ function onControl(id: string) {
 
 onMounted(async () => {
   loading.value = true
-  await deviceList.fetchDevices()
-  loading.value = false
+  try {
+    await deviceList.fetchDevices()
+  } catch (error) {
+    errorToastFromError(error, '加载设备列表失败')
+  } finally {
+    loading.value = false
+  }
 })
 </script>
 

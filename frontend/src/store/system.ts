@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { systemApi } from '@/api'
 import { createMonitorWs, type WebSocketManager } from '@/utils/websocket'
+import { getErrorMessage } from '@/utils/error'
+import { useNotificationsStore } from './notifications'
 
 export const useSystemStore = defineStore('system', () => {
   const connected = ref(false)
@@ -33,7 +35,8 @@ export const useSystemStore = defineStore('system', () => {
       lastUpdate.value = Date.now()
     } catch (err) {
       connected.value = false
-      error.value = err instanceof Error && err.message ? err.message : '系统状态加载失败'
+      error.value = getErrorMessage(err, '系统状态加载失败')
+      useNotificationsStore().push({ title: '系统状态加载失败', message: error.value, severity: 'error' })
       console.warn('[SystemStore] fetchAll failed:', err)
     }
   }

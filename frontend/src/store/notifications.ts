@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { errorToast, infoToast, successToast, warningToast } from '@/utils/toast'
 
 export type NotificationSeverity = 'success' | 'info' | 'warning' | 'error'
 
@@ -55,7 +56,11 @@ export const useNotificationsStore = defineStore('notifications', () => {
       items.value = items.value.slice(0, MAX_NOTIFICATIONS)
     }
     if (input.toast !== false) {
-      uni.showToast({ title: item.message || item.title, icon: item.severity === 'success' ? 'success' : 'none' })
+      const text = item.message || item.title
+      if (item.severity === 'success') successToast(text)
+      else if (item.severity === 'warning') warningToast(text)
+      else if (item.severity === 'error') errorToast(text)
+      else infoToast(text)
     }
     return item
   }

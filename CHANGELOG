@@ -1,16 +1,47 @@
-Unreleased - 2026-04-27 [feature/zhixun-ds-05-routing]
+v0.7.9 - 2026-04-27 (TBD) [develop]
 
-### Changed
-- DS-05: Restructured frontend primary navigation to Today, Devices, Chat, Tasks, and Me.
-- Added a DS-04/Lucide based Tasks tab and shared navigation config for mobile H5 and desktop sidebar.
-- Removed deprecated fitness, teacher, and admin entry points from user-facing navigation surfaces while keeping compatibility routes addressable.
+### Added
+- **DS-05: 路由与 Tab 重构** (commit d2a6d42)
+  - 重构前端导航至 5 个主 Tab：Today、Devices、Chat、Tasks、Me，使用 DS-04/Lucide 设计
+  - 统一 mobile H5 与 desktop sidebar 导航，隐藏用户端 fitness/teacher/admin 入口但保留兼容路由
+  - 新增 Tasks tab 与 navigation config 枚举
+  - `npm run type-check` 8 known baseline errors；`npm run build:h5` passed
+- **DS-08: 错误边界/Toast/Skeleton** (commit 55a3fce)
+  - 新增 iOS-style Toast/HUD 反馈层，统一错误、加载、空状态显示
+  - 增强 ErrorBoundary、全局 errorHandler、路由加载与 401 应答处理
+  - 扩展 Skeleton 列表/卡片变体，集成到首页、设备页加载 fallback
+  - `npm run type-check` 已知基线仅；`npm run build:h5` passed
+- **BE-03: 前端 API 联调** (commit bac69a1)
+  - 对齐前端 API 模块与后端 OpenAPI 契约，替换 missing_endpoint placeholders
+  - API contract smoke：66 HTTP + 3 WS 验证通过
+  - Backend smoke OpenAPI 73 paths / 87 operations，GET-500 count 0
+  - 前端 H5 build 与 type-check（已知基线）通过
+- **BE-05: Monitor 视图现代化** (commit 68870a9)
+  - Monitor FastAPI UI 升级至 iOS/Lucide 设计语言
+  - 新增安全状态、重连可视化、紧急停止与模式控制
+  - MonitorAPI 新增安全端点与 WS 命令，完整接口文档化
+  - 后端 smoke 与 TestClient 验证通过
+- **RES-09: 故障注入测试套件** (commit 7b4d2be)
+  - 新增故障注入覆盖：子模块异常/fatal、heartbeat 超时、safe/degraded 升级、电机 watchdog、离线模式、资源守护、远程救援
+  - 34 passed targeted resilience + injection tests + 7 passed injection markers
+  - pytest 配置与 doc/RESILIENCE.md 更新
+- **RES-10: OTA 双分区与回滚** (commit 7fecbe5)
+  - 新增 OTA 管理器：A/B 槽、manifest 校验、pending boot、SystemReady 确认、自动回滚
+  - 支持配置路径、无根需求、长期服役版本保留
+  - 5 个 OTA 单测通过，doc/DEPLOYMENT.md 与 runbook 更新
 
 ### Validation
-- `npm install --no-audit --no-fund --legacy-peer-deps` installed frontend dependencies.
-- `npm run type-check` reported 8 known baseline errors in TrendChart, useLoading, and tm-ui files; no DS-05 changed files were reported.
-- `npm run build:h5` passed.
-- `git diff --check` passed.
-- Conflict marker scan passed.
+- 冲突扫描：通过（无 <<<<<<<、=======、>>>>>>>）
+- `npm install --no-audit --no-fund --legacy-peer-deps` → 全部通过
+- 前端：`npm run type-check` 11 已知基线；`npm run build:h5` 通过
+- 后端：smoke OpenAPI 73 paths / 87 ops，GET-500=0，WS/deprecated routes 通过
+- Python：`py_compile` 全部新增服务通过；targeted resilience/injection tests 34+7 passed
+
+### Notes
+- Wave-5 代码通过 squash merge 合并到 develop
+- DS-05 d2a6d42 (routing), DS-08 55a3fce (feedback), BE-03 bac69a1 (API), BE-05 68870a9 (monitor), RES-09 7b4d2be (injection), RES-10 7fecbe5 (OTA)
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
 ---
 

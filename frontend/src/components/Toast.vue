@@ -1,5 +1,5 @@
 <template>
-  <view class="toast-container" :class="`toast-container--${position}`">
+  <view class="toast-container" :class="`toast-container--${position}`" aria-live="polite">
     <transition-group name="toast" tag="view">
       <view
         v-for="toast in toasts"
@@ -8,17 +8,21 @@
         @click="remove(toast.id)"
       >
         <view class="toast__content">
-          <view class="toast__icon-wrapper">
-            <text
+          <view class="toast__icon-wrapper" :class="`toast__icon-wrapper--${toast.type}`">
+            <BaseIcon
               v-if="toast.type !== 'loading'"
               class="toast__icon"
-              :class="`toast__icon--${toast.type}`"
-            >
-              <BaseIcon :name="getIcon(toast.type)" :size="16" :stroke-width="2.4" aria-hidden />
-            </text>
+              :name="getIcon(toast.type)"
+              :size="17"
+              :stroke-width="2.4"
+              aria-hidden
+            />
             <view v-else class="toast__loading-spinner" />
           </view>
-          <text class="toast__message">{{ toast.message }}</text>
+          <view class="toast__text">
+            <text v-if="toast.title" class="toast__title">{{ toast.title }}</text>
+            <text class="toast__message">{{ toast.message }}</text>
+          </view>
         </view>
         <view v-if="toast.duration" class="toast__progress">
           <view class="toast__progress-bar" :style="{ width: toast.progress + '%' }" />
@@ -42,6 +46,7 @@ export interface ToastItem {
   position: ToastPosition
   id: string
   progress: number
+  title?: string
 }
 
 export interface ToastOptions {
@@ -50,6 +55,7 @@ export interface ToastOptions {
   duration?: number
   position?: ToastPosition
   id?: string
+  title?: string
 }
 
 const toasts = ref<ToastItem[]>([])
@@ -84,6 +90,7 @@ function show(options: ToastOptions): string {
     position: options.position || 'center',
     id,
     progress: 100,
+    title: options.title,
   }
 
   toasts.value.push(toast)
@@ -159,40 +166,24 @@ defineExpose({ show, remove, clear, toasts })
 
 .toast {
   pointer-events: auto;
-  background: rgba(0, 0, 0, 0.8);
-  color: #fff;
-  padding: 16rpx 24rpx;
-  border-radius: 6px;
+  min-width: 280rpx;
+  max-width: min(680rpx, 90vw);
+  background: var(--material-thick, rgba(255, 255, 255, 0.86));
+  color: var(--text-primary, #111);
+  padding: 18rpx 22rpx;
+  border-radius: var(--radius-xl, 18px);
   word-break: break-word;
   overflow: hidden;
-  animation: fadeIn 0.1s ease-out;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.15);
-}
-
-.toast--success {
-  background: rgba(34, 197, 94, 0.95);
-}
-
-.toast--error {
-  background: rgba(239, 68, 68, 0.95);
-}
-
-.toast--warning {
-  background: rgba(251, 146, 60, 0.95);
-}
-
-.toast--info {
-  background: rgba(59, 130, 246, 0.95);
-}
-
-.toast--loading {
-  background: rgba(0, 0, 0, 0.8);
+  animation: fadeIn var(--duration-instant, 100ms) ease-out;
+  box-shadow: var(--shadow-xl, 0 16px 48px rgba(0, 0, 0, 0.14));
+  border: 1px solid var(--separator, rgba(60, 60, 67, 0.29));
+  backdrop-filter: var(--backdrop-filter, blur(20px) saturate(180%));
 }
 
 .toast__content {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 14rpx;
 }
 
 .toast__icon-wrapper {
@@ -200,55 +191,71 @@ defineExpose({ show, remove, clear, toasts })
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 24rpx;
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--fill-primary, rgba(120, 120, 128, 0.2));
 }
 
-.toast__icon {
-  font-weight: bold;
-  font-size: 28rpx;
-  line-height: 1;
+.toast__icon-wrapper--success {
+  color: var(--color-success, #34c759);
+  background: rgba(52, 199, 89, 0.14);
 }
 
-.toast__icon--success {
-  color: #22c55e;
+.toast__icon-wrapper--error {
+  color: var(--color-danger, #ff3b30);
+  background: rgba(255, 59, 48, 0.14);
 }
 
-.toast__icon--error {
-  color: #ef4444;
+.toast__icon-wrapper--warning {
+  color: var(--color-warning, #ff9500);
+  background: rgba(255, 149, 0, 0.16);
 }
 
-.toast__icon--warning {
-  color: #fb9230;
-}
-
-.toast__icon--info {
-  color: #3b82f6;
+.toast__icon-wrapper--info {
+  color: var(--brand-primary, #007aff);
+  background: rgba(0, 122, 255, 0.14);
 }
 
 .toast__loading-spinner {
   width: 20rpx;
   height: 20rpx;
-  border: 2rpx solid rgba(255, 255, 255, 0.3);
-  border-top-color: #fff;
+  border: 2rpx solid var(--fill-primary, rgba(120, 120, 128, 0.24));
+  border-top-color: var(--brand-primary, #007aff);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
 
+.toast__text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.toast__title {
+  font-size: var(--font-size-footnote, 13px);
+  line-height: var(--line-height-footnote, 18px);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111);
+}
+
 .toast__message {
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: var(--font-size-footnote, 13px);
+  line-height: var(--line-height-footnote, 18px);
   flex-grow: 1;
+  color: var(--text-secondary, rgba(60, 60, 67, 0.6));
 }
 
 .toast__progress {
   height: 1px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--fill-primary, rgba(120, 120, 128, 0.2));
   margin-top: 8rpx;
 }
 
 .toast__progress-bar {
   height: 100%;
-  background: currentColor;
+  background: var(--brand-primary, #007aff);
   transition: width 50ms linear;
 }
 

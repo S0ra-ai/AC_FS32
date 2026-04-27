@@ -22,13 +22,14 @@
     </view>
 
     <!-- 主内容区 -->
-    <scroll-view
-      class="content"
-      scroll-y
-      @refresherrefresh="onRefresh"
-      :refresher-triggered="refreshing"
-      refresher-enabled
-    >
+    <ErrorBoundary title="首页暂时不可用" message="数据加载或渲染异常，请重试。">
+      <scroll-view
+        class="content"
+        scroll-y
+        @refresherrefresh="onRefresh"
+        :refresher-triggered="refreshing"
+        refresher-enabled
+      >
       <!-- 统计卡片 -->
       <view class="section">
         <view class="stats-grid">
@@ -136,10 +137,8 @@
       </view>
 
       <view style="height: 100rpx;" />
-    </scroll-view>
-
-    <!-- Toast 提示 -->
-    <toast ref="toastRef" />
+      </scroll-view>
+    </ErrorBoundary>
   </view>
 </template>
 
@@ -149,13 +148,13 @@ import { getStatusBarHeight } from '@/utils/platform'
 import { useDeviceStore } from '@/store/device'
 import { useSystemStore } from '@/store/system'
 import { statsApi } from '@/api/modules/stats'
-import Toast from '@/components/Toast.vue'
 import BaseIcon from '@/components/_base/Icon.vue'
+import ErrorBoundary from '@/components/ErrorBoundary.vue'
+import { errorToastFromError, successToast, warningToast } from '@/utils/toast'
 
 const statusBarHeight = getStatusBarHeight()
 const deviceStore = useDeviceStore()
 const systemStore = useSystemStore()
-const toastRef = ref<InstanceType<typeof Toast>>()
 
 const loading = ref(true)
 const refreshing = ref(false)
@@ -199,10 +198,7 @@ async function loadStats() {
     await deviceStore.fetchDevices()
   } catch (e: any) {
     console.error('[HomePage] loadStats failed:', e)
-    toastRef.value?.show({
-      message: '加载数据失败',
-      type: 'error',
-    })
+    errorToastFromError(e, '加载数据失败')
   } finally {
     loading.value = false
   }
@@ -212,11 +208,7 @@ async function onRefresh() {
   refreshing.value = true
   await loadStats()
   refreshing.value = false
-  toastRef.value?.show({
-    message: '已更新',
-    type: 'success',
-    duration: 1000,
-  })
+  successToast('已更新', 1000)
 }
 
 function emergencyStop() {
@@ -227,10 +219,7 @@ function emergencyStop() {
     cancelText: '取消',
     success(res) {
       if (res.confirm) {
-        toastRef.value?.show({
-          message: '正在执行紧急停止...',
-          type: 'warning',
-        })
+        warningToast('正在执行紧急停止...')
       }
     },
   })

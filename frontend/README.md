@@ -130,6 +130,13 @@ Deprecated fitness, teacher, and admin pages remain addressable for compatibilit
 
 iOS Style 设计规范、组件用法与令牌清单参见 [`doc/UI_GUIDE.md`](../doc/UI_GUIDE.md)（DOC-03 任务交付）。
 
+### 反馈层（DS-08）
+
+- 全局 Toast/HUD 由 `src/App.vue` 挂载 `src/components/Toast.vue`，业务代码统一调用 `@/utils/toast`，不要直接使用 `uni.showToast`。
+- API 请求失败会抛出 `ApiError` 并接入同一 Toast/HUD；Store 捕获错误时仍需写入 `error` 状态或 `notifications`，禁止返回“成功形状”的假 fallback。
+- 页面级异常使用 `src/components/ErrorBoundary.vue` 包裹关键区域；全局 Vue `errorHandler` 兜底记录日志并提示用户。
+- 加载态优先使用 `src/components/Skeleton.vue` 或 `src/components/_base/Skeleton.vue`，保持路由加载、列表加载和卡片加载一致。
+
 ## 文档约束
 
 - 不要在 `frontend/` 根或 `src/components/_base/` 下创建 `*_DELIVERY*` / `*_VERIFICATION*` / `*_COMPLETION*` / `SKELETON_*` 等 AI 过程性文档
