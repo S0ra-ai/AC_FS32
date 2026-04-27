@@ -1,3 +1,19 @@
+Unreleased - 2026-04-27 [feature/zhixun-ds-05-routing]
+
+### Changed
+- DS-05: Restructured frontend primary navigation to Today, Devices, Chat, Tasks, and Me.
+- Added a DS-04/Lucide based Tasks tab and shared navigation config for mobile H5 and desktop sidebar.
+- Removed deprecated fitness, teacher, and admin entry points from user-facing navigation surfaces while keeping compatibility routes addressable.
+
+### Validation
+- `npm install --no-audit --no-fund --legacy-peer-deps` installed frontend dependencies.
+- `npm run type-check` reported 8 known baseline errors in TrendChart, useLoading, and tm-ui files; no DS-05 changed files were reported.
+- `npm run build:h5` passed.
+- `git diff --check` passed.
+- Conflict marker scan passed.
+
+---
+
 v0.7.7 - 2026-04-27 (7dc6a6d) [develop]
 
 ### Added

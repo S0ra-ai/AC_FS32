@@ -59,6 +59,12 @@
       }
     },
     {
+      "path": "pages/tasks/tasks",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/fitness/fitness",
       "style": {
         "navigationStyle": "custom"
@@ -72,43 +78,63 @@
     },
     {
       "path": "pages/admin/dashboard",
-      "style": { "navigationBarTitleText": "管理后台" }
+      "style": {
+        "navigationBarTitleText": "管理后台"
+      }
     },
     {
       "path": "pages/admin/teachers",
-      "style": { "navigationBarTitleText": "教师管理" }
+      "style": {
+        "navigationBarTitleText": "教师管理"
+      }
     },
     {
       "path": "pages/admin/students",
-      "style": { "navigationBarTitleText": "学生管理" }
+      "style": {
+        "navigationBarTitleText": "学生管理"
+      }
     },
     {
       "path": "pages/admin/classes",
-      "style": { "navigationBarTitleText": "班级管理" }
+      "style": {
+        "navigationBarTitleText": "班级管理"
+      }
     },
     {
       "path": "pages/admin/exercises",
-      "style": { "navigationBarTitleText": "运动项目" }
+      "style": {
+        "navigationBarTitleText": "运动项目"
+      }
     },
     {
       "path": "pages/admin/logs",
-      "style": { "navigationBarTitleText": "系统日志" }
+      "style": {
+        "navigationBarTitleText": "系统日志"
+      }
     },
     {
       "path": "pages/teacher/dashboard",
-      "style": { "navigationBarTitleText": "教师工作台" }
+      "style": {
+        "navigationBarTitleText": "教师工作台"
+      }
     },
     {
       "path": "pages/teacher/tasks",
-      "style": { "navigationBarTitleText": "任务管理" }
+      "style": {
+        "navigationBarTitleText": "任务管理"
+      }
     },
     {
       "path": "pages/teacher/grades",
-      "style": { "navigationBarTitleText": "学生成绩" }
+      "style": {
+        "navigationBarTitleText": "学生成绩"
+      }
     },
     {
       "path": "pages/teacher/profile",
-      "style": { "navigationBarTitleText": "教师资料" }
+      "style": {
+        "navigationBarTitleText": "教师资料"
+      }
     },
     {
       "path": "pages/error/404",
@@ -127,38 +153,38 @@
     }
   },
   "tabBar": {
-    "color": "#999999",
-    "selectedColor": "#4361EE",
+    "color": "#8E8E93",
+    "selectedColor": "#007AFF",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页",
+        "text": "Today",
         "iconPath": "static/tab/home.png",
         "selectedIconPath": "static/tab/home-active.png"
       },
       {
         "pagePath": "pages/devices/devices",
-        "text": "设备",
+        "text": "Devices",
         "iconPath": "static/tab/device.png",
         "selectedIconPath": "static/tab/device-active.png"
       },
       {
         "pagePath": "pages/conversation/conversation",
-        "text": "对话",
+        "text": "Chat",
         "iconPath": "static/tab/chat.png",
         "selectedIconPath": "static/tab/chat-active.png"
       },
       {
-        "pagePath": "pages/fitness/fitness",
-        "text": "健身",
-        "iconPath": "static/tab/fitness.png",
-        "selectedIconPath": "static/tab/fitness-active.png"
+        "pagePath": "pages/tasks/tasks",
+        "text": "Tasks",
+        "iconPath": "static/tab/tasks.png",
+        "selectedIconPath": "static/tab/tasks-active.png"
       },
       {
         "pagePath": "pages/settings/settings",
-        "text": "我的",
+        "text": "Me",
         "iconPath": "static/tab/settings.png",
         "selectedIconPath": "static/tab/settings-active.png"
       }

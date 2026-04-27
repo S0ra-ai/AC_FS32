@@ -72,6 +72,11 @@ onHide(() => {
 @import '@/styles/utilities.css';
 @import '@/styles/responsive.css';
 
+/* Hide native H5 tabbar; custom DS-04 tabs preserve H5/mobile and desktop surfaces. */
+uni-tabbar, .uni-tabbar {
+  display: none !important;
+}
+
 page {
   font-family: var(--font-family-base);
   font-size: var(--font-size-body-md);
@@ -151,7 +156,7 @@ page {
 
 /* Desktop responsive layout */
 @media screen and (min-width: 768px) {
-  /* Hide mobile tabBar on desktop */
+  /* Native H5 tabbar is hidden; user-facing navigation uses DS-04 Lucide tabs. */
   uni-tabbar, .uni-tabbar {
     display: none !important;
   }

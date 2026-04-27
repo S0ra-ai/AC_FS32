@@ -19,7 +19,7 @@
 ```
 frontend/
 ├── src/
-│   ├── pages/              # 业务页面（首页 / 设备 / 对话 / 地图 / 设置）
+│   ├── pages/              # 业务页面（Today / Devices / Chat / Tasks / Me）
 │   ├── components/
 │   │   ├── _base/          # iOS Style 基础组件（Button / Card / Input / Modal ...）
 │   │   └── ...             # 业务组件
@@ -68,6 +68,13 @@ npm run build:mp-weixin
 - WebSocket 统一通过 `src/utils/ReconnectingWS.ts` / `src/utils/websocket.ts` 创建：30s 心跳、约 60s idle timeout、指数退避重连；认证失败 close code `4000`-`4002` 不重连
 - 设计令牌（颜色、间距、字号、圆角）统一在 `src/theme/` 定义，禁止散落 `#hex` 字面量
 
+
+
+## Primary navigation (DS-05)
+
+User-facing navigation is limited to five primary tabs: `Today`, `Devices`, `Chat`, `Tasks`, and `Me`.
+The mobile H5 bottom bar and desktop sidebar share `src/config/navigation.ts`, render through the DS-04 iOS base tab/sidebar surfaces, and use the Lucide-backed `BaseIcon` system instead of emoji.
+Deprecated fitness, teacher, and admin pages remain addressable for compatibility, but they are not exposed from primary tabs or the Me page.
 
 ## API 层约定（DS-07）
 

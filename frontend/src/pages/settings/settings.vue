@@ -1,7 +1,7 @@
 <template>
   <view class="page">
     <desktop-sidebar />
-    <tm-navbar title="设置" :showNavBack="false" />
+    <tm-navbar title="Me" :showNavBack="false" />
 
     <scroll-view scroll-y class="content">
       <!-- 服务器连接 -->
@@ -104,28 +104,7 @@
         </tm-cell>
       </tm-sheet>
 
-      <!-- 管理入口 -->
-      <template v-if="auth.currentUser?.role === 'admin' || auth.currentUser?.role === 'teacher'">
-        <view class="section-header">
-          <tm-text label="工作台" :fontSize="28" color="#999" />
-        </view>
-        <tm-sheet :round="16" :margin="[24, 0, 24, 0]" :padding="[0, 0, 0, 0]">
-          <tm-cell
-            v-if="auth.currentUser?.role === 'admin'"
-            title="管理后台"
-            desc="用户/班级/运动项目管理"
-            link
-            @click="uni.navigateTo({ url: '/pages/admin/dashboard' })"
-          />
-          <tm-cell
-            title="教师工作台"
-            desc="任务发布/成绩管理"
-            link
-            :showBottomBorder="false"
-            @click="uni.navigateTo({ url: '/pages/teacher/dashboard' })"
-          />
-        </tm-sheet>
-      </template>
+      <!-- Deprecated role routes remain addressable but are no longer exposed in Me. -->
 
       <!-- 关于 -->
       <view class="section-header">
@@ -141,8 +120,9 @@
         <tm-button block skin="outlined" fontColor="#ef4444" @click="handleLogout">退出登录</tm-button>
       </view>
 
-      <view style="height: 40rpx;" />
+      <view style="height: 120rpx;" />
     </scroll-view>
+    <bottom-tab-bar />
   </view>
 </template>
 

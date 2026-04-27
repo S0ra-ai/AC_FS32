@@ -7,8 +7,8 @@
     <view class="header" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="header-content">
         <view>
-          <text class="header-title">AC_FS32</text>
-          <text class="header-subtitle">智能机器人控制系统</text>
+          <text class="header-title">Today</text>
+          <text class="header-subtitle">AC_FS32 intelligent robot control</text>
         </view>
         <view
           :class="[
@@ -241,11 +241,11 @@ function goToMap() {
 }
 
 function goToConversation() {
-  uni.navigateTo({ url: '/pages/conversation/conversation' })
+  uni.switchTab({ url: '/pages/conversation/conversation' })
 }
 
 function goToFitness() {
-  uni.navigateTo({ url: '/pages/fitness/fitness' })
+  uni.switchTab({ url: '/pages/tasks/tasks' })
 }
 
 function goToDevices() {

@@ -1,7 +1,7 @@
 <template>
   <view class="page">
     <desktop-sidebar />
-    <tm-navbar title="AI 对话" :showNavBack="false" />
+    <tm-navbar title="Chat" :showNavBack="false" />
 
     <view class="toolbar">
       <view class="ws-status" :class="wsConnected ? 'connected' : 'disconnected'">
@@ -93,6 +93,7 @@
         ></tm-button>
       </view>
     </view>
+    <bottom-tab-bar />
   </view>
 </template>
 
@@ -524,12 +525,17 @@ function isExecutableAction(action: any) {
 .input-area {
   background: #ffffff; padding: 16rpx 24rpx;
   padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
+  margin-bottom: calc(62px + env(safe-area-inset-bottom));
   border-top: 1rpx solid #eeeeee;
 }
 .input-row { display: flex; align-items: center; gap: 16rpx; }
 .input-wrap { flex: 1; }
 
 @media screen and (min-width: 768px) {
+  .input-area {
+    margin-bottom: 0;
+  }
+
   .page {
     max-width: 720px;
     margin: 0 auto;
