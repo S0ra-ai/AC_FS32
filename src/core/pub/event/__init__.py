@@ -122,17 +122,15 @@ from .semantic import (
     PlanAbortEvent,
     PlanTraceEvent,
 )
-<<<<<<< HEAD
 from .remote_rescue import (
     RemoteRescueCommandEvent,
     RemoteRescueResultEvent,
-=======
+)
 from .resource import (
     ResourceSnapshotEvent,
     ResourceWarningEvent,
     ResourceActionEvent,
     ResourceReturnHomeRequestEvent,
->>>>>>> origin/feature/zhixun-res-07-resource-guard
 )
 from .telemetry import (
     RobotPoseTelemetryEvent,

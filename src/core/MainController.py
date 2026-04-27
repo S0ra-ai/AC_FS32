@@ -58,15 +58,9 @@ from .init import initialize_all
 from .MonitorAPI import MonitorAPI
 from .WorkflowEngine import WorkflowEngine
 from .WatchdogService import WatchdogService
-<<<<<<< HEAD
-<<<<<<< HEAD
 from .RemoteRescueService import RemoteRescueService
-=======
 from .ResourceGuard import ResourceGuard
->>>>>>> origin/feature/zhixun-res-07-resource-guard
-=======
 from .OfflineModeService import OfflineModeService
->>>>>>> origin/feature/zhixun-res-08-offline-mode
 
 # HAL (硬件抽象层) — 直接导入基础设施
 from .hal import (
@@ -215,13 +209,9 @@ class MainController:
         # 5. 子模块与硬件变量
         self._init_submodule_vars()
         self._init_hal_vars()
-<<<<<<< HEAD
         self._init_resource_guard()
-        
-=======
         self._init_offline_mode_service()
 
->>>>>>> origin/feature/zhixun-res-08-offline-mode
         # 6. 监控服务
         self._init_monitor_server()
         
@@ -684,8 +674,6 @@ class MainController:
         self.watchdog_service = WatchdogService.from_config(self.event_bus, watchdog_cfg)
         self.watchdog_service.start()
 
-<<<<<<< HEAD
-<<<<<<< HEAD
     def _init_remote_rescue_service(self):
         '''
         :brief 初始化 RES-06 远程救援服务
@@ -705,7 +693,7 @@ class MainController:
         except Exception as e:
             self.logger.warning(f"[RemoteRescue] Failed to initialize service: {e}")
             self.remote_rescue_service = None
-=======
+
     def _init_resource_guard(self):
         '''
         :brief 初始化 RES-07 资源监控守护
@@ -741,8 +729,7 @@ class MainController:
         self.state_store.set(KEY_RESOURCE_LAST_WARNING, "")
         self.state_store.set(KEY_RESOURCE_LAST_ACTION, "")
         self.state_store.set(KEY_RESOURCE_LOG_HEAVY_PAUSED, False)
->>>>>>> origin/feature/zhixun-res-07-resource-guard
-=======
+
     def _init_offline_mode_service(self):
         '''
         :brief 初始化 RES-08 离线模式服务
@@ -802,7 +789,6 @@ class MainController:
             return True
         statuses = self.state_store.get(KEY_INTERNAL_SUBMODULES_STATUS, {}) or {}
         return any(status in ("failed", "error") for status in statuses.values())
->>>>>>> origin/feature/zhixun-res-08-offline-mode
 
     def get_platform(self) -> int:
         '''
@@ -1874,15 +1860,12 @@ class MainController:
         watchdog = getattr(self, "watchdog_service", None)
         if watchdog is not None:
             watchdog.start()
-<<<<<<< HEAD
         resource_guard = getattr(self, "resource_guard", None)
         if resource_guard is not None:
             resource_guard.start()
-=======
         offline_service = getattr(self, "offline_mode_service", None)
         if offline_service is not None:
             offline_service.start()
->>>>>>> origin/feature/zhixun-res-08-offline-mode
 
         # 发布系统启动中事件
         self.event_bus.publish(SystemStartingEvent(reason="main_controller_start"))
@@ -2032,6 +2015,10 @@ class MainController:
         self.logger.debug(f"Stopping system... Reason: {reason}, Detail: {detail}")
         # 发布系统停止中事件
         self.event_bus.publish(SystemStoppingEvent(reason=reason, detail=detail))
+
+        remote_rescue = getattr(self, "remote_rescue_service", None)
+        if remote_rescue is not None:
+            remote_rescue.shutdown()
 
         resource_guard = getattr(self, "resource_guard", None)
         if resource_guard is not None:
