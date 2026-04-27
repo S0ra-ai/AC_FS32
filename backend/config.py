@@ -72,6 +72,13 @@ class Settings(BaseSettings):
         "https://fs.k1d.tech",
     ]
 
+    # ── Compute Worker（BE-06）──
+    COMPUTE_WORKER_AUTOSTART: bool = False
+    COMPUTE_WORKER_POLL_INTERVAL_SECONDS: float = 2.0
+    COMPUTE_WORKER_CLAIM_TIMEOUT_SECONDS: int = 900
+    COMPUTE_WORKER_ARTIFACT_DIR: str = "data/artifacts"
+    COMPUTE_WORKER_SIMULATED_SECONDS: float = 0.0
+
     @model_validator(mode='after')
     def _auto_dev_mqtt(self) -> 'Settings':
         '''

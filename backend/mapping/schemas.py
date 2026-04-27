@@ -122,6 +122,13 @@ class ComputeJobProgress(BaseModel):
     message: str = ""
 
 
+class ComputeJobCancelRequest(BaseModel):
+    '''
+    :brief 取消算力端任务请求
+    '''
+    reason: str = ""
+
+
 class ComputeArtifactReport(BaseModel):
     '''
     :brief 算力端地图产物上报

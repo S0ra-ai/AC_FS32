@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from backend.auth.jwt_handler import get_current_user
 from backend.auth.permissions import check_device_access
+from backend.compute_worker import cancel_mapping_job, enqueue_mapping_job
 from backend.control.command_builder import CommandBuilder
 from backend.database.models import (
     ComputeMappingJob,
@@ -42,6 +43,7 @@ from backend.mapping.schemas import (
     ArtifactDownloadUrlResponse,
     ArtifactUploadUrlResponse,
     ComputeArtifactReport,
+    ComputeJobCancelRequest,
     ComputeJobInfo,
     ComputeJobProgress,
     MapArtifactInfo,
@@ -131,6 +133,7 @@ def api_create_mapping_session(
     db.commit()
     db.refresh(session_obj)
     db.refresh(job)
+    enqueue_mapping_job(db, job.id)
 
     slam_processor.reset_map(device_id)
     _publish_control_command(device_id, "mapping.start", {
@@ -218,9 +221,83 @@ def api_list_compute_jobs(
     return ApiResponse(data={"items": items, "total": len(items)})
 
 
+@router.get("/compute/jobs/{job_id}", response_model=ApiResponse)
+def api_get_compute_job(
+    job_id: str,
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    '''
+    :brief 查询单个算力建图任务状态
+    '''
+    job = _get_job_or_404(job_id, db)
+    device = db.query(Device).filter(Device.id == job.device_id).first()
+    return ApiResponse(data=_job_info(job, device.device_id if device else job.device_id).model_dump())
+
+
+@router.post("/compute/jobs/{job_id}/enqueue", response_model=ApiResponse)
+def api_enqueue_compute_job(
+    job_id: str,
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    '''
+    :brief 将失败/取消/待排队任务重新置入 worker 队列
+    '''
+    try:
+        job = enqueue_mapping_job(db, job_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
+    device = db.query(Device).filter(Device.id == job.device_id).first()
+    return ApiResponse(message="算力任务已入队", data=_job_info(job, device.device_id if device else job.device_id).model_dump())
+
+
+@router.post("/compute/jobs/{job_id}/cancel", response_model=ApiResponse)
+def api_cancel_compute_job(
+    job_id: str,
+    req: ComputeJobCancelRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    '''
+    :brief 取消排队中或运行中的算力建图任务
+    '''
+    try:
+        job = cancel_mapping_job(db, job_id, req.reason)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
+    device = db.query(Device).filter(Device.id == job.device_id).first()
+    return ApiResponse(message="算力任务已取消", data=_job_info(job, device.device_id if device else job.device_id).model_dump())
+
+
+@router.get("/compute/jobs/{job_id}/artifacts", response_model=ApiResponse)
+def api_list_compute_job_artifacts(
+    job_id: str,
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    '''
+    :brief 查询单个算力任务产物
+    '''
+    _get_job_or_404(job_id, db)
+    rows = db.query(MapArtifact).filter(MapArtifact.job_id == job_id).order_by(MapArtifact.created_at.desc()).all()
+    device_ids = {row.device_id for row in rows}
+    devices = {
+        dev.id: dev.device_id
+        for dev in db.query(Device).filter(Device.id.in_(device_ids)).all()
+    } if device_ids else {}
+    return ApiResponse(
+        data={
+            "items": [_artifact_info(row, devices.get(row.device_id, row.device_id)).model_dump() for row in rows],
+            "total": len(rows),
+        }
+    )
+
+
 @router.get("/artifacts", response_model=ApiResponse)
 def api_list_map_artifacts(
     device_id: Optional[str] = Query(None, description="按设备 ID 过滤"),
+    job_id: Optional[str] = Query(None, description="按算力任务 ID 过滤"),
     status_filter: Optional[str] = Query(None, alias="status", description="按产物状态过滤"),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -232,6 +309,8 @@ def api_list_map_artifacts(
     query = db.query(MapArtifact).join(Device, MapArtifact.device_id == Device.id)
     if device_id:
         query = query.filter(Device.device_id == device_id)
+    if job_id:
+        query = query.filter(MapArtifact.job_id == job_id)
     if status_filter:
         query = query.filter(MapArtifact.status == status_filter)
     rows = query.order_by(MapArtifact.created_at.desc()).limit(limit).all()

@@ -86,10 +86,28 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("[Startup] 对话引擎初始化失败: %s", e)
 
+    logger.info("[Startup] 正在恢复 BE-06 compute worker 任务状态...")
+    try:
+        from backend.compute_worker import start_app_worker_if_enabled
+        worker = start_app_worker_if_enabled()
+        if worker is None:
+            logger.info("[Startup] BE-06 compute worker 内嵌线程未启用，使用 scripts/run_compute_worker.py 独立进程")
+        else:
+            logger.info("[Startup] BE-06 compute worker 内嵌线程已启动")
+    except Exception as e:
+        logger.warning("[Startup] BE-06 compute worker 初始化失败: %s", e)
+
     logger.info("[Startup] AC_FS32 Control Server 就绪")
     yield
 
     # 关闭阶段
+    logger.info("[Shutdown] 正在停止 BE-06 compute worker...")
+    try:
+        from backend.compute_worker import stop_app_worker
+        stop_app_worker()
+    except Exception:
+        pass
+
     logger.info("[Shutdown] 正在停止 MQTT 桥接...")
     try:
         from backend.mqtt_bridge.client import mqtt_bridge

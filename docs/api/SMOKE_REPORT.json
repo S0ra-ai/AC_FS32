@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-04-27T02:36:04.293165Z",
+  "generated_at": "2026-04-27T03:05:20.387752Z",
   "openapi": {
-    "path_count": 70,
-    "operation_count": 83
+    "path_count": 73,
+    "operation_count": 87
   },
   "basic": {
     "/health": 200,
@@ -17,7 +17,7 @@
   },
   "get_500_count": 0,
   "get_500": [],
-  "skipped_get_count": 16,
+  "skipped_get_count": 18,
   "deprecated": {
     "/api/fitness/anything": {
       "status": 410,
