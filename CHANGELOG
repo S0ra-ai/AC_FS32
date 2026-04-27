@@ -1,15 +1,34 @@
-Unreleased - 2026-04-27 [feature/zhixun-res-06-remote-rescue]
+v0.7.7 - 2026-04-27 (7dc6a6d) [develop]
 
 ### Added
-- **RES-06: 远程救援通道** (commit pending)
+- **DS-04: iOS 核心组件库** (commit 6c656d9)
+  - 新增 `frontend/src/components/_base/` 核心组件：AppNavBar、TabBar、Sheet、SegmentedControl、ListSection、ListRow、Switch、ContextMenu、Card、ToastBridge、EmptyState、Skeleton、Avatar、Badge、ProgressRing、ChartCard
+  - 新增 `_base/index.ts` 统一导出与 `Demo.vue` 本地预览组件，不接入正式路由，保持现有页面兼容
+  - 组件统一使用 DS-01/02 CSS 变量与 DS-03 `BaseIcon`，提供类型化 props/events，覆盖 iOS 大标题、分组列表、毛玻璃表面与安全触控尺寸
+- **RES-06: 远程救援通道** (commit fc4e121)
   - 新增 `RemoteRescueCommandEvent` / `RemoteRescueResultEvent` 与 `RemoteRescueService`，支持 `get_logs`、`restart_module`、`dump_state`、`full_restart`、`enter_safe_mode`、`exit_degraded`。
   - 车端要求 HMAC-SHA256 shared-secret 签名，缺少密钥或签名无效时返回显式失败；日志拉取带大小限制和敏感字段遮蔽。
   - MQTT 客户端识别救援命令并发布结果到 `rescue/result` topic；后端 `CommandBuilder` 增加签名救援命令 helper。
   - `config/system.json` 新增 `resilience.remote_rescue`，`doc/DEPLOYMENT.md` 增加 RES-06 运维 runbook。
+- **RES-07: ResourceGuard 资源监控守护** (commit 81aa35f)
+  - 新增 `src/core/ResourceGuard.py` 与 resource 事件/状态键，周期采集 CPU 温度、内存、磁盘和电池状态。
+  - 支持阈值动作：高温降级/SAFE、内存高触发 GC、磁盘高暂停日志密集任务并清理旧日志、电池低电返航或降级。
+  - 默认关闭以避免开发机误触发，实车部署可通过 `resilience.resource_guard.enabled=true` 启用。
+- **RES-08: 离线模式与本地降级** (commit 7fa617c)
+  - 新增 `src/core/OfflineModeService.py`、连通性事件/状态键和本地 ring buffer。
+  - 后端/MQTT/WS 全部超时后进入离线 DEGRADED 行为，保留 HAL、急停和本地安全链路。
+  - 重连后尝试通过 MQTT replay 离线摘要；无后端确认时显式保留 `flush_pending` 和本地缓存。
 
 ### Validation
+- `npm run type-check` → known baseline only；`npm run build:h5` → passed
 - `python -m py_compile src\core\RemoteRescueService.py src\core\MainController.py src\core\pub\event\remote_rescue.py src\sub\mqtt_client\__init__.py src\sub\mqtt_client\events.py backend\control\command_builder.py src\sub\test\test_remote_rescue.py`
 - `python -m pytest -q src\sub\test\test_remote_rescue.py` → 4 passed
+- RES-07: `python -m py_compile src\core\ResourceGuard.py src\core\MainController.py src\core\pub\event\resource.py src\core\pub\states\resource.py src\sub\test\test_resource_guard.py`；`pytest -q src\sub\test\test_resource_guard.py src\sub\test\test_safe_mode.py` → 10 passed
+- RES-08: `python -m py_compile ...` passed；`pytest -q src\sub\test\test_offline_mode_service.py src\sub\test\test_safe_mode.py` → 9 passed
+
+### Notes
+- Wave 4 代码以 squash merge 合并到 develop：DS-04=`86bd913`，RES-06=`5dc9066`，RES-07=`2f094d1`，RES-08=`7ae17e8`
+- `7dc6a6d` 统一修复 MainController/config/docs/event exports 的跨任务集成冲突，确保 RemoteRescue、ResourceGuard、OfflineMode 三套服务同时接入生命周期
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
@@ -18,10 +37,6 @@ Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 v0.7.6 - 2026-04-27 (b0fde89) [develop]
 
 ### Added
-- **DS-04: iOS 核心组件库**
-  - 新增 `frontend/src/components/_base/` 核心组件：AppNavBar、TabBar、Sheet、SegmentedControl、ListSection、ListRow、Switch、ContextMenu、Card、ToastBridge、EmptyState、Skeleton、Avatar、Badge、ProgressRing、ChartCard
-  - 新增 `_base/index.ts` 统一导出与 `Demo.vue` 本地预览组件，不接入正式路由，保持现有页面兼容
-  - 组件统一使用 DS-01/02 CSS 变量与 DS-03 `BaseIcon`，提供类型化 props/events，覆盖 iOS 大标题、分组列表、毛玻璃表面与安全触控尺寸
 - **RES-03: 三级降级模式 Safe Mode** (commit b9ef879)
   - 新增系统运行模式常量与状态键：`NORMAL` / `DEGRADED` / `SAFE`、`system.mode`
   - 新增 `SystemModeChangeEvent`，模式切换时发布 `old_mode`、`new_mode`、`reason`、`source`
