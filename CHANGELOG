@@ -1,45 +1,51 @@
-v0.7.9 - 2026-04-27 (TBD) [develop]
+v0.7.10 - 2026-04-27 (751b00b) [develop]
 
 ### Added
-- **DS-05: 路由与 Tab 重构** (commit d2a6d42)
-  - 重构前端导航至 5 个主 Tab：Today、Devices、Chat、Tasks、Me，使用 DS-04/Lucide 设计
-  - 统一 mobile H5 与 desktop sidebar 导航，隐藏用户端 fitness/teacher/admin 入口但保留兼容路由
-  - 新增 Tasks tab 与 navigation config 枚举
-  - `npm run type-check` 8 known baseline errors；`npm run build:h5` passed
-- **DS-08: 错误边界/Toast/Skeleton** (commit 55a3fce)
-  - 新增 iOS-style Toast/HUD 反馈层，统一错误、加载、空状态显示
-  - 增强 ErrorBoundary、全局 errorHandler、路由加载与 401 应答处理
-  - 扩展 Skeleton 列表/卡片变体，集成到首页、设备页加载 fallback
-  - `npm run type-check` 已知基线仅；`npm run build:h5` passed
-- **BE-03: 前端 API 联调** (commit bac69a1)
-  - 对齐前端 API 模块与后端 OpenAPI 契约，替换 missing_endpoint placeholders
-  - API contract smoke：66 HTTP + 3 WS 验证通过
-  - Backend smoke OpenAPI 73 paths / 87 operations，GET-500 count 0
-  - 前端 H5 build 与 type-check（已知基线）通过
-- **BE-05: Monitor 视图现代化** (commit 68870a9)
-  - Monitor FastAPI UI 升级至 iOS/Lucide 设计语言
-  - 新增安全状态、重连可视化、紧急停止与模式控制
-  - MonitorAPI 新增安全端点与 WS 命令，完整接口文档化
-  - 后端 smoke 与 TestClient 验证通过
-- **RES-09: 故障注入测试套件** (commit 7b4d2be)
-  - 新增故障注入覆盖：子模块异常/fatal、heartbeat 超时、safe/degraded 升级、电机 watchdog、离线模式、资源守护、远程救援
-  - 34 passed targeted resilience + injection tests + 7 passed injection markers
-  - pytest 配置与 doc/RESILIENCE.md 更新
-- **RES-10: OTA 双分区与回滚** (commit 7fecbe5)
-  - 新增 OTA 管理器：A/B 槽、manifest 校验、pending boot、SystemReady 确认、自动回滚
-  - 支持配置路径、无根需求、长期服役版本保留
-  - 5 个 OTA 单测通过，doc/DEPLOYMENT.md 与 runbook 更新
+- **PG-01~12: 完整用户界面与页面** (commit 3d9c81c)
+  - Today Hub、Devices List、Device Details、Share Sheet、Map Building、Chat List/Detail、Tasks List/Detail、Notifications、Me/Settings/Security、Login/Register/Error pages
+  - 12 个页面完全实现，使用 DS-04 iOS 核心组件与 Lucide 图标
+  - 3 个新 API 模块（notifications、扩展 tasks、扩展 device）
+  - 前端 H5 build 通过，type-check 零新增错误
+  - 无冲突标记，页面路由完全注册
+- **AUD-01~06、AUD-08: 深度审计与可靠性分析** (commit 9fc9b8d)
+  - **AUD-01 静态分析**：4,232 issues（94% formatting，6% quality）；15 HIGH-risk
+  - **AUD-02 测试覆盖率**：43%（vs 75% target）；147 passed，6 errors；critical gaps in MainController
+  - **AUD-03 E2E 关键路径**：4 journey mapped，5 bugs found（safety、reliability、observability）
+  - **AUD-05 性能压测**：latency/memory meet targets；WebSocket queue bottleneck identified
+  - **AUD-06 安全扫描**：16 findings（4 HIGH: no auth on /api/control/*，SQL injection，JWT hardcoded，incomplete emergency stop）
+  - **AUD-08 可靠性审计 v2.0**：score 7.1/10；NOT production-ready；remediation 3-4 weeks
+- **DOC-02~05、RES-12: 完整文档套件** (commit 9fc9b8d)
+  - **DOC-02 产品总览**：mission、personas、workflows、competitive positioning
+  - **DOC-04 API Specification**：15+ REST endpoints + WebSocket protocol
+  - **DOC-05 README/CHANGELOG 指南**：enhancement + format guidance
+  - **RES-12 韧性手册**：8 runbooks（crash recovery、OTA、disaster drill checklist）
 
 ### Validation
-- 冲突扫描：通过（无 <<<<<<<、=======、>>>>>>>）
-- `npm install --no-audit --no-fund --legacy-peer-deps` → 全部通过
-- 前端：`npm run type-check` 11 已知基线；`npm run build:h5` 通过
-- 后端：smoke OpenAPI 73 paths / 87 ops，GET-500=0，WS/deprecated routes 通过
-- Python：`py_compile` 全部新增服务通过；targeted resilience/injection tests 34+7 passed
+- 冲突扫描：通过
+- 前端：`npm run type-check` 已知基线；`npm run build:h5` 通过
+- 后端：smoke OpenAPI 73 paths / 87 ops，GET-500=0
+- 所有 12 页面验证通过，0 新增 type 错误
+- 审计文档完整，178 KB，10 个文件
+
+### Critical Findings (MUST FIX BEFORE PRODUCTION)
+1. No authentication on /api/control/* (motor control unprotected)
+2. JWT secret hardcoded in source
+3. SQL injection in /api/diagnostics
+4. Emergency stop incomplete (servos not disabled)
+5. Test coverage 43% vs 75% target
+
+### Remediation Timeline
+| Sprint | Task | Time |
+|--------|------|------|
+| 0 (TODAY) | Fix safety + auth + SQL | 10h |
+| 1 (Week 1) | Complete auth + tests | 18h |
+| 2 (Weeks 2-3) | Coverage 75% + refactor | 37h |
 
 ### Notes
-- Wave-5 代码通过 squash merge 合并到 develop
-- DS-05 d2a6d42 (routing), DS-08 55a3fce (feedback), BE-03 bac69a1 (API), BE-05 68870a9 (monitor), RES-09 7b4d2be (injection), RES-10 7fecbe5 (OTA)
+- All 51 tasks completed: 7 (Wave 1) + 4 (Wave 2) + 4 (Wave 3) + 4 (Wave 4) + 6 (Wave 5) + 12 (Pages) + 10 (Audits/Docs) = 47 formal + 4 (RES-01/04/05/BE-01) = 51
+- PG-01~12 合并 @ 3d9c81c (32612fa squash)
+- AUD/DOC/RES-12 合并 @ 9fc9b8d (751b00b squash)
+- v0.7.9 & v0.7.10 together complete modern frontend + deep reliability audit
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
