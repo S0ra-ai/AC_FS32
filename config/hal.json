@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "version": "1.2.0",
+    "version": "1.3.0",
     "module": "hal",
     "description": "硬件抽象层默认配置"
   },
@@ -28,6 +28,13 @@
     "home_positions": {
       "pwm": [[1, 1500], [2, 1500], [3, 1500], [4, 1500]],
       "bus": [[1, 500], [2, 500], [3, 500], [4, 500], [5, 500], [6, 500], [7, 500], [8, 500]]
+    },
+    "watchdog": {
+      "enabled": true,
+      "interval_ms": 200,
+      "max_failures": 5,
+      "funcid": 127,
+      "_comment": "RES-01 STM32 硬件看门狗; funcid=0x7F 占位, 需与固件团队确认; 见 doc/STM32_WATCHDOG_PROTOCOL.md"
     }
   },
   "lidar": {

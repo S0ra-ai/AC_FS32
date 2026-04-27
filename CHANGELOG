@@ -1,4 +1,4 @@
-v0.7.1 - 2026-04-27 (TBD) [feature/be-01-archive-fitness-teacher]
+v0.7.1 - 2026-04-27 (15dda1a) [develop]
 
 
 ### Changed
@@ -69,7 +69,7 @@ v0.7.0 - 2026-04-27 (9a73bd1) [develop]
 
 ### Changed
 
-- **RES-05: 子模块重启计数改为滑动窗口策略 (TBD)**
+- **RES-05: 子模块重启计数改为滑动窗口策略 (b1102a3)**
   - 新增 `src/core/RestartCounter.py`：基于 `deque[float]` 时间戳的线程安全滑动窗口计数器
   - `src/core/MainController.py` `_on_submodule_restart_request` 改用 `RestartCounter`，避免长时间服役后所有模块累计 attempt 触顶被永久标 `failed`
   - 模块成功 `initialize` 后启动 `STABLE_RUNTIME_THRESHOLD_SECONDS`（默认 60s）延迟定时器，稳定运行后自动清零计数

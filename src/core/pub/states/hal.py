@@ -70,6 +70,27 @@ KEY_HAL_MOTOR_DRIVER_AVAILABLE = "hal.motor_driver.available"
 KEY_HAL_MOTOR_DRIVER_PORT = "hal.motor_driver.port"
 
 '''
+看门狗喂狗线程是否激活
+:type bool
+:values True - 喂狗线程运行中 | False - 未启用或已停止
+'''
+KEY_HAL_MOTOR_WATCHDOG_ACTIVE = "hal.motor_driver.watchdog_active"
+
+'''
+最近一次成功喂狗的时间戳
+:type float
+:values Unix 时间戳(秒)，浮点; 0 表示尚未喂过
+'''
+KEY_HAL_MOTOR_WATCHDOG_LAST_FEED_TS = "hal.motor_driver.watchdog_last_feed_ts"
+
+'''
+连续喂狗失败次数 (成功一次清零)
+:type int
+:values >=0; 达到阈值时发布 SubsystemErrorEvent
+'''
+KEY_HAL_MOTOR_WATCHDOG_FAIL_COUNT = "hal.motor_driver.watchdog_fail_count"
+
+'''
 LiDAR 可用性状态
 :type bool
 :values True - LiDAR 可用 | False - LiDAR 不可用

@@ -4,10 +4,17 @@
     STM32 控制板的串口通信驱动，提供电机、舵机、传感器等控制接口。
     继承 MotorDriverBase 抽象基类。
 
+    硬件看门狗喂狗机制 (RES-01):
+        Host 端通过 _watchdog_feeder_loop 线程以约定周期 (默认 200ms)
+        发送看门狗心跳帧给 STM32; STM32 在 500ms 未收到帧时触发自动急停。
+        协议契约见 doc/STM32_WATCHDOG_PROTOCOL.md (FuncID/subcmd/握手/恢复)。
+
 :author k1d
 :date 2026/02/05
-:version 1.1.1
+:version 1.2.0
 :history
+    1.2.0 - 2026/04/30
+        :brief RES-01 新增 STM32 硬件看门狗喂狗机制 (心跳/握手/急停恢复 + 失败统计)
     1.1.1 - 2026/03/23
         :brief set_rgb 值域钳位防止 ubyte 溢出
     1.1.0 - 2026/03/21
@@ -61,6 +68,23 @@ class PacketFunction(enum.IntEnum):
     PACKET_FUNC_OLED = 10       # OLED显示设置
     PACKET_FUNC_RGB = 11        # RGB灯控制
     PACKET_FUNC_NONE = 12
+    # 0x7F 占位用于 host->STM32 硬件看门狗心跳; 上行解析器以 PACKET_FUNC_NONE
+    # (=12) 为合法 FuncID 上界, 故该值仅用于下行帧, 不与现有上报冲突。
+    # 最终 FuncID 需与固件团队确认 (见 doc/STM32_WATCHDOG_PROTOCOL.md)。
+    PACKET_FUNC_WATCHDOG = 0x7F
+
+
+class WatchdogSubCommand(enum.IntEnum):
+    '''
+    :brief 看门狗子命令 (位于数据段第一字节)
+    :desc
+        SUBCMD_HEARTBEAT - 周期性喂狗
+        SUBCMD_RESET     - host 启动后握手, 解除 STM32 上一次的急停闭锁
+        SUBCMD_ESTOP     - host 主动请求急停 (调试/紧急按钮)
+    '''
+    SUBCMD_HEARTBEAT = 0x00
+    SUBCMD_RESET = 0x01
+    SUBCMD_ESTOP = 0x02
 
 
 class PacketReportKeyEvents(enum.IntEnum):
@@ -191,6 +215,24 @@ class MotorDriver(MotorDriverBase):
         
         self._recv_thread: Optional[threading.Thread] = None
         self._running = False
+
+        # ============ 看门狗 (RES-01) ============
+        # 配置 (可由 attach_runtime / configure_watchdog 在运行时覆盖)
+        self._wd_enabled: bool = True
+        self._wd_interval_s: float = 0.2          # host 喂狗周期, 默认 200ms
+        self._wd_max_failures: int = 5            # 连续失败阈值
+        self._wd_funcid: int = int(PacketFunction.PACKET_FUNC_WATCHDOG)
+        # 运行态
+        self._wd_thread: Optional[threading.Thread] = None
+        self._wd_stop_evt: threading.Event = threading.Event()
+        self._wd_active: bool = False
+        self._wd_last_feed_ts: float = 0.0
+        self._wd_fail_count: int = 0
+        self._wd_total_fail_count: int = 0
+        self._wd_error_published: bool = False
+        # 注入的运行时句柄 (可选; 由 MainController 调用 attach_runtime 注入)
+        self._event_bus: Optional[Any] = None
+        self._state_store: Optional[Any] = None
     
     # ============ HAL 基类方法实现 ============
     
@@ -233,16 +275,23 @@ class MotorDriver(MotorDriverBase):
     def close(self) -> None:
         '''
         :brief 关闭串口连接
+        :desc 优雅关闭顺序: 先停止喂狗线程 -> 停止接收线程 -> 关闭串口
         '''
+        # 1. 优先停止看门狗喂狗线程, 避免在串口已关后仍写入
+        try:
+            self.stop_watchdog()
+        except Exception as exc:
+            logger.warning(f"stop_watchdog during close failed: {exc}")
+
         self._running = False
         self._enable_recv = False
-        
+
         if self._recv_thread and self._recv_thread.is_alive():
             self._recv_thread.join(timeout=2.0)
-        
+
         if self._port and self._port.is_open:
             self._port.close()
-        
+
         self._port = None
         self._is_open = False
         logger.info(f"MotorDriver closed: {self._device_id}")
@@ -737,6 +786,191 @@ class MotorDriver(MotorDriverBase):
             logger.error(f"set_oled_text failed: {e}")
             return False
     
+    # ============ 看门狗 (RES-01, 见 doc/STM32_WATCHDOG_PROTOCOL.md) ============
+
+    def attach_runtime(self, event_bus: Any = None, state_store: Any = None) -> None:
+        '''
+        :brief 注入事件总线 / 状态存储
+        :desc
+            由 MainController 在创建 MotorDriver 后调用, 使看门狗能够:
+              1) 把 watchdog_active / last_feed_ts / fail_count 写入 StateStore
+              2) 连续失败超阈值时发布 SubsystemErrorEvent
+            该方法可重复调用以热更新引用; 不会触发线程启停。
+        :param event_bus: EventBus 实例 (可为 None)
+        :param state_store: StateStore 实例 (可为 None)
+        '''
+        self._event_bus = event_bus
+        self._state_store = state_store
+        # 把当前快照同步到 StateStore (即便看门狗尚未启动)
+        self._publish_watchdog_state()
+
+    def configure_watchdog(self,
+                           enabled: Optional[bool] = None,
+                           interval_ms: Optional[int] = None,
+                           max_failures: Optional[int] = None,
+                           funcid: Optional[int] = None) -> None:
+        '''
+        :brief 配置看门狗参数 (启动前调用; 启动后调用仅对未来周期生效)
+        :param enabled: 是否启用看门狗
+        :param interval_ms: 喂狗周期 (毫秒); 推荐 200, 不应 < 50 或 > 400
+        :param max_failures: 连续失败阈值, 触达后发布 SubsystemErrorEvent
+        :param funcid: 看门狗帧 FuncID (默认 0x7F, 需与固件团队确认)
+        '''
+        if enabled is not None:
+            self._wd_enabled = bool(enabled)
+        if interval_ms is not None:
+            interval_s = max(0.02, float(interval_ms) / 1000.0)
+            self._wd_interval_s = interval_s
+        if max_failures is not None and int(max_failures) > 0:
+            self._wd_max_failures = int(max_failures)
+        if funcid is not None:
+            self._wd_funcid = int(funcid) & 0xFF
+
+    def feed_watchdog(self, sub_cmd: int = int(WatchdogSubCommand.SUBCMD_HEARTBEAT)) -> bool:
+        '''
+        :brief 立即向 STM32 发送一帧看门狗心跳
+        :desc
+            帧格式: 0xAA 0x55 <FuncID=0x7F> 0x01 <subcmd> <CRC8>
+            写入失败 *不* 抛出异常 (符合 §10 反模式: 不跨模块 raise),
+            而是计入失败统计、记录 warning, 并由喂狗线程在到达阈值时
+            通过 EventBus 发布 SubsystemErrorEvent。
+        :param sub_cmd: 子命令字节 (HEARTBEAT/RESET/ESTOP), 默认 HEARTBEAT
+        :return: True 表示本次写入成功
+        '''
+        if not self._port or not self._port.is_open:
+            self._record_feed_failure("port_not_open")
+            return False
+        try:
+            buf = [0xAA, 0x55, self._wd_funcid & 0xFF, 0x01, int(sub_cmd) & 0xFF]
+            buf.append(checksum_crc8(bytes(buf[2:])))
+            self._port.write(bytes(buf))
+        except Exception as exc:
+            self._record_feed_failure(f"serial_write_error:{exc}")
+            return False
+
+        # 成功路径
+        self._wd_last_feed_ts = time.time()
+        if self._wd_fail_count > 0:
+            logger.info("[Watchdog] recovered after %d consecutive failure(s)",
+                        self._wd_fail_count)
+        self._wd_fail_count = 0
+        self._wd_error_published = False
+        self._publish_watchdog_state()
+        return True
+
+    def start_watchdog(self) -> bool:
+        '''
+        :brief 启动周期性喂狗线程
+        :desc
+            1) 若配置 enabled=False 则不启动, 仅记录 info 并返回 False
+            2) 启动前发送一次 RESET 帧握手 (解除 STM32 上一次的急停闭锁)
+            3) 周期 _wd_interval_s 调用 feed_watchdog()
+        :return: True 表示线程已启动 (或已在运行)
+        '''
+        if not self._wd_enabled:
+            logger.info("[Watchdog] disabled by config, skip start")
+            self._wd_active = False
+            self._publish_watchdog_state()
+            return False
+        if self._wd_thread and self._wd_thread.is_alive():
+            logger.debug("[Watchdog] already running")
+            return True
+        if not self._is_open:
+            logger.warning("[Watchdog] cannot start: serial not open")
+            return False
+
+        # 握手: 解除 STM32 急停 (Recovery)
+        ok = self.feed_watchdog(int(WatchdogSubCommand.SUBCMD_RESET))
+        if not ok:
+            logger.warning("[Watchdog] RESET handshake failed; will retry in feeder loop")
+
+        self._wd_stop_evt.clear()
+        self._wd_active = True
+        self._wd_thread = threading.Thread(
+            target=self._watchdog_feeder_loop,
+            name="MotorDriver-Watchdog",
+            daemon=True,
+        )
+        self._wd_thread.start()
+        self._publish_watchdog_state()
+        logger.info("[Watchdog] feeder thread started (interval=%.0fms, funcid=0x%02X)",
+                    self._wd_interval_s * 1000.0, self._wd_funcid)
+        return True
+
+    def stop_watchdog(self) -> None:
+        '''
+        :brief 停止喂狗线程, 等待线程退出
+        :desc
+            幂等: 多次调用安全; 退出后清除 watchdog_active 状态键。
+            注意: stop 之后不再发送任何看门狗帧, STM32 将在 ~500ms 后
+            进入急停, 这是预期行为 (host 进程退出/崩溃保护)。
+        '''
+        if not (self._wd_thread and self._wd_thread.is_alive()):
+            self._wd_active = False
+            self._publish_watchdog_state()
+            return
+        self._wd_stop_evt.set()
+        self._wd_thread.join(timeout=2.0)
+        if self._wd_thread.is_alive():
+            logger.warning("[Watchdog] feeder thread did not stop within 2s")
+        self._wd_thread = None
+        self._wd_active = False
+        self._publish_watchdog_state()
+        logger.info("[Watchdog] feeder thread stopped")
+
+    def _watchdog_feeder_loop(self) -> None:
+        '''
+        :brief 看门狗喂狗线程主循环
+        :desc 周期性调用 feed_watchdog(); 通过 Event.wait 实现可中断 sleep。
+        '''
+        while not self._wd_stop_evt.is_set():
+            self.feed_watchdog(int(WatchdogSubCommand.SUBCMD_HEARTBEAT))
+            # 可中断的等待, 保证 stop_watchdog 能尽快回收线程
+            self._wd_stop_evt.wait(timeout=self._wd_interval_s)
+        logger.debug("[Watchdog] feeder loop exited")
+
+    def _record_feed_failure(self, reason: str) -> None:
+        '''
+        :brief 记录一次喂狗失败 (内部使用)
+        :desc 串口 IO 失败不向上层 raise, 仅 warning + 计数 + 视情况发事件。
+        '''
+        self._wd_fail_count += 1
+        self._wd_total_fail_count += 1
+        logger.warning("[Watchdog] feed failed (%d/%d): %s",
+                       self._wd_fail_count, self._wd_max_failures, reason)
+        # 达到阈值且尚未发布过, 则发一次 SubsystemErrorEvent
+        if (self._wd_fail_count >= self._wd_max_failures
+                and not self._wd_error_published
+                and self._event_bus is not None):
+            try:
+                # 延迟导入避免循环依赖 (HAL 不应强依赖 core.pub)
+                from core.pub.event.errors import SubsystemErrorEvent
+                self._event_bus.publish(SubsystemErrorEvent(
+                    source="MotorDriver",
+                    level="ERROR",
+                    error_code="HAL_WD_FAIL",
+                    message=f"看门狗喂狗连续失败 {self._wd_fail_count} 次",
+                    detail=reason,
+                    module="hal.motor_driver",
+                ))
+                self._wd_error_published = True
+            except Exception as exc:
+                logger.error("[Watchdog] publish SubsystemErrorEvent failed: %s", exc)
+        self._publish_watchdog_state()
+
+    def _publish_watchdog_state(self) -> None:
+        '''
+        :brief 把看门狗运行态写入 StateStore (若已注入)
+        '''
+        if self._state_store is None:
+            return
+        try:
+            self._state_store.set("hal.motor_driver.watchdog_active", bool(self._wd_active))
+            self._state_store.set("hal.motor_driver.watchdog_last_feed_ts", float(self._wd_last_feed_ts))
+            self._state_store.set("hal.motor_driver.watchdog_fail_count", int(self._wd_fail_count))
+        except Exception as exc:
+            logger.debug("[Watchdog] state_store update failed: %s", exc)
+
     # ============ 内部方法 ============
     
     def _buf_write(self, func: PacketFunction, data: Any) -> None:
