@@ -266,6 +266,28 @@ docker compose down
 
 ---
 
-## 9. 许可证
+## 9. 文档落地约束
+
+为避免 AI 助手在仓库根 / `frontend/` / `backend/` 等源码目录堆积一次性交付报告，请遵守：
+
+- **禁止**在 `frontend/`、`frontend/src/components/_base/`、`backend/` 或仓库根新增以下文件名模式：
+  - `*_DELIVERY*.md` / `*_DELIVERY_REPORT.md` / `*_DELIVERY_CHECKLIST.md`
+  - `*_VERIFICATION*.md` / `*.verification.md` / `*.spec.md`
+  - `*_COMPLETION*.md` / `*COMPLETION_REPORT.md` / `*COMPLETION_SUMMARY.md`
+  - `SKELETON_*.md` / `SKELETON_*.txt`
+  - `*_QUICK_REFERENCE.md` / `*_INTEGRATION_GUIDE.md` / `*_INTEGRATION_TIPS.md`
+  - `*_IMPLEMENTATION_SUMMARY.md` / `IMPLEMENTATION_SUMMARY.md`
+  - `OVERVIEW.md` / `CHECKLIST.md` / `DELIVERY.md` / `QUICK_START.md`（仓库根与源码目录）
+  - `test-*.md` / `*-test.md` 等临时验证笔记
+- **任何长期文档**请进 `doc/` 目录（按主题分册，如 `doc/UI_GUIDE.md`、`doc/DEPLOYMENT.md`），不要散落在源码目录。
+- **运行截图 / 调试快照**请放 `doc/images/`（长期）或 `bak/screenshots/<version>/`（临时归档）；**禁止**在仓库根目录新增 `*.png`。
+- **README 类文档**仅允许：仓库根 `README.md`、`frontend/README.md`、`backend/README.md`、`doc/**/README.md`、`bak/**/README.md` 与各子模块目录顶层 `README.md`。
+- 历史 AI 过程性文档已统一归档至 `bak/frontend-docs-v1.34/` 与 `bak/root-docs-v1.34/`，临时截图归档至 `bak/screenshots-v1.34/`，请勿恢复到原位。
+
+PR review 时如发现违反上述模式的新增文件，应要求迁移到 `doc/` 或拒绝合并。
+
+---
+
+## 10. 许可证
 
 本项目采用 [MPL-2.0](LICENSE) 许可证。提交代码即表示你同意以相同许可证授权你的贡献。
