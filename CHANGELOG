@@ -1,3 +1,23 @@
+v0.7.4 - 2026-04-27 (dd1096f) [feature/zhixun-ds-01-tokens]
+
+### Added
+- **DS-01: 前端 iOS HIG 设计令牌系统**
+  - 新增 `frontend/src/theme/` 模块：`tokens.ts`、`tokens.scss`、`dark.scss`、`index.ts`、`README.md`、`__demo__/Tokens.vue`
+  - 9 组令牌：brand / neutralLight / neutralDark / material / typography / radius / spacing / shadow / motion，TS 端 `as const` + 命名联合类型导出
+  - CSS 变量命名约定 `--<group>-<kebab-case>`（如 `--brand-primary`、`--font-size-headline`、`--spacing-16`）
+  - Dark Mode：`[data-theme="dark"]` 显式覆盖 + `prefers-color-scheme: dark` 自动跟随（用户未设置偏好时）
+  - 公共 API：`applyTheme(pref)` / `getCurrentTheme()` / `getThemePreference()` / `useTheme()` 组合式；持久化 key `zhixun:theme`（仅 H5）
+  - `main.ts` 引入 `tokens.scss` + `dark.scss`；`App.vue` `onLaunch` 调用 `applyTheme(getThemePreference())`
+  - 验证：`npm run type-check` 16 个错误均为既存基线（无新增），`npm run build:h5` 成功，CSS 变量已写入 `dist/build/h5/assets/index-*.css`
+
+### Notes
+- v1.34 旧令牌（`colors.ts` / `variables.css` / `DESIGN_SYSTEM.md` 等）按 README 注释暂保留以避免增量破坏，新代码请使用 CSS 变量或 `import { brand, ... } from '@/theme'`
+- `__demo__/Tokens.vue` 仅供本地预览，不接入正式路由
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+---
+
 v0.7.3 - 2026-04-27 (d8f517c) [develop]
 
 ### Added

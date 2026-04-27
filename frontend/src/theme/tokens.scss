@@ -1,0 +1,140 @@
+/**
+ * :brief 智巡 ZhiXun 设计令牌 — CSS 变量入口（Light 默认）
+ * :desc 与 tokens.ts 一一对应。命名规则：--<group>-<kebab-case-name>。
+ *       Dark Mode 覆盖见 ./dark.scss。
+ *
+ * :author Copilot (DS-01)
+ * :date 2026-04-30
+ * :version 1.0.0
+ */
+
+:root {
+  // ==========================================================================
+  // Brand —— iOS System Blue
+  // ==========================================================================
+  --brand-primary: #007AFF;
+  --brand-primary-hover: #0A84FF;
+  --brand-primary-active: #0066D6;
+  --brand-accent: #5AC8FA;
+
+  // ==========================================================================
+  // Neutral —— Light（默认）
+  // ==========================================================================
+  --bg-primary: #FFFFFF;
+  --bg-secondary: #F2F2F7;
+  --bg-tertiary: #FFFFFF;
+  --text-primary: #000000;
+  --text-secondary: rgba(60, 60, 67, 0.60);
+  --text-tertiary: rgba(60, 60, 67, 0.30);
+  --separator: rgba(60, 60, 67, 0.29);
+  --fill-primary: rgba(120, 120, 128, 0.20);
+
+  // ==========================================================================
+  // Material —— 毛玻璃半透明背景（Light 默认）
+  // 配合 --backdrop-filter 使用
+  // ==========================================================================
+  --material-thin: rgba(255, 255, 255, 0.55);
+  --material-regular: rgba(255, 255, 255, 0.72);
+  --material-thick: rgba(255, 255, 255, 0.85);
+  --material-chrome: rgba(255, 255, 255, 0.92);
+  --backdrop-filter: blur(20px) saturate(180%);
+
+  // ==========================================================================
+  // Typography —— 字体栈
+  // ==========================================================================
+  --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "PingFang SC", "Helvetica Neue", Helvetica, Arial, "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", Monaco, Menlo, Consolas, "Liberation Mono", monospace;
+
+  // 字号梯度（fontSize / lineHeight / fontWeight）
+  --font-size-large-title: 34px;
+  --line-height-large-title: 41px;
+  --font-weight-large-title: 700;
+
+  --font-size-title-1: 28px;
+  --line-height-title-1: 34px;
+  --font-weight-title-1: 700;
+
+  --font-size-title-2: 22px;
+  --line-height-title-2: 28px;
+  --font-weight-title-2: 700;
+
+  --font-size-title-3: 20px;
+  --line-height-title-3: 25px;
+  --font-weight-title-3: 600;
+
+  --font-size-headline: 17px;
+  --line-height-headline: 22px;
+  --font-weight-headline: 600;
+
+  --font-size-body: 17px;
+  --line-height-body: 22px;
+  --font-weight-body: 400;
+
+  --font-size-callout: 16px;
+  --line-height-callout: 21px;
+  --font-weight-callout: 400;
+
+  --font-size-subhead: 15px;
+  --line-height-subhead: 20px;
+  --font-weight-subhead: 400;
+
+  --font-size-footnote: 13px;
+  --line-height-footnote: 18px;
+  --font-weight-footnote: 400;
+
+  --font-size-caption-1: 12px;
+  --line-height-caption-1: 16px;
+  --font-weight-caption-1: 400;
+
+  --font-size-caption-2: 11px;
+  --line-height-caption-2: 13px;
+  --font-weight-caption-2: 400;
+
+  // ==========================================================================
+  // Radius —— 圆角
+  // ==========================================================================
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-xxl: 22px;
+  --radius-pill: 9999px;
+
+  // ==========================================================================
+  // Spacing —— 间距（4px 基准）
+  // ==========================================================================
+  --spacing-0: 0px;
+  --spacing-2: 2px;
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-20: 20px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+
+  // ==========================================================================
+  // Shadow —— 投影
+  // ==========================================================================
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.10);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.14);
+
+  // ==========================================================================
+  // Motion —— 动画时长与缓动
+  // ==========================================================================
+  --duration-instant: 100ms;
+  --duration-fast: 200ms;
+  --duration-normal: 300ms;
+  --duration-slow: 450ms;
+
+  --easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --easing-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --easing-ios: cubic-bezier(0.25, 0.1, 0.25, 1);
+}

@@ -5,6 +5,7 @@ import { useAuthStore } from '@/store/auth'
 import { useSystemStore } from '@/store/system'
 import Toast from '@/components/Toast.vue'
 import { initToast } from '@/utils/toast'
+import { applyTheme, getThemePreference } from '@/theme'
 
 // Toast 组件引用
 const toastRef = ref()
@@ -20,6 +21,7 @@ onMounted(() => {
 })
 
 onLaunch(() => {
+  applyTheme(getThemePreference())
   console.log('[App] Launch')
   const auth = useAuthStore()
   auth.initFromStorage()

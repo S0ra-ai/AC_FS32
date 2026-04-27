@@ -1,0 +1,183 @@
+# 智巡 ZhiXun — 设计令牌（Design Tokens, DS-01）
+
+> iOS HIG 风格的统一视觉令牌系统。所有组件、页面禁止硬编码颜色 / 字号 / 圆角 / 间距，必须通过 CSS 变量或 TypeScript 常量引用。
+
+## 文件结构
+
+```
+frontend/src/theme/
+├── tokens.ts            # TypeScript 常量 + 严格类型（含联合类型导出）
+├── tokens.scss          # CSS 变量入口（:root，Light 默认）
+├── dark.scss            # Dark 模式覆盖（含 prefers-color-scheme 自动跟随）
+├── index.ts             # 主题切换 API + useTheme composable
+├── README.md            # 本文件
+└── __demo__/
+    └── Tokens.vue       # 可视化预览页（开发者本地手动 import）
+```
+
+## 接入方式
+
+### 1. SCSS 引用（CSS 变量，推荐 99% 场景）
+
+`frontend/src/main.ts` 已自动引入 `tokens.scss` + `dark.scss`，组件内直接使用即可：
+
+```vue
+<style lang="scss" scoped>
+.card {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: var(--spacing-16);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  transition: background var(--duration-fast) var(--easing-ios);
+}
+
+.card:hover {
+  background: var(--fill-primary);
+}
+</style>
+```
+
+> ⚠️ **严禁硬编码颜色**到组件 SCSS。需要新色时先在 `tokens.scss` 与 `tokens.ts` 中扩展。
+
+### 2. TypeScript 常量引用（仅当需要在 JS/TS 计算时）
+
+```ts
+import { tokens, brand, typography, useTheme } from '@/theme'
+
+console.log(tokens.brand.primary)         // '#007AFF'
+console.log(typography.headline.fontSize) // 17
+```
+
+## 主题切换 API
+
+```ts
+import { applyTheme, getCurrentTheme, getThemePreference, useTheme } from '@/theme'
+
+// 1. 命令式切换（Settings 页面按钮）
+applyTheme('dark')   // 'light' | 'dark' | 'auto'
+
+// 2. 当前实际生效
+getCurrentTheme()    // 'light' | 'dark'
+
+// 3. 用户偏好（含 auto）
+getThemePreference() // 'light' | 'dark' | 'auto'
+
+// 4. Composable（响应式）
+const { preference, current, setTheme } = useTheme()
+// preference: Ref<'light'|'dark'|'auto'>  只读
+// current:    Ref<'light'|'dark'>          只读
+// setTheme:   (mode) => void
+```
+
+`App.vue` 的 `onLaunch` 已自动从 `localStorage['zhixun:theme']` 恢复偏好；首次访问默认 `auto`，跟随系统。
+
+## 优先级（深色生效规则）
+
+```
+[data-theme="dark"]   → 强制 Dark
+[data-theme="light"]  → 强制 Light（拦截系统 Dark）
+未设置 data-theme     → 跟随 prefers-color-scheme
+```
+
+## 令牌速查表
+
+### Brand（品牌色 — iOS System Blue）
+
+| Token | 值 | CSS 变量 | 用途 |
+|---|---|---|---|
+| `brand.primary` | `#007AFF` | `--brand-primary` | 主品牌色 |
+| `brand.primaryHover` | `#0A84FF` | `--brand-primary-hover` | hover 态 |
+| `brand.primaryActive` | `#0066D6` | `--brand-primary-active` | active 态 |
+| `brand.accent` | `#5AC8FA` | `--brand-accent` | 次级强调 |
+
+### Neutral（中性色 — Light / Dark 自动切换）
+
+| 用途 | CSS 变量 | Light | Dark |
+|---|---|---|---|
+| 主背景 | `--bg-primary` | `#FFFFFF` | `#000000` |
+| 次背景 | `--bg-secondary` | `#F2F2F7` | `#1C1C1E` |
+| 三级背景 | `--bg-tertiary` | `#FFFFFF` | `#2C2C2E` |
+| 主文本 | `--text-primary` | `#000` | `#FFF` |
+| 次文本 | `--text-secondary` | `rgba(60,60,67,.60)` | `rgba(235,235,245,.60)` |
+| 三级文本 | `--text-tertiary` | `rgba(60,60,67,.30)` | `rgba(235,235,245,.30)` |
+| 分隔线 | `--separator` | `rgba(60,60,67,.29)` | `rgba(84,84,88,.65)` |
+| 填充 | `--fill-primary` | `rgba(120,120,128,.20)` | `rgba(120,120,128,.36)` |
+
+### Material（毛玻璃）
+
+```css
+.navbar {
+  background: var(--material-chrome);
+  backdrop-filter: var(--backdrop-filter);
+  -webkit-backdrop-filter: var(--backdrop-filter);
+}
+```
+
+四档：`--material-thin` / `--material-regular` / `--material-thick` / `--material-chrome`。
+
+### Typography（字号梯度，单位 px）
+
+| Style | size/line/weight | CSS 变量前缀 |
+|---|---|---|
+| largeTitle | 34/41/700 | `--font-size-large-title`, `--line-height-large-title`, `--font-weight-large-title` |
+| title1 | 28/34/700 | `--font-size-title-1` … |
+| title2 | 22/28/700 | `--font-size-title-2` … |
+| title3 | 20/25/600 | `--font-size-title-3` … |
+| headline | 17/22/600 | `--font-size-headline` … |
+| body | 17/22/400 | `--font-size-body` … |
+| callout | 16/21/400 | `--font-size-callout` … |
+| subhead | 15/20/400 | `--font-size-subhead` … |
+| footnote | 13/18/400 | `--font-size-footnote` … |
+| caption1 | 12/16/400 | `--font-size-caption-1` … |
+| caption2 | 11/13/400 | `--font-size-caption-2` … |
+
+字体栈：`--font-system`（SF Pro 回退）/ `--font-mono`（SF Mono 回退）。
+
+### Radius
+
+| Token | 值 | CSS |
+|---|---|---|
+| xs / sm / md / lg / xl / xxl / pill | 4 / 8 / 10 / 14 / 18 / 22 / 9999 | `--radius-{key}` |
+
+### Spacing（4px 基准）
+
+`0,2,4,8,12,16,20,24,32,40,48,64` → `--spacing-{n}`
+
+### Shadow
+
+`--shadow-sm | --shadow-md | --shadow-lg | --shadow-xl`（Dark 模式下自动加深）
+
+### Motion
+
+| 时长 | CSS |
+|---|---|
+| instant 100ms / fast 200ms / normal 300ms / slow 450ms | `--duration-{key}` |
+
+| 缓动 | CSS |
+|---|---|
+| standard / spring / ios | `--easing-{key}` |
+
+## 本地预览 Demo
+
+不接入正式路由。开发者临时在某测试页 import：
+
+```vue
+<script setup lang="ts">
+import TokensDemo from '@/theme/__demo__/Tokens.vue'
+</script>
+<template><TokensDemo /></template>
+```
+
+页面顶部三段控件可切换 Light/Dark/Auto。
+
+## 关于 `rpx` vs `px`
+
+**令牌全部用 px**（统一基准），uni-app 组件内若需要 rpx 缩放，自行在组件层换算（推荐对 H5/小程序用 px 直出，仅在 nvue/原生 App 端考虑 rpx）。
+
+## 与旧文件的关系
+
+`theme/variables.css`、`colors.ts`、`typography.ts`、`spacing.ts`、`overrides.ts` 是 v1.34 Ant Design Mobile 主题方案的产物，**保留但不再演进**。新组件（DS-04 起）一律使用 `tokens.ts` / `tokens.scss`。后续重写完成后再统一归档到 `bak/`。
