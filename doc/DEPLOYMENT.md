@@ -262,6 +262,39 @@ RES-02 在核心层新增 `WatchdogService`，用于检测“子模块线程卡�
 
 > 注意：软件看门狗不同于 RES-01 STM32 硬件看门狗。RES-01 保护“Python 进程崩溃后电机继续按旧速度运行”；RES-02 保护“进程仍在但子模块不再推进”。启用 RES-02 前，应为关键 worker loop 增加 `tick_heartbeat()`，否则纯空闲且无事件处理的旧模块可能被误判。
 
+### 4.6 RES-03 三级降级模式（Safe Mode）
+
+系统通过 `system.mode` 状态键暴露当前运行模式，并在模式变化时发布
+`SystemModeChangeEvent(old_mode, new_mode, reason, source)`。默认策略在
+`config/system.json -> resilience.safe_mode` 中配置。
+
+| 模式 | 触发条件 | 允许运行内容 | 自动动作 |
+|------|----------|--------------|----------|
+| `NORMAL` | 启动默认模式 | 所有已启用子模块 | 正常启动硬件、子模块和监控 |
+| `DEGRADED` | fatal 累计达到 `degraded_after_fatal_count` | 核心控制、通信、监控、急停链路 | 跳过/停止建图、SLAM、语音重负载、感知跟随等高风险或可选模块 |
+| `SAFE` | fatal 累计达到 `safe_after_fatal_count`，或继续出现严重 liveness 故障 | 心跳、监控/通信、急停与电机安全停机路径 | 立即发布底盘急停/停止事件，向 MotorDriver 下发零速/零占空比，停止硬件看门狗（若可用），抑制 fatal 重启循环 |
+
+示例配置：
+
+```json
+{
+  "resilience": {
+    "safe_mode": {
+      "enabled": true,
+      "degraded_after_fatal_count": 2,
+      "safe_after_fatal_count": 4,
+      "safe_stop_on_enter": true
+    }
+  }
+}
+```
+
+运维注意事项：
+
+- `SAFE` 模式下不允许普通运动指令恢复运动，只保留显式急停/安全中位路径。
+- 进入 `SAFE` 后应先排查 fatal 日志和 watchdog stale 来源，再重启进程或清理故障模块。
+- 如需保留特定通信模块，可追加到 `safe_allowed_modules`；如需在 `DEGRADED` 停止更多工作负载，可追加到 `degraded_disabled_modules`。
+
 ---
 
 ## 5. 硬件配置

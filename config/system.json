@@ -61,6 +61,29 @@
       "heartbeat_interval_seconds": 5,
       "timeout_seconds": 15,
       "check_interval_seconds": 1
+    },
+    "safe_mode": {
+      "_comment": "RES-03 三级降级模式：NORMAL -> DEGRADED -> SAFE；SAFE 仅保留监控/通信/安全停机链路",
+      "enabled": true,
+      "degraded_after_fatal_count": 2,
+      "safe_after_fatal_count": 4,
+      "safe_stop_on_enter": true,
+      "degraded_disabled_modules": [
+        "mapping",
+        "map_builder",
+        "slam",
+        "voice_recognition",
+        "wakeup_word",
+        "text_to_speech",
+        "perception_fusion",
+        "person_follower"
+      ],
+      "safe_allowed_modules": [
+        "logger",
+        "mqtt_client",
+        "communication",
+        "heartbeat"
+      ]
     }
   },
   "env_imported": true

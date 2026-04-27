@@ -1,3 +1,22 @@
+v0.7.6 - 2026-04-27 (b9ef879) [feature/zhixun-res-03-safe-mode]
+
+### Added
+- **RES-03: 三级降级模式 Safe Mode** (commit b9ef879)
+  - 新增系统运行模式常量与状态键：`NORMAL` / `DEGRADED` / `SAFE`、`system.mode`
+  - 新增 `SystemModeChangeEvent`，模式切换时发布 `old_mode`、`new_mode`、`reason`、`source`
+  - `MainController` 接入 fatal/restart 阈值策略：自动从 `NORMAL` 降级到 `DEGRADED` / `SAFE`
+  - `SAFE` 入口执行底盘急停事件、MotorDriver 零速/零占空比与硬件看门狗停止（若可用），并抑制 fatal 重启循环
+  - `config/system.json` 新增 `resilience.safe_mode` 配置；`doc/DEPLOYMENT.md` 补充运行模式表和运维行为
+  - 新增 `src/sub/test/test_safe_mode.py`，覆盖初始化、fatal 降级、事件发布、SAFE 电机安全停机 mock 与模块 gating
+
+### Validation
+- `python -m py_compile src\core\MainController.py src\core\pub\states\system.py src\core\pub\event\lifecycle.py src\core\WatchdogService.py src\core\RestartCounter.py`
+- `pytest -q src\sub\test\test_safe_mode.py src\sub\test\test_watchdog_service.py src\sub\test\test_restart_counter.py src\sub\test\test_motor_watchdog.py` → 26 passed
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+---
+
 v0.7.5 - 2026-04-27 (e7eb82b) [develop]
 
 ### Added

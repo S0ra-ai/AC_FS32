@@ -90,11 +90,15 @@ from .pub.states import (
     KEY_SYSTEM_PLATFORM,
     KEY_SYSTEM_PHYSICAL_PLATFORM,
     KEY_SYSTEM_EFFECTIVE_PLATFORM,
+    KEY_SYSTEM_MODE,
     KEY_SYSTEM_SIMULATION_MODE,
     KEY_SYSTEM_SIMULATION_PLATFORM,
     KEY_SYSTEM_VIDEO_ENABLED,
     KEY_SYSTEM_AUDIO_IN_ENABLED,
     KEY_SYSTEM_AUDIO_OUT_ENABLED,
+    SYSTEM_MODE_NORMAL,
+    SYSTEM_MODE_DEGRADED,
+    SYSTEM_MODE_SAFE,
     PLATFORM_TEST,
     PLATFORM_CAR,
     PLATFORM_NAMES,
@@ -124,6 +128,7 @@ from .pub.event import (
     SystemLifecycleEvent,
     SystemStartingEvent,
     SystemStartedEvent,
+    SystemModeChangeEvent,
     SystemStoppingEvent,
     SystemStoppedEvent,
     SystemRestartingEvent,
@@ -247,6 +252,39 @@ class MainController:
             logging.getLogger(__name__).warning(f"[Bootstrap] 环境引导失败 (不影响启动): {e}")
         
         self._platform_type: int = PLATFORM_TEST
+        self._system_mode: str = SYSTEM_MODE_NORMAL
+        self._system_mode_lock = threading.RLock()
+        self._safe_mode_enabled: bool = True
+        self._degraded_after_fatal_count: int = 2
+        self._safe_after_fatal_count: int = 4
+        self._safe_stop_on_enter: bool = True
+        self._degraded_disabled_modules = {
+            "mapping",
+            "map_builder",
+            "slam",
+            "voice_recognition",
+            "wakeup_word",
+            "text_to_speech",
+            "perception_fusion",
+            "person_follower",
+        }
+        self._degraded_disabled_keywords = (
+            "mapping",
+            "slam",
+            "voice",
+            "wakeup",
+            "speech",
+            "tts",
+            "asr",
+            "perception",
+            "follower",
+        )
+        self._safe_allowed_modules = {
+            "logger",
+            "mqtt_client",
+            "communication",
+            "heartbeat",
+        }
     
     def _init_logging(self):
         '''
@@ -539,6 +577,7 @@ class MainController:
         self.state_store.set(KEY_SYSTEM_PLATFORM, self._platform_type)
         self.state_store.set(KEY_SYSTEM_PHYSICAL_PLATFORM, self._platform_type)
         self.state_store.set(KEY_SYSTEM_EFFECTIVE_PLATFORM, self._platform_type)
+        self.state_store.set(KEY_SYSTEM_MODE, SYSTEM_MODE_NORMAL)
         self.state_store.set(KEY_SYSTEM_SIMULATION_MODE, False)
         self.state_store.set(KEY_SYSTEM_SIMULATION_PLATFORM, "")
         
@@ -580,10 +619,30 @@ class MainController:
             stable = res_cfg.get("stable_runtime_threshold_seconds")
             if isinstance(stable, (int, float)) and stable > 0:
                 self.STABLE_RUNTIME_THRESHOLD_SECONDS = float(stable)
+            safe_cfg = res_cfg.get("safe_mode", {}) or {}
+            self._safe_mode_enabled = bool(safe_cfg.get("enabled", self._safe_mode_enabled))
+            degraded_after = safe_cfg.get("degraded_after_fatal_count")
+            if isinstance(degraded_after, int) and degraded_after > 0:
+                self._degraded_after_fatal_count = degraded_after
+            safe_after = safe_cfg.get("safe_after_fatal_count")
+            if isinstance(safe_after, int) and safe_after > 0:
+                self._safe_after_fatal_count = safe_after
+            if self._safe_after_fatal_count < self._degraded_after_fatal_count:
+                self._safe_after_fatal_count = self._degraded_after_fatal_count
+            self._safe_stop_on_enter = bool(safe_cfg.get("safe_stop_on_enter", self._safe_stop_on_enter))
+            self._degraded_disabled_modules.update(
+                str(name) for name in safe_cfg.get("degraded_disabled_modules", []) if name
+            )
+            self._safe_allowed_modules.update(
+                str(name) for name in safe_cfg.get("safe_allowed_modules", []) if name
+            )
             self.logger.info(
                 f"[Resilience] window={self.RESTART_WINDOW_SECONDS}s "
                 f"max_attempts={self.MAX_RESTART_ATTEMPTS} "
-                f"stable_threshold={self.STABLE_RUNTIME_THRESHOLD_SECONDS}s"
+                f"stable_threshold={self.STABLE_RUNTIME_THRESHOLD_SECONDS}s "
+                f"safe_mode_enabled={self._safe_mode_enabled} "
+                f"degraded_after={self._degraded_after_fatal_count} "
+                f"safe_after={self._safe_after_fatal_count}"
             )
         except Exception as e:
             self.logger.warning(f"Failed to load resilience config: {e}, using defaults")
@@ -626,7 +685,166 @@ class MainController:
             sim_platform = str(self.state_store.get(KEY_SYSTEM_SIMULATION_PLATFORM, "")).strip().lower()
             return PLATFORM_KEY_TO_CONST.get(sim_platform, self._platform_type)
         return int(self.state_store.get(KEY_SYSTEM_EFFECTIVE_PLATFORM, self._platform_type))
-    
+
+    def get_system_mode(self) -> str:
+        '''
+        :brief 获取当前系统运行模式
+        :return NORMAL / DEGRADED / SAFE
+        '''
+        return str(self.state_store.get(KEY_SYSTEM_MODE, self._system_mode))
+
+    def _transition_system_mode(self, new_mode: str, reason: str, source: str = "MainController") -> bool:
+        '''
+        :brief 切换系统运行模式并发布公共事件
+        :return True 表示发生了实际切换
+        '''
+        if new_mode not in (SYSTEM_MODE_NORMAL, SYSTEM_MODE_DEGRADED, SYSTEM_MODE_SAFE):
+            self.logger.warning(f"[SafeMode] Ignore unknown system mode: {new_mode}")
+            return False
+
+        with self._system_mode_lock:
+            old_mode = self.get_system_mode()
+            if old_mode == new_mode:
+                return False
+            self._system_mode = new_mode
+            self.state_store.set(KEY_SYSTEM_MODE, new_mode)
+
+        self.logger.warning(f"[SafeMode] System mode changed: {old_mode} -> {new_mode}, reason={reason}")
+        self.event_bus.publish(SystemModeChangeEvent(
+            source=source,
+            old_mode=old_mode,
+            new_mode=new_mode,
+            reason=reason,
+        ))
+        self._apply_mode_runtime_restrictions(new_mode, reason)
+        return True
+
+    def _evaluate_safe_mode_policy(self, fatal_count: int, event: Optional[FatalSubsystemErrorEvent] = None) -> None:
+        '''
+        :brief 根据 fatal 计数和 watchdog stale 事件执行 RES-03 三级降级策略
+        '''
+        if not self._safe_mode_enabled:
+            return
+
+        is_watchdog_stale = getattr(event, "error_code", "") == "RES_WD_TIMEOUT"
+        reason = (
+            f"watchdog_stale:{getattr(event, 'module', '')}"
+            if is_watchdog_stale else f"fatal_count:{fatal_count}"
+        )
+        if fatal_count >= self._safe_after_fatal_count:
+            self._transition_system_mode(SYSTEM_MODE_SAFE, reason, source=getattr(event, "source", "MainController"))
+        elif fatal_count >= self._degraded_after_fatal_count:
+            self._transition_system_mode(SYSTEM_MODE_DEGRADED, reason, source=getattr(event, "source", "MainController"))
+
+    def _apply_mode_runtime_restrictions(self, mode: str, reason: str) -> None:
+        '''
+        :brief 模式切换后的即时运行时收敛：停止高风险模块和运动链路
+        '''
+        if mode not in (SYSTEM_MODE_DEGRADED, SYSTEM_MODE_SAFE):
+            return
+
+        if mode == SYSTEM_MODE_SAFE and self._safe_stop_on_enter:
+            self._enter_safe_stop(reason)
+
+        if mode == SYSTEM_MODE_SAFE:
+            self.video_enabled = False
+            self.audio_in_enabled = False
+            self.audio_out_enabled = False
+            self.state_store.set(KEY_SYSTEM_VIDEO_ENABLED, False)
+            self.state_store.set(KEY_SYSTEM_AUDIO_IN_ENABLED, False)
+            self.state_store.set(KEY_SYSTEM_AUDIO_OUT_ENABLED, False)
+
+        self._shutdown_disallowed_submodules(mode)
+
+    def _is_module_allowed_in_mode(self, module_name: str, mode: Optional[str] = None) -> bool:
+        '''
+        :brief 判断子模块是否允许在当前运行模式加载/运行
+        '''
+        current_mode = mode or self.get_system_mode()
+        name = module_name.lower()
+        if current_mode == SYSTEM_MODE_NORMAL:
+            return True
+        if current_mode == SYSTEM_MODE_SAFE:
+            return name in self._safe_allowed_modules
+        if current_mode == SYSTEM_MODE_DEGRADED:
+            if name in self._degraded_disabled_modules:
+                return False
+            return not any(keyword in name for keyword in self._degraded_disabled_keywords)
+        return True
+
+    def _shutdown_disallowed_submodules(self, mode: str) -> None:
+        '''
+        :brief 关闭当前模式下不允许继续运行的子模块
+        '''
+        with self._submodule_lock:
+            module_names = [
+                name for name in list(self.submodules.keys())
+                if not self._is_module_allowed_in_mode(name, mode)
+            ]
+
+        for module_name in module_names:
+            try:
+                instance = self.submodules.get(module_name)
+                if instance and hasattr(instance, "shutdown"):
+                    instance.shutdown()
+                self._unregister_watchdog_submodule(module_name)
+                with self._submodule_lock:
+                    self.submodules.pop(module_name, None)
+                    self.submodule_configs.pop(module_name, None)
+                self._update_submodule_status(module_name, f"stopped_by_{mode.lower()}")
+                self.event_bus.publish(SubmoduleStoppedEvent(
+                    source="MainController",
+                    module_name=module_name,
+                    reason=f"system_mode_{mode.lower()}",
+                    detail="RES-03 mode restriction",
+                ))
+                self.logger.warning(f"[SafeMode] Module '{module_name}' stopped in {mode} mode")
+            except Exception as exc:
+                self.logger.warning(f"[SafeMode] Failed to stop module '{module_name}' in {mode}: {exc}")
+
+    def _enter_safe_stop(self, reason: str) -> None:
+        '''
+        :brief SAFE 入口执行安全停机路径：优先模块 estop，其次 HAL 电机零速/看门狗
+        '''
+        try:
+            from sub.controller.events import ChassisEmergencyStopEvent, ChassisStopEvent
+            self.event_bus.publish(ChassisEmergencyStopEvent(source="MainController", reason=reason))
+            self.event_bus.publish(ChassisStopEvent(source="MainController", emergency=True))
+        except Exception as exc:
+            self.logger.debug(f"[SafeMode] Chassis emergency event skipped: {exc}")
+
+        controller = self.submodules.get("controller") if hasattr(self, "submodules") else None
+        for method_name in ("emergency_stop", "stop"):
+            method = getattr(controller, method_name, None) if controller else None
+            if callable(method):
+                try:
+                    method()
+                except Exception as exc:
+                    self.logger.warning(f"[SafeMode] controller.{method_name} failed: {exc}")
+
+        motor = getattr(self, "motor_driver", None)
+        if not motor:
+            return
+
+        for method_name in ("emergency_stop", "safe_stop"):
+            method = getattr(motor, method_name, None)
+            if callable(method):
+                try:
+                    method()
+                    return
+                except Exception as exc:
+                    self.logger.warning(f"[SafeMode] motor.{method_name} failed: {exc}")
+
+        try:
+            if hasattr(motor, "set_motor_speed"):
+                motor.set_motor_speed([[1, 0.0], [2, 0.0], [3, 0.0], [4, 0.0]])
+            if hasattr(motor, "set_motor_duty"):
+                motor.set_motor_duty([[1, 0], [2, 0], [3, 0], [4, 0]])
+            if hasattr(motor, "stop_watchdog"):
+                motor.stop_watchdog()
+        except Exception as exc:
+            self.logger.warning(f"[SafeMode] HAL safe stop failed: {exc}")
+
     def _load_submodule_config(self) -> Dict[str, Any]:
         '''
         :brief 加载子模块配置
@@ -700,7 +918,13 @@ class MainController:
             if module_name == "logger":
                 # Logger 已在 __init__ 中初始化
                 continue
-            
+            if not self._is_module_allowed_in_mode(module_name):
+                self.logger.warning(
+                    f"[SafeMode] Module '{module_name}' skipped in {self.get_system_mode()} mode"
+                )
+                self._update_submodule_status(module_name, f"disabled_by_{self.get_system_mode().lower()}")
+                continue
+
             module_cfg = modules_config.get(module_name, {})
             if not module_cfg.get("enabled", True):
                 self.logger.info(f"Module '{module_name}' is disabled, skipping")
@@ -1780,7 +2004,8 @@ class MainController:
         error_count = self.state_store.get(KEY_MAIN_FATAL_ERROR_COUNT, 0) + 1
         self.state_store.set(KEY_MAIN_FATAL_ERROR_COUNT, error_count)
         self.state_store.set(KEY_MAIN_LAST_ERROR_TIME, time.time())
-        
+        self._evaluate_safe_mode_policy(error_count, event)
+
         self._fatal_queue.put(event)
 
     def _on_submodule_restart_request(self, event: SubmoduleRestartRequestEvent):
@@ -1810,6 +2035,12 @@ class MainController:
                 f"Module '{module_name}' exceeded max restart attempts "
                 f"({self.MAX_RESTART_ATTEMPTS}) within {int(self.RESTART_WINDOW_SECONDS)}s window"
             )
+            if self._safe_mode_enabled:
+                reason = f"restart_threshold:{module_name}:{window_count}"
+                if window_count >= self._safe_after_fatal_count:
+                    self._transition_system_mode(SYSTEM_MODE_SAFE, reason)
+                elif window_count >= self._degraded_after_fatal_count:
+                    self._transition_system_mode(SYSTEM_MODE_DEGRADED, reason)
             self._update_submodule_status(module_name, "failed")
             return
         
@@ -2016,6 +2247,10 @@ class MainController:
 
             # MQTT 推送错误到后端
             self._push_error_to_backend(error_code, event)
+
+            if self.get_system_mode() == SYSTEM_MODE_SAFE:
+                self.logger.critical("[SafeMode] SAFE mode active; suppressing fatal-triggered restart loop")
+                continue
 
             self._restart_system()
 

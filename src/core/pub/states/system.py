@@ -4,8 +4,10 @@
 
 :author k1d
 :date 2026/01/04
-:version 1.2.0
+:version 1.3.0
 :history
+    1.3.0 - 2026/04/27
+        :brief 添加 RES-03 系统运行模式状态
     1.2.0 - 2026/03/23
         :brief 活跃平台收敛为测试/小车，移除四足平台常量
     1.1.0 - 2026/03/15
@@ -49,6 +51,30 @@ PLATFORM_CONST_TO_KEY = {
 }
 
 
+# ============ 系统运行模式常量 ============
+
+'''
+系统运行模式: 正常模式
+:type str
+:value "NORMAL"
+'''
+SYSTEM_MODE_NORMAL = "NORMAL"
+
+'''
+系统运行模式: 降级模式
+:type str
+:value "DEGRADED"
+'''
+SYSTEM_MODE_DEGRADED = "DEGRADED"
+
+'''
+系统运行模式: 安全模式
+:type str
+:value "SAFE"
+'''
+SYSTEM_MODE_SAFE = "SAFE"
+
+
 # ============ 系统状态键 ============
 
 '''
@@ -71,6 +97,13 @@ KEY_SYSTEM_PHYSICAL_PLATFORM = "system.physical_platform"
 :values 0 - 测试平台 | 1 - 小车
 '''
 KEY_SYSTEM_EFFECTIVE_PLATFORM = "system.effective_platform"
+
+'''
+系统运行模式
+:type str
+:values NORMAL - 全功能 | DEGRADED - 关闭高风险/可选负载 | SAFE - 仅保留监控通信和安全停机链路
+'''
+KEY_SYSTEM_MODE = "system.mode"
 
 '''
 系统初始化状态

@@ -33,6 +33,13 @@ class SystemStartedEvent(SystemLifecycleEvent):
 
 
 @dataclass
+class SystemModeChangeEvent(SystemLifecycleEvent):
+    '''系统运行模式变化事件'''
+    old_mode: str = "NORMAL"
+    new_mode: str = "NORMAL"
+
+
+@dataclass
 class SystemStoppingEvent(SystemLifecycleEvent):
     '''系统停止中事件
     
