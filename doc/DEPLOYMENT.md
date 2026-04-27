@@ -262,7 +262,6 @@ RES-02 在核心层新增 `WatchdogService`，用于检测“子模块线程卡�
 
 > 注意：软件看门狗不同于 RES-01 STM32 硬件看门狗。RES-01 保护“Python 进程崩溃后电机继续按旧速度运行”；RES-02 保护“进程仍在但子模块不再推进”。启用 RES-02 前，应为关键 worker loop 增加 `tick_heartbeat()`，否则纯空闲且无事件处理的旧模块可能被误判。
 
-<<<<<<< HEAD
 ### 4.6 RES-03 三级降级模式（Safe Mode）
 
 系统通过 `system.mode` 状态键暴露当前运行模式，并在模式变化时发布
@@ -295,8 +294,8 @@ RES-02 在核心层新增 `WatchdogService`，用于检测“子模块线程卡�
 - `SAFE` 模式下不允许普通运动指令恢复运动，只保留显式急停/安全中位路径。
 - 进入 `SAFE` 后应先排查 fatal 日志和 watchdog stale 来源，再重启进程或清理故障模块。
 - 如需保留特定通信模块，可追加到 `safe_allowed_modules`；如需在 `DEGRADED` 停止更多工作负载，可追加到 `degraded_disabled_modules`。
-=======
-### 4.6 BE-06 Compute Worker
+
+### 4.7 BE-06 Compute Worker
 
 后端建图 / 自主任务不在 FastAPI 请求处理线程中执行长耗时计算。`/api/maps/{device_id}/sessions` 只创建建图会话和 `compute_mapping_jobs` 队列记录，实际处理由 compute worker 轮询数据库完成。
 
@@ -331,7 +330,6 @@ uv run python scripts\run_compute_worker.py
 | `COMPUTE_WORKER_SIMULATED_SECONDS` | `0.0` | 开发 smoke 用模拟耗时 |
 
 worker 启动时会恢复超时停留在 `running` / `uploading_artifact` 的任务为 `failed`。默认 no-op 处理器只生成 JSON manifest 用于验证队列、artifact 与 checksum 链路，不声明真实 SLAM 建图成功；生产接入真实算力时应替换 `backend.compute_worker.ComputeWorker._process_job()` 中的 payload 生成逻辑。
->>>>>>> origin/feature/zhixun-be-06-compute-worker
 
 ---
 
