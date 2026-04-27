@@ -141,6 +141,24 @@ export const deviceApi = {
     const token = getAuthToken()
     return `${buildApiUrl(`/api/streams/${encodeURIComponent(deviceId)}/camera.mjpg`)}?token=${encodeURIComponent(token)}`
   },
+
+  getDeviceDetail: async (deviceId: string): Promise<Device> => {
+    const result = await deviceApi.get(deviceId)
+    return unwrapEnvelope(result)
+  },
+
+  getSharedUsers: async (deviceId: string): Promise<Array<{ id: string; username: string; email: string; permission: string }>> => {
+    const result = await http.get<ApiEnvelope<Array<{ id: string; username: string; email: string; permission: string }>>>(`/api/devices/${encodeURIComponent(deviceId)}/shared-users`)
+    return unwrapEnvelope(result)
+  },
+
+  removeSharedUser: async (deviceId: string, userId: string): Promise<void> => {
+    await http.del<ApiEnvelope<null>>(`/api/devices/${encodeURIComponent(deviceId)}/shared-users/${encodeURIComponent(userId)}`)
+  },
+
+  updateDevicePermissions: async (deviceId: string, data: { permissions: string[] }): Promise<void> => {
+    await http.post<ApiEnvelope<null>>(`/api/devices/${encodeURIComponent(deviceId)}/permissions`, data)
+  },
 }
 
 export const devices = deviceApi
