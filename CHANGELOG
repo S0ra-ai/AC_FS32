@@ -1,3 +1,27 @@
+v0.7.1 - 2026-04-27 (TBD) [feature/be-01-archive-fitness-teacher]
+
+
+### Changed
+
+- **BE-01: 归档 backend fitness/teacher 模块（产品定位调整）**
+  - 智巡 ZhiXun 自 v1.35 起移除健身/教师场景，聚焦机器人小车
+  - `git mv backend/fitness/`  → `bak/backend-fitness-v1.34/`
+  - `git mv backend/teacher/`  → `bak/backend-teacher-v1.34/`
+  - `git mv frontend/src/api/modules/fitness.ts`、`teacher.ts` → `frontend/src/api/_deprecated/`
+  - `backend/main.py` 移除 `/api/fitness`、`/api/teacher` 路由挂载
+  - 新增 `backend/_deprecated/sunset.py`：`/api/fitness/*`、`/api/teacher/*` 统一返回 410 Gone，并附 `Sunset: Wed, 27 May 2026 00:00:00 GMT` 与 `Deprecation: true` 响应头
+  - WebSocket `/ws/fitness` 改为接入即发送弃用通知后以 `code=1008` 关闭
+  - 新增 `doc/PRODUCT_OVERVIEW.md` 明确 v1.35 起移除健身/教师领域
+  - 各 `bak/backend-*-v1.34/README.md` 写明归档原因与恢复方法
+  - 前端页面（`pages/fitness/`、`pages/teacher/`）暂未删除，待 PG-01~12 重写时统一处理；其 import 已临时指向 `@/api/_deprecated/*`
+  - smoke test：`uv run python -c "from backend.main import app"` 通过；TestClient 验证 `/api/fitness/*`、`/api/teacher/*` 返回 410 + Sunset 响应头
+  - frontend type-check：未引入新增错误（fitness/teacher 相关 TS2307 已修复）
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+
+---
+
 v0.7.0 - 2026-04-27 (9a73bd1) [develop]
 
 

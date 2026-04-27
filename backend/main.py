@@ -6,6 +6,8 @@
 :date 2026/03/19
 :version 2.0.1
 :history
+    2.1.0 - 2026/04/27
+        :brief BE-01 归档 fitness/teacher 模块至 bak/，原路由替换为 410 Gone 占位（30 天 sunset）
     2.0.1 - 2026/03/22
         :brief 添加 logging.basicConfig 使 backend 模块日志可见
     2.0.0 - 2026/03/21
@@ -124,12 +126,10 @@ def _mount_routers() -> None:
         ("backend.mapping.router", "/api/maps", "地图"),
         ("backend.streaming.router", "/api/streams", "流式数据"),
         ("backend.analytics.router", "/api/analytics", "分析"),
-        ("backend.fitness.router", "/api/fitness", "健身"),
         ("backend.conversation.router", "/api/conversation", "对话"),
         ("backend.system.router", "/api/system", "系统"),
         ("backend.admin.router", "/api/admin", "管理后台"),
         ("backend.achievements.router", "/api/achievements", "成就系统"),
-        ("backend.teacher.router", "/api/teacher", "教师端"),
     ]
     for module_path, prefix, tag in router_modules:
         try:
@@ -144,9 +144,18 @@ def _mount_routers() -> None:
 _mount_routers()
 
 
+# ── 已弃用路由占位（BE-01：fitness / teacher，30 天 sunset） ──
+from backend._deprecated.sunset import fitness_router as _deprecated_fitness_router
+from backend._deprecated.sunset import teacher_router as _deprecated_teacher_router
+
+app.include_router(_deprecated_fitness_router, prefix="/api/fitness", include_in_schema=False)
+app.include_router(_deprecated_teacher_router, prefix="/api/teacher", include_in_schema=False)
+logger.info("[Router] 已挂载 deprecated 占位 /api/fitness, /api/teacher (410 Gone, sunset=2026-05-27)")
+
+
 # ── WebSocket 端点 ──────────────────────────────────────────
 
-# 通用广播管理器（供 /ws 和 /ws/fitness 使用）
+# 通用广播管理器
 class _BroadcastManager:
     '''
     :brief 轻量广播管理器
@@ -203,26 +212,21 @@ def _mount_websockets() -> None:
             _broadcast.disconnect(websocket, "monitor")
             logger.info("[WebSocket] 监控客户端已断开 /ws")
 
-    # /ws/fitness — 健身实时数据广播
+    # /ws/fitness — 已废弃（BE-01）：建立后立即关闭并附 sunset 信息
     @app.websocket("/ws/fitness")
-    async def ws_fitness(websocket: WebSocket, token: str = WsQuery(None)):
-        '''健身模块实时数据推送'''
-        await _broadcast.connect(websocket, "fitness")
-        logger.info("[WebSocket] 健身客户端已连接 /ws/fitness")
+    async def ws_fitness_deprecated(websocket: WebSocket, token: str = WsQuery(None)):
+        '''健身实时数据推送（已废弃，v1.35 起返回 1008 关闭）'''
+        await websocket.accept()
         try:
-            while True:
-                data = await websocket.receive_text()
-                if data:
-                    import json
-                    try:
-                        msg = json.loads(data)
-                        if msg.get("command") == "pong":
-                            continue
-                    except (json.JSONDecodeError, AttributeError):
-                        pass
-        except (WebSocketDisconnect, Exception):
-            _broadcast.disconnect(websocket, "fitness")
-            logger.info("[WebSocket] 健身客户端已断开 /ws/fitness")
+            await websocket.send_json({
+                "type": "deprecated",
+                "code": 410,
+                "message": "/ws/fitness 已废弃（BE-01），将于 2026-05-27 完全下线",
+                "sunset": "2026-05-27",
+            })
+        finally:
+            await websocket.close(code=1008, reason="endpoint deprecated")
+        logger.info("[WebSocket] /ws/fitness 已废弃连接被立即关闭")
 
     # 设备级 WebSocket（需要 streaming 模块）
     try:
@@ -244,9 +248,9 @@ def _mount_websockets() -> None:
             except Exception:
                 await connection_manager.disconnect(websocket, device_id)
 
-        logger.info("[WebSocket] 已挂载 /ws, /ws/fitness, /ws/stream, /ws/monitor")
+        logger.info("[WebSocket] 已挂载 /ws, /ws/stream, /ws/monitor (/ws/fitness deprecated)")
     except ImportError as e:
-        logger.info("[WebSocket] 已挂载 /ws, /ws/fitness")
+        logger.info("[WebSocket] 已挂载 /ws (/ws/fitness deprecated)")
         logger.warning("[WebSocket] 流模块加载失败: %s", e)
 
     # 对话 WS 已包含在 conversation router 中，无需额外挂载

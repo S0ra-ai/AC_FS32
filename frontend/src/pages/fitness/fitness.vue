@@ -146,7 +146,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getStatusBarHeight } from '@/utils/platform'
-import { fitnessApi, type FitnessSession, type FitnessStats, type ExerciseTypeItem } from '@/api/modules/fitness'
+// BE-01: 模块已弃用（v1.35），路径迁至 _deprecated/，待 PG-01~12 重写时移除
+import { fitnessApi, type FitnessSession, type FitnessStats, type ExerciseTypeItem } from '@/api/_deprecated/fitness'
 import { createFitnessWs, type WebSocketManager } from '@/utils/websocket'
 
 const statusBarHeight = getStatusBarHeight()

@@ -60,7 +60,8 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { useAuthStore } from '@/store/auth'
-import { teacherApi } from '@/api/modules/teacher'
+// BE-01: 模块已弃用（v1.35），路径迁至 _deprecated/，待 PG-01~12 重写时移除
+import { teacherApi } from '@/api/_deprecated/teacher'
 
 const auth = useAuthStore()
 const editing = ref(false)
