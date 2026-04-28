@@ -1,8 +1,8 @@
 <template>
   <view class="desktop-sidebar">
     <view class="sidebar-brand">
-      <text class="brand-name">AC_FS32</text>
-      <text class="brand-subtitle">ZhiXun</text>
+      <text class="brand-name">智巡 ZhiXun</text>
+      <text class="brand-subtitle">家用陪伴小车</text>
     </view>
     <view class="sidebar-nav">
       <view

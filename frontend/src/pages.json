@@ -178,31 +178,31 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "Today",
+        "text": "首页",
         "iconPath": "static/tab/home.png",
         "selectedIconPath": "static/tab/home-active.png"
       },
       {
         "pagePath": "pages/devices/devices",
-        "text": "Devices",
+        "text": "设备",
         "iconPath": "static/tab/device.png",
         "selectedIconPath": "static/tab/device-active.png"
       },
       {
         "pagePath": "pages/conversation/conversation",
-        "text": "Chat",
+        "text": "指令",
         "iconPath": "static/tab/chat.png",
         "selectedIconPath": "static/tab/chat-active.png"
       },
       {
         "pagePath": "pages/tasks/tasks",
-        "text": "Tasks",
+        "text": "任务",
         "iconPath": "static/tab/tasks.png",
         "selectedIconPath": "static/tab/tasks-active.png"
       },
       {
         "pagePath": "pages/settings/settings",
-        "text": "Me",
+        "text": "我的",
         "iconPath": "static/tab/settings.png",
         "selectedIconPath": "static/tab/settings-active.png"
       }

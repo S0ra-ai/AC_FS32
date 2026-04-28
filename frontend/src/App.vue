@@ -198,6 +198,9 @@ page {
   /* Add left padding for sidebar on all pages */
   uni-page-body {
     margin-left: 200px !important;
+    width: calc(100vw - 200px) !important;
+    box-sizing: border-box;
+    overflow-x: hidden;
   }
 
   /* Limit content width for readability */
