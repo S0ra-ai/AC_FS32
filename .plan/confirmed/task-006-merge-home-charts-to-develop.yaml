@@ -1,0 +1,47 @@
+id: task-006-merge-home-charts-to-develop
+title: 合回 develop 并删除 feature 分支
+status: todo
+priority: high
+owner: copilot-cli
+tags: []
+depends_on:
+- task-003-archive-legacy-docs
+- task-004-purge-empty-and-temp
+- task-005-relocate-showcase-assets
+description: 用 finish_git_branch 把 feature/zhixun-home-charts 合并回 develop 并删远端。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: finish
+  title: finish_git_branch develop
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: changelog-develop
+  title: record_changelog_entry on develop + 校验
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.894696'
+  updated_at: '2026-05-12T23:57:32.894696'
+  version: '1'

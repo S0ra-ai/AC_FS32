@@ -1,0 +1,45 @@
+id: task-004-purge-empty-and-temp
+title: 删除空目录与根目录临时文件
+status: todo
+priority: medium
+owner: copilot-cli
+tags: []
+depends_on:
+- task-002-taskflow-onboarding-commit
+description: 删除 text2action/ 空目录、fill_template.py、SKELETON_VERIFICATION.txt。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: delete
+  title: 删除空目录与临时文件
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: commit-push
+  title: commit + changelog + push
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.819039'
+  updated_at: '2026-05-12T23:57:32.819039'
+  version: '1'

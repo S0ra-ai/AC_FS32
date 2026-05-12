@@ -1,0 +1,69 @@
+id: task-005-relocate-showcase-assets
+title: 收纳 showcase 前端页与素材
+status: todo
+priority: medium
+owner: copilot-cli
+tags: []
+depends_on:
+- task-002-taskflow-onboarding-commit
+description: 把演示页 / 静态素材 / 生成脚本 / 截图目录纳入仓库，审阅 regen_artifacts_v2.py。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: size-check
+  title: 检查 static/showcase 大文件
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: scripts-readme
+  title: 在 scripts/README.md 增演示物料生成段
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: review-regen
+  title: 审阅 scripts/regen_artifacts_v2.py diff
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: commit-push
+  title: commit + changelog + push
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.859223'
+  updated_at: '2026-05-12T23:57:32.859223'
+  version: '1'

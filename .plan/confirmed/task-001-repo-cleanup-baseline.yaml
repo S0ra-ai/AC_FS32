@@ -1,0 +1,55 @@
+id: task-001-repo-cleanup-baseline
+title: 备份 tag 与工作区盘点
+status: done
+priority: high
+owner: copilot-cli
+tags: []
+depends_on: []
+description: 为整理工作打前置 backup tag 并记录当前 git 快照，提供 rollback 能力。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: tag-backup
+  title: 打 backup tag 并推送 origin
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-12T23:58:11.562605'
+      level: info
+      message: tag backup/before-cleanup-20260513 -> a1a5e29 已推送 origin
+      agent: copilot-cli
+    last_run: '2026-05-12T23:58:11.562605'
+    attempt_count: 2
+  meta: {}
+- id: snapshot
+  title: 记录 git status 与 branch -a 快照
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-12T23:58:11.645415'
+      level: info
+      message: 36 local + 21 remote feature/* + merge/wave3-5 + merge/final; HEAD
+        a1a5e29 on feature/zhixun-home-charts; 3 modified + 8 untracked
+      agent: copilot-cli
+    last_run: '2026-05-12T23:58:11.645415'
+    attempt_count: 2
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.721820'
+  updated_at: '2026-05-12T23:58:11.714570'
+  version: '1'

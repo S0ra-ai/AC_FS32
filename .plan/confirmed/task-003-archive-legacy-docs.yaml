@@ -1,0 +1,57 @@
+id: task-003-archive-legacy-docs
+title: 归档 legacy docs/ 到 bak/legacy_docs/
+status: todo
+priority: high
+owner: copilot-cli
+tags: []
+depends_on:
+- task-002-taskflow-onboarding-commit
+description: 把根目录 docs/ 整体迁移到 bak/legacy_docs/，并附 README 标注来源。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: move
+  title: git mv docs bak/legacy_docs
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: readme
+  title: 写 bak/legacy_docs/README.md
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: commit-push
+  title: commit + changelog + push
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.776059'
+  updated_at: '2026-05-12T23:57:32.776059'
+  version: '1'

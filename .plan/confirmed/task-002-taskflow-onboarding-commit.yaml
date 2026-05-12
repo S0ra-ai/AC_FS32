@@ -1,0 +1,61 @@
+id: task-002-taskflow-onboarding-commit
+title: 提交 TaskFlow 接入产物
+status: todo
+priority: high
+owner: copilot-cli
+tags: []
+depends_on:
+- task-001-repo-cleanup-baseline
+description: 提交 TaskFlow 安装写入的 .github/copilot-instructions.md 与 .plan/index.yaml、preferences.yaml。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: commit
+  title: 暂存 + 提交 TaskFlow 安装产物
+  status: in_progress
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    last_run: '2026-05-12T23:58:22.542402'
+    attempt_count: 1
+  meta: {}
+- id: changelog
+  title: record_changelog_entry + 校验
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: push
+  title: push 到 feature/zhixun-home-charts
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+lock:
+  by: copilot-cli
+  at: '2026-05-12T23:58:22.499856'
+meta:
+  created_at: '2026-05-12T23:57:32.746441'
+  updated_at: '2026-05-12T23:58:22.542402'
+  version: '1'

@@ -1,0 +1,11 @@
+counts:
+  confirmed: 8
+  ideas: 0
+  done: 1
+progress:
+  total: 9
+  completed: 1
+  in_progress: 0
+last_updated: '2026-05-12T23:58:22.573998'
+ordering:
+  strategy: priority_dependency
