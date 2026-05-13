@@ -109,6 +109,7 @@
 | [doc/TaskFlow.md](TaskFlow.md) | TaskFlow MCP 任务流程与 Git Flow 自动化 |
 | [doc/GitWorkflow.md](GitWorkflow.md) | Git 分支模型与提交规范 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献指南 |
+| [doc/HANDOVER.md](HANDOVER.md) | **项目交接文档**（新 owner / 接手者必读：当前状态、遗留事项、回滚预案） |
 
 ---
 
