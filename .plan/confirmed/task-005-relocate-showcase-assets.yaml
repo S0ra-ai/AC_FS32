@@ -1,6 +1,6 @@
 id: task-005-relocate-showcase-assets
 title: 收纳 showcase 前端页与素材
-status: todo
+status: done
 priority: medium
 owner: copilot-cli
 tags: []
@@ -13,60 +13,79 @@ execution:
 steps:
 - id: size-check
   title: 检查 static/showcase 大文件
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:08:00.188161'
+      level: info
+      message: 'Inventoried 6 files. Deleted 60MB unused (third-view.mp4 42MB + vehicle-view.mp4
+        18MB). Kept used: response.mp4 20MB, third-view-cropped.mp4 19MB, vehicle-view-cropped.mp4
+        10MB, bedroom-command.wav 134KB.'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:08:00.188161'
+    attempt_count: 2
   meta: {}
 - id: scripts-readme
   title: 在 scripts/README.md 增演示物料生成段
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:08:00.286094'
+      level: info
+      message: Created scripts/README.md with smoke + showcase TTS sections.
+      agent: copilot-cli
+    last_run: '2026-05-13T00:08:00.286094'
+    attempt_count: 2
   meta: {}
 - id: review-regen
   title: 审阅 scripts/regen_artifacts_v2.py diff
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:08:00.345770'
+      level: info
+      message: '+1279/-143 lines: enhanced figure rendering. Worth keeping. Committed.'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:08:00.345770'
+    attempt_count: 2
   meta: {}
 - id: commit-push
   title: commit + changelog + push
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:08:00.409417'
+      level: info
+      message: '2 commits pushed: ba39f1b (showcase) + 9ee09bf (changelog v0.7.11.4)'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:08:00.409417'
+    attempt_count: 2
   meta: {}
 outputs: []
 trace:
   logs: []
   attempt_count: 0
-lock:
-  by: copilot-cli
-  at: '2026-05-13T00:05:35.212831'
 meta:
   created_at: '2026-05-12T23:57:32.859223'
-  updated_at: '2026-05-13T00:05:35.212831'
+  updated_at: '2026-05-13T00:08:04.263769'
   version: '1'

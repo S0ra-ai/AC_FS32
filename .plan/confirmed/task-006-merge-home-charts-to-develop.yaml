@@ -15,7 +15,7 @@ execution:
 steps:
 - id: finish
   title: finish_git_branch develop
-  status: todo
+  status: in_progress
   owner: copilot-cli
   depends_on: []
   execution:
@@ -23,7 +23,8 @@ steps:
     retry: 0
   trace:
     logs: []
-    attempt_count: 0
+    last_run: '2026-05-13T00:08:18.969733'
+    attempt_count: 1
   meta: {}
 - id: changelog-develop
   title: record_changelog_entry on develop + 校验
@@ -41,7 +42,10 @@ outputs: []
 trace:
   logs: []
   attempt_count: 0
+lock:
+  by: copilot-cli
+  at: '2026-05-13T00:08:08.423550'
 meta:
   created_at: '2026-05-12T23:57:32.894696'
-  updated_at: '2026-05-12T23:57:32.894696'
+  updated_at: '2026-05-13T00:08:18.969733'
   version: '1'
