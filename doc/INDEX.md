@@ -23,6 +23,7 @@
 | [doc/SubmoduleDevelopment.md](SubmoduleDevelopment.md) | 子模块开发完整手册（核心架构、开发规范、最佳实践） |
 | [doc/ARCHITECTURE.md](ARCHITECTURE.md) | 系统架构说明（核心组件与数据流） |
 | [doc/MONITOR_API.md](MONITOR_API.md) | MonitorAPI 接口文档（REST + WebSocket 双通道） |
+| [doc/TaskFlow.md](TaskFlow.md) | TaskFlow 任务编排与 Git Flow 自动化（项目 `project_id=ac_fs32`） |
 | [doc/idea/code_standards.md](idea/code_standards.md) | 代码规范与质量标准 |
 | [doc/idea/development_rules.md](idea/development_rules.md) | 开发铁律（强制性规则） |
 | [doc/idea/backend_api.md](idea/backend_api.md) | 后端 API 文档（FastAPI + SQLAlchemy + JWT） |
@@ -35,6 +36,7 @@
 |------|------|
 | [doc/ARCHITECTURE.md](ARCHITECTURE.md) | 系统架构说明 |
 | [doc/GitWorkflow.md](GitWorkflow.md) | Git 工作流与分支规范 |
+| [doc/TaskFlow.md](TaskFlow.md) | TaskFlow 任务编排与 Git Flow 自动化 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献指南（开发环境搭建与参与方式） |
 | [doc/idea/v1_14_0_cos_storage.md](idea/v1_14_0_cos_storage.md) | COS 对象存储规划（v1.14.0 ~ v1.15.2） |
 
@@ -86,6 +88,27 @@
 | [user_scenario.svg](diagrams/user_scenario.svg) | 用户场景 |
 | [vision_algorithms.svg](diagrams/vision_algorithms.svg) | 视觉算法 |
 | [workflow_engine.svg](diagrams/workflow_engine.svg) | 工作流引擎 |
+
+---
+
+## 🎬 演示物料
+
+| 资源 | 说明 |
+|------|------|
+| `frontend/src/pages/showcase/` | 内嵌于前端的展示页（卧室巡检、产品效果） |
+| `frontend/src/static/showcase/` | 演示静态资产（裁剪后短视频与音频） |
+| [scripts/README.md](../scripts/README.md) | 演示物料生成脚本（TTS、PPT/PDF、artefact 重新生成） |
+| `doc/智巡作品效果图/` | 项目作品集图集（架构图、产品形态、算法路线） |
+
+---
+
+## 🛠️ 工程化与协作
+
+| 文档 | 说明 |
+|------|------|
+| [doc/TaskFlow.md](TaskFlow.md) | TaskFlow MCP 任务流程与 Git Flow 自动化 |
+| [doc/GitWorkflow.md](GitWorkflow.md) | Git 分支模型与提交规范 |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献指南 |
 
 ---
 

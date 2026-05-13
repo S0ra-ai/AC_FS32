@@ -51,6 +51,8 @@ uv run python src/main.py
 
 本项目采用 **Git Flow** 分支模型，详见 [doc/GitWorkflow.md](doc/GitWorkflow.md)。
 
+> 💡 **推荐通过 TaskFlow MCP 自动化执行 Git Flow**：项目已绑定 `project_id="ac_fs32"`，所有任务、分支、合并、CHANGELOG 标记建议走 TaskFlow 工具链，详见 [doc/TaskFlow.md](doc/TaskFlow.md)。手工 `git` 操作仍然可用，但需要遵守相同的规范。
+
 ### 快速流程
 
 ```bash
@@ -78,6 +80,7 @@ git push origin feature/your-feature
 
 ### Issue 与文档同步
 
+- 任务编排建议通过 TaskFlow（`project_id="ac_fs32"`）完成，所有任务落到 `.plan/confirmed/` 并按 step 状态机推进；详见 [doc/TaskFlow.md](doc/TaskFlow.md)
 - 任务拆分时，使用 GitHub 原生父子 Issue / Sub-issue 关系；不要用正文中的 `#123`、`Closes #123`、任务清单链接或评论引用代替层级关系
 - 当变更影响功能行为、配置、接口、部署方式或开发流程时，在同一轮变更中同步更新相关文档（如 `README.md`、`doc/`、模块 README、`CONTRIBUTING.md`）
 - 更新 `CHANGELOG` 时，版本标题行需包含日期、7 位短 `commit hash` 和分支标记；如果当前改动尚未形成真实提交，不要先写假的 hash，提交后再回填
