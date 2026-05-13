@@ -287,3 +287,8 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Playwright MCP debug snapshots
+.playwright-mcp/
+# Git worktrees
+.worktrees/

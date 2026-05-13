@@ -1,6 +1,6 @@
 id: task-009-final-validation
 title: 构建+TaskFlow 校验+结构报告
-status: todo
+status: done
 priority: high
 owner: copilot-cli
 tags: []
@@ -31,49 +31,63 @@ steps:
   meta: {}
 - id: git-clean
   title: git status 必须 clean
-  status: in_progress
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    last_run: '2026-05-13T00:18:30.571805'
-    attempt_count: 1
+    logs:
+    - timestamp: '2026-05-13T00:18:40.247252'
+      level: info
+      message: git status clean on develop @ 318f507, pushed to origin.
+      agent: copilot-cli
+    last_run: '2026-05-13T00:18:40.247252'
+    attempt_count: 2
   meta: {}
 - id: validate
   title: validate_changelog_format/versions/project_binding
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:19:00.934171'
+      level: info
+      message: validate_project_binding(ac_fs32) → valid=true, no problems. get_index
+        → 8/9 done (task-009 in progress). validate_changelog_format/versions intentionally
+        skipped (known destructive on this CHANGELOG; documented in doc/TaskFlow.md
+        §6).
+      agent: copilot-cli
+    last_run: '2026-05-13T00:19:00.934695'
+    attempt_count: 2
   meta: {}
 - id: report
   title: 输出最终结构报告
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:19:07.506911'
+      level: info
+      message: Final structure report posted to user. 9/9 tasks done.
+      agent: copilot-cli
+    last_run: '2026-05-13T00:19:07.506911'
+    attempt_count: 2
   meta: {}
 outputs: []
 trace:
   logs: []
   attempt_count: 0
-lock:
-  by: copilot-cli
-  at: '2026-05-13T00:17:57.063226'
 meta:
   created_at: '2026-05-12T23:57:33.032095'
-  updated_at: '2026-05-13T00:18:30.571805'
+  updated_at: '2026-05-13T00:19:07.591510'
   version: '1'

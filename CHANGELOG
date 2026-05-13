@@ -1,4 +1,18 @@
-v0.7.11.7 - 2026-05-13 (c57a303) [develop]
+v0.7.11.8 - 2026-05-13 (PENDING) [develop]
+
+### Chore (Final Handoff Audit)
+- Moved 19 legacy planning notes (00-overview..18-event-driven + README) from .plan/ to doc/archive/legacy_plan/ so .plan/ is reserved for TaskFlow content (index.yaml/confirmed/ideas/preferences); preserved git history via git mv; legacy README updated with archive notice
+- Untracked .playwright-mcp/ debug snapshots (17 stale .yml from old playwright sessions) and added .playwright-mcp/ + .worktrees/ to .gitignore; removed empty .worktrees/
+- Fixed CHANGELOG v0.7.11.7 commit hash typo: c57a303 → 311387c (correct work commit for branch prune)
+- Synced final TaskFlow .plan/ state (task-009 + index.yaml)
+
+### Notes
+- 任务来源：交接前最终审计
+- .pri-tools/ (含 SecretKey.csv, cos_config.json) 已确认在 .gitignore，未被 git 跟踪，安全
+- Pending hash will be filled after commit
+
+---
+v0.7.11.7 - 2026-05-13 (311387c) [develop]
 
 ### Chore (Branch Cleanup)
 - Deleted 18 fully-merged local branches (cherry-empty against develop): feature/be-01-archive-fitness-teacher, feature/be-04-ws-protocol, feature/zhixun-aud-04-events, feature/zhixun-aud-07-drill, feature/zhixun-audits-docs, feature/zhixun-doc-03-ui-guide, feature/zhixun-ds-04-core-components, feature/zhixun-ds-05-routing, feature/zhixun-ds-06-pinia-stores, feature/zhixun-ds-06-stores, feature/zhixun-pages-all, feature/zhixun-res-01-watchdog, feature/zhixun-res-02-watchdog, feature/zhixun-res-06-remote-rescue, merge/final, merge/wave3, merge/wave4, merge/wave5

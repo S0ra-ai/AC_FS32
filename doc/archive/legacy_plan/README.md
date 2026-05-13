@@ -1,3 +1,23 @@
+# AC_FS32 Legacy Planning Docs (Archived)
+
+> **Archived 2026-05-13** — see CHANGELOG v0.7.11.8.
+>
+> These pre-TaskFlow `.plan/*.md` notes from the puppyfit / text2action
+> migration era were moved out of `.plan/` so that directory is reserved for
+> TaskFlow-managed content (`index.yaml`, `confirmed/`, `ideas/`,
+> `preferences.yaml`).
+>
+> They are **historical reference only**. Many internal references
+> (e.g. `text2action/`, old `docs/api/`, certain `bak/*` paths) describe code
+> that has since been removed or restructured.
+>
+> For active planning and tracking, see:
+> - `.plan/index.yaml`, `.plan/confirmed/*.yaml`, `.plan/preferences.yaml`
+> - `doc/TaskFlow.md` — TaskFlow workflow guide
+> - `CHANGELOG` — release / change history
+
+---
+
 # AC_FS32 Planning Index
 
 This directory tracks the architecture and implementation plan for turning AC_FS32 into a production-style robot platform.
