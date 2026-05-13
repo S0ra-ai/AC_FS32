@@ -1,4 +1,24 @@
-v0.7.11.3 - 2026-05-13 (a1c2c92) [feature/zhixun-home-charts]
+v0.7.11.4 - 2026-05-13 (ba39f1b) [feature/zhixun-home-charts]
+
+### Added
+- `frontend/src/pages/showcase/bedroom-inspection.vue`、`product-effects.vue`：智巡作品演示页
+- `frontend/src/static/showcase/`：演示视频与音频（response.mp4 / vehicle-view-cropped.mp4 / third-view-cropped.mp4 / bedroom-command.wav）
+- `doc/智巡作品效果图/`：完整作品图集，含架构图、技术路线图、效果图、PPT 与报告模板
+- `scripts/generate_showcase_tts.py`：Piper 演示语音合成脚本
+- `scripts/assets/bedroom.png`：原始素材
+- `scripts/README.md`：脚本目录索引（smoke / 演示物料生成）
+
+### Changed
+- `frontend/src/pages.json`：注册 showcase 路由
+- `scripts/regen_artifacts_v2.py`：大幅增强配图渲染（分组背景带、技术路线图等，1279 行新增）
+
+### Removed
+- `frontend/src/static/showcase/third-view.mp4` (42MB)、`vehicle-view.mp4` (18MB)：未引用的原始素材，cropped 版本已覆盖
+
+### Notes
+- 任务来源：task-005-relocate-showcase-assets
+
+---v0.7.11.3 - 2026-05-13 (a1c2c92) [feature/zhixun-home-charts]
 
 ### Removed
 - 删除 `SKELETON_VERIFICATION.txt`（Skeleton 组件验证报告，已不需要）
