@@ -1,4 +1,16 @@
-v0.7.11.5 - 2026-05-13 (4a2eec3) [develop]
+v0.7.11.6 - 2026-05-13 (18e5593) [develop]
+
+### Documentation
+- README: 项目结构补 `bak/` 与 `.plan/`，文档表新增 TaskFlow + CONTRIBUTING 入口
+- CONTRIBUTING: Git Flow 段推荐 TaskFlow 自动化执行；Issue 与文档同步段补 TaskFlow 任务编排建议
+- doc/INDEX: 子模块开发者表 + 架构师表新增 TaskFlow 文档；新增「演示物料」与「工程化与协作」两段
+- doc/TaskFlow.md (新增): TaskFlow MCP 项目接入与调用规范、生命周期、Git Flow 集成、超时回退、CHANGELOG 注意事项、多 agent 锁定、故障排查
+
+### Notes
+- 任务来源：task-007-doc-sync
+- 项目 `project_id="ac_fs32"`；调用 TaskFlow 普通工具必须传 `project_id`，禁传 `plan_dir`/`project_dir`
+
+---v0.7.11.5 - 2026-05-13 (4a2eec3) [develop]
 
 ### Merged
 - 合并 `feature/zhixun-home-charts` 回 `develop`（task-001..005 仓库整理与作品资产入库）
