@@ -31,7 +31,7 @@ AC_FS32 是一个 **事件驱动、模块化、可热重载** 的智能机器人
 
 | 项 | 状态 |
 |----|------|
-| CHANGELOG 顶部版本 | **v0.7.11.8** (2026-05-13) |
+| CHANGELOG 顶部版本 | **v0.7.11.10** (2026-05-13) — TaskFlow DSL 格式 |
 | develop HEAD | `41b3beb docs(changelog): fill v0.7.11.8 commit hash` |
 | 最近 work commit | `655a667 chore(repo): final handoff audit cleanup` |
 | 远程同步 | `origin/develop @ 41b3beb`（已推送）|
@@ -232,9 +232,10 @@ uv run pytest src/sub/test/test_localization_fusion_navigation_gate.py `
 
 - 所有 TaskFlow 普通工具调用必须传 `project_id="ac_fs32"`
 - **绝不**传 `plan_dir` / `project_dir`（仅诊断工具可用）
-- **绝不**调用 `record_changelog_entry` / `validate_changelog_*`（与本项目 CHANGELOG 风格不兼容，会破坏文件）
-- CHANGELOG 全部**手工 prepend**，遵循 `vX.Y.Z - DATE (HASH) [BRANCH]` 格式
+- **CHANGELOG 已迁移至 TaskFlow DSL 格式**（v0.7.11.10 起）：可调用 `record_changelog_entry` / `validate_changelog_format` / `validate_changelog_versions`
+- 真实 7 位 commit hash 必须在提交后回填，先用 `(PENDING)` 占位
 - 每次合入 `develop/main` 后需要补一条 CHANGELOG 条目记录目标分支
+- v1.x 完整历史（1952 行 / 0.1.0 → 1.39.1）已归档至 `doc/changelog/v1/CHANGELOG`
 
 ### 7.3 Conventional Commits
 
@@ -250,13 +251,38 @@ config / doc / deps / repo / changelog / branches / taskflow / 各子模块名
 
 ### 7.4 CHANGELOG 维护流程（**关键**）
 
-1. **不要**用 TaskFlow 的 changelog 工具
-2. 手动以 PowerShell 拼字符串方式 prepend 到 CHANGELOG 顶部
-3. 标题格式：`vX.Y.Z - YYYY-MM-DD (PENDING) [branch]`
+**格式**：TaskFlow DSL（UTF-8 无 BOM + CRLF）。文件结构：
+
+```
+'''
+:project AC_FS32 - 智能机器人控制系统
+:author k1d (https://github.com/ZhuchenZhong)
+:desc 记录项目的重大变更和版本历史
+:version 0.7.11.10
+:last_update 2026/05/13
+'''
+
+:history
+    X.Y.Z - YYYY/MM/DD (7位hash) [branch]
+        :brief 一句话总结
+        - <type>(<scope>): 详细变更描述
+        - <type>(<scope>): 详细变更描述
+            - 子项详情（12-space 缩进）
+```
+
+**新增条目流程：**
+
+1. **优先**用 `record_changelog_entry(project_id="ac_fs32", ...)` 自动追加并校验
+2. 或手工 prepend：在 `:history` 下方插入新 entry，用 4-space 起始缩进
+3. 标题格式：`X.Y.Z - YYYY/MM/DD (PENDING) [branch]`（注意斜杠日期、不带 `v` 前缀）
 4. `git add CHANGELOG <other>; git commit -m "..."` 拿到真实短哈希
-5. 用 `(Get-Content CHANGELOG -Raw) -replace 'PENDING', '<7-char-hash>' | Set-Content -NoNewline -Encoding utf8`
-6. 第二次提交：`docs(changelog): fill vX.Y.Z commit hash <hash>`
-7. 文件编码：**UTF-8 无 BOM + CRLF + `\r\n\r\n---\r\n` 分隔**
+5. 用 `(Get-Content CHANGELOG -Raw) -replace 'PENDING', '<7-char-hash>' | [IO.File]::WriteAllText(...)` 回填
+6. 第二次提交：`docs(changelog): fill X.Y.Z commit hash <hash>`
+7. 文件编码：**UTF-8 无 BOM + CRLF**；写入用 `[System.IO.File]::WriteAllText($path, $content, (New-Object System.Text.UTF8Encoding $false))`
+
+**重复版本号会被拒绝**；docs/chore/style 类小修使用 4 段版本号（如 `0.7.11.10`）。
+
+**v1.x 历史归档**：完整 v0.9.2 ~ v1.39.1（1952 行 DSL）保留在 `doc/changelog/v1/CHANGELOG`。主 CHANGELOG 仅维护 v0.7.x 起的 entry + 0.1.0 起源锚点。
 
 ---
 

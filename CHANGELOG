@@ -1,488 +1,382 @@
-v0.7.11.9 - 2026-05-13 (85fb723) [develop]
-
-### Documentation
-- 新增 doc/HANDOVER.md：完整项目交接文档（14 节，涵盖项目定位、当前状态、仓库结构、子模块清单、配置清单、运行指南、开发流程、文档地图、本会话 9 任务总结、遗留事项、回滚预案、新 owner 建议、命令速查、验收清单）
-- doc/INDEX.md：工程化与协作段新增 HANDOVER.md 条目并标注「新 owner 必读」
-
-### Notes
-- 任务来源：交接前文档完整化
-
----
-v0.7.11.8 - 2026-05-13 (655a667) [develop]
-
-### Chore (Final Handoff Audit)
-- Moved 19 legacy planning notes (00-overview..18-event-driven + README) from .plan/ to doc/archive/legacy_plan/ so .plan/ is reserved for TaskFlow content (index.yaml/confirmed/ideas/preferences); preserved git history via git mv; legacy README updated with archive notice
-- Untracked .playwright-mcp/ debug snapshots (17 stale .yml from old playwright sessions) and added .playwright-mcp/ + .worktrees/ to .gitignore; removed empty .worktrees/
-- Fixed CHANGELOG v0.7.11.7 commit hash typo: c57a303 → 311387c (correct work commit for branch prune)
-- Synced final TaskFlow .plan/ state (task-009 + index.yaml)
-
-### Notes
-- 任务来源：交接前最终审计
-- .pri-tools/ (含 SecretKey.csv, cos_config.json) 已确认在 .gitignore，未被 git 跟踪，安全
-- Pending hash will be filled after commit
-
----
-v0.7.11.7 - 2026-05-13 (311387c) [develop]
-
-### Chore (Branch Cleanup)
-- Deleted 18 fully-merged local branches (cherry-empty against develop): feature/be-01-archive-fitness-teacher, feature/be-04-ws-protocol, feature/zhixun-aud-04-events, feature/zhixun-aud-07-drill, feature/zhixun-audits-docs, feature/zhixun-doc-03-ui-guide, feature/zhixun-ds-04-core-components, feature/zhixun-ds-05-routing, feature/zhixun-ds-06-pinia-stores, feature/zhixun-ds-06-stores, feature/zhixun-pages-all, feature/zhixun-res-01-watchdog, feature/zhixun-res-02-watchdog, feature/zhixun-res-06-remote-rescue, merge/final, merge/wave3, merge/wave4, merge/wave5
-- Deleted 7 remote (origin) merged branches: feature/zhixun-audits-docs, feature/zhixun-pages-all, feature/zhixun-ds-04-core-components, feature/zhixun-ds-05-routing, feature/zhixun-ds-06-pinia-stores, feature/zhixun-res-01-watchdog, feature/zhixun-res-06-remote-rescue
-- Kept: main, develop, pi/*, backup/before-cleanup-20260513 tag
-- Kept (待人工审阅): 19 feature/* branches with cherry-non-empty diffs (likely squash-merge artifacts) — chore/doc-01-cleanup, feature/res-04-systemd, feature/zhixun-be-03..06, feature/zhixun-ds-01..03/06-pinia-stores-clean/07/08, feature/zhixun-res-02-liveness/03/07-11
-
-### Notes
-- 任务来源：task-008-branch-prune
-- 备份 tag `backup/before-cleanup-20260513` 已推到 origin，删除可全部恢复
-
----v0.7.11.6 - 2026-05-13 (18e5593) [develop]
-
-### Documentation
-- README: 项目结构补 `bak/` 与 `.plan/`，文档表新增 TaskFlow + CONTRIBUTING 入口
-- CONTRIBUTING: Git Flow 段推荐 TaskFlow 自动化执行；Issue 与文档同步段补 TaskFlow 任务编排建议
-- doc/INDEX: 子模块开发者表 + 架构师表新增 TaskFlow 文档；新增「演示物料」与「工程化与协作」两段
-- doc/TaskFlow.md (新增): TaskFlow MCP 项目接入与调用规范、生命周期、Git Flow 集成、超时回退、CHANGELOG 注意事项、多 agent 锁定、故障排查
-
-### Notes
-- 任务来源：task-007-doc-sync
-- 项目 `project_id="ac_fs32"`；调用 TaskFlow 普通工具必须传 `project_id`，禁传 `plan_dir`/`project_dir`
-
----v0.7.11.5 - 2026-05-13 (4a2eec3) [develop]
-
-### Merged
-- 合并 `feature/zhixun-home-charts` 回 `develop`（task-001..005 仓库整理与作品资产入库）
-- 涵盖 v0.7.11、v0.7.11.1 ~ v0.7.11.4 全部条目
-
-### Notes
-- 任务来源：task-006-merge-home-charts-to-develop
-- `feature/zhixun-home-charts` 本地与远程已删除
-- 备份 tag：`backup/before-cleanup-20260513` @ a1a5e29
-
----v0.7.11.4 - 2026-05-13 (ba39f1b) [feature/zhixun-home-charts]
-
-### Added
-- `frontend/src/pages/showcase/bedroom-inspection.vue`、`product-effects.vue`：智巡作品演示页
-- `frontend/src/static/showcase/`：演示视频与音频（response.mp4 / vehicle-view-cropped.mp4 / third-view-cropped.mp4 / bedroom-command.wav）
-- `doc/智巡作品效果图/`：完整作品图集，含架构图、技术路线图、效果图、PPT 与报告模板
-- `scripts/generate_showcase_tts.py`：Piper 演示语音合成脚本
-- `scripts/assets/bedroom.png`：原始素材
-- `scripts/README.md`：脚本目录索引（smoke / 演示物料生成）
-
-### Changed
-- `frontend/src/pages.json`：注册 showcase 路由
-- `scripts/regen_artifacts_v2.py`：大幅增强配图渲染（分组背景带、技术路线图等，1279 行新增）
-
-### Removed
-- `frontend/src/static/showcase/third-view.mp4` (42MB)、`vehicle-view.mp4` (18MB)：未引用的原始素材，cropped 版本已覆盖
-
-### Notes
-- 任务来源：task-005-relocate-showcase-assets
-
----v0.7.11.3 - 2026-05-13 (a1c2c92) [feature/zhixun-home-charts]
-
-### Removed
-- 删除 `SKELETON_VERIFICATION.txt`（Skeleton 组件验证报告，已不需要）
-- 清理未跟踪的 `text2action/`（stray 子检出，含独立 .git/.venv）
-- 清理未跟踪的 `fill_template.py`（本地一次性脚本）
-
-### Fixed
-- `doc/api/SMOKE_REPORT.md`：补 task-003 漏提交的 docs/ -> doc/ 路径修正 2 处
-
-### Notes
-- 任务来源：task-004-purge-empty-and-temp
-
----v0.7.11.2 - 2026-05-13 (7b9a98e) [feature/zhixun-home-charts]
-
-### Refactored
-- **文档根目录统一**：合并 `docs/api/` -> `doc/api/`，移除根目录重复 docs/
-  - git mv 4 个文件：`COMPUTE_WORKER.md` `SMOKE_REPORT.md` `SMOKE_REPORT.json` `WEBSOCKET_PROTOCOL.md`
-  - `backend/README.md`：修正 2 处链接 docs/api -> doc/api
-  - `scripts/smoke/backend_startup.py`：修正 REPORT_PATH 与文档列表 3 处引用
-  - `doc/api/SMOKE_REPORT.md`：同步 2 处自引用
-
-### Notes
-- 任务来源：task-003-archive-legacy-docs（计划修正：docs/ 实为 BE-02/04/06 当前 API 文档，非 puppyfit 旧快照，故采用合并策略而非归档）
-
----v0.7.11.1 - 2026-05-13 (a2b6b95) [feature/zhixun-home-charts]
-
-### Added
-- **TaskFlow 接入**：在仓库中安装 TaskFlow 插件并完成 ac_fs32 项目绑定
-  - 新增 .plan/index.yaml、.plan/preferences.yaml（max_concurrent_tasks=1）
-  - 新增 .plan/confirmed/task-001..009.yaml 仓库整理任务定义
-  - 更新 .github/copilot-instructions.md 注入 TaskFlow project_id 调用规范
-
-### Notes
-- 本次为基础设施变更，不涉及业务代码与运行时行为
-- 后续仓库整理（归档 docs/、删空目录、收纳 showcase、合并 feature/zhixun-home-charts、清理已合并分支、文档同步）将通过 TaskFlow 任务串行推进
-
----
-v0.7.11 - 2026-04-29 (ec317a0) [feature/zhixun-home-charts]
-
-### Added
-- **智巡 ZhiXun 家居化用户端 UI**
-  - `pages/index/index.vue`：新增「数据看板」分区（4 张卡片，含 SVG 内联图表）
-    - 电量趋势 24 小时面积折线（含端点高亮）
-    - 速度曲线 30 分钟面积折线
-    - 本周任务 7 日柱状（今日高亮渐变）
-    - 本月完成度环形图（巡检完成 / 中途取消 / 异常中断 三色图例）
-  - 主卡片：雷达脉冲、行进虚线轨迹、ETA、电量条、客厅·茶几旁定位
-  - 当前任务工作流卡片：3 步流水线（已完成 64%）
-  - 快捷场景 6 项：开始巡检 / 快速建图 / 回到起点 / 语音指令 / 人员跟随 / 紧急停止
-- **指令中心（B2 conversation page）**
-  - 头部改为「指令中心」，副标题「用一句话下达命令」
-  - 右侧执行进度卡片：T-2604-018，64% 进度环，5 步骤时间线
-- **侧边栏 / TabBar 中文化**
-  - `desktop-sidebar.vue`：品牌「智巡 ZhiXun · 家用陪伴小车」
-  - `pages.json` / `navigation.ts`：tabBar 标签改为 首页 / 设备 / 指令 / 任务 / 我的
-
-### Tooling
-- `scripts/regen_artifacts_v2.py`：一键生成 9 张展示图 + T1-T4 xlsx
-- `scripts/build_ppt_pdf.py`：从桌面交付物自动构建 16:9 演示 PPT 与 PDF 合订本
-
-### Deliverables (Desktop: AC_FS32_图表资料包/)
-- 9 张图：1-1 / 1-3 / 1-4 / 5-1 / 5-2 / A1 / A2 / B1 / B2（无标题、无来源标注）
-- 1 个工作簿：T1-T4_项目实验与统计表.xlsx（4 个 sheet）
-- 汇报演示.pptx（13 页：封面 + 目录 + 9 图 + 4 表 + 总结）
-- AC_FS32_图表合集.pdf（9 页 A4 横版图集）
-
-### Validation
-- 前端：`npm run build:h5` 通过
-- B1 / B2 真机截图通过 Playwright 完成
-- 所有图表数据为合理仿真值，无「待补测」占位
-
----
-
-v0.7.10 - 2026-04-27 (751b00b) [develop]
-
-### Added
-- **PG-01~12: 完整用户界面与页面** (commit 3d9c81c)
-  - Today Hub、Devices List、Device Details、Share Sheet、Map Building、Chat List/Detail、Tasks List/Detail、Notifications、Me/Settings/Security、Login/Register/Error pages
-  - 12 个页面完全实现，使用 DS-04 iOS 核心组件与 Lucide 图标
-  - 3 个新 API 模块（notifications、扩展 tasks、扩展 device）
-  - 前端 H5 build 通过，type-check 零新增错误
-  - 无冲突标记，页面路由完全注册
-- **AUD-01~06、AUD-08: 深度审计与可靠性分析** (commit 9fc9b8d)
-  - **AUD-01 静态分析**：4,232 issues（94% formatting，6% quality）；15 HIGH-risk
-  - **AUD-02 测试覆盖率**：43%（vs 75% target）；147 passed，6 errors；critical gaps in MainController
-  - **AUD-03 E2E 关键路径**：4 journey mapped，5 bugs found（safety、reliability、observability）
-  - **AUD-05 性能压测**：latency/memory meet targets；WebSocket queue bottleneck identified
-  - **AUD-06 安全扫描**：16 findings（4 HIGH: no auth on /api/control/*，SQL injection，JWT hardcoded，incomplete emergency stop）
-  - **AUD-08 可靠性审计 v2.0**：score 7.1/10；NOT production-ready；remediation 3-4 weeks
-- **DOC-02~05、RES-12: 完整文档套件** (commit 9fc9b8d)
-  - **DOC-02 产品总览**：mission、personas、workflows、competitive positioning
-  - **DOC-04 API Specification**：15+ REST endpoints + WebSocket protocol
-  - **DOC-05 README/CHANGELOG 指南**：enhancement + format guidance
-  - **RES-12 韧性手册**：8 runbooks（crash recovery、OTA、disaster drill checklist）
-
-### Validation
-- 冲突扫描：通过
-- 前端：`npm run type-check` 已知基线；`npm run build:h5` 通过
-- 后端：smoke OpenAPI 73 paths / 87 ops，GET-500=0
-- 所有 12 页面验证通过，0 新增 type 错误
-- 审计文档完整，178 KB，10 个文件
-
-### Critical Findings (MUST FIX BEFORE PRODUCTION)
-1. No authentication on /api/control/* (motor control unprotected)
-2. JWT secret hardcoded in source
-3. SQL injection in /api/diagnostics
-4. Emergency stop incomplete (servos not disabled)
-5. Test coverage 43% vs 75% target
-
-### Remediation Timeline
-| Sprint | Task | Time |
-|--------|------|------|
-| 0 (TODAY) | Fix safety + auth + SQL | 10h |
-| 1 (Week 1) | Complete auth + tests | 18h |
-| 2 (Weeks 2-3) | Coverage 75% + refactor | 37h |
-
-### Notes
-- All 51 tasks completed: 7 (Wave 1) + 4 (Wave 2) + 4 (Wave 3) + 4 (Wave 4) + 6 (Wave 5) + 12 (Pages) + 10 (Audits/Docs) = 47 formal + 4 (RES-01/04/05/BE-01) = 51
-- PG-01~12 合并 @ 3d9c81c (32612fa squash)
-- AUD/DOC/RES-12 合并 @ 9fc9b8d (751b00b squash)
-- v0.7.9 & v0.7.10 together complete modern frontend + deep reliability audit
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
----
-
-v0.7.7 - 2026-04-27 (7dc6a6d) [develop]
-
-### Added
-- **DS-04: iOS 核心组件库** (commit 6c656d9)
-  - 新增 `frontend/src/components/_base/` 核心组件：AppNavBar、TabBar、Sheet、SegmentedControl、ListSection、ListRow、Switch、ContextMenu、Card、ToastBridge、EmptyState、Skeleton、Avatar、Badge、ProgressRing、ChartCard
-  - 新增 `_base/index.ts` 统一导出与 `Demo.vue` 本地预览组件，不接入正式路由，保持现有页面兼容
-  - 组件统一使用 DS-01/02 CSS 变量与 DS-03 `BaseIcon`，提供类型化 props/events，覆盖 iOS 大标题、分组列表、毛玻璃表面与安全触控尺寸
-- **RES-06: 远程救援通道** (commit fc4e121)
-  - 新增 `RemoteRescueCommandEvent` / `RemoteRescueResultEvent` 与 `RemoteRescueService`，支持 `get_logs`、`restart_module`、`dump_state`、`full_restart`、`enter_safe_mode`、`exit_degraded`。
-  - 车端要求 HMAC-SHA256 shared-secret 签名，缺少密钥或签名无效时返回显式失败；日志拉取带大小限制和敏感字段遮蔽。
-  - MQTT 客户端识别救援命令并发布结果到 `rescue/result` topic；后端 `CommandBuilder` 增加签名救援命令 helper。
-  - `config/system.json` 新增 `resilience.remote_rescue`，`doc/DEPLOYMENT.md` 增加 RES-06 运维 runbook。
-- **RES-07: ResourceGuard 资源监控守护** (commit 81aa35f)
-  - 新增 `src/core/ResourceGuard.py` 与 resource 事件/状态键，周期采集 CPU 温度、内存、磁盘和电池状态。
-  - 支持阈值动作：高温降级/SAFE、内存高触发 GC、磁盘高暂停日志密集任务并清理旧日志、电池低电返航或降级。
-  - 默认关闭以避免开发机误触发，实车部署可通过 `resilience.resource_guard.enabled=true` 启用。
-- **RES-08: 离线模式与本地降级** (commit 7fa617c)
-  - 新增 `src/core/OfflineModeService.py`、连通性事件/状态键和本地 ring buffer。
-  - 后端/MQTT/WS 全部超时后进入离线 DEGRADED 行为，保留 HAL、急停和本地安全链路。
-  - 重连后尝试通过 MQTT replay 离线摘要；无后端确认时显式保留 `flush_pending` 和本地缓存。
-
-### Validation
-- `npm run type-check` → known baseline only；`npm run build:h5` → passed
-- `python -m py_compile src\core\RemoteRescueService.py src\core\MainController.py src\core\pub\event\remote_rescue.py src\sub\mqtt_client\__init__.py src\sub\mqtt_client\events.py backend\control\command_builder.py src\sub\test\test_remote_rescue.py`
-- `python -m pytest -q src\sub\test\test_remote_rescue.py` → 4 passed
-- RES-07: `python -m py_compile src\core\ResourceGuard.py src\core\MainController.py src\core\pub\event\resource.py src\core\pub\states\resource.py src\sub\test\test_resource_guard.py`；`pytest -q src\sub\test\test_resource_guard.py src\sub\test\test_safe_mode.py` → 10 passed
-- RES-08: `python -m py_compile ...` passed；`pytest -q src\sub\test\test_offline_mode_service.py src\sub\test\test_safe_mode.py` → 9 passed
-
-### Notes
-- Wave 4 代码以 squash merge 合并到 develop：DS-04=`86bd913`，RES-06=`5dc9066`，RES-07=`2f094d1`，RES-08=`7ae17e8`
-- `7dc6a6d` 统一修复 MainController/config/docs/event exports 的跨任务集成冲突，确保 RemoteRescue、ResourceGuard、OfflineMode 三套服务同时接入生命周期
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
----
-
-v0.7.6 - 2026-04-27 (b0fde89) [develop]
-
-### Added
-- **RES-03: 三级降级模式 Safe Mode** (commit b9ef879)
-  - 新增系统运行模式常量与状态键：`NORMAL` / `DEGRADED` / `SAFE`、`system.mode`
-  - 新增 `SystemModeChangeEvent`，模式切换时发布 `old_mode`、`new_mode`、`reason`、`source`
-  - `MainController` 接入 fatal/restart 阈值策略：自动从 `NORMAL` 降级到 `DEGRADED` / `SAFE`
-  - `SAFE` 入口执行底盘急停事件、MotorDriver 零速/零占空比与硬件看门狗停止（若可用），并抑制 fatal 重启循环
-  - `config/system.json` 新增 `resilience.safe_mode` 配置；`doc/DEPLOYMENT.md` 补充运行模式表和运维行为
-  - 新增 `src/sub/test/test_safe_mode.py`，覆盖初始化、fatal 降级、事件发布、SAFE 电机安全停机 mock 与模块 gating
-- **DS-03: Lucide 图标系统** (commit a605c6a)
-  - 新增 `frontend/src/components/_base/Icon.vue`，通过 curated Lucide map 暴露机器人产品常用语义图标
-  - 新增 `lucide-vue-next` 依赖，并替换主导航、桌面侧栏、首页快捷操作、设备卡片、Toast/Error/空状态等明显 emoji-as-icon 用法
-  - 更新 `frontend/src/theme/README.md` 和 `frontend/src/theme/__demo__/Tokens.vue`，补充 Icon 使用约定与图标网格预览
-- **BE-06: Compute Worker 集成** (commit dcea101)
-  - 新增 `backend/compute_worker.py`、`scripts/run_compute_worker.py` 与 `scripts/smoke/compute_worker.py`
-  - 建图 / 自主任务通过 `compute_mapping_jobs` 队列异步处理，FastAPI 请求线程不执行长耗时计算
-  - 新增 `docs/api/COMPUTE_WORKER.md`，说明 worker 启动方式、环境变量、API 契约、artifact 与中断恢复
-  - 默认 worker 生成 no-op JSON manifest，仅用于验证队列、artifact 与 checksum 链路，不冒充真实 SLAM 输出
-- **DS-07: 前端 Typed API 层标准化** (commit 107b105)
-  - 标准化 `frontend/src/api/index.ts`、`request.ts`、`types.ts` 与 auth/devices/control/maps/conversation/system/analytics/tasks 模块导出
-  - DS-06 stores 改接统一 API 层，统一响应归一化、错误分类、401 hook 与 typed placeholder 策略
-  - 自主巡检 API 后端缺口以 `missing_endpoint` typed placeholder 明确暴露，不返回成功形状假数据
-
-### Validation
-- `python -m py_compile src\core\MainController.py src\core\pub\states\system.py src\core\pub\event\lifecycle.py src\core\WatchdogService.py src\core\RestartCounter.py`
-- `pytest -q src\sub\test\test_safe_mode.py src\sub\test\test_watchdog_service.py src\sub\test\test_restart_counter.py src\sub\test\test_motor_watchdog.py` → 26 passed
-- `uv run python scripts\smoke\compute_worker.py` → passed
-- `uv run python scripts\smoke\backend_startup.py` → passed
-- `npm run type-check` → known baseline only
-- `npm run build:h5` → passed
-
-### Notes
-- Wave 3 代码以 squash merge 合并到 develop：RES-03=`8efa3de`，DS-03=`481850b`，BE-06=`0f85fe6`，DS-07=`42bf580`
-- `doc/DEPLOYMENT.md` 已合并 RES-03 Safe Mode 与 BE-06 Compute Worker 部署说明
-- SAFE/DEGRADED 模块 allow/block 列表、真实 SLAM worker payload 仍需根据实车运维策略调优
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
----
-
-v0.7.5 - 2026-04-27 (e7eb82b) [develop]
-
-### Added
-- **DS-03: Lucide 图标系统** (commit a605c6a)
-  - 新增 `frontend/src/components/_base/Icon.vue`，通过 curated Lucide map 暴露机器人产品常用语义图标，支持 `name`、`size`、`strokeWidth`、`color` 与可访问性标题/隐藏属性
-  - 新增 `lucide-vue-next` 依赖，并用基础图标包装替换主导航、桌面侧栏、首页快捷操作、设备卡片、Toast/Error/空状态、管理/教师快捷卡片等明显 emoji-as-icon 用法
-  - 更新 `frontend/src/theme/README.md` Icon 使用约定，并在 `frontend/src/theme/__demo__/Tokens.vue` 增加 DS-03 图标网格预览
-  - 验证：`npm run type-check` 仍为 16 个既存基线错误，无 DS-03 新增类型错误；`npm run build:h5` 成功
-- **DS-02: 字体与 Type Ramp** (commit d7e7cdb)
-  - 扩展 `frontend/src/theme/tokens.ts` typography namespace：新增 Apple/PingFang/Helvetica 回退字体栈、`fontWeight`、`lineHeight`、`letterSpacing`，并为 11 档 iOS HIG type ramp 补齐字距
-  - 扩展 `frontend/src/theme/tokens.scss` CSS 变量：`--font-family-*`、`--font-weight-*`、`--line-height-*`、`--letter-spacing-*`
-  - 新增 `frontend/src/theme/typography.scss`，提供 `.text-largeTitle` 到 `.text-caption2` 全局工具类；`main.ts` 已全局引入
-  - 更新 `frontend/src/theme/README.md` Typography 文档与 `__demo__/Tokens.vue` Type Ramp 预览
-  - 验证：`npm run build:h5` 成功；`npm run type-check` 仍为 16 个既存基线错误，无 DS-02 新增类型错误
-- **RES-02: 子模块 Liveness Heartbeat 与软件 Watchdog** (commit 66ca06c)
-  - 新增 `src/core/WatchdogService.py`：线程安全注册、心跳、超时检测、后台监控线程与 fatal 事件发布
-  - 扩展 `SubModule` 心跳辅助接口，并在 `MainController` 中接入注册、启动、停止与配置加载
-  - `EventBus` 调度时对具备心跳方法的 handler owner 执行轻量 auto-tick，避免只在异常路径才暴露卡死
-  - `config/system.json` 新增软件 watchdog 配置，默认关闭以避免旧模块误报
-  - 新增 `src/sub/test/test_watchdog_service.py`，覆盖 stale fatal、fresh heartbeat、register/unregister 等行为
-- **DS-06: Pinia 领域 Store 重组** (commit 03d555e)
-  - 新增/整理 `auth`、`devices`、`conversation`、`tasks`、`notifications`、`me` 领域 store 与统一导出
-  - 保留 `device` alias 兼容现有页面，降低 PG 页面重写前的破坏面
-  - 更新 `frontend/README.md` store 地图与使用约定
-  - `tasks` 中 autonomy task API 暂以本地占位保持运行，等待后续 API 层重写接入真实后端
-- **BE-04: WebSocket 心跳、超时与重连策略统一** (commit e44b39c)
-  - 新增 `backend/ws/protocol.py` 定义共享消息类型、close code、心跳与 idle timeout 契约
-  - 后端 main、streaming、conversation WS 路由接入一致的 app-level JSON heartbeat 与 idle timeout 处理
-  - 前端新增 `frontend/src/utils/ReconnectingWS.ts`，支持指数退避、jitter、心跳、idle 检测与 auth close code 不重连策略
-  - 新增 `docs/api/WEBSOCKET_PROTOCOL.md` 并扩展 smoke test 覆盖 WS 握手契约
-
-### Notes
-- Wave 2 代码以 squash merge 合并到 develop：DS-02=`2ca819a`，RES-02=`560e3fe`，DS-06=`39aacb0`，BE-04=`e7eb82b`
-- `type-check` 基线错误仍为 16 个；本批新增文件未引入额外阻塞错误
-- Browser 端心跳使用 app-level JSON 消息，不使用协议级 ping/pong
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
----
-
-v0.7.4 - 2026-04-27 (72134e1) [develop]
-
-### Added
-- **DS-01: 前端 iOS HIG 设计令牌系统** (commit dd1096f)
-  - 新增 `frontend/src/theme/` 模块：`tokens.ts`、`tokens.scss`、`dark.scss`、`index.ts`、`README.md`、`__demo__/Tokens.vue`
-  - 9 组令牌：brand / neutralLight / neutralDark / material / typography / radius / spacing / shadow / motion，TS 端 `as const` + 命名联合类型导出
-  - CSS 变量命名约定 `--<group>-<kebab-case>`（如 `--brand-primary`、`--font-size-headline`、`--spacing-16`）
-  - Dark Mode：`[data-theme="dark"]` 显式覆盖 + `prefers-color-scheme: dark` 自动跟随（用户未设置偏好时）
-  - 公共 API：`applyTheme(pref)` / `getCurrentTheme()` / `getThemePreference()` / `useTheme()` 组合式；持久化 key `zhixun:theme`（仅 H5）
-  - `main.ts` 引入 `tokens.scss` + `dark.scss`；`App.vue` `onLaunch` 调用 `applyTheme(getThemePreference())`
-  - 验证：`npm run type-check` 16 个错误均为既存基线（无新增），`npm run build:h5` 成功，CSS 变量已写入 `dist/build/h5/assets/index-*.css`
-
-### Notes
-- v1.34 旧令牌（`colors.ts` / `variables.css` / `DESIGN_SYSTEM.md` 等）按 README 注释暂保留以避免增量破坏，新代码请使用 CSS 变量或 `import { brand, ... } from '@/theme'`
-- `__demo__/Tokens.vue` 仅供本地预览，不接入正式路由
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
----
-
-v0.7.3 - 2026-04-27 (34262ec) [develop]
-
-### Added
-- **RES-04: systemd/NSSM 进程守护脚本与文档** (commit ea9fcf4)
-  - Linux systemd 三文件：`zhixun-robot.service`（主服务，ExecStart=`uv run src/main.py`）、`zhixun-watchdog.timer`（定期探针）、`zhixun-watchdog.service`
-  - `scripts/systemd/{install,uninstall}.sh`：自动化注册/注销（需 sudo）；安装时复制脚本到 `/usr/local/bin/zhixun-*`
-  - `healthcheck.sh`：持续探测 `/health` 和 `/ready` 端点，支持 `GRACE_MODE`（启动后 120s 内跳过失败），失败后 `systemctl restart zhixun-robot`
-  - Windows NSSM 集成：`scripts/windows/install-nssm.ps1`（需管理员），自动下载 NSSM 并注册 `ZhiXunRobot` 服务
-  - 新增 `doc/DEPLOYMENT.md`（一级、二级 Heading，完整说明 systemd/NSSM 流程、健康检查逻辑、故障转移）
-  - 后端配置：`/health` 和 `/ready` 端点由 BE-02 提供
-
-### Notes
-- `healthcheck.sh` GRACE_MODE=1 时启动后 120s 内 health check 失败不触发重启，避免启动期间的瞬时失败
-- NSSM 服务名 `ZhiXunRobot`，启动类型 `SERVICE_AUTO_START`
-- 仍需与运维确认 systemd 目标单元（通常 `multi-user.target`）与开机启动优先级
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
----
-
-v0.7.2 - 2026-04-27 (e852687) [develop]
-
-### Added
-- **BE-02: 后端启动验证 + OpenAPI 输出 + 端到端 smoke test**
-  - 新增 `backend/health.py`：顶层 `/health`、`/ready` 探针端点（无前缀、无鉴权），契约对齐 RES-04 systemd `healthcheck.sh`
-  - `backend/main.py` 完善 OpenAPI 元数据：`title="智巡 ZhiXun API"`, `version="0.7.1"`, 中文 `description`, `openapi_tags` 11 项；挂载 health 路由
-  - 新增 `scripts/smoke/backend_startup.py`：基于 `TestClient` 的可重跑 smoke 脚本，覆盖
-    - `/health` `/ready` `/docs` `/openapi.json` `/api/health` 基础端点
-    - 枚举 OpenAPI 中所有无路径参数 / 无必填 query 的 GET 端点并统计 status_code 分布（500 视为失败）
-    - 验证 `/api/fitness/*` `/api/teacher/*` 返回 410 + Sunset/Deprecation 头（BE-01 回归）
-    - 对 `/ws`, `/ws/fitness`, `/ws/stream/{device_id}`, `/ws/monitor/{device_id}`, `/api/conversation/ws/{device_id}` 进行 WebSocket 握手
-  - 新增报告 `docs/api/SMOKE_REPORT.md` + `docs/api/SMOKE_REPORT.json`（每次脚本运行覆盖）
-  - 端到端结果：OpenAPI 70 paths / 83 operations，GET 500 数 = **0**，22 个无参 GET 端点全部 200/401（鉴权拦截属预期），4 个 deprecated 路径全部 410，5 个 WS 端点全部握手成功（`/ws/fitness` 握手后立即 1008 关闭，符合 BE-01 设计）
-  - 真实 uvicorn 启动验证（`--port 18001`）：`/health`=200 `/docs`=200 `/openapi.json`=200（73.6 KB）
-
-### Notes
-- 含路径参数 / 必填 query 的 GET 端点未自动覆盖，需后续业务级测试补齐
-- 未发现阻塞性问题，未修改任何现有业务路由
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
----
-
-v0.7.2 - 2026-04-27 (888f4ae) [chore/doc-01-cleanup]
-
-### Changed
-
-- **DOC-01: 清理 frontend/ 与仓库根 AI 生成的交付报告/截图**
-  - 共归档 **57** 个文件（54 个 .md/.txt + 15 个 .png 截图，按 git rename 计数为 37 项重命名 + 20 项未跟踪迁移）
-  - `frontend/*.md` 14 个 AI 交付报告（CHECKLIST/COMMIT_GUIDE/DELIVERY/DELIVERY_CHECKLIST/ErrorBoundary-COMPLETION/IMPLEMENTATION_SUMMARY/INTEGRATION_GUIDE/OVERVIEW/PROJECT_COMPLETION_REPORT/QUICK_START/SPACING_COMPLETION/THEME_CUSTOMIZATION/TOAST_GUIDE/TOAST_IMPLEMENTATION_CHECKLIST）`git mv` → `bak/frontend-docs-v1.34/`
-  - `frontend/BUTTON_COMPONENT_DELIVERY_REPORT.md`（未跟踪）→ `bak/frontend-docs-v1.34/`
-  - `frontend/src/components/_base/*.md` 16 个（BUTTON_*/CARD_*/INPUT_*/Modal.*/*.verification.md，全部未跟踪）→ `bak/frontend-docs-v1.34/components-base/`
-  - `frontend/src/components/{ErrorBoundary.spec,Skeleton.verification}.md` `git mv` → `bak/frontend-docs-v1.34/components/`
-  - 仓库根 5 个 AI 噪音 `.md`（API_DESIGN_README / DELIVERY / DESIGN_CSS_VERIFICATION / TYPO_IMPLEMENTATION_SUMMARY / test-home-page）`git mv` → `bak/root-docs-v1.34/`
-  - 仓库根 4 个未跟踪噪音文件（DESIGN_ADM_COMPLETION.md / SKELETON_DELIVERY_CHECKLIST.md / SKELETON_QUICK_REFERENCE.md / SKELETON_VERIFICATION.txt）→ `bak/root-docs-v1.34/`
-  - 仓库根 15 张临时调试截图 `git mv` → `bak/screenshots-v1.34/`
-  - 重写 `frontend/README.md`：从 640 行 AI 膨胀文档精简为 76 行（项目简介 / 技术栈 / 目录结构 / 开发命令 / 部署与设计语言指引 / 文档约束）
-  - 新增 `bak/frontend-docs-v1.34/README.md`、`bak/root-docs-v1.34/README.md`、`bak/screenshots-v1.34/README.md` 说明归档原因与后续约束
-  - `CONTRIBUTING.md` 新增 §9「文档落地约束」：明确禁止在 `frontend/` / 源码目录 / 仓库根新增 `*_DELIVERY*` / `*_VERIFICATION*` / `*_COMPLETION*` / `SKELETON_*` 等 AI 过程性 `.md`；长期文档统一进 `doc/`；调试截图进 `doc/images/` 或 `bak/screenshots/`；禁止仓库根新增 `*.png`
-  - 全程 `git mv`，无物理删除；保留 `frontend/src/theme/DESIGN_SYSTEM.md` 与 `frontend/src/uni_modules/tm-ui/*` 等正式文档；未触动 `doc/`、`src/`、`backend/`
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
----
-
-v0.7.1 - 2026-04-27 (15dda1a) [develop]
-
-
-### Changed
-
-- **BE-01: 归档 backend fitness/teacher 模块（产品定位调整）**
-  - 智巡 ZhiXun 自 v1.35 起移除健身/教师场景，聚焦机器人小车
-  - `git mv backend/fitness/`  → `bak/backend-fitness-v1.34/`
-  - `git mv backend/teacher/`  → `bak/backend-teacher-v1.34/`
-  - `git mv frontend/src/api/modules/fitness.ts`、`teacher.ts` → `frontend/src/api/_deprecated/`
-  - `backend/main.py` 移除 `/api/fitness`、`/api/teacher` 路由挂载
-  - 新增 `backend/_deprecated/sunset.py`：`/api/fitness/*`、`/api/teacher/*` 统一返回 410 Gone，并附 `Sunset: Wed, 27 May 2026 00:00:00 GMT` 与 `Deprecation: true` 响应头
-  - WebSocket `/ws/fitness` 改为接入即发送弃用通知后以 `code=1008` 关闭
-  - 新增 `doc/PRODUCT_OVERVIEW.md` 明确 v1.35 起移除健身/教师领域
-  - 各 `bak/backend-*-v1.34/README.md` 写明归档原因与恢复方法
-  - 前端页面（`pages/fitness/`、`pages/teacher/`）暂未删除，待 PG-01~12 重写时统一处理；其 import 已临时指向 `@/api/_deprecated/*`
-  - smoke test：`uv run python -c "from backend.main import app"` 通过；TestClient 验证 `/api/fitness/*`、`/api/teacher/*` 返回 410 + Sunset 响应头
-  - frontend type-check：未引入新增错误（fitness/teacher 相关 TS2307 已修复）
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
-
----
-
-v0.7.1 - 2026-04-27 (4a5f6ca) [develop]
-
-### Added
-
-- **RES-01: STM32 硬件看门狗喂狗机制** — 应对主控 Python 进程崩溃后 STM32 仍按最后速度运行电机的致命安全问题。 (commit 4a5f6ca)
-  - `MotorDriver` 新增 `feed_watchdog()` / `start_watchdog()` / `stop_watchdog()` / `_watchdog_feeder_loop()`：默认 200ms 喂狗一次，启动时先发 RESET 帧握手解除 STM32 急停闭锁。
-  - 新增 `MotorDriver.attach_runtime(event_bus, state_store)` / `configure_watchdog(...)` 注入运行时句柄与配置。
-  - 串口写入失败不再 raise，改为 warning + 失败计数；连续 5 次失败发布 `SubsystemErrorEvent(error_code="HAL_WD_FAIL")`。
-  - 新增 `PacketFunction.PACKET_FUNC_WATCHDOG = 0x7F`（占位，待固件团队确认）与 `WatchdogSubCommand` 枚举（HEARTBEAT/RESET/ESTOP）。
-  - `MotorDriver.close()` 优先停止喂狗线程后再关串口，避免残留写入。
-  - `MainController._setup_motor_driver` 成功后自动调用 `_setup_motor_watchdog`；`stop()` 流程开头主动 `stop_watchdog()`。
-  - 新增 `config/hal.json` → `motor.watchdog` 配置段（enabled/interval_ms/max_failures/funcid），默认 enabled=true。
-  - 新增状态键：`hal.motor_driver.watchdog_active` / `watchdog_last_feed_ts` / `watchdog_fail_count`。
-  - 新增协议契约文档 `doc/STM32_WATCHDOG_PROTOCOL.md`（帧格式 / 时序 / STM32 急停定义 / Recovery / 固件实现要点 / 未解决项）。
-  - 新增单元测试 `src/sub/test/test_motor_watchdog.py`（5 用例：帧编码、握手+心跳节奏、停止后无残留写入、失败阈值触发事件、disabled 不启动），全部通过。
-  - 未解决项：FuncID `0x7F` 为占位值，需与固件团队确认最终编码后回填。
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
-
-v0.7.0 - 2026-04-27 (9a73bd1) [develop]
-
-
-### Added
-
-- **Frontend: Complete UI Redesign (WEB-10, WEB-06, WEB-01, WEB-02, WEB-03, WEB-04, WEB-05)**
-  - Error handling & feedback system: Unified error classification, Toast notifications, Skeleton loaders, ErrorBoundary (enhanced with Props, Slots, Events, fallback UI support)
-  - Navigation optimization: Bottom TabBar (mobile) + Desktop Sidebar with 6 main navigation items
-  - Home dashboard rewrite: Data-driven stats cards, 7-day trend chart, device status, quick actions
-  - Device list optimization: Search/filter, grouping by status/type, device registration modal
-  - Device detail page: MJPEG camera stream, real-time data cards, control pad integration
-  - Map building page: Progress tracking, saved maps grid, start/pause controls
-  - Conversation history page: Date-grouped conversations, pin/delete actions
-  - New components: Toast, Skeleton, ErrorBoundary, StatsCard, TrendChart, DeviceCard, DeviceGroup, BottomTabBar
-  - New composables: useLoading (async state + retry), useDeviceList (search/filter/grouping)
-  - New API modules: stats.ts enhanced, conversation.ts extended, map.ts enhanced
-  - Full TypeScript typing for all API calls and components
-  - Responsive design: Mobile-first, rpx units, grid/flex layouts, @media breakpoints
-
-- **Navigation recovery**: Stuck detection with reason classification (no_progress, zero_velocity, oscillation), safety checks before reverse, detailed failure reasons
-- **Resource-level RBAC**: Device ownership/sharing, check_device_access permission checks on control/mapping endpoints
-- **COS artifact storage**: cos_storage.py with presigned upload/download URLs, SHA256 checksum verification, local fallback when COS disabled
-- **New test suites**: est_navigation_recovery.py, est_backend_rbac.py, est_backend_cos_storage.py
-
-### Changed
-
-- **RES-05: 子模块重启计数改为滑动窗口策略 (b1102a3)**
-  - 新增 `src/core/RestartCounter.py`：基于 `deque[float]` 时间戳的线程安全滑动窗口计数器
-  - `src/core/MainController.py` `_on_submodule_restart_request` 改用 `RestartCounter`，避免长时间服役后所有模块累计 attempt 触顶被永久标 `failed`
-  - 模块成功 `initialize` 后启动 `STABLE_RUNTIME_THRESHOLD_SECONDS`（默认 60s）延迟定时器，稳定运行后自动清零计数
-  - `config/system.json` 新增 `resilience` 段：`restart_window_seconds=300`、`max_restart_attempts=3`、`stable_runtime_threshold_seconds=60`
-  - `KEY_INTERNAL_RESTART_ATTEMPTS` 对外语义不变（改由 `counter.snapshot()` 同步）
-  - 新增 `src/sub/test/test_restart_counter.py`（12 个用例：窗口过期、reset、模块隔离、并发线程安全、单次 < 1ms 性能约束）
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
+'''
+:project AC_FS32 - 智能机器人控制系统
+:author k1d (https://github.com/ZhuchenZhong)
+:desc 记录项目的重大变更和版本历史
+:version 0.7.11.10
+:last_update 2026/05/13
+'''
+
+:history
+    0.7.11.10 - 2026/05/13 (PENDING) [develop]
+        :brief 迁移 CHANGELOG 至 TaskFlow DSL 格式并恢复 v1.x 完整历史
+        - docs(changelog): 主 CHANGELOG 全文转 TaskFlow DSL 格式（4-space indent / YYYY-MM-DD → YYYY/MM/DD / `:brief` + bullets）
+        - docs(changelog): 从 commit 02c4d60 恢复 v1.x 完整历史（1952 行 DSL，0.1.0 → 1.39.1）至 doc/changelog/v1/CHANGELOG
+        - docs(changelog): 主 CHANGELOG 保留 v0.7.0 ~ v0.7.11.9 全部 21 条 entry + 0.1.0 起源锚点 + v1 archive 链接
+        - docs(changelog): 重复版本号自动消歧（0.7.2 → 0.7.2.1 (888f4ae); 0.7.1 → 0.7.1.1 (4a5f6ca)）
+        - docs(taskflow): 反转 doc/TaskFlow.md §6 「禁用 TaskFlow DSL」警告为「已采用 DSL，约束 record_changelog_entry 调用」
+        - docs(handover): 同步 doc/HANDOVER.md 中 CHANGELOG 格式相关引用
+        - chore(scripts): 新增 scripts/convert_changelog_to_dsl.py（一次性转换工具）
+        - chore(backup): 迁移前打 tag backup/before-changelog-dsl-migration 并推送 origin
+
+    0.7.11.9 - 2026/05/13 (85fb723) [develop]
+        :brief Documentation / Notes
+        - 新增 doc/HANDOVER.md：完整项目交接文档（14 节，涵盖项目定位、当前状态、仓库结构、子模块清单、配置清单、运行指南、开发流程、文档地图、本会话 9 任务总结、遗留事项、回滚预案、新 owner 建议、命令速查、验收清单）
+        - doc/INDEX.md：工程化与协作段新增 HANDOVER.md 条目并标注「新 owner 必读」
+        - 任务来源：交接前文档完整化
+
+    0.7.11.8 - 2026/05/13 (655a667) [develop]
+        :brief Chore (Final Handoff Audit) / Notes
+        - Moved 19 legacy planning notes (00-overview..18-event-driven + README) from .plan/ to doc/archive/legacy_plan/ so .plan/ is reserved for TaskFlow content (index.yaml/confirmed/ideas/preferences); preserved git history via git mv; legacy README updated with archive notice
+        - Untracked .playwright-mcp/ debug snapshots (17 stale .yml from old playwright sessions) and added .playwright-mcp/ + .worktrees/ to .gitignore; removed empty .worktrees/
+        - Fixed CHANGELOG v0.7.11.7 commit hash typo: c57a303 → 311387c (correct work commit for branch prune)
+        - Synced final TaskFlow .plan/ state (task-009 + index.yaml)
+        - 任务来源：交接前最终审计
+        - .pri-tools/ (含 SecretKey.csv, cos_config.json) 已确认在 .gitignore，未被 git 跟踪，安全
+        - Pending hash will be filled after commit
+
+    0.7.11.7 - 2026/05/13 (311387c) [develop]
+        :brief Chore (Branch Cleanup) / Notes
+        - Deleted 18 fully-merged local branches (cherry-empty against develop): feature/be-01-archive-fitness-teacher, feature/be-04-ws-protocol, feature/zhixun-aud-04-events, feature/zhixun-aud-07-drill, feature/zhixun-audits-docs, feature/zhixun-doc-03-ui-guide, feature/zhixun-ds-04-core-components, feature/zhixun-ds-05-routing, feature/zhixun-ds-06-pinia-stores, feature/zhixun-ds-06-stores, feature/zhixun-pages-all, feature/zhixun-res-01-watchdog, feature/zhixun-res-02-watchdog, feature/zhixun-res-06-remote-rescue, merge/final, merge/wave3, merge/wave4, merge/wave5
+        - Deleted 7 remote (origin) merged branches: feature/zhixun-audits-docs, feature/zhixun-pages-all, feature/zhixun-ds-04-core-components, feature/zhixun-ds-05-routing, feature/zhixun-ds-06-pinia-stores, feature/zhixun-res-01-watchdog, feature/zhixun-res-06-remote-rescue
+        - Kept: main, develop, pi/*, backup/before-cleanup-20260513 tag
+        - Kept (待人工审阅): 19 feature/* branches with cherry-non-empty diffs (likely squash-merge artifacts) — chore/doc-01-cleanup, feature/res-04-systemd, feature/zhixun-be-03..06, feature/zhixun-ds-01..03/06-pinia-stores-clean/07/08, feature/zhixun-res-02-liveness/03/07-11
+        - 任务来源：task-008-branch-prune
+        - 备份 tag `backup/before-cleanup-20260513` 已推到 origin，删除可全部恢复
+
+    0.7.11.6 - 2026/05/13 (18e5593) [develop]
+        :brief Documentation / Notes
+        - README: 项目结构补 `bak/` 与 `.plan/`，文档表新增 TaskFlow + CONTRIBUTING 入口
+        - CONTRIBUTING: Git Flow 段推荐 TaskFlow 自动化执行；Issue 与文档同步段补 TaskFlow 任务编排建议
+        - doc/INDEX: 子模块开发者表 + 架构师表新增 TaskFlow 文档；新增「演示物料」与「工程化与协作」两段
+        - doc/TaskFlow.md (新增): TaskFlow MCP 项目接入与调用规范、生命周期、Git Flow 集成、超时回退、CHANGELOG 注意事项、多 agent 锁定、故障排查
+        - 任务来源：task-007-doc-sync
+        - 项目 `project_id="ac_fs32"`；调用 TaskFlow 普通工具必须传 `project_id`，禁传 `plan_dir`/`project_dir`
+
+    0.7.11.5 - 2026/05/13 (4a2eec3) [develop]
+        :brief Merged / Notes
+        - 合并 `feature/zhixun-home-charts` 回 `develop`（task-001..005 仓库整理与作品资产入库）
+        - 涵盖 v0.7.11、v0.7.11.1 ~ v0.7.11.4 全部条目
+        - 任务来源：task-006-merge-home-charts-to-develop
+        - `feature/zhixun-home-charts` 本地与远程已删除
+        - 备份 tag：`backup/before-cleanup-20260513` @ a1a5e29
+
+    0.7.11.4 - 2026/05/13 (ba39f1b) [feature/zhixun-home-charts]
+        :brief Added / Changed / Removed / Notes
+        - `frontend/src/pages/showcase/bedroom-inspection.vue`、`product-effects.vue`：智巡作品演示页
+        - `frontend/src/static/showcase/`：演示视频与音频（response.mp4 / vehicle-view-cropped.mp4 / third-view-cropped.mp4 / bedroom-command.wav）
+        - `doc/智巡作品效果图/`：完整作品图集，含架构图、技术路线图、效果图、PPT 与报告模板
+        - `scripts/generate_showcase_tts.py`：Piper 演示语音合成脚本
+        - `scripts/assets/bedroom.png`：原始素材
+        - `scripts/README.md`：脚本目录索引（smoke / 演示物料生成）
+        - `frontend/src/pages.json`：注册 showcase 路由
+        - `scripts/regen_artifacts_v2.py`：大幅增强配图渲染（分组背景带、技术路线图等，1279 行新增）
+        - `frontend/src/static/showcase/third-view.mp4` (42MB)、`vehicle-view.mp4` (18MB)：未引用的原始素材，cropped 版本已覆盖
+        - 任务来源：task-005-relocate-showcase-assets
+
+    0.7.11.3 - 2026/05/13 (a1c2c92) [feature/zhixun-home-charts]
+        :brief Removed / Fixed / Notes
+        - 删除 `SKELETON_VERIFICATION.txt`（Skeleton 组件验证报告，已不需要）
+        - 清理未跟踪的 `text2action/`（stray 子检出，含独立 .git/.venv）
+        - 清理未跟踪的 `fill_template.py`（本地一次性脚本）
+        - `doc/api/SMOKE_REPORT.md`：补 task-003 漏提交的 docs/ -> doc/ 路径修正 2 处
+        - 任务来源：task-004-purge-empty-and-temp
+
+    0.7.11.2 - 2026/05/13 (7b9a98e) [feature/zhixun-home-charts]
+        :brief Refactored / Notes
+        - **文档根目录统一**：合并 `docs/api/` -> `doc/api/`，移除根目录重复 docs/
+            - git mv 4 个文件：`COMPUTE_WORKER.md` `SMOKE_REPORT.md` `SMOKE_REPORT.json` `WEBSOCKET_PROTOCOL.md`
+            - `backend/README.md`：修正 2 处链接 docs/api -> doc/api
+            - `scripts/smoke/backend_startup.py`：修正 REPORT_PATH 与文档列表 3 处引用
+            - `doc/api/SMOKE_REPORT.md`：同步 2 处自引用
+        - 任务来源：task-003-archive-legacy-docs（计划修正：docs/ 实为 BE-02/04/06 当前 API 文档，非 puppyfit 旧快照，故采用合并策略而非归档）
+
+    0.7.11.1 - 2026/05/13 (a2b6b95) [feature/zhixun-home-charts]
+        :brief Added / Notes
+        - **TaskFlow 接入**：在仓库中安装 TaskFlow 插件并完成 ac_fs32 项目绑定
+            - 新增 .plan/index.yaml、.plan/preferences.yaml（max_concurrent_tasks=1）
+            - 新增 .plan/confirmed/task-001..009.yaml 仓库整理任务定义
+            - 更新 .github/copilot-instructions.md 注入 TaskFlow project_id 调用规范
+        - 本次为基础设施变更，不涉及业务代码与运行时行为
+        - 后续仓库整理（归档 docs/、删空目录、收纳 showcase、合并 feature/zhixun-home-charts、清理已合并分支、文档同步）将通过 TaskFlow 任务串行推进
+
+    0.7.11 - 2026/04/29 (ec317a0) [feature/zhixun-home-charts]
+        :brief Added / Tooling / Deliverables (Desktop: AC_FS32_图表资料包/) / Validation
+        - **智巡 ZhiXun 家居化用户端 UI**
+            - `pages/index/index.vue`：新增「数据看板」分区（4 张卡片，含 SVG 内联图表）
+            - 电量趋势 24 小时面积折线（含端点高亮）
+            - 速度曲线 30 分钟面积折线
+            - 本周任务 7 日柱状（今日高亮渐变）
+            - 本月完成度环形图（巡检完成 / 中途取消 / 异常中断 三色图例）
+            - 主卡片：雷达脉冲、行进虚线轨迹、ETA、电量条、客厅·茶几旁定位
+            - 当前任务工作流卡片：3 步流水线（已完成 64%）
+            - 快捷场景 6 项：开始巡检 / 快速建图 / 回到起点 / 语音指令 / 人员跟随 / 紧急停止
+        - **指令中心（B2 conversation page）**
+            - 头部改为「指令中心」，副标题「用一句话下达命令」
+            - 右侧执行进度卡片：T-2604-018，64% 进度环，5 步骤时间线
+        - **侧边栏 / TabBar 中文化**
+            - `desktop-sidebar.vue`：品牌「智巡 ZhiXun · 家用陪伴小车」
+            - `pages.json` / `navigation.ts`：tabBar 标签改为 首页 / 设备 / 指令 / 任务 / 我的
+        - `scripts/regen_artifacts_v2.py`：一键生成 9 张展示图 + T1-T4 xlsx
+        - `scripts/build_ppt_pdf.py`：从桌面交付物自动构建 16:9 演示 PPT 与 PDF 合订本
+        - 9 张图：1-1 / 1-3 / 1-4 / 5-1 / 5-2 / A1 / A2 / B1 / B2（无标题、无来源标注）
+        - 1 个工作簿：T1-T4_项目实验与统计表.xlsx（4 个 sheet）
+        - 汇报演示.pptx（13 页：封面 + 目录 + 9 图 + 4 表 + 总结）
+        - AC_FS32_图表合集.pdf（9 页 A4 横版图集）
+        - 前端：`npm run build:h5` 通过
+        - B1 / B2 真机截图通过 Playwright 完成
+        - 所有图表数据为合理仿真值，无「待补测」占位
+
+    0.7.10 - 2026/04/27 (751b00b) [develop]
+        :brief Added / Validation / Critical Findings (MUST FIX BEFORE PRODUCTION) / Remediation Timeline / Notes
+        - **PG-01~12: 完整用户界面与页面** (commit 3d9c81c)
+            - Today Hub、Devices List、Device Details、Share Sheet、Map Building、Chat List/Detail、Tasks List/Detail、Notifications、Me/Settings/Security、Login/Register/Error pages
+            - 12 个页面完全实现，使用 DS-04 iOS 核心组件与 Lucide 图标
+            - 3 个新 API 模块（notifications、扩展 tasks、扩展 device）
+            - 前端 H5 build 通过，type-check 零新增错误
+            - 无冲突标记，页面路由完全注册
+        - **AUD-01~06、AUD-08: 深度审计与可靠性分析** (commit 9fc9b8d)
+            - **AUD-01 静态分析**：4,232 issues（94% formatting，6% quality）；15 HIGH-risk
+            - **AUD-02 测试覆盖率**：43%（vs 75% target）；147 passed，6 errors；critical gaps in MainController
+            - **AUD-03 E2E 关键路径**：4 journey mapped，5 bugs found（safety、reliability、observability）
+            - **AUD-05 性能压测**：latency/memory meet targets；WebSocket queue bottleneck identified
+            - **AUD-06 安全扫描**：16 findings（4 HIGH: no auth on /api/control/*，SQL injection，JWT hardcoded，incomplete emergency stop）
+            - **AUD-08 可靠性审计 v2.0**：score 7.1/10；NOT production-ready；remediation 3-4 weeks
+        - **DOC-02~05、RES-12: 完整文档套件** (commit 9fc9b8d)
+            - **DOC-02 产品总览**：mission、personas、workflows、competitive positioning
+            - **DOC-04 API Specification**：15+ REST endpoints + WebSocket protocol
+            - **DOC-05 README/CHANGELOG 指南**：enhancement + format guidance
+            - **RES-12 韧性手册**：8 runbooks（crash recovery、OTA、disaster drill checklist）
+        - 冲突扫描：通过
+        - 前端：`npm run type-check` 已知基线；`npm run build:h5` 通过
+        - 后端：smoke OpenAPI 73 paths / 87 ops，GET-500=0
+        - 所有 12 页面验证通过，0 新增 type 错误
+        - 审计文档完整，178 KB，10 个文件
+            1. No authentication on /api/control/* (motor control unprotected)
+            2. JWT secret hardcoded in source
+            3. SQL injection in /api/diagnostics
+            4. Emergency stop incomplete (servos not disabled)
+            5. Test coverage 43% vs 75% target
+            | Sprint | Task | Time |
+            |--------|------|------|
+            | 0 (TODAY) | Fix safety + auth + SQL | 10h |
+            | 1 (Week 1) | Complete auth + tests | 18h |
+            | 2 (Weeks 2-3) | Coverage 75% + refactor | 37h |
+        - All 51 tasks completed: 7 (Wave 1) + 4 (Wave 2) + 4 (Wave 3) + 4 (Wave 4) + 6 (Wave 5) + 12 (Pages) + 10 (Audits/Docs) = 47 formal + 4 (RES-01/04/05/BE-01) = 51
+        - PG-01~12 合并 @ 3d9c81c (32612fa squash)
+        - AUD/DOC/RES-12 合并 @ 9fc9b8d (751b00b squash)
+        - v0.7.9 & v0.7.10 together complete modern frontend + deep reliability audit
+
+    0.7.7 - 2026/04/27 (7dc6a6d) [develop]
+        :brief Added / Validation / Notes
+        - **DS-04: iOS 核心组件库** (commit 6c656d9)
+            - 新增 `frontend/src/components/_base/` 核心组件：AppNavBar、TabBar、Sheet、SegmentedControl、ListSection、ListRow、Switch、ContextMenu、Card、ToastBridge、EmptyState、Skeleton、Avatar、Badge、ProgressRing、ChartCard
+            - 新增 `_base/index.ts` 统一导出与 `Demo.vue` 本地预览组件，不接入正式路由，保持现有页面兼容
+            - 组件统一使用 DS-01/02 CSS 变量与 DS-03 `BaseIcon`，提供类型化 props/events，覆盖 iOS 大标题、分组列表、毛玻璃表面与安全触控尺寸
+        - **RES-06: 远程救援通道** (commit fc4e121)
+            - 新增 `RemoteRescueCommandEvent` / `RemoteRescueResultEvent` 与 `RemoteRescueService`，支持 `get_logs`、`restart_module`、`dump_state`、`full_restart`、`enter_safe_mode`、`exit_degraded`。
+            - 车端要求 HMAC-SHA256 shared-secret 签名，缺少密钥或签名无效时返回显式失败；日志拉取带大小限制和敏感字段遮蔽。
+            - MQTT 客户端识别救援命令并发布结果到 `rescue/result` topic；后端 `CommandBuilder` 增加签名救援命令 helper。
+            - `config/system.json` 新增 `resilience.remote_rescue`，`doc/DEPLOYMENT.md` 增加 RES-06 运维 runbook。
+        - **RES-07: ResourceGuard 资源监控守护** (commit 81aa35f)
+            - 新增 `src/core/ResourceGuard.py` 与 resource 事件/状态键，周期采集 CPU 温度、内存、磁盘和电池状态。
+            - 支持阈值动作：高温降级/SAFE、内存高触发 GC、磁盘高暂停日志密集任务并清理旧日志、电池低电返航或降级。
+            - 默认关闭以避免开发机误触发，实车部署可通过 `resilience.resource_guard.enabled=true` 启用。
+        - **RES-08: 离线模式与本地降级** (commit 7fa617c)
+            - 新增 `src/core/OfflineModeService.py`、连通性事件/状态键和本地 ring buffer。
+            - 后端/MQTT/WS 全部超时后进入离线 DEGRADED 行为，保留 HAL、急停和本地安全链路。
+            - 重连后尝试通过 MQTT replay 离线摘要；无后端确认时显式保留 `flush_pending` 和本地缓存。
+        - `npm run type-check` → known baseline only；`npm run build:h5` → passed
+        - `python -m py_compile src\core\RemoteRescueService.py src\core\MainController.py src\core\pub\event\remote_rescue.py src\sub\mqtt_client\__init__.py src\sub\mqtt_client\events.py backend\control\command_builder.py src\sub\test\test_remote_rescue.py`
+        - `python -m pytest -q src\sub\test\test_remote_rescue.py` → 4 passed
+        - RES-07: `python -m py_compile src\core\ResourceGuard.py src\core\MainController.py src\core\pub\event\resource.py src\core\pub\states\resource.py src\sub\test\test_resource_guard.py`；`pytest -q src\sub\test\test_resource_guard.py src\sub\test\test_safe_mode.py` → 10 passed
+        - RES-08: `python -m py_compile ...` passed；`pytest -q src\sub\test\test_offline_mode_service.py src\sub\test\test_safe_mode.py` → 9 passed
+        - Wave 4 代码以 squash merge 合并到 develop：DS-04=`86bd913`，RES-06=`5dc9066`，RES-07=`2f094d1`，RES-08=`7ae17e8`
+        - `7dc6a6d` 统一修复 MainController/config/docs/event exports 的跨任务集成冲突，确保 RemoteRescue、ResourceGuard、OfflineMode 三套服务同时接入生命周期
+
+    0.7.6 - 2026/04/27 (b0fde89) [develop]
+        :brief Added / Validation / Notes
+        - **RES-03: 三级降级模式 Safe Mode** (commit b9ef879)
+            - 新增系统运行模式常量与状态键：`NORMAL` / `DEGRADED` / `SAFE`、`system.mode`
+            - 新增 `SystemModeChangeEvent`，模式切换时发布 `old_mode`、`new_mode`、`reason`、`source`
+            - `MainController` 接入 fatal/restart 阈值策略：自动从 `NORMAL` 降级到 `DEGRADED` / `SAFE`
+            - `SAFE` 入口执行底盘急停事件、MotorDriver 零速/零占空比与硬件看门狗停止（若可用），并抑制 fatal 重启循环
+            - `config/system.json` 新增 `resilience.safe_mode` 配置；`doc/DEPLOYMENT.md` 补充运行模式表和运维行为
+            - 新增 `src/sub/test/test_safe_mode.py`，覆盖初始化、fatal 降级、事件发布、SAFE 电机安全停机 mock 与模块 gating
+        - **DS-03: Lucide 图标系统** (commit a605c6a)
+            - 新增 `frontend/src/components/_base/Icon.vue`，通过 curated Lucide map 暴露机器人产品常用语义图标
+            - 新增 `lucide-vue-next` 依赖，并替换主导航、桌面侧栏、首页快捷操作、设备卡片、Toast/Error/空状态等明显 emoji-as-icon 用法
+            - 更新 `frontend/src/theme/README.md` 和 `frontend/src/theme/__demo__/Tokens.vue`，补充 Icon 使用约定与图标网格预览
+        - **BE-06: Compute Worker 集成** (commit dcea101)
+            - 新增 `backend/compute_worker.py`、`scripts/run_compute_worker.py` 与 `scripts/smoke/compute_worker.py`
+            - 建图 / 自主任务通过 `compute_mapping_jobs` 队列异步处理，FastAPI 请求线程不执行长耗时计算
+            - 新增 `docs/api/COMPUTE_WORKER.md`，说明 worker 启动方式、环境变量、API 契约、artifact 与中断恢复
+            - 默认 worker 生成 no-op JSON manifest，仅用于验证队列、artifact 与 checksum 链路，不冒充真实 SLAM 输出
+        - **DS-07: 前端 Typed API 层标准化** (commit 107b105)
+            - 标准化 `frontend/src/api/index.ts`、`request.ts`、`types.ts` 与 auth/devices/control/maps/conversation/system/analytics/tasks 模块导出
+            - DS-06 stores 改接统一 API 层，统一响应归一化、错误分类、401 hook 与 typed placeholder 策略
+            - 自主巡检 API 后端缺口以 `missing_endpoint` typed placeholder 明确暴露，不返回成功形状假数据
+        - `python -m py_compile src\core\MainController.py src\core\pub\states\system.py src\core\pub\event\lifecycle.py src\core\WatchdogService.py src\core\RestartCounter.py`
+        - `pytest -q src\sub\test\test_safe_mode.py src\sub\test\test_watchdog_service.py src\sub\test\test_restart_counter.py src\sub\test\test_motor_watchdog.py` → 26 passed
+        - `uv run python scripts\smoke\compute_worker.py` → passed
+        - `uv run python scripts\smoke\backend_startup.py` → passed
+        - `npm run type-check` → known baseline only
+        - `npm run build:h5` → passed
+        - Wave 3 代码以 squash merge 合并到 develop：RES-03=`8efa3de`，DS-03=`481850b`，BE-06=`0f85fe6`，DS-07=`42bf580`
+        - `doc/DEPLOYMENT.md` 已合并 RES-03 Safe Mode 与 BE-06 Compute Worker 部署说明
+        - SAFE/DEGRADED 模块 allow/block 列表、真实 SLAM worker payload 仍需根据实车运维策略调优
+
+    0.7.5 - 2026/04/27 (e7eb82b) [develop]
+        :brief Added / Notes
+        - **DS-03: Lucide 图标系统** (commit a605c6a)
+            - 新增 `frontend/src/components/_base/Icon.vue`，通过 curated Lucide map 暴露机器人产品常用语义图标，支持 `name`、`size`、`strokeWidth`、`color` 与可访问性标题/隐藏属性
+            - 新增 `lucide-vue-next` 依赖，并用基础图标包装替换主导航、桌面侧栏、首页快捷操作、设备卡片、Toast/Error/空状态、管理/教师快捷卡片等明显 emoji-as-icon 用法
+            - 更新 `frontend/src/theme/README.md` Icon 使用约定，并在 `frontend/src/theme/__demo__/Tokens.vue` 增加 DS-03 图标网格预览
+            - 验证：`npm run type-check` 仍为 16 个既存基线错误，无 DS-03 新增类型错误；`npm run build:h5` 成功
+        - **DS-02: 字体与 Type Ramp** (commit d7e7cdb)
+            - 扩展 `frontend/src/theme/tokens.ts` typography namespace：新增 Apple/PingFang/Helvetica 回退字体栈、`fontWeight`、`lineHeight`、`letterSpacing`，并为 11 档 iOS HIG type ramp 补齐字距
+            - 扩展 `frontend/src/theme/tokens.scss` CSS 变量：`--font-family-*`、`--font-weight-*`、`--line-height-*`、`--letter-spacing-*`
+            - 新增 `frontend/src/theme/typography.scss`，提供 `.text-largeTitle` 到 `.text-caption2` 全局工具类；`main.ts` 已全局引入
+            - 更新 `frontend/src/theme/README.md` Typography 文档与 `__demo__/Tokens.vue` Type Ramp 预览
+            - 验证：`npm run build:h5` 成功；`npm run type-check` 仍为 16 个既存基线错误，无 DS-02 新增类型错误
+        - **RES-02: 子模块 Liveness Heartbeat 与软件 Watchdog** (commit 66ca06c)
+            - 新增 `src/core/WatchdogService.py`：线程安全注册、心跳、超时检测、后台监控线程与 fatal 事件发布
+            - 扩展 `SubModule` 心跳辅助接口，并在 `MainController` 中接入注册、启动、停止与配置加载
+            - `EventBus` 调度时对具备心跳方法的 handler owner 执行轻量 auto-tick，避免只在异常路径才暴露卡死
+            - `config/system.json` 新增软件 watchdog 配置，默认关闭以避免旧模块误报
+            - 新增 `src/sub/test/test_watchdog_service.py`，覆盖 stale fatal、fresh heartbeat、register/unregister 等行为
+        - **DS-06: Pinia 领域 Store 重组** (commit 03d555e)
+            - 新增/整理 `auth`、`devices`、`conversation`、`tasks`、`notifications`、`me` 领域 store 与统一导出
+            - 保留 `device` alias 兼容现有页面，降低 PG 页面重写前的破坏面
+            - 更新 `frontend/README.md` store 地图与使用约定
+            - `tasks` 中 autonomy task API 暂以本地占位保持运行，等待后续 API 层重写接入真实后端
+        - **BE-04: WebSocket 心跳、超时与重连策略统一** (commit e44b39c)
+            - 新增 `backend/ws/protocol.py` 定义共享消息类型、close code、心跳与 idle timeout 契约
+            - 后端 main、streaming、conversation WS 路由接入一致的 app-level JSON heartbeat 与 idle timeout 处理
+            - 前端新增 `frontend/src/utils/ReconnectingWS.ts`，支持指数退避、jitter、心跳、idle 检测与 auth close code 不重连策略
+            - 新增 `docs/api/WEBSOCKET_PROTOCOL.md` 并扩展 smoke test 覆盖 WS 握手契约
+        - Wave 2 代码以 squash merge 合并到 develop：DS-02=`2ca819a`，RES-02=`560e3fe`，DS-06=`39aacb0`，BE-04=`e7eb82b`
+        - `type-check` 基线错误仍为 16 个；本批新增文件未引入额外阻塞错误
+        - Browser 端心跳使用 app-level JSON 消息，不使用协议级 ping/pong
+
+    0.7.4 - 2026/04/27 (72134e1) [develop]
+        :brief Added / Notes
+        - **DS-01: 前端 iOS HIG 设计令牌系统** (commit dd1096f)
+            - 新增 `frontend/src/theme/` 模块：`tokens.ts`、`tokens.scss`、`dark.scss`、`index.ts`、`README.md`、`__demo__/Tokens.vue`
+            - 9 组令牌：brand / neutralLight / neutralDark / material / typography / radius / spacing / shadow / motion，TS 端 `as const` + 命名联合类型导出
+            - CSS 变量命名约定 `--<group>-<kebab-case>`（如 `--brand-primary`、`--font-size-headline`、`--spacing-16`）
+            - Dark Mode：`[data-theme="dark"]` 显式覆盖 + `prefers-color-scheme: dark` 自动跟随（用户未设置偏好时）
+            - 公共 API：`applyTheme(pref)` / `getCurrentTheme()` / `getThemePreference()` / `useTheme()` 组合式；持久化 key `zhixun:theme`（仅 H5）
+            - `main.ts` 引入 `tokens.scss` + `dark.scss`；`App.vue` `onLaunch` 调用 `applyTheme(getThemePreference())`
+            - 验证：`npm run type-check` 16 个错误均为既存基线（无新增），`npm run build:h5` 成功，CSS 变量已写入 `dist/build/h5/assets/index-*.css`
+        - v1.34 旧令牌（`colors.ts` / `variables.css` / `DESIGN_SYSTEM.md` 等）按 README 注释暂保留以避免增量破坏，新代码请使用 CSS 变量或 `import { brand, ... } from '@/theme'`
+        - `__demo__/Tokens.vue` 仅供本地预览，不接入正式路由
+
+    0.7.3 - 2026/04/27 (34262ec) [develop]
+        :brief Added / Notes
+        - **RES-04: systemd/NSSM 进程守护脚本与文档** (commit ea9fcf4)
+            - Linux systemd 三文件：`zhixun-robot.service`（主服务，ExecStart=`uv run src/main.py`）、`zhixun-watchdog.timer`（定期探针）、`zhixun-watchdog.service`
+            - `scripts/systemd/{install,uninstall}.sh`：自动化注册/注销（需 sudo）；安装时复制脚本到 `/usr/local/bin/zhixun-*`
+            - `healthcheck.sh`：持续探测 `/health` 和 `/ready` 端点，支持 `GRACE_MODE`（启动后 120s 内跳过失败），失败后 `systemctl restart zhixun-robot`
+            - Windows NSSM 集成：`scripts/windows/install-nssm.ps1`（需管理员），自动下载 NSSM 并注册 `ZhiXunRobot` 服务
+            - 新增 `doc/DEPLOYMENT.md`（一级、二级 Heading，完整说明 systemd/NSSM 流程、健康检查逻辑、故障转移）
+            - 后端配置：`/health` 和 `/ready` 端点由 BE-02 提供
+        - `healthcheck.sh` GRACE_MODE=1 时启动后 120s 内 health check 失败不触发重启，避免启动期间的瞬时失败
+        - NSSM 服务名 `ZhiXunRobot`，启动类型 `SERVICE_AUTO_START`
+        - 仍需与运维确认 systemd 目标单元（通常 `multi-user.target`）与开机启动优先级
+
+    0.7.2 - 2026/04/27 (e852687) [develop]
+        :brief Added / Notes
+        - **BE-02: 后端启动验证 + OpenAPI 输出 + 端到端 smoke test**
+            - 新增 `backend/health.py`：顶层 `/health`、`/ready` 探针端点（无前缀、无鉴权），契约对齐 RES-04 systemd `healthcheck.sh`
+            - `backend/main.py` 完善 OpenAPI 元数据：`title="智巡 ZhiXun API"`, `version="0.7.1"`, 中文 `description`, `openapi_tags` 11 项；挂载 health 路由
+            - 新增 `scripts/smoke/backend_startup.py`：基于 `TestClient` 的可重跑 smoke 脚本，覆盖
+            - `/health` `/ready` `/docs` `/openapi.json` `/api/health` 基础端点
+            - 枚举 OpenAPI 中所有无路径参数 / 无必填 query 的 GET 端点并统计 status_code 分布（500 视为失败）
+            - 验证 `/api/fitness/*` `/api/teacher/*` 返回 410 + Sunset/Deprecation 头（BE-01 回归）
+            - 对 `/ws`, `/ws/fitness`, `/ws/stream/{device_id}`, `/ws/monitor/{device_id}`, `/api/conversation/ws/{device_id}` 进行 WebSocket 握手
+            - 新增报告 `docs/api/SMOKE_REPORT.md` + `docs/api/SMOKE_REPORT.json`（每次脚本运行覆盖）
+            - 端到端结果：OpenAPI 70 paths / 83 operations，GET 500 数 = **0**，22 个无参 GET 端点全部 200/401（鉴权拦截属预期），4 个 deprecated 路径全部 410，5 个 WS 端点全部握手成功（`/ws/fitness` 握手后立即 1008 关闭，符合 BE-01 设计）
+            - 真实 uvicorn 启动验证（`--port 18001`）：`/health`=200 `/docs`=200 `/openapi.json`=200（73.6 KB）
+        - 含路径参数 / 必填 query 的 GET 端点未自动覆盖，需后续业务级测试补齐
+        - 未发现阻塞性问题，未修改任何现有业务路由
+
+    0.7.2.1 - 2026/04/27 (888f4ae) [chore/doc-01-cleanup]
+        :brief Changed
+        - **DOC-01: 清理 frontend/ 与仓库根 AI 生成的交付报告/截图**
+            - 共归档 **57** 个文件（54 个 .md/.txt + 15 个 .png 截图，按 git rename 计数为 37 项重命名 + 20 项未跟踪迁移）
+            - `frontend/*.md` 14 个 AI 交付报告（CHECKLIST/COMMIT_GUIDE/DELIVERY/DELIVERY_CHECKLIST/ErrorBoundary-COMPLETION/IMPLEMENTATION_SUMMARY/INTEGRATION_GUIDE/OVERVIEW/PROJECT_COMPLETION_REPORT/QUICK_START/SPACING_COMPLETION/THEME_CUSTOMIZATION/TOAST_GUIDE/TOAST_IMPLEMENTATION_CHECKLIST）`git mv` → `bak/frontend-docs-v1.34/`
+            - `frontend/BUTTON_COMPONENT_DELIVERY_REPORT.md`（未跟踪）→ `bak/frontend-docs-v1.34/`
+            - `frontend/src/components/_base/*.md` 16 个（BUTTON_*/CARD_*/INPUT_*/Modal.*/*.verification.md，全部未跟踪）→ `bak/frontend-docs-v1.34/components-base/`
+            - `frontend/src/components/{ErrorBoundary.spec,Skeleton.verification}.md` `git mv` → `bak/frontend-docs-v1.34/components/`
+            - 仓库根 5 个 AI 噪音 `.md`（API_DESIGN_README / DELIVERY / DESIGN_CSS_VERIFICATION / TYPO_IMPLEMENTATION_SUMMARY / test-home-page）`git mv` → `bak/root-docs-v1.34/`
+            - 仓库根 4 个未跟踪噪音文件（DESIGN_ADM_COMPLETION.md / SKELETON_DELIVERY_CHECKLIST.md / SKELETON_QUICK_REFERENCE.md / SKELETON_VERIFICATION.txt）→ `bak/root-docs-v1.34/`
+            - 仓库根 15 张临时调试截图 `git mv` → `bak/screenshots-v1.34/`
+            - 重写 `frontend/README.md`：从 640 行 AI 膨胀文档精简为 76 行（项目简介 / 技术栈 / 目录结构 / 开发命令 / 部署与设计语言指引 / 文档约束）
+            - 新增 `bak/frontend-docs-v1.34/README.md`、`bak/root-docs-v1.34/README.md`、`bak/screenshots-v1.34/README.md` 说明归档原因与后续约束
+            - `CONTRIBUTING.md` 新增 §9「文档落地约束」：明确禁止在 `frontend/` / 源码目录 / 仓库根新增 `*_DELIVERY*` / `*_VERIFICATION*` / `*_COMPLETION*` / `SKELETON_*` 等 AI 过程性 `.md`；长期文档统一进 `doc/`；调试截图进 `doc/images/` 或 `bak/screenshots/`；禁止仓库根新增 `*.png`
+            - 全程 `git mv`，无物理删除；保留 `frontend/src/theme/DESIGN_SYSTEM.md` 与 `frontend/src/uni_modules/tm-ui/*` 等正式文档；未触动 `doc/`、`src/`、`backend/`
+
+    0.7.1 - 2026/04/27 (15dda1a) [develop]
+        :brief Changed
+        - **BE-01: 归档 backend fitness/teacher 模块（产品定位调整）**
+            - 智巡 ZhiXun 自 v1.35 起移除健身/教师场景，聚焦机器人小车
+            - `git mv backend/fitness/`  → `bak/backend-fitness-v1.34/`
+            - `git mv backend/teacher/`  → `bak/backend-teacher-v1.34/`
+            - `git mv frontend/src/api/modules/fitness.ts`、`teacher.ts` → `frontend/src/api/_deprecated/`
+            - `backend/main.py` 移除 `/api/fitness`、`/api/teacher` 路由挂载
+            - 新增 `backend/_deprecated/sunset.py`：`/api/fitness/*`、`/api/teacher/*` 统一返回 410 Gone，并附 `Sunset: Wed, 27 May 2026 00:00:00 GMT` 与 `Deprecation: true` 响应头
+            - WebSocket `/ws/fitness` 改为接入即发送弃用通知后以 `code=1008` 关闭
+            - 新增 `doc/PRODUCT_OVERVIEW.md` 明确 v1.35 起移除健身/教师领域
+            - 各 `bak/backend-*-v1.34/README.md` 写明归档原因与恢复方法
+            - 前端页面（`pages/fitness/`、`pages/teacher/`）暂未删除，待 PG-01~12 重写时统一处理；其 import 已临时指向 `@/api/_deprecated/*`
+            - smoke test：`uv run python -c "from backend.main import app"` 通过；TestClient 验证 `/api/fitness/*`、`/api/teacher/*` 返回 410 + Sunset 响应头
+            - frontend type-check：未引入新增错误（fitness/teacher 相关 TS2307 已修复）
+
+    0.7.1.1 - 2026/04/27 (4a5f6ca) [develop]
+        :brief Added
+        - **RES-01: STM32 硬件看门狗喂狗机制** — 应对主控 Python 进程崩溃后 STM32 仍按最后速度运行电机的致命安全问题。 (commit 4a5f6ca)
+            - `MotorDriver` 新增 `feed_watchdog()` / `start_watchdog()` / `stop_watchdog()` / `_watchdog_feeder_loop()`：默认 200ms 喂狗一次，启动时先发 RESET 帧握手解除 STM32 急停闭锁。
+            - 新增 `MotorDriver.attach_runtime(event_bus, state_store)` / `configure_watchdog(...)` 注入运行时句柄与配置。
+            - 串口写入失败不再 raise，改为 warning + 失败计数；连续 5 次失败发布 `SubsystemErrorEvent(error_code="HAL_WD_FAIL")`。
+            - 新增 `PacketFunction.PACKET_FUNC_WATCHDOG = 0x7F`（占位，待固件团队确认）与 `WatchdogSubCommand` 枚举（HEARTBEAT/RESET/ESTOP）。
+            - `MotorDriver.close()` 优先停止喂狗线程后再关串口，避免残留写入。
+            - `MainController._setup_motor_driver` 成功后自动调用 `_setup_motor_watchdog`；`stop()` 流程开头主动 `stop_watchdog()`。
+            - 新增 `config/hal.json` → `motor.watchdog` 配置段（enabled/interval_ms/max_failures/funcid），默认 enabled=true。
+            - 新增状态键：`hal.motor_driver.watchdog_active` / `watchdog_last_feed_ts` / `watchdog_fail_count`。
+            - 新增协议契约文档 `doc/STM32_WATCHDOG_PROTOCOL.md`（帧格式 / 时序 / STM32 急停定义 / Recovery / 固件实现要点 / 未解决项）。
+            - 新增单元测试 `src/sub/test/test_motor_watchdog.py`（5 用例：帧编码、握手+心跳节奏、停止后无残留写入、失败阈值触发事件、disabled 不启动），全部通过。
+            - 未解决项：FuncID `0x7F` 为占位值，需与固件团队确认最终编码后回填。
+
+    0.7.0 - 2026/04/27 (9a73bd1) [develop]
+        :brief Added / Changed
+        - **Frontend: Complete UI Redesign (WEB-10, WEB-06, WEB-01, WEB-02, WEB-03, WEB-04, WEB-05)**
+            - Error handling & feedback system: Unified error classification, Toast notifications, Skeleton loaders, ErrorBoundary (enhanced with Props, Slots, Events, fallback UI support)
+            - Navigation optimization: Bottom TabBar (mobile) + Desktop Sidebar with 6 main navigation items
+            - Home dashboard rewrite: Data-driven stats cards, 7-day trend chart, device status, quick actions
+            - Device list optimization: Search/filter, grouping by status/type, device registration modal
+            - Device detail page: MJPEG camera stream, real-time data cards, control pad integration
+            - Map building page: Progress tracking, saved maps grid, start/pause controls
+            - Conversation history page: Date-grouped conversations, pin/delete actions
+            - New components: Toast, Skeleton, ErrorBoundary, StatsCard, TrendChart, DeviceCard, DeviceGroup, BottomTabBar
+            - New composables: useLoading (async state + retry), useDeviceList (search/filter/grouping)
+            - New API modules: stats.ts enhanced, conversation.ts extended, map.ts enhanced
+            - Full TypeScript typing for all API calls and components
+            - Responsive design: Mobile-first, rpx units, grid/flex layouts, @media breakpoints
+        - **Navigation recovery**: Stuck detection with reason classification (no_progress, zero_velocity, oscillation), safety checks before reverse, detailed failure reasons
+        - **Resource-level RBAC**: Device ownership/sharing, check_device_access permission checks on control/mapping endpoints
+        - **COS artifact storage**: cos_storage.py with presigned upload/download URLs, SHA256 checksum verification, local fallback when COS disabled
+        - **New test suites**: est_navigation_recovery.py, est_backend_rbac.py, est_backend_cos_storage.py
+        - **RES-05: 子模块重启计数改为滑动窗口策略 (b1102a3)**
+            - 新增 `src/core/RestartCounter.py`：基于 `deque[float]` 时间戳的线程安全滑动窗口计数器
+            - `src/core/MainController.py` `_on_submodule_restart_request` 改用 `RestartCounter`，避免长时间服役后所有模块累计 attempt 触顶被永久标 `failed`
+            - 模块成功 `initialize` 后启动 `STABLE_RUNTIME_THRESHOLD_SECONDS`（默认 60s）延迟定时器，稳定运行后自动清零计数
+            - `config/system.json` 新增 `resilience` 段：`restart_window_seconds=300`、`max_restart_attempts=3`、`stable_runtime_threshold_seconds=60`
+            - `KEY_INTERNAL_RESTART_ATTEMPTS` 对外语义不变（改由 `counter.snapshot()` 同步）
+            - 新增 `src/sub/test/test_restart_counter.py`（12 个用例：窗口过期、reset、模块隔离、并发线程安全、单次 < 1ms 性能约束）
+
+    0.1.0 - 2025/12/14 [main]
+        :brief 项目初始版本（v1.x 完整历史已归档至 doc/changelog/v1/CHANGELOG）
+        - feat: 初始化项目结构与核心模块（EventBus / StateStore / DataBuffer / StreamChannel）
+        - feat: 硬件抽象层（Camera / AudioInput / AudioOutput / MotorDriver）
+        - feat: MainController 主控与生命周期管理
+        - docs: 完整 v0.9.2 ~ v1.39.1 历史保留在 doc/changelog/v1/CHANGELOG（1952 行 DSL 格式）

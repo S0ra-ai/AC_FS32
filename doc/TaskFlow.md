@@ -98,14 +98,24 @@ git branch -D feature/<branch>
 
 ## 6. CHANGELOG 注意事项
 
-> ⚠️ **本项目 CHANGELOG 使用自定义格式（非 TaskFlow DSL）**：UTF-8 无 BOM + CRLF + 头部 `vX.Y.Z[.R] - YYYY-MM-DD (7位hash) [branch]`。
+> ✅ **本项目 CHANGELOG 已迁移至 TaskFlow DSL 格式**（v0.7.11.10 起）：UTF-8 无 BOM + CRLF + 头部 `'''` 块（`:project` `:author` `:desc` `:version` `:last_update`）+ `:history` 段，每条 entry 为 `X.Y.Z - YYYY/MM/DD (7位hash) [branch]` + `:brief` + `-` 列表。
 
 **针对 `ac_fs32` 项目的硬性规则：**
 
-- ❌ **不要调** `record_changelog_entry` / `validate_changelog_format` / `validate_changelog_versions` —— 当前实现会以 TaskFlow DSL 重写整个 CHANGELOG，破坏现有格式
-- ✅ 改为**手工 prepend**：用 PowerShell here-string + `[System.IO.File]::WriteAllBytes` 保证无 BOM + CRLF
-- ✅ 真实 7 位 commit hash 必须在提交后回填，不允许伪造
+- ✅ 可调 `record_changelog_entry` 追加新条目（会自动校验缩进、版本号唯一、日期格式）
+- ✅ 可调 `validate_changelog_format` / `validate_changelog_versions` 做格式与重复检查
+- ✅ 真实 7 位 commit hash 必须在提交后回填，不允许伪造（先用 `(PENDING)` 占位）
 - ✅ feature 分支上的条目，合并回 develop 后**再补一条** `[develop]` 标记的条目
+- ⚠️ 重复版本号会被拒绝；docs/chore/style 类二次修改使用 4 段版本号（如 `0.7.11.10`）
+- ⚠️ v1.x 完整历史（1952 行 / 0.1.0 → 1.39.1）已归档至 `doc/changelog/v1/CHANGELOG`，主 CHANGELOG 仅维护 v0.7.x +（未来）v0.x 后续条目
+- ⚠️ 主 CHANGELOG 当超过 ~300 行 minor 段时，按 TaskFlow 归档规则迁出至 `doc/changelog/v<major>/CHANGELOG`
+
+**手工 prepend 时的写入约定**（用于 `(PENDING)` 占位等场景）：
+
+```powershell
+[System.IO.File]::WriteAllText($path, $content, (New-Object System.Text.UTF8Encoding $false))
+# 内容用 "`r`n" 拼，CRLF 行尾
+```
 
 ---
 
