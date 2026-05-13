@@ -268,7 +268,7 @@ MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `comman
 | `pong` | `timestamp?` | 心跳响应 |
 | `error` | `code`, `message`, `error`, `retryable` | 结构化错误消息 |
 
-统一 WebSocket 心跳、空闲超时与前端重连策略见 [`docs/api/WEBSOCKET_PROTOCOL.md`](../docs/api/WEBSOCKET_PROTOCOL.md)。
+统一 WebSocket 心跳、空闲超时与前端重连策略见 [`doc/api/WEBSOCKET_PROTOCOL.md`](../doc/api/WEBSOCKET_PROTOCOL.md)。
 
 ### 系统管理 (`/api/system`)
 
@@ -348,7 +348,7 @@ MQTT 控制消息同时携带 `command`、`action`、`op`、`params` 和 `comman
 | `/ws/monitor/{device_id}` | 前端监控数据推送 |
 | `/api/conversation/ws/{device_id}` | 实时对话 WebSocket（流式 chunk + action_result） |
 
-BE-04 统一策略：浏览器侧使用 app-level `ping`/`pong`，默认 30s 心跳、约 60s idle timeout；服务端 idle timeout close code 为 `4408`，认证失败 close code 为 `4000`/`4001`/`4002` 且前端不重连。详见 [`docs/api/WEBSOCKET_PROTOCOL.md`](../docs/api/WEBSOCKET_PROTOCOL.md)。
+BE-04 统一策略：浏览器侧使用 app-level `ping`/`pong`，默认 30s 心跳、约 60s idle timeout；服务端 idle timeout close code 为 `4408`，认证失败 close code 为 `4000`/`4001`/`4002` 且前端不重连。详见 [`doc/api/WEBSOCKET_PROTOCOL.md`](../doc/api/WEBSOCKET_PROTOCOL.md)。
 
 ### 健康检查
 
