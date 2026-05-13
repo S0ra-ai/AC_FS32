@@ -159,8 +159,10 @@ AC_FS32/
 ├── backend/        # 🖥️ FastAPI 后端 (auth · devices · mapping · conversation)
 ├── frontend/       # 🌐 Vue 3 控制台 (Dashboard · Map · Chat · Settings)
 ├── config/         # ⚙️ JSON 配置 + 提示词 + 知识库
-├── scripts/        # 🔧 部署脚本 + 模型工具 + COS 管理
-├── doc/            # 📖 文档 + 架构图
+├── scripts/        # 🔧 部署脚本 + 模型工具 + COS 管理 + 演示物料生成
+├── doc/            # 📖 文档 + 架构图 + 作品效果图
+├── bak/            # 📦 历史归档（puppy/ac_fs32 历史代码与文档）
+├── .plan/          # 🛠️ TaskFlow 任务计划（project_id=ac_fs32）
 └── docker-compose.yml
 ```
 
@@ -176,6 +178,8 @@ AC_FS32/
 | ⚙️ | [配置参考](doc/CONFIGURATION.md) | 全部 config/*.json 字段说明 |
 | 🧩 | [子模块开发](doc/SubmoduleDevelopment.md) | 完整开发手册 |
 | 🌐 | [后端 API](doc/idea/backend_api.md) | REST / WebSocket 端点文档 |
+| 🛠️ | [TaskFlow 流程](doc/TaskFlow.md) | TaskFlow MCP 任务编排（`project_id=ac_fs32`） |
+| 🤝 | [贡献指南](CONTRIBUTING.md) | 开发环境、Git Flow、提交规范 |
 | 📋 | [变更日志](CHANGELOG) | 版本历史 |
 
 ---
