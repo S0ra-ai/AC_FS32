@@ -7,7 +7,7 @@
 '''
 
 :history
-    0.7.11.10 - 2026/05/13 (PENDING) [develop]
+    0.7.11.10 - 2026/05/13 (206efe0) [develop]
         :brief 迁移 CHANGELOG 至 TaskFlow DSL 格式并恢复 v1.x 完整历史
         - docs(changelog): 主 CHANGELOG 全文转 TaskFlow DSL 格式（4-space indent / YYYY-MM-DD → YYYY/MM/DD / `:brief` + bullets）
         - docs(changelog): 从 commit 02c4d60 恢复 v1.x 完整历史（1952 行 DSL，0.1.0 → 1.39.1）至 doc/changelog/v1/CHANGELOG
@@ -32,7 +32,7 @@
         - Synced final TaskFlow .plan/ state (task-009 + index.yaml)
         - 任务来源：交接前最终审计
         - .pri-tools/ (含 SecretKey.csv, cos_config.json) 已确认在 .gitignore，未被 git 跟踪，安全
-        - Pending hash will be filled after commit
+        - 206efe0 hash will be filled after commit
 
     0.7.11.7 - 2026/05/13 (311387c) [develop]
         :brief Chore (Branch Cleanup) / Notes
@@ -184,7 +184,7 @@
         - **RES-08: 离线模式与本地降级** (commit 7fa617c)
             - 新增 `src/core/OfflineModeService.py`、连通性事件/状态键和本地 ring buffer。
             - 后端/MQTT/WS 全部超时后进入离线 DEGRADED 行为，保留 HAL、急停和本地安全链路。
-            - 重连后尝试通过 MQTT replay 离线摘要；无后端确认时显式保留 `flush_pending` 和本地缓存。
+            - 重连后尝试通过 MQTT replay 离线摘要；无后端确认时显式保留 `flush_206efe0` 和本地缓存。
         - `npm run type-check` → known baseline only；`npm run build:h5` → passed
         - `python -m py_compile src\core\RemoteRescueService.py src\core\MainController.py src\core\pub\event\remote_rescue.py src\sub\mqtt_client\__init__.py src\sub\mqtt_client\events.py backend\control\command_builder.py src\sub\test\test_remote_rescue.py`
         - `python -m pytest -q src\sub\test\test_remote_rescue.py` → 4 passed
