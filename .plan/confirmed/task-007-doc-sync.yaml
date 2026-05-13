@@ -1,6 +1,6 @@
 id: task-007-doc-sync
 title: 同步 README/CONTRIBUTING/INDEX/TaskFlow 文档
-status: todo
+status: done
 priority: medium
 owner: copilot-cli
 tags: []
@@ -13,75 +13,107 @@ execution:
 steps:
 - id: prepare
   title: prepare_git_branch docs
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:12:51.708784'
+      level: info
+      message: Created docs/repo-structure-sync from develop @ 87e9dcd
+      agent: copilot-cli
+    last_run: '2026-05-13T00:12:51.708784'
+    attempt_count: 2
   meta: {}
 - id: readme
   title: 更新 README 顶层目录说明
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:14:52.529814'
+      level: info
+      message: README 项目结构补 bak/ 与 .plan/，文档表格新增 TaskFlow + CONTRIBUTING 入口。
+      agent: copilot-cli
+    last_run: '2026-05-13T00:14:52.529814'
+    attempt_count: 2
   meta: {}
 - id: contributing
   title: CONTRIBUTING 增 TaskFlow 段
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:14:52.729841'
+      level: info
+      message: CONTRIBUTING Git 工作流段补 TaskFlow 推荐；Issue 与文档同步段补任务编排建议。
+      agent: copilot-cli
+    last_run: '2026-05-13T00:14:52.729841'
+    attempt_count: 2
   meta: {}
 - id: index
   title: 更新 doc/INDEX.md 与 DOCUMENTATION_INDEX.md
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:14:52.909903'
+      level: info
+      message: INDEX 子模块开发者表 + 架构师表加 TaskFlow 入口；新增「演示物料」与「工程化与协作」两段。
+      agent: copilot-cli
+    last_run: '2026-05-13T00:14:52.909903'
+    attempt_count: 2
   meta: {}
 - id: taskflow-doc
   title: 新增 doc/TaskFlow.md
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:14:53.026414'
+      level: info
+      message: 新增 doc/TaskFlow.md：项目绑定、调用约定、写前置校验、任务/step 生命周期、Git Flow 集成与超时回退、CHANGELOG
+        注意事项、多 agent 锁定、调度并发、故障排查、与其他文档关系。4.5KB。
+      agent: copilot-cli
+    last_run: '2026-05-13T00:14:53.026414'
+    attempt_count: 2
   meta: {}
 - id: finish
   title: finish_git_branch develop + changelog
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:15:29.323318'
+      level: info
+      message: Merged docs/repo-structure-sync into develop (18e5593) + CHANGELOG
+        v0.7.11.6 (c57a303), pushed.
+      agent: copilot-cli
+    last_run: '2026-05-13T00:15:29.323318'
+    attempt_count: 2
   meta: {}
 outputs: []
 trace:
@@ -89,5 +121,5 @@ trace:
   attempt_count: 0
 meta:
   created_at: '2026-05-12T23:57:32.929503'
-  updated_at: '2026-05-12T23:57:32.929503'
+  updated_at: '2026-05-13T00:15:29.429245'
   version: '1'

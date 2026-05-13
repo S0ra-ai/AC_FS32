@@ -13,19 +13,25 @@ execution:
 steps:
 - id: build
   title: npm run build:h5
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:18:30.451701'
+      level: info
+      message: npm run build:h5 → DONE Build complete (sass legacy-api deprecation
+        warnings only).
+      agent: copilot-cli
+    last_run: '2026-05-13T00:18:30.451701'
+    attempt_count: 2
   meta: {}
 - id: git-clean
   title: git status 必须 clean
-  status: todo
+  status: in_progress
   owner: copilot-cli
   depends_on: []
   execution:
@@ -33,7 +39,8 @@ steps:
     retry: 0
   trace:
     logs: []
-    attempt_count: 0
+    last_run: '2026-05-13T00:18:30.571805'
+    attempt_count: 1
   meta: {}
 - id: validate
   title: validate_changelog_format/versions/project_binding
@@ -63,7 +70,10 @@ outputs: []
 trace:
   logs: []
   attempt_count: 0
+lock:
+  by: copilot-cli
+  at: '2026-05-13T00:17:57.063226'
 meta:
   created_at: '2026-05-12T23:57:33.032095'
-  updated_at: '2026-05-12T23:57:33.032095'
+  updated_at: '2026-05-13T00:18:30.571805'
   version: '1'

@@ -1,6 +1,6 @@
 id: task-006-merge-home-charts-to-develop
 title: 合回 develop 并删除 feature 分支
-status: todo
+status: done
 priority: high
 owner: copilot-cli
 tags: []
@@ -15,37 +15,45 @@ execution:
 steps:
 - id: finish
   title: finish_git_branch develop
-  status: in_progress
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    last_run: '2026-05-13T00:08:18.969733'
-    attempt_count: 1
+    logs:
+    - timestamp: '2026-05-13T00:12:09.628455'
+      level: info
+      message: Manually merged feature/zhixun-home-charts into develop with --no-ff
+        (commit 4a2eec3); pushed develop; deleted feature branch (local + remote).
+        TaskFlow finish_git_branch timed out — used manual git fallback per plan.
+      agent: copilot-cli
+    last_run: '2026-05-13T00:12:09.628455'
+    attempt_count: 2
   meta: {}
 - id: changelog-develop
   title: record_changelog_entry on develop + 校验
-  status: todo
+  status: done
   owner: copilot-cli
   depends_on: []
   execution:
     mode: sequential
     retry: 0
   trace:
-    logs: []
-    attempt_count: 0
+    logs:
+    - timestamp: '2026-05-13T00:12:32.953750'
+      level: info
+      message: CHANGELOG v0.7.11.5 prepended on develop and pushed (87e9dcd).
+      agent: copilot-cli
+    last_run: '2026-05-13T00:12:32.953750'
+    attempt_count: 2
   meta: {}
 outputs: []
 trace:
   logs: []
   attempt_count: 0
-lock:
-  by: copilot-cli
-  at: '2026-05-13T00:08:08.423550'
 meta:
   created_at: '2026-05-12T23:57:32.894696'
-  updated_at: '2026-05-13T00:08:18.969733'
+  updated_at: '2026-05-13T00:12:33.056489'
   version: '1'
