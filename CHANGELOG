@@ -1,4 +1,4 @@
-v0.7.11.8 - 2026-05-13 (PENDING) [develop]
+v0.7.11.8 - 2026-05-13 (655a667) [develop]
 
 ### Chore (Final Handoff Audit)
 - Moved 19 legacy planning notes (00-overview..18-event-driven + README) from .plan/ to doc/archive/legacy_plan/ so .plan/ is reserved for TaskFlow content (index.yaml/confirmed/ideas/preferences); preserved git history via git mv; legacy README updated with archive notice
