@@ -1,4 +1,15 @@
-v0.7.11.4 - 2026-05-13 (ba39f1b) [feature/zhixun-home-charts]
+v0.7.11.5 - 2026-05-13 (4a2eec3) [develop]
+
+### Merged
+- 合并 `feature/zhixun-home-charts` 回 `develop`（task-001..005 仓库整理与作品资产入库）
+- 涵盖 v0.7.11、v0.7.11.1 ~ v0.7.11.4 全部条目
+
+### Notes
+- 任务来源：task-006-merge-home-charts-to-develop
+- `feature/zhixun-home-charts` 本地与远程已删除
+- 备份 tag：`backup/before-cleanup-20260513` @ a1a5e29
+
+---v0.7.11.4 - 2026-05-13 (ba39f1b) [feature/zhixun-home-charts]
 
 ### Added
 - `frontend/src/pages/showcase/bedroom-inspection.vue`、`product-effects.vue`：智巡作品演示页
