@@ -1,4 +1,4 @@
-'''
+"""
 :brief YOLOv8 目标检测子模块
 :desc
     基于 YOLOv8 的通用目标检测模块。订阅视频流通道，按可配置频率
@@ -13,12 +13,13 @@
         :brief YOLOv5 → YOLOv8 迁移 (issue #19)
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Dict, List, TYPE_CHECKING
 
 from core.EventBus import Event
 from core.init.submod import SubModule
@@ -52,15 +53,18 @@ except ImportError:
 # Events
 # ================================================================
 
+
 @dataclass
 class YoloStartEvent(Event):
-    '''YOLO 检测启动事件'''
+    """YOLO 检测启动事件"""
+
     pass
 
 
 @dataclass
 class YoloStopEvent(Event):
-    '''YOLO 检测停止事件'''
+    """YOLO 检测停止事件"""
+
     pass
 
 
@@ -68,25 +72,25 @@ class YoloStopEvent(Event):
 # States
 # ================================================================
 
-'''
+"""
 YOLO 最近一次检测目标数量
 :type int
 :values 非负整数
-'''
+"""
 KEY_YOLO_DETECTION_COUNT = "yolo_detector.detection_count"
 
-'''
+"""
 YOLO 推理耗时（毫秒）
 :type float
 :values 正浮点数
-'''
+"""
 KEY_YOLO_INFERENCE_TIME_MS = "yolo_detector.inference_time_ms"
 
-'''
+"""
 YOLO 已处理帧数
 :type int
 :values 非负整数
-'''
+"""
 KEY_YOLO_FRAME_COUNT = "yolo_detector.frame_count"
 
 
@@ -94,13 +98,14 @@ KEY_YOLO_FRAME_COUNT = "yolo_detector.frame_count"
 # Main Class
 # ================================================================
 
+
 class YoloDetector(SubModule):
-    '''
+    """
     :brief YOLOv8 目标检测器
     :desc
         接收 YoloStartEvent 启动检测，订阅 video_stream 通道，
         按 throttle 间隔执行推理并发布 DetectionResultEvent。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -123,9 +128,9 @@ class YoloDetector(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化 YOLO 检测模块
-        '''
+        """
         try:
             config = self._load_config("yolo_detector", kwargs)
 
@@ -184,14 +189,15 @@ class YoloDetector(SubModule):
     # ============ 模型管理 ============
 
     def _resolve_model_path(self, model_cfg: Dict[str, Any]) -> str:
-        '''
+        """
         :brief 通过 ModelManager 解析模型路径，回退到配置文件路径
         :param model_cfg: 模型配置字典
         :return: 解析后的模型路径字符串
-        '''
+        """
         # 优先通过 ModelManager 获取模型路径
         try:
             from core.ModelManager import get_model_manager
+
             model_mgr = get_model_manager()
             if model_mgr.is_registered("model_yolo"):
                 resolved = model_mgr.get_model_path("model_yolo")
@@ -210,12 +216,12 @@ class YoloDetector(SubModule):
         return config_path
 
     def _load_model(self, model_name: str, model_path: str) -> bool:
-        '''
+        """
         :brief 加载 YOLOv8 模型
         :param model_name: 模型名称 (如 "yolov8s")
         :param model_path: 模型文件路径
         :return: 是否加载成功
-        '''
+        """
         try:
             from ultralytics import YOLO
         except ImportError:
@@ -240,9 +246,9 @@ class YoloDetector(SubModule):
             return False
 
     def _unload_model(self) -> None:
-        '''
+        """
         :brief 卸载模型，释放显存/内存
-        '''
+        """
         if self._model is not None:
             del self._model
             self._model = None
@@ -267,9 +273,9 @@ class YoloDetector(SubModule):
     # ============ 事件处理 ============
 
     def _on_start(self, event: YoloStartEvent) -> None:
-        '''
+        """
         :brief 启动检测
-        '''
+        """
         if not self._model_loaded:
             model_cfg = self._current_config.get("model", {})
             model_path = self._resolve_model_path(model_cfg)
@@ -302,10 +308,10 @@ class YoloDetector(SubModule):
     # ============ 帧处理 ============
 
     def _process_frame(self, frame: "np.ndarray") -> None:
-        '''
+        """
         :brief 处理视频帧，执行 YOLO 推理
         :param frame: BGR 格式图像帧
-        '''
+        """
         if not self._detecting or self._model is None or cv2 is None:
             return
 
@@ -344,17 +350,19 @@ class YoloDetector(SubModule):
                     cls_id = int(boxes.cls[i].item())
                     cls_name = results[0].names[cls_id]
 
-                    detections.append({
-                        "class_name": cls_name,
-                        "class_id": int(cls_id),
-                        "confidence": round(conf, 4),
-                        "bbox": {
-                            "x": round(x1 / w, 4),
-                            "y": round(y1 / h, 4),
-                            "w": round((x2 - x1) / w, 4),
-                            "h": round((y2 - y1) / h, 4),
-                        },
-                    })
+                    detections.append(
+                        {
+                            "class_name": cls_name,
+                            "class_id": int(cls_id),
+                            "confidence": round(conf, 4),
+                            "bbox": {
+                                "x": round(x1 / w, 4),
+                                "y": round(y1 / h, 4),
+                                "w": round((x2 - x1) / w, 4),
+                                "h": round((y2 - y1) / h, 4),
+                            },
+                        }
+                    )
 
             # 更新状态
             self.stateStore.set(KEY_YOLO_DETECTION_COUNT, len(detections))
@@ -362,11 +370,13 @@ class YoloDetector(SubModule):
             self.stateStore.set(KEY_YOLO_FRAME_COUNT, self._frame_count)
 
             # 发布检测结果
-            self.eventBus.publish(DetectionResultEvent(
-                source=self.module_name,
-                detections=detections,
-                frame_id=self._frame_count,
-            ))
+            self.eventBus.publish(
+                DetectionResultEvent(
+                    source=self.module_name,
+                    detections=detections,
+                    frame_id=self._frame_count,
+                )
+            )
 
         except Exception as e:
             self.handle_error(e, fatal=False, error_code="E6002")

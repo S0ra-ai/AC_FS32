@@ -1,4 +1,4 @@
-'''
+"""
 :brief 关键词匹配引擎
 :desc 混合语义理解的第一级：零开销关键词/正则匹配。
       从 config/llm_agent.json 的 action_registry 加载动作定义，
@@ -13,7 +13,8 @@
         :brief 新增建图/导航/巡逻/外设/系统指令触发词
     1.0.0 - 2026/03/19
         :brief 初始版本，精确/正则/同义词/模糊匹配
-'''
+"""
+
 from __future__ import annotations
 
 import re
@@ -27,9 +28,10 @@ logger = Logger.get_logger("LLMAgent.KeywordMatcher")
 
 @dataclass
 class MatchResult:
-    '''
+    """
     :brief 关键词匹配结果
-    '''
+    """
+
     action_id: str = ""
     confidence: float = 0.0
     params: Dict[str, Any] = field(default_factory=dict)
@@ -103,7 +105,11 @@ _REGEX_PATTERNS: List[Tuple[re.Pattern, str, Dict[str, str]]] = [
     (re.compile(r"灯.*?(?:变|设|改).*?蓝"), "rgb_control", {"_rgb": "(0,0,255)"}),
     (re.compile(r"灯.*?(?:变|设|改).*?白"), "rgb_control", {"_rgb": "(255,255,255)"}),
     # "导航到1.5, 2.0" / "去坐标1,2"
-    (re.compile(r"(?:导航到|去坐标|前往).*?(\d+\.?\d*)\s*[,，]\s*(\d+\.?\d*)"), "navigate_to", {"x": "float", "y": "float"}),
+    (
+        re.compile(r"(?:导航到|去坐标|前往).*?(\d+\.?\d*)\s*[,，]\s*(\d+\.?\d*)"),
+        "navigate_to",
+        {"x": "float", "y": "float"},
+    ),
     # "显示文字Hello" / "屏幕显示你好"
     (re.compile(r"(?:显示文字|屏幕显示|OLED显示)\s*(.+)"), "display_text", {"text": "str"}),
     # "重启语音模块" / "重启模块voice_recognition"
@@ -114,27 +120,34 @@ _REGEX_PATTERNS: List[Tuple[re.Pattern, str, Dict[str, str]]] = [
 
 # 颜色名映射
 _COLOR_MAP: Dict[str, str] = {
-    "红": "red", "红色": "red",
-    "蓝": "blue", "蓝色": "blue",
-    "绿": "green", "绿色": "green",
-    "黄": "yellow", "黄色": "yellow",
-    "白": "white", "白色": "white",
-    "黑": "black", "黑色": "black",
-    "橙": "orange", "橙色": "orange",
+    "红": "red",
+    "红色": "red",
+    "蓝": "blue",
+    "蓝色": "blue",
+    "绿": "green",
+    "绿色": "green",
+    "黄": "yellow",
+    "黄色": "yellow",
+    "白": "white",
+    "白色": "white",
+    "黑": "black",
+    "黑色": "black",
+    "橙": "orange",
+    "橙色": "orange",
 }
 
 
 class KeywordMatcher:
-    '''
+    """
     :brief 关键词匹配引擎
     :desc 三级匹配策略：精确 → 正则 → 模糊
-    '''
+    """
 
     def __init__(self, action_registry: Optional[Dict] = None):
-        '''
+        """
         :brief 初始化匹配引擎
         :param action_registry: action_registry 配置（可选，用于补充触发词）
-        '''
+        """
         self._triggers: Dict[str, List[str]] = dict(_DEFAULT_TRIGGERS)
         self._reverse_map: Dict[str, str] = {}
 
@@ -146,12 +159,12 @@ class KeywordMatcher:
         self._build_reverse_map()
 
     def match(self, text: str) -> Optional[MatchResult]:
-        '''
+        """
         :brief 匹配用户输入文本
         :desc 匹配策略优先级：精确匹配 > 正则匹配 > 模糊匹配
         :param text: 用户输入的原始文本
         :return: MatchResult 或 None（无匹配）
-        '''
+        """
         text = text.strip()
         if not text:
             return None
@@ -174,9 +187,9 @@ class KeywordMatcher:
         return None
 
     def _exact_match(self, text: str) -> Optional[MatchResult]:
-        '''
+        """
         :brief 精确匹配触发词
-        '''
+        """
         action_id = self._reverse_map.get(text)
         if action_id:
             return MatchResult(
@@ -214,9 +227,9 @@ class KeywordMatcher:
         return None
 
     def _regex_match(self, text: str) -> Optional[MatchResult]:
-        '''
+        """
         :brief 正则匹配（支持参数提取）
-        '''
+        """
         for pattern, action_id, param_spec in _REGEX_PATTERNS:
             m = pattern.search(text)
             if m:
@@ -260,10 +273,10 @@ class KeywordMatcher:
         return None
 
     def _contains_match(self, text: str) -> Optional[MatchResult]:
-        '''
+        """
         :brief 包含匹配（触发词出现在句子中）
         :desc 按触发词长度降序匹配，避免短词误匹配
-        '''
+        """
         # 按触发词长度降序排列（优先匹配更长的词）
         sorted_triggers = sorted(
             self._reverse_map.items(),
@@ -284,26 +297,23 @@ class KeywordMatcher:
         return None
 
     def _merge_registry_triggers(self, registry: Dict) -> None:
-        '''
+        """
         :brief 从 action_registry 合并触发词
-        '''
+        """
         for action_id, action_def in registry.items():
             examples = action_def.get("examples", [])
             if not examples:
                 continue
 
             # 提取中文触发词
-            chinese_triggers = [
-                ex for ex in examples
-                if any('\u4e00' <= c <= '\u9fff' for c in str(ex))
-            ]
+            chinese_triggers = [ex for ex in examples if any("\u4e00" <= c <= "\u9fff" for c in str(ex))]
             if chinese_triggers and action_id not in self._triggers:
                 self._triggers[action_id] = chinese_triggers
 
     def _build_reverse_map(self) -> None:
-        '''
+        """
         :brief 构建触发词到 action_id 的反向索引
-        '''
+        """
         self._reverse_map.clear()
         for action_id, triggers in self._triggers.items():
             for trigger in triggers:

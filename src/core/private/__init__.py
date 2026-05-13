@@ -1,4 +1,4 @@
-'''
+"""
 :brief 主控私有模块
 :desc
     包含仅主控内部使用的事件和状态定义。
@@ -10,7 +10,7 @@
 :history
     1.0.0 - 2026/01/07
         :brief 初始版本
-'''
+"""
 
 from . import event
 from . import states
@@ -20,6 +20,6 @@ from .event import *
 from .states import *
 
 __all__ = [
-    'event',
-    'states',
+    "event",
+    "states",
 ]

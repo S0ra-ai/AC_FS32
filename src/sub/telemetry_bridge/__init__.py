@@ -1,4 +1,4 @@
-'''
+"""
 :brief Normalized telemetry bridge.
 :desc Converts existing low-rate robot events into shared telemetry summaries.
 
@@ -8,7 +8,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add normalized telemetry bridge
-'''
+"""
+
 from __future__ import annotations
 
 from typing import Any, Dict
@@ -54,9 +55,9 @@ logger = Logger.get_logger("TelemetryBridge")
 
 
 class TelemetryBridge(SubModule):
-    '''
+    """
     :brief Bridge existing robot events to normalized telemetry summaries.
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -114,129 +115,166 @@ class TelemetryBridge(SubModule):
         self.eventBus.publish(event)
 
     def _on_odometry(self, event: OdometryUpdateEvent) -> None:
-        self._publish_and_store(KEY_TELEMETRY_POSE, RobotPoseTelemetryEvent(
-            source=self.module_name,
-            source_mode=self._source_mode(),
-            causation_id=event.event_id,
-            x=event.x,
-            y=event.y,
-            yaw=event.yaw,
-            linear_speed=event.linear_speed,
-            angular_speed=event.angular_speed,
-        ))
+        self._publish_and_store(
+            KEY_TELEMETRY_POSE,
+            RobotPoseTelemetryEvent(
+                source=self.module_name,
+                source_mode=self._source_mode(),
+                causation_id=event.event_id,
+                x=event.x,
+                y=event.y,
+                yaw=event.yaw,
+                linear_speed=event.linear_speed,
+                angular_speed=event.angular_speed,
+            ),
+        )
 
     def _on_localization_pose(self, event: LocalizationPoseEvent) -> None:
-        self._publish_and_store(KEY_TELEMETRY_POSE, RobotPoseTelemetryEvent(
-            source=self.module_name,
-            source_mode=event.source_mode,
-            causation_id=event.event_id,
-            x=event.x,
-            y=event.y,
-            yaw=event.yaw,
-            linear_speed=event.linear_speed,
-            angular_speed=event.angular_speed,
-            frame_id="map",
-        ))
+        self._publish_and_store(
+            KEY_TELEMETRY_POSE,
+            RobotPoseTelemetryEvent(
+                source=self.module_name,
+                source_mode=event.source_mode,
+                causation_id=event.event_id,
+                x=event.x,
+                y=event.y,
+                yaw=event.yaw,
+                linear_speed=event.linear_speed,
+                angular_speed=event.angular_speed,
+                frame_id="map",
+            ),
+        )
 
     def _on_sensor_data(self, event: SensorDataEvent) -> None:
         if event.battery_mv is not None:
-            self._publish_and_store(KEY_TELEMETRY_BATTERY, RobotBatteryTelemetryEvent(
-                source=self.module_name,
-                source_mode=self._source_mode(),
-                causation_id=event.event_id,
-                voltage_mv=int(event.battery_mv),
-                source_key="SensorDataEvent.battery_mv",
-            ))
+            self._publish_and_store(
+                KEY_TELEMETRY_BATTERY,
+                RobotBatteryTelemetryEvent(
+                    source=self.module_name,
+                    source_mode=self._source_mode(),
+                    causation_id=event.event_id,
+                    voltage_mv=int(event.battery_mv),
+                    source_key="SensorDataEvent.battery_mv",
+                ),
+            )
         if event.imu is not None and len(event.imu) >= 6:
             ax, ay, az, gx, gy, gz = event.imu[:6]
-            self._publish_and_store(KEY_TELEMETRY_IMU, RobotImuTelemetryEvent(
+            self._publish_and_store(
+                KEY_TELEMETRY_IMU,
+                RobotImuTelemetryEvent(
+                    source=self.module_name,
+                    source_mode=self._source_mode(),
+                    causation_id=event.event_id,
+                    ax=float(ax),
+                    ay=float(ay),
+                    az=float(az),
+                    gx=float(gx),
+                    gy=float(gy),
+                    gz=float(gz),
+                ),
+            )
+
+    def _on_chassis_status(self, event: ChassisStatusEvent) -> None:
+        self._publish_and_store(
+            KEY_TELEMETRY_HEALTH,
+            RobotHealthTelemetryEvent(
                 source=self.module_name,
                 source_mode=self._source_mode(),
                 causation_id=event.event_id,
-                ax=float(ax), ay=float(ay), az=float(az),
-                gx=float(gx), gy=float(gy), gz=float(gz),
-            ))
-
-    def _on_chassis_status(self, event: ChassisStatusEvent) -> None:
-        self._publish_and_store(KEY_TELEMETRY_HEALTH, RobotHealthTelemetryEvent(
-            source=self.module_name,
-            source_mode=self._source_mode(),
-            causation_id=event.event_id,
-            state=event.state,
-            communication_ok=event.communication_ok,
-            error_count=event.error_count,
-            degraded=not event.communication_ok or event.error_count > 0,
-            details={"linear_speed": event.linear_speed, "angular_speed": event.angular_speed},
-        ))
+                state=event.state,
+                communication_ok=event.communication_ok,
+                error_count=event.error_count,
+                degraded=not event.communication_ok or event.error_count > 0,
+                details={"linear_speed": event.linear_speed, "angular_speed": event.angular_speed},
+            ),
+        )
 
     def _on_move(self, event: ChassisMoveEvent) -> None:
-        self._publish_and_store(KEY_TELEMETRY_LAST_CONTROL, ControlInputTelemetryEvent(
-            source=self.module_name,
-            source_mode=self._source_mode(),
-            causation_id=event.event_id,
-            source_owner=event.source,
-            linear_speed=event.linear_speed,
-            angular_speed=event.angular_speed,
-        ))
+        self._publish_and_store(
+            KEY_TELEMETRY_LAST_CONTROL,
+            ControlInputTelemetryEvent(
+                source=self.module_name,
+                source_mode=self._source_mode(),
+                causation_id=event.event_id,
+                source_owner=event.source,
+                linear_speed=event.linear_speed,
+                angular_speed=event.angular_speed,
+            ),
+        )
 
     def _on_stop(self, event: ChassisStopEvent) -> None:
-        self._publish_and_store(KEY_TELEMETRY_LAST_CONTROL, ControlInputTelemetryEvent(
-            source=self.module_name,
-            source_mode=self._source_mode(),
-            causation_id=event.event_id,
-            source_owner=event.source,
-            emergency=event.emergency,
-        ))
+        self._publish_and_store(
+            KEY_TELEMETRY_LAST_CONTROL,
+            ControlInputTelemetryEvent(
+                source=self.module_name,
+                source_mode=self._source_mode(),
+                causation_id=event.event_id,
+                source_owner=event.source,
+                emergency=event.emergency,
+            ),
+        )
 
     def _on_video_control(self, event: VideoStreamControlEvent) -> None:
-        self._publish_and_store(KEY_TELEMETRY_CAMERA, CameraStreamTelemetryEvent(
-            source=self.module_name,
-            source_mode=self._source_mode(),
-            causation_id=event.event_id,
-            active=event.action == "start",
-            width=event.width,
-            height=event.height,
-            fps=event.fps,
-            source_mode_label=self._source_mode(),
-        ))
+        self._publish_and_store(
+            KEY_TELEMETRY_CAMERA,
+            CameraStreamTelemetryEvent(
+                source=self.module_name,
+                source_mode=self._source_mode(),
+                causation_id=event.event_id,
+                active=event.action == "start",
+                width=event.width,
+                height=event.height,
+                fps=event.fps,
+                source_mode_label=self._source_mode(),
+            ),
+        )
 
     def _on_lidar_scan(self, event: LidarScanEvent) -> None:
         distances = [float(point[1]) for point in event.scan_points or [] if len(point) >= 2]
-        self._publish_and_store(KEY_TELEMETRY_LIDAR, LidarSummaryTelemetryEvent(
-            source=self.module_name,
-            source_mode=self._source_mode(),
-            causation_id=event.event_id,
-            point_count=len(distances),
-            min_distance=min(distances) if distances else 0.0,
-            max_distance=max(distances) if distances else 0.0,
-            scan_time=event.scan_time,
-        ))
+        self._publish_and_store(
+            KEY_TELEMETRY_LIDAR,
+            LidarSummaryTelemetryEvent(
+                source=self.module_name,
+                source_mode=self._source_mode(),
+                causation_id=event.event_id,
+                point_count=len(distances),
+                min_distance=min(distances) if distances else 0.0,
+                max_distance=max(distances) if distances else 0.0,
+                scan_time=event.scan_time,
+            ),
+        )
 
     def _on_map_update(self, event: MapUpdateEvent) -> None:
-        self._publish_and_store(KEY_TELEMETRY_MAP, MapSummaryTelemetryEvent(
-            source=self.module_name,
-            source_mode=self._source_mode(),
-            causation_id=event.event_id,
-            map_id=event.map_id,
-            resolution=event.resolution,
-            width=event.width,
-            height=event.height,
-        ))
+        self._publish_and_store(
+            KEY_TELEMETRY_MAP,
+            MapSummaryTelemetryEvent(
+                source=self.module_name,
+                source_mode=self._source_mode(),
+                causation_id=event.event_id,
+                map_id=event.map_id,
+                resolution=event.resolution,
+                width=event.width,
+                height=event.height,
+            ),
+        )
 
     def _on_action_result(self, event: RuntimeActionResultEvent) -> None:
         if event.source == self.module_name:
             return
-        self._publish_and_store(KEY_TELEMETRY_LAST_ACTION, ActionSummaryTelemetryEvent(
-            source=self.module_name,
-            source_mode=event.source_mode,
-            trace_id=event.trace_id,
-            correlation_id=event.correlation_id,
-            causation_id=event.event_id,
-            command_id=event.command_id,
-            op=event.op,
-            status=event.status,
-            message=event.message,
-        ))
+        self._publish_and_store(
+            KEY_TELEMETRY_LAST_ACTION,
+            ActionSummaryTelemetryEvent(
+                source=self.module_name,
+                source_mode=event.source_mode,
+                trace_id=event.trace_id,
+                correlation_id=event.correlation_id,
+                causation_id=event.event_id,
+                command_id=event.command_id,
+                op=event.op,
+                status=event.status,
+                message=event.message,
+            ),
+        )
 
 
 def _public_payload(event) -> Dict[str, Any]:

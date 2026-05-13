@@ -1,4 +1,4 @@
-'''
+"""
 :brief 主程序入口
 :desc 实例化 MainController 并启动系统，支持 --init / --test / --upload / --debug 模式
 
@@ -32,7 +32,8 @@
         :brief 优化启动逻辑，确保工作目录为 src/
     1.0.0 - 2025/12/27
         :brief 初始版本
-'''
+"""
+
 import argparse
 import atexit
 import importlib
@@ -55,10 +56,10 @@ from core import MainController
 
 
 def _get_project_version() -> str:
-    '''
+    """
     :brief 从 CHANGELOG 读取项目版本号
     :return 版本号字符串, 读取失败返回 "unknown"
-    '''
+    """
     changelog = Path(__file__).resolve().parent.parent / "CHANGELOG"
     try:
         for line in changelog.read_text(encoding="utf-8").splitlines():
@@ -69,31 +70,33 @@ def _get_project_version() -> str:
         pass
     return "unknown"
 
+
 # 首次初始化模式需要检查的依赖包：(import 名, 显示名, 平台限制)
 # 平台限制: None=全平台, "exclude_aarch64"=aarch64 排除, "aarch64_only"=仅 aarch64
 _REQUIRED_PACKAGES = [
-    ("torch",      "PyTorch",       None),
-    ("whisper",    "OpenAI Whisper", None),
-    ("cv2",        "OpenCV",        None),
-    ("piper",      "Piper TTS",     None),
-    ("librosa",    "librosa",       None),
-    ("numpy",      "NumPy",         None),
-    ("pyaudio",    "PyAudio",       None),
-    ("serial",     "pyserial",      None),
-    ("fastapi",    "FastAPI",       None),
-    ("mediapipe",  "MediaPipe",     "exclude_aarch64"),
+    ("torch", "PyTorch", None),
+    ("whisper", "OpenAI Whisper", None),
+    ("cv2", "OpenCV", None),
+    ("piper", "Piper TTS", None),
+    ("librosa", "librosa", None),
+    ("numpy", "NumPy", None),
+    ("pyaudio", "PyAudio", None),
+    ("serial", "pyserial", None),
+    ("fastapi", "FastAPI", None),
+    ("mediapipe", "MediaPipe", "exclude_aarch64"),
     ("tflite_runtime", "TFLite Runtime", "aarch64_only"),
-    ("seaborn",    "seaborn",       None),
+    ("seaborn", "seaborn", None),
 ]
 
 
 def _check_dependencies(logger) -> int:
-    '''
+    """
     :brief 检查关键依赖包是否可用，区分平台不支持与真正缺失
     :param logger: Logger 实例
     :return 缺失包数量（不含平台排除项）
-    '''
+    """
     import platform as _plat
+
     arch = _plat.machine()
     is_aarch64 = arch == "aarch64"
 
@@ -120,11 +123,12 @@ def _check_dependencies(logger) -> int:
 
 
 def _reset_env_imported():
-    '''
+    """
     :brief 重置 system.json 中的 env_imported 标记
     :desc 使下次 EnvBootstrap 重新从 .env 读取配置
-    '''
+    """
     from config import CONFIG_PATH
+
     system_file = CONFIG_PATH / "system.json"
     if system_file.exists():
         config = json.loads(system_file.read_text(encoding="utf-8"))
@@ -133,10 +137,10 @@ def _reset_env_imported():
 
 
 def _run_init_mode() -> int:
-    '''
+    """
     :brief 执行首次初始化流程：依赖检查 → 模型下载 → 状态汇总
     :return 退出码，0=成功，1=存在模型验证失败
-    '''
+    """
     from core.init.model import INIT_CONFIG_FILE
 
     # ── 1. 强制 first_start=True，让 MainController 初始化时触发完整模型下载 ──
@@ -158,6 +162,7 @@ def _run_init_mode() -> int:
 
     # ── 4. 模型状态汇总 ──
     from core.ModelManager import get_model_manager
+
     mgr = get_model_manager()
     models = mgr.get_model_list()
 
@@ -186,10 +191,10 @@ def _run_init_mode() -> int:
 
 
 def _parse_args() -> argparse.Namespace:
-    '''
+    """
     :brief 解析命令行参数
     :return argparse.Namespace
-    '''
+    """
     parser = argparse.ArgumentParser(
         description="AC_FS32 智能机器人控制系统",
     )
@@ -217,11 +222,15 @@ def _parse_args() -> argparse.Namespace:
         help="上传模型到腾讯云 COS（需配合 --init 使用，仅 Windows 平台）",
     )
     parser.add_argument(
-        "--secret-id", type=str, default=None,
+        "--secret-id",
+        type=str,
+        default=None,
         help="腾讯云 SecretId（配合 --upload 使用，项目所有者可省略）",
     )
     parser.add_argument(
-        "--secret-key", type=str, default=None,
+        "--secret-key",
+        type=str,
+        default=None,
         help="腾讯云 SecretKey（配合 --upload 使用，项目所有者可省略）",
     )
     parser.add_argument(
@@ -233,9 +242,9 @@ def _parse_args() -> argparse.Namespace:
 
 
 def _flush_all_loggers():
-    '''
+    """
     :brief 强制 flush 所有 logger handler，防止退出时日志丢失
-    '''
+    """
     for handler in logging.root.handlers:
         try:
             handler.flush()
@@ -252,12 +261,12 @@ def _flush_all_loggers():
 
 
 def _install_exit_diagnostics(main_controller=None):
-    '''
+    """
     :brief 安装进程退出诊断钩子
     :desc 注册 atexit、sys.excepthook、threading.excepthook，
           确保进程异常退出时有完整的诊断日志
     :param main_controller: MainController 实例（可选，用于获取 logger）
-    '''
+    """
     _logger = main_controller.logger if main_controller else logging.getLogger("main")
 
     # ── atexit: 记录进程正常退出 ──
@@ -279,7 +288,7 @@ def _install_exit_diagnostics(main_controller=None):
         elif exc_type is SystemExit:
             _logger.info(f"[Exit] SystemExit(code={exc_value.code})")
         else:
-            tb_str = ''.join(traceback.format_exception(exc_type, exc_value, exc_tb))
+            tb_str = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
             _logger.critical(f"[Exit] Unhandled exception in main thread:\n{tb_str}")
         _flush_all_loggers()
         _original_excepthook(exc_type, exc_value, exc_tb)
@@ -287,19 +296,15 @@ def _install_exit_diagnostics(main_controller=None):
     sys.excepthook = _global_excepthook
 
     # ── threading.excepthook: 捕获后台线程未处理异常 (Python 3.8+) ──
-    if hasattr(threading, 'excepthook'):
+    if hasattr(threading, "excepthook"):
+
         def _thread_excepthook(args):
             if args.exc_type is SystemExit:
-                _logger.warning(
-                    f"[Exit] SystemExit in thread '{args.thread.name if args.thread else '?'}'"
-                )
+                _logger.warning(f"[Exit] SystemExit in thread '{args.thread.name if args.thread else '?'}'")
             else:
-                tb_str = ''.join(traceback.format_exception(
-                    args.exc_type, args.exc_value, args.exc_traceback
-                ))
+                tb_str = "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
                 _logger.critical(
-                    f"[Exit] Unhandled exception in thread "
-                    f"'{args.thread.name if args.thread else '?'}':\n{tb_str}"
+                    f"[Exit] Unhandled exception in thread '{args.thread.name if args.thread else '?'}':\n{tb_str}"
                 )
             _flush_all_loggers()
 
@@ -318,29 +323,27 @@ if __name__ == "__main__":
         if not args.init:
             print("错误: --upload 需要配合 --init 使用")
             sys.exit(1)
-        if sys.platform != 'win32':
+        if sys.platform != "win32":
             print("错误: --upload 仅在 Windows 平台可用")
             sys.exit(1)
         # 构建 cos_manager.py 命令: 先 init 创建桶, 再 upload
         import subprocess
-        cos_script = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'cos_manager.py')
+
+        cos_script = os.path.join(os.path.dirname(__file__), "..", "scripts", "cos_manager.py")
         auth_args = []
         if args.secret_id and args.secret_key:
-            auth_args = ['--secret-id', args.secret_id, '--secret-key', args.secret_key]
+            auth_args = ["--secret-id", args.secret_id, "--secret-key", args.secret_key]
 
         # 确保桶存在
-        init_cmd = [sys.executable, cos_script, '--init'] + auth_args
+        init_cmd = [sys.executable, cos_script, "--init"] + auth_args
         result = subprocess.run(init_cmd, cwd=os.path.dirname(os.path.dirname(__file__)))
         if result.returncode != 0:
             print("错误: COS 桶初始化失败")
             sys.exit(result.returncode)
 
         # 上传模型
-        upload_cmd = [sys.executable, cos_script, '--upload'] + auth_args
-        result = subprocess.run(
-            upload_cmd,
-            cwd=os.path.dirname(os.path.dirname(__file__))
-        )
+        upload_cmd = [sys.executable, cos_script, "--upload"] + auth_args
+        result = subprocess.run(upload_cmd, cwd=os.path.dirname(os.path.dirname(__file__)))
         sys.exit(result.returncode)
 
     if args.enable_reset_env:
@@ -373,12 +376,13 @@ if __name__ == "__main__":
             main.start(skip_startup_notify=True)
 
             from test_runner import TestRunner
+
             runner = TestRunner(main)
             exit_code = runner.run(args.test)
         except KeyboardInterrupt:
             main.logger.info("Test interrupted")
             exit_code = 1
-        except Exception as exc:
+        except Exception:
             main.logger.exception("Test mode error")
             exit_code = 1
         finally:
@@ -410,5 +414,3 @@ if __name__ == "__main__":
         main.stop(reason="shutdown", detail="Normal shutdown")
         main.logger.info("Stopped")
         _flush_all_loggers()
-
-

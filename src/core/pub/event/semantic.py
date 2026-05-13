@@ -1,4 +1,4 @@
-'''
+"""
 :brief Semantic planning and plan execution events.
 :desc
     Shared semantic/plan trace contracts used by robot edge, backend,
@@ -10,7 +10,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add shared semantic plan events
-'''
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -30,9 +31,10 @@ PLAN_STATUS_ABORTED = "aborted"
 
 @dataclass
 class SemanticRequestEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Semantic planning request from voice/text/backend/Monitor.
-    '''
+    """
+
     text: str = ""
     request_id: str = ""
     entrypoint: str = "text"
@@ -47,9 +49,10 @@ class SemanticRequestEvent(RuntimeMetadataEvent):
 
 @dataclass
 class PlanCandidateEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Candidate plan produced by semantic planner.
-    '''
+    """
+
     request_id: str = ""
     plan_id: str = ""
     summary: str = ""
@@ -63,9 +66,10 @@ class PlanCandidateEvent(RuntimeMetadataEvent):
 
 @dataclass
 class PlanAcceptedEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief User/operator accepted a plan.
-    '''
+    """
+
     request_id: str = ""
     plan_id: str = ""
     accepted_by: str = ""
@@ -75,9 +79,10 @@ class PlanAcceptedEvent(RuntimeMetadataEvent):
 
 @dataclass
 class PlanRejectedEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Plan was rejected or timed out.
-    '''
+    """
+
     request_id: str = ""
     plan_id: str = ""
     reason: str = ""
@@ -87,9 +92,10 @@ class PlanRejectedEvent(RuntimeMetadataEvent):
 
 @dataclass
 class PlanStepStartedEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief PlanExecutor started a step.
-    '''
+    """
+
     plan_id: str = ""
     step_id: str = ""
     action_id: str = ""
@@ -102,9 +108,10 @@ class PlanStepStartedEvent(RuntimeMetadataEvent):
 
 @dataclass
 class PlanStepFinishedEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief PlanExecutor finished a step.
-    '''
+    """
+
     plan_id: str = ""
     step_id: str = ""
     action_id: str = ""
@@ -118,9 +125,10 @@ class PlanStepFinishedEvent(RuntimeMetadataEvent):
 
 @dataclass
 class PlanFinishedEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Plan finished with a terminal state.
-    '''
+    """
+
     plan_id: str = ""
     status: str = PLAN_STATUS_SUCCEEDED
     summary: str = ""
@@ -131,9 +139,10 @@ class PlanFinishedEvent(RuntimeMetadataEvent):
 
 @dataclass
 class PlanAbortEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Request to abort a running plan.
-    '''
+    """
+
     plan_id: str = ""
     reason: str = "user"
     requested_by: str = ""
@@ -142,9 +151,10 @@ class PlanAbortEvent(RuntimeMetadataEvent):
 
 @dataclass
 class PlanTraceEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Generic semantic plan trace payload.
-    '''
+    """
+
     plan_id: str = ""
     step_id: str = ""
     trace_type: str = ""

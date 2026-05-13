@@ -1,4 +1,4 @@
-'''
+"""
 :brief 自主探索子模块
 :desc
     基于 SLAM 栅格地图选择前沿目标，驱动 navigation 前往未探索区域。
@@ -10,7 +10,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief 新增前沿探索生命周期
-'''
+"""
+
 from __future__ import annotations
 
 import math
@@ -51,9 +52,9 @@ STATUS_STOPPED = "stopped"
 
 
 class AutonomousExploration(SubModule):
-    '''
+    """
     :brief 前沿探索模块
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -73,15 +74,19 @@ class AutonomousExploration(SubModule):
         self._current_target: Optional[Tuple[float, float]] = None
 
     def initialize(self, **kwargs: Any) -> None:
-        config = self._load_config("autonomous_exploration", overrides=kwargs, defaults={
-            "enabled": True,
-            "frontier_stride": 3,
-            "min_frontier_distance": 0.35,
-            "goal_yaw": 0.0,
-            "failure_shrink_ratio": 0.75,
-            "min_radius_m": 1.0,
-            "no_go_zones": [],
-        })
+        config = self._load_config(
+            "autonomous_exploration",
+            overrides=kwargs,
+            defaults={
+                "enabled": True,
+                "frontier_stride": 3,
+                "min_frontier_distance": 0.35,
+                "goal_yaw": 0.0,
+                "failure_shrink_ratio": 0.75,
+                "min_radius_m": 1.0,
+                "no_go_zones": [],
+            },
+        )
         self._frontier_stride = int(config.get("frontier_stride", 3))
         self._min_frontier_distance = float(config.get("min_frontier_distance", 0.35))
         self._goal_yaw = float(config.get("goal_yaw", 0.0))
@@ -266,10 +271,9 @@ class AutonomousExploration(SubModule):
                 if math.hypot(x - cx, y - cy) <= radius:
                     return True
             elif zone.get("type") == "rect":
-                if (
-                    float(zone.get("x_min", -math.inf)) <= x <= float(zone.get("x_max", math.inf))
-                    and float(zone.get("y_min", -math.inf)) <= y <= float(zone.get("y_max", math.inf))
-                ):
+                if float(zone.get("x_min", -math.inf)) <= x <= float(zone.get("x_max", math.inf)) and float(
+                    zone.get("y_min", -math.inf)
+                ) <= y <= float(zone.get("y_max", math.inf)):
                     return True
         return False
 
@@ -291,19 +295,25 @@ class AutonomousExploration(SubModule):
         target: Optional[Tuple[float, float]] = None,
         reason: str = "",
     ) -> None:
-        tx, ty = target if target is not None else (
-            float(self.stateStore.get(KEY_EXPLORATION_TARGET_X, 0.0) or 0.0),
-            float(self.stateStore.get(KEY_EXPLORATION_TARGET_Y, 0.0) or 0.0),
+        tx, ty = (
+            target
+            if target is not None
+            else (
+                float(self.stateStore.get(KEY_EXPLORATION_TARGET_X, 0.0) or 0.0),
+                float(self.stateStore.get(KEY_EXPLORATION_TARGET_Y, 0.0) or 0.0),
+            )
         )
-        self.eventBus.publish(ExplorationStatusEvent(
-            source=self.module_name,
-            status=status,
-            target_x=tx,
-            target_y=ty,
-            frontier_count=int(self.stateStore.get(KEY_EXPLORATION_FRONTIER_COUNT, 0) or 0),
-            radius_m=self._radius_m,
-            reason=reason,
-        ))
+        self.eventBus.publish(
+            ExplorationStatusEvent(
+                source=self.module_name,
+                status=status,
+                target_x=tx,
+                target_y=ty,
+                frontier_count=int(self.stateStore.get(KEY_EXPLORATION_FRONTIER_COUNT, 0) or 0),
+                radius_m=self._radius_m,
+                reason=reason,
+            )
+        )
 
 
 __all__ = [

@@ -1,4 +1,4 @@
-'''
+"""
 :brief Semantic planner submodule.
 :desc
     Produces preview plans from local deterministic hot-command routes.
@@ -10,7 +10,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add registry-backed deterministic semantic planner
-'''
+"""
+
 from __future__ import annotations
 
 import re
@@ -42,9 +43,9 @@ logger = Logger.get_logger("SemanticPlanner")
 
 
 class SemanticPlanner(SubModule):
-    '''
+    """
     :brief Local deterministic semantic planner.
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -53,13 +54,17 @@ class SemanticPlanner(SubModule):
         self._capabilities: Optional[CapabilityManifest] = None
 
     def initialize(self, **kwargs) -> None:
-        self._load_config("semantic_planner", overrides=kwargs, defaults={
-            "source_mode": "real",
-            "mode": "router",
-            "confidence": 0.92,
-            "routes": [],
-            "action_aliases": {},
-        })
+        self._load_config(
+            "semantic_planner",
+            overrides=kwargs,
+            defaults={
+                "source_mode": "real",
+                "mode": "router",
+                "confidence": 0.92,
+                "routes": [],
+                "action_aliases": {},
+            },
+        )
         self._registry = load_default_registry()
         self._capabilities = load_default_manifest()
         self.stateStore.set(KEY_ACTION_REGISTRY_VERSION, self._registry.version)
@@ -200,17 +205,23 @@ class SemanticPlanner(SubModule):
             risk = action.get("risk_level", "safe")
             risk_levels.append(risk)
             requires_confirmation = requires_confirmation or bool(raw_step.get("requires_confirmation", risk != "safe"))
-            steps.append({
-                "id": str(raw_step.get("id", f"{plan_id}:step-{index + 1}")),
-                "op": op,
-                "params": params,
-                "source_mode": source_mode,
-            })
+            steps.append(
+                {
+                    "id": str(raw_step.get("id", f"{plan_id}:step-{index + 1}")),
+                    "op": op,
+                    "params": params,
+                    "source_mode": source_mode,
+                }
+            )
 
         if not steps:
             self.stateStore.set(KEY_SEMANTIC_LAST_FAILURE, "plan has no steps")
             return None
-        primary_risk = "dangerous" if "dangerous" in risk_levels else ("needs_confirm" if "needs_confirm" in risk_levels else "safe")
+        primary_risk = (
+            "dangerous"
+            if "dangerous" in risk_levels
+            else ("needs_confirm" if "needs_confirm" in risk_levels else "safe")
+        )
         return PlanCandidateEvent(
             source=self.module_name,
             trace_id=request.trace_id,
@@ -263,15 +274,17 @@ class SemanticPlanner(SubModule):
     def _reject(self, request: SemanticRequestEvent, plan_id: str, reason: str) -> None:
         self.stateStore.set(KEY_SEMANTIC_LAST_FAILURE, reason)
         self.stateStore.set(KEY_SEMANTIC_PLAN_STATUS, PLAN_STATUS_REJECTED)
-        self.eventBus.publish(PlanRejectedEvent(
-            source=self.module_name,
-            trace_id=request.trace_id,
-            correlation_id=request.request_id,
-            causation_id=request.event_id,
-            request_id=request.request_id,
-            plan_id=plan_id,
-            reason=reason,
-        ))
+        self.eventBus.publish(
+            PlanRejectedEvent(
+                source=self.module_name,
+                trace_id=request.trace_id,
+                correlation_id=request.request_id,
+                causation_id=request.event_id,
+                request_id=request.request_id,
+                plan_id=plan_id,
+                reason=reason,
+            )
+        )
 
 
 __all__ = ["SemanticPlanner"]

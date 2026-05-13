@@ -34,10 +34,12 @@ def test_runtime_profile_disables_and_adds_modules_without_mutating_base_config(
 
 
 def test_select_runtime_profile_falls_back_to_default_profile():
-    selected = select_runtime_profile({
-        "default_profile": "dev_car",
-        "profiles": {"dev_car": {"description": "dev"}},
-    })
+    selected = select_runtime_profile(
+        {
+            "default_profile": "dev_car",
+            "profiles": {"dev_car": {"description": "dev"}},
+        }
+    )
 
     assert selected["name"] == "dev_car"
     assert selected["description"] == "dev"

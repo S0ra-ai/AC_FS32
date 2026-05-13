@@ -1,9 +1,10 @@
-'''
+"""
 :brief 后端仿真运行时
 :desc
     在仿真模式下接管机器人控制事件，维护统一的后端仿真状态，
     并发布标准里程计 / LiDAR / 底盘状态事件，供导航、SLAM、感知和前端共用。
-'''
+"""
+
 from __future__ import annotations
 
 import copy
@@ -98,10 +99,10 @@ KEY_TELEOP_INPUT_LATCH_CLEARED_AT = "teleop.input_latch_cleared_at"
 
 
 class SimulationRuntime(SubModule):
-    '''
+    """
     :brief 仿真运行时
     :desc 统一消费机器人控制事件，在仿真模式下维护后端权威状态。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -247,20 +248,24 @@ class SimulationRuntime(SubModule):
                 x = float(obs.get("x", 0.0))
                 y = float(obs.get("y", 0.0))
                 if otype == "circle":
-                    normalized.append({
-                        "type": "circle",
-                        "x": x,
-                        "y": y,
-                        "radius": max(0.02, float(obs.get("radius", 0.1))),
-                    })
+                    normalized.append(
+                        {
+                            "type": "circle",
+                            "x": x,
+                            "y": y,
+                            "radius": max(0.02, float(obs.get("radius", 0.1))),
+                        }
+                    )
                 else:
-                    normalized.append({
-                        "type": "rect",
-                        "x": x,
-                        "y": y,
-                        "width": max(0.02, float(obs.get("width", 0.2))),
-                        "height": max(0.02, float(obs.get("height", 0.2))),
-                    })
+                    normalized.append(
+                        {
+                            "type": "rect",
+                            "x": x,
+                            "y": y,
+                            "width": max(0.02, float(obs.get("width", 0.2))),
+                            "height": max(0.02, float(obs.get("height", 0.2))),
+                        }
+                    )
             self._obstacles = normalized
         self._publish_state()
         return {"status": "ok", "count": len(self._obstacles)}
@@ -277,8 +282,7 @@ class SimulationRuntime(SubModule):
         self._publish_lidar()
         return {"status": "ok", "reset_obstacles": reset_obstacles}
 
-    def inject_odometry(self, *, x: float, y: float, theta: float,
-                        linear_speed: float, angular_speed: float) -> None:
+    def inject_odometry(self, *, x: float, y: float, theta: float, linear_speed: float, angular_speed: float) -> None:
         with self._lock:
             self._state["x"] = float(x)
             self._state["y"] = float(y)
@@ -292,18 +296,19 @@ class SimulationRuntime(SubModule):
         self._publish_state()
         self._publish_odometry()
 
-    def inject_lidar(self, *, ranges: List[float], angle_min: float,
-                     angle_increment: float) -> None:
+    def inject_lidar(self, *, ranges: List[float], angle_min: float, angle_increment: float) -> None:
         scan_points = []
         angle = angle_min
         for distance in ranges:
             scan_points.append((angle, float(distance), 100))
             angle += angle_increment
-        self.eventBus.publish(LidarScanEvent(
-            source=self.module_name,
-            scan_points=scan_points,
-            scan_time=time.time(),
-        ))
+        self.eventBus.publish(
+            LidarScanEvent(
+                source=self.module_name,
+                scan_points=scan_points,
+                scan_time=time.time(),
+            )
+        )
 
     def _on_sim_enter(self, event: SimulationModeEnterEvent) -> None:
         platform_key = str(event.platform_type or "car").strip().lower()
@@ -343,6 +348,7 @@ class SimulationRuntime(SubModule):
         self.eventBus.publish(ChassisStopEvent(source=self.module_name, emergency=False))
         try:
             from sub.teleop import TeleopEnableEvent
+
             self.eventBus.publish(TeleopEnableEvent(source=self.module_name, enabled=False))
         except ImportError:
             logger.warning("[Sim] TeleopEnableEvent unavailable; cannot disable teleop on simulation enter")
@@ -359,9 +365,7 @@ class SimulationRuntime(SubModule):
                 self._state["angular_speed"],
             )
             self._timed_action = None
-        self._set_last_command(
-            f"move({event.linear_speed:.3f},{event.angular_speed:.3f})"
-        )
+        self._set_last_command(f"move({event.linear_speed:.3f},{event.angular_speed:.3f})")
         self._publish_state()
         self._publish_chassis_status()
 
@@ -432,11 +436,13 @@ class SimulationRuntime(SubModule):
             self._publish_state()
             self._publish_chassis_status()
         except Exception as exc:
-            self.eventBus.publish(MotionErrorEvent(
-                source=self.module_name,
-                error_type="SIMULATION_MOTION_FAILED",
-                error_message=str(exc),
-            ))
+            self.eventBus.publish(
+                MotionErrorEvent(
+                    source=self.module_name,
+                    error_type="SIMULATION_MOTION_FAILED",
+                    error_message=str(exc),
+                )
+            )
 
     def _on_buzzer(self, event: BuzzerEvent) -> None:
         if not self._simulation_active():
@@ -493,11 +499,13 @@ class SimulationRuntime(SubModule):
                 imu = (0.0, 0.0, 1.0, 0.0, 0.0, self._state["angular_speed"])
             if event.sensor_type in ("battery", "all"):
                 battery = self._battery_mv
-        self.eventBus.publish(SensorDataEvent(
-            source=self.module_name,
-            imu=imu,
-            battery_mv=battery,
-        ))
+        self.eventBus.publish(
+            SensorDataEvent(
+                source=self.module_name,
+                imu=imu,
+                battery_mv=battery,
+            )
+        )
 
     def _on_sim_odometry(self, event: SimulationOdometryEvent) -> None:
         if not self._simulation_active():
@@ -565,12 +573,14 @@ class SimulationRuntime(SubModule):
             self._publish_lidar()
         if collided and now - self._last_collision_ts >= 1.0:
             self._last_collision_ts = now
-            self.eventBus.publish(ObstacleDetectedEvent(
-                source=self.module_name,
-                distance=0.0,
-                angle=0.0,
-                obstacle_count=1,
-            ))
+            self.eventBus.publish(
+                ObstacleDetectedEvent(
+                    source=self.module_name,
+                    distance=0.0,
+                    angle=0.0,
+                    obstacle_count=1,
+                )
+            )
 
     def _update_timed_action_locked(self, now: float) -> None:
         if not self._timed_action:
@@ -587,19 +597,23 @@ class SimulationRuntime(SubModule):
         self.stateStore.set(KEY_CHASSIS_PRESET_ACTION, "")
 
         if kind == "preset" and action_name:
-            self.eventBus.publish(ChassisPresetActionCompleteEvent(
-                source=self.module_name,
-                action=action_name,
-                success=True,
-                actual_duration=0.0,
-            ))
+            self.eventBus.publish(
+                ChassisPresetActionCompleteEvent(
+                    source=self.module_name,
+                    action=action_name,
+                    success=True,
+                    actual_duration=0.0,
+                )
+            )
         elif kind == "motion":
-            self.eventBus.publish(MotionCompleteEvent(
-                source=self.module_name,
-                success=True,
-                actual_angle=steering_angle,
-                actual_duration=0.0,
-            ))
+            self.eventBus.publish(
+                MotionCompleteEvent(
+                    source=self.module_name,
+                    success=True,
+                    actual_angle=steering_angle,
+                    actual_duration=0.0,
+                )
+            )
 
     def _integrate_pose_locked(self, dt: float) -> None:
         linear = float(self._state["linear_speed"])
@@ -644,10 +658,12 @@ class SimulationRuntime(SubModule):
         corners = [(hw, hh), (hw, -hh), (-hw, -hh), (-hw, hh)]
         rotated = []
         for px, py in corners:
-            rotated.append((
-                x + px * math.cos(theta) - py * math.sin(theta),
-                y + px * math.sin(theta) + py * math.cos(theta),
-            ))
+            rotated.append(
+                (
+                    x + px * math.cos(theta) - py * math.sin(theta),
+                    y + px * math.sin(theta) + py * math.cos(theta),
+                )
+            )
 
         for obs in self._obstacles:
             if obs.get("type") == "circle":
@@ -683,7 +699,9 @@ class SimulationRuntime(SubModule):
 
             chassis_state = STATE_CHASSIS_IDLE
             if abs(self._state["linear_speed"]) > 0.01 or abs(self._state["angular_speed"]) > 0.01:
-                chassis_state = STATE_CHASSIS_TURNING if abs(self._state["angular_speed"]) > 0.01 else STATE_CHASSIS_MOVING
+                chassis_state = (
+                    STATE_CHASSIS_TURNING if abs(self._state["angular_speed"]) > 0.01 else STATE_CHASSIS_MOVING
+                )
 
             if self.stateStore.get(KEY_CHASSIS_STATE) != STATE_CHASSIS_EMERGENCY_STOP:
                 self.stateStore.set(KEY_CHASSIS_STATE, chassis_state)
@@ -696,46 +714,57 @@ class SimulationRuntime(SubModule):
             self.stateStore.set(KEY_CHASSIS_ODOM_YAW, self._state["theta"])
             self.stateStore.set(KEY_CHASSIS_ODOM_LINEAR_SPEED, self._state["linear_speed"])
             self.stateStore.set(KEY_CHASSIS_ODOM_ANGULAR_SPEED, self._state["angular_speed"])
-            self.stateStore.set(KEY_CHASSIS_IMU_DATA, (
-                0.0,
-                0.0,
-                1.0,
-                0.0,
-                0.0,
-                self._state["angular_speed"],
-            ))
+            self.stateStore.set(
+                KEY_CHASSIS_IMU_DATA,
+                (
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    self._state["angular_speed"],
+                ),
+            )
             self.stateStore.set(KEY_CHASSIS_BATTERY_MV, self._battery_mv)
             if reset_pose:
                 self.stateStore.set(KEY_CHASSIS_PRESET_ACTION, "")
 
     def _publish_odometry(self) -> None:
         with self._lock:
-            self.eventBus.publish(OdometryUpdateEvent(
-                source=self.module_name,
-                x=self._state["x"],
-                y=self._state["y"],
-                yaw=self._state["theta"],
-                linear_speed=self._state["linear_speed"],
-                angular_speed=self._state["angular_speed"],
-            ))
+            self.eventBus.publish(
+                OdometryUpdateEvent(
+                    source=self.module_name,
+                    x=self._state["x"],
+                    y=self._state["y"],
+                    yaw=self._state["theta"],
+                    linear_speed=self._state["linear_speed"],
+                    angular_speed=self._state["angular_speed"],
+                )
+            )
 
     def _publish_lidar(self) -> None:
         with self._lock:
             scan_points = self._build_lidar_scan_locked()
-        self.eventBus.publish(LidarScanEvent(
-            source=self.module_name,
-            scan_points=scan_points,
-            scan_time=time.time(),
-        ))
+        self.eventBus.publish(
+            LidarScanEvent(
+                source=self.module_name,
+                scan_points=scan_points,
+                scan_time=time.time(),
+            )
+        )
 
     def _publish_chassis_status(self, emergency: bool = False) -> None:
-        state = STATE_CHASSIS_EMERGENCY_STOP if emergency else self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
-        self.eventBus.publish(ChassisStatusEvent(
-            source=self.module_name,
-            state=state,
-            linear_speed=float(self.stateStore.get(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)),
-            angular_speed=float(self.stateStore.get(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)),
-        ))
+        state = (
+            STATE_CHASSIS_EMERGENCY_STOP if emergency else self.stateStore.get(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
+        )
+        self.eventBus.publish(
+            ChassisStatusEvent(
+                source=self.module_name,
+                state=state,
+                linear_speed=float(self.stateStore.get(KEY_CHASSIS_CURRENT_LINEAR_SPEED, 0.0)),
+                angular_speed=float(self.stateStore.get(KEY_CHASSIS_CURRENT_ANGULAR_SPEED, 0.0)),
+            )
+        )
 
     def _build_lidar_scan_locked(self) -> List[Tuple[float, float, int]]:
         scan_points: List[Tuple[float, float, int]] = []
@@ -763,8 +792,7 @@ class SimulationRuntime(SubModule):
                 min_dist = dist
         return min_dist
 
-    def _ray_rect_intersect(self, ox: float, oy: float, dx: float, dy: float,
-                            rect: Dict[str, Any]) -> float:
+    def _ray_rect_intersect(self, ox: float, oy: float, dx: float, dy: float, rect: Dict[str, Any]) -> float:
         min_x = float(rect["x"]) - float(rect["width"]) / 2.0
         max_x = float(rect["x"]) + float(rect["width"]) / 2.0
         min_y = float(rect["y"]) - float(rect["height"]) / 2.0
@@ -791,8 +819,7 @@ class SimulationRuntime(SubModule):
                 return self._lidar_range_max
         return t_min if t_min > 0 else self._lidar_range_max
 
-    def _ray_circle_intersect(self, ox: float, oy: float, dx: float, dy: float,
-                              circle: Dict[str, Any]) -> float:
+    def _ray_circle_intersect(self, ox: float, oy: float, dx: float, dy: float, circle: Dict[str, Any]) -> float:
         fx = ox - float(circle["x"])
         fy = oy - float(circle["y"])
         radius = float(circle["radius"])
@@ -877,15 +904,17 @@ class SimulationRuntime(SubModule):
         )
 
     def _reset_pose_locked(self) -> None:
-        self._state.update({
-            "x": 0.0,
-            "y": 0.0,
-            "theta": 0.0,
-            "linear_speed": 0.0,
-            "angular_speed": 0.0,
-            "steering_angle": 0.0,
-            "collided": False,
-        })
+        self._state.update(
+            {
+                "x": 0.0,
+                "y": 0.0,
+                "theta": 0.0,
+                "linear_speed": 0.0,
+                "angular_speed": 0.0,
+                "steering_angle": 0.0,
+                "collided": False,
+            }
+        )
         self.stateStore.set(KEY_CHASSIS_STATE, STATE_CHASSIS_IDLE)
 
     def _default_peripherals(self) -> Dict[str, Any]:
@@ -919,20 +948,24 @@ class SimulationRuntime(SubModule):
                 geometry = controller_cfg.get("geometry", {})
                 limits = controller_cfg.get("limits", {})
                 presets = controller_cfg.get("presets", {})
-                car.update({
-                    "wheelbase": float(geometry.get("wheelbase", car["wheelbase"])),
-                    "track_width": float(geometry.get("track_width", car["track_width"])),
-                    "body_length": max(0.175, float(geometry.get("wheelbase", car["wheelbase"])) + 0.03),
-                    "body_width": float(geometry.get("track_width", car["body_width"])),
-                    "max_linear_speed": float(limits.get("max_linear_speed", car["max_linear_speed"])),
-                    "max_angular_speed": float(limits.get("max_angular_speed", car["max_angular_speed"])),
-                    "max_steering_angle": math.radians(float(limits.get("max_steering_angle", 29.0))),
-                    "default_linear_speed": float(presets.get("default_linear_speed", car["default_linear_speed"])),
-                    "turn_angular_speed": float(presets.get("turn_angular_speed", car["turn_angular_speed"])),
-                    "arc_angular_speed": float(presets.get("arc_angular_speed", car["arc_angular_speed"])),
-                    "speed_step": float(presets.get("speed_step", car["speed_step"])),
-                    "min_linear_for_rotate": float(presets.get("min_linear_for_rotate", car["min_linear_for_rotate"])),
-                })
+                car.update(
+                    {
+                        "wheelbase": float(geometry.get("wheelbase", car["wheelbase"])),
+                        "track_width": float(geometry.get("track_width", car["track_width"])),
+                        "body_length": max(0.175, float(geometry.get("wheelbase", car["wheelbase"])) + 0.03),
+                        "body_width": float(geometry.get("track_width", car["body_width"])),
+                        "max_linear_speed": float(limits.get("max_linear_speed", car["max_linear_speed"])),
+                        "max_angular_speed": float(limits.get("max_angular_speed", car["max_angular_speed"])),
+                        "max_steering_angle": math.radians(float(limits.get("max_steering_angle", 29.0))),
+                        "default_linear_speed": float(presets.get("default_linear_speed", car["default_linear_speed"])),
+                        "turn_angular_speed": float(presets.get("turn_angular_speed", car["turn_angular_speed"])),
+                        "arc_angular_speed": float(presets.get("arc_angular_speed", car["arc_angular_speed"])),
+                        "speed_step": float(presets.get("speed_step", car["speed_step"])),
+                        "min_linear_for_rotate": float(
+                            presets.get("min_linear_for_rotate", car["min_linear_for_rotate"])
+                        ),
+                    }
+                )
             except Exception as exc:
                 self.logger.debug(f"加载小车仿真配置失败: {exc}")
 
@@ -940,17 +973,18 @@ class SimulationRuntime(SubModule):
             "car": car,
             "test": copy.deepcopy(car),
         }
-        specs["test"].update({
-            "body_length": 0.20,
-            "body_width": 0.20,
-            "max_linear_speed": 1.0,
-            "max_angular_speed": 2.0,
-            "max_steering_angle": math.radians(35.0),
-        })
+        specs["test"].update(
+            {
+                "body_length": 0.20,
+                "body_width": 0.20,
+                "max_linear_speed": 1.0,
+                "max_angular_speed": 2.0,
+                "max_steering_angle": math.radians(35.0),
+            }
+        )
         return specs
 
-    def _sync_platform_states(self, active: Optional[bool] = None,
-                              platform_key: Optional[str] = None) -> None:
+    def _sync_platform_states(self, active: Optional[bool] = None, platform_key: Optional[str] = None) -> None:
         physical = self.get_physical_platform()
         sim_active = self._simulation_active() if active is None else bool(active)
         key = platform_key or self._platform_key

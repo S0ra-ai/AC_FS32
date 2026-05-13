@@ -1,4 +1,4 @@
-'''
+"""
 :brief Runtime profile helpers.
 :desc Applies named deployment profiles to submodule configuration without mutating source JSON.
 
@@ -8,7 +8,8 @@
 :history
     0.1.0 - 2026/04/27
         :brief Add runtime profile merge helpers
-'''
+"""
+
 from __future__ import annotations
 
 import copy
@@ -16,12 +17,12 @@ from typing import Any, Dict, List
 
 
 def apply_runtime_profile(submodule_config: Dict[str, Any], profile: Dict[str, Any]) -> Dict[str, Any]:
-    '''
+    """
     :brief Merge a runtime profile into submodule configuration.
     :param submodule_config: Parsed config/submodules.json content
     :param profile: One profile object from config/runtime_profiles.json
     :return: New merged config
-    '''
+    """
     merged = copy.deepcopy(submodule_config)
     modules = merged.setdefault("modules", {})
     base_enabled = list(merged.get("enabled_modules", []))
@@ -55,9 +56,9 @@ def apply_runtime_profile(submodule_config: Dict[str, Any], profile: Dict[str, A
 
 
 def select_runtime_profile(profiles_config: Dict[str, Any], requested: str = "") -> Dict[str, Any]:
-    '''
+    """
     :brief Select a profile by name, falling back to default_profile.
-    '''
+    """
     profiles = profiles_config.get("profiles", {}) if isinstance(profiles_config, dict) else {}
     if not isinstance(profiles, dict):
         return {}

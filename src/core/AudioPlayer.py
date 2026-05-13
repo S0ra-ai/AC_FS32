@@ -1,4 +1,4 @@
-'''
+"""
 :brief 通用音效播放器
 :desc 提供事件驱动的音效播放能力，支持异步播放和优先级控制
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import logging
@@ -30,13 +31,13 @@ AUDIO_DIR = PROJECT_ROOT / "src" / "data" / "audio"
 
 
 class AudioPlayer:
-    '''
+    """
     :brief 事件驱动的音效播放器
     :desc
         通过 PlaySoundEvent 事件触发音效播放，
         支持异步播放（不阻塞事件循环）和优先级控制。
         音效文件存放在 src/data/audio/ 目录。
-    '''
+    """
 
     def __init__(self, event_bus: Optional["EventBus"] = None, audio_dir: Optional[Path] = None):
         self._event_bus = event_bus
@@ -51,12 +52,12 @@ class AudioPlayer:
         logger.info(f"[Init] AudioPlayer initialized, audio_dir={self._audio_dir}")
 
     def play(self, sound_name: str, blocking: bool = False) -> bool:
-        '''
+        """
         :brief 播放指定音效
         :param sound_name: 音效名称（不含扩展名，如 "wakeup"）
         :param blocking: 是否阻塞等待播放完成
         :return: 是否成功启动播放
-        '''
+        """
         wav_path = self._resolve_path(sound_name)
         if wav_path is None:
             logger.warning(f"[Play] Sound not found: {sound_name}")
@@ -66,8 +67,7 @@ class AudioPlayer:
             return self._play_wav(wav_path)
         else:
             thread = threading.Thread(
-                target=self._play_wav, args=(wav_path,),
-                name=f"AudioPlayer-{sound_name}", daemon=True
+                target=self._play_wav, args=(wav_path,), name=f"AudioPlayer-{sound_name}", daemon=True
             )
             with self._lock:
                 self._current_thread = thread
@@ -75,40 +75,40 @@ class AudioPlayer:
             return True
 
     def stop(self):
-        '''
+        """
         :brief 停止当前播放
-        '''
+        """
         with self._lock:
             self._stop_flag = True
 
     def shutdown(self):
-        '''
+        """
         :brief 关闭播放器，取消事件订阅
-        '''
+        """
         if self._event_bus:
             self._event_bus.unsubscribe(PlaySoundEvent, self._on_play_sound)
         self.stop()
         logger.info("[Shutdown] AudioPlayer stopped")
 
     def list_sounds(self) -> list:
-        '''
+        """
         :brief 列出所有可用音效
         :return: 音效名称列表
-        '''
+        """
         if not self._audio_dir.exists():
             return []
         return [f.stem for f in self._audio_dir.glob("*.wav")]
 
     def _on_play_sound(self, event: PlaySoundEvent):
-        '''
+        """
         :brief PlaySoundEvent 事件处理
-        '''
+        """
         self.play(event.sound_name, blocking=event.blocking)
 
     def _resolve_path(self, sound_name: str) -> Optional[Path]:
-        '''
+        """
         :brief 解析音效文件路径
-        '''
+        """
         if not sound_name:
             return None
         wav_path = self._audio_dir / f"{sound_name}.wav"
@@ -121,20 +121,21 @@ class AudioPlayer:
         return None
 
     def _play_wav(self, wav_path: Path) -> bool:
-        '''
+        """
         :brief 使用 PyAudio 播放 WAV 文件
-        '''
+        """
         self._stop_flag = False
         try:
             import pyaudio
-            wf = wave.open(str(wav_path), 'rb')
+
+            wf = wave.open(str(wav_path), "rb")
             pa = pyaudio.PyAudio()
 
             stream = pa.open(
                 format=pa.get_format_from_width(wf.getsampwidth()),
                 channels=wf.getnchannels(),
                 rate=wf.getframerate(),
-                output=True
+                output=True,
             )
 
             chunk_size = 1024

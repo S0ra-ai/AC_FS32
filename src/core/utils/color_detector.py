@@ -1,4 +1,4 @@
-'''
+"""
 :brief 颜色检测器
 :desc 基于 LAB 颜色空间的目标颜色检测，支持多颜色阈值配置
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 from typing import Dict, List, Optional, Tuple
@@ -26,12 +27,12 @@ except ImportError:
 
 
 class ColorDetector:
-    '''
+    """
     :brief LAB 颜色空间目标检测器
     :desc
         将图像转换至 LAB 颜色空间后，根据预设阈值创建二值掩码，
         通过轮廓检测定位目标区域，返回最大轮廓的质心与外接矩形。
-    '''
+    """
 
     def __init__(
         self,
@@ -39,25 +40,23 @@ class ColorDetector:
         min_contour_area: int = 100,
         blur_kernel_size: int = 5,
     ):
-        '''
+        """
         :brief 初始化颜色检测器
         :param color_thresholds: 颜色阈值字典 {name: [L_min, L_max, A_min, A_max, B_min, B_max]}
         :param min_contour_area: 最小轮廓面积（像素）
         :param blur_kernel_size: 高斯模糊核大小
-        '''
+        """
         self.thresholds = color_thresholds
         self.min_contour_area = min_contour_area
         self.blur_kernel_size = blur_kernel_size
 
-    def detect(
-        self, frame: "np.ndarray", target_color: str
-    ) -> Optional[Tuple[int, int, int, int]]:
-        '''
+    def detect(self, frame: "np.ndarray", target_color: str) -> Optional[Tuple[int, int, int, int]]:
+        """
         :brief 在帧中检测目标颜色
         :param frame: BGR 格式图像帧
         :param target_color: 目标颜色名称（需在 thresholds 中已注册）
         :return: (cx, cy, w, h) 质心坐标与外接矩形宽高，未检测到返回 None
-        '''
+        """
         if cv2 is None or np is None:
             return None
 
@@ -115,7 +114,7 @@ class ColorDetector:
         x_start: float = 0.0,
         x_end: float = 1.0,
     ) -> Optional[Tuple[int, int, int, int]]:
-        '''
+        """
         :brief 在指定 ROI 区域内检测目标颜色
         :param frame: BGR 格式图像帧
         :param target_color: 目标颜色名称
@@ -124,7 +123,7 @@ class ColorDetector:
         :param x_start: ROI 横向起始比例 (0-1)
         :param x_end: ROI 横向结束比例 (0-1)
         :return: (cx, cy, w, h) 相对于原图的质心坐标与宽高，未检测到返回 None
-        '''
+        """
         if cv2 is None or np is None:
             return None
 

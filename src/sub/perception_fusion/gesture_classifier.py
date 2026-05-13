@@ -1,4 +1,4 @@
-'''
+"""
 :brief 手势方向分类器
 :desc 基于 cv2.fitLine 的手势运动方向分类，从 bak/ ROS2 代码迁移重构
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2025/07/15
         :brief 初始版本，从 ROS2 迁移到事件驱动架构
-'''
+"""
+
 from __future__ import annotations
 
 import math
@@ -26,33 +27,34 @@ except ImportError:
     np = None
 
 DEFAULT_CONFIG = {
-    "min_points": 5,            # 最少分类点数
-    "max_points": 30,           # 轨迹缓冲区上限
-    "horizontal_threshold": 30, # 水平判定阈值 (度)
-    "vertical_threshold": 60,   # 垂直判定阈值 (度)
+    "min_points": 5,  # 最少分类点数
+    "max_points": 30,  # 轨迹缓冲区上限
+    "horizontal_threshold": 30,  # 水平判定阈值 (度)
+    "vertical_threshold": 60,  # 垂直判定阈值 (度)
 }
 
 
 @dataclass
 class GestureResult:
-    '''手势分类结果'''
-    gesture: str = "none"       # "left" | "right" | "forward" | "backward" | "none"
-    confidence: float = 0.0     # 0.0 ~ 1.0
-    angle: float = 0.0          # 拟合直线角度 (度)
+    """手势分类结果"""
+
+    gesture: str = "none"  # "left" | "right" | "forward" | "backward" | "none"
+    confidence: float = 0.0  # 0.0 ~ 1.0
+    angle: float = 0.0  # 拟合直线角度 (度)
 
 
 class GestureClassifier:
-    '''
+    """
     :brief 手势运动方向分类器
     :desc 积累手部轨迹点，通过 cv2.fitLine 拟合方向并分类。
           纯计算类，无副作用。
-    '''
+    """
 
     def __init__(self, config: Optional[dict] = None):
-        '''
+        """
         :brief 初始化手势分类器
         :param config: 配置字典，缺省使用 DEFAULT_CONFIG
-        '''
+        """
         cfg = {**DEFAULT_CONFIG, **(config or {})}
 
         self._min_points: int = cfg["min_points"]
@@ -66,11 +68,11 @@ class GestureClassifier:
         self._last_point: Optional[tuple] = None
 
     def add_point(self, x: float, y: float) -> None:
-        '''
+        """
         :brief 添加手部位置点到轨迹缓冲
         :param x: 手部 x 坐标（图像坐标系）
         :param y: 手部 y 坐标（图像坐标系）
-        '''
+        """
         if self._last_point is not None:
             x_diff = x - self._last_point[0]
             y_diff = y - self._last_point[1]
@@ -88,10 +90,10 @@ class GestureClassifier:
             self._up_down = self._up_down[-max_deltas:]
 
     def classify(self) -> GestureResult:
-        '''
+        """
         :brief 分析累积轨迹并分类手势方向
         :return GestureResult 包含手势名称、置信度和拟合角度
-        '''
+        """
         result = GestureResult()
 
         if len(self._points) < self._min_points:
@@ -127,9 +129,9 @@ class GestureClassifier:
         return result
 
     def reset(self) -> None:
-        '''
+        """
         :brief 清空轨迹缓冲
-        '''
+        """
         self._points.clear()
         self._left_right.clear()
         self._up_down.clear()
@@ -140,13 +142,13 @@ class GestureClassifier:
     # ------------------------------------------------------------------
 
     def _calc_confidence(self, angle: float, point_count: int) -> float:
-        '''
+        """
         :brief 计算分类置信度
         :desc 综合考虑点数量和角度与死区中心的距离
         :param angle: 拟合角度 (度)
         :param point_count: 轨迹点数量
         :return 0.0 ~ 1.0 的置信度
-        '''
+        """
         h_thresh = self._horizontal_threshold
         v_thresh = self._vertical_threshold
         deadband_center = (h_thresh + v_thresh) / 2.0

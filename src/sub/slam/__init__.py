@@ -1,4 +1,4 @@
-'''
+"""
 :brief SLAM 子模块
 :desc
     基于 2D 占据栅格的简化 SLAM 实现。
@@ -17,7 +17,8 @@
         :brief 新增 local/remote/hybrid 三种模式
     1.0.0 - 2025/01/15
         :brief 初始创建
-'''
+"""
+
 from __future__ import annotations
 
 import os
@@ -77,13 +78,13 @@ _MAP_PUBLISH_THRESHOLD = 100
 
 
 class SlamModule(SubModule):
-    '''
+    """
     :brief 2D 占据栅格 SLAM 模块
     :desc
         接收里程计和 LiDAR 数据，通过 Bresenham 光线投射更新占据栅格。
         在栅格发生显著变化时通过 EventBus 发布 MapUpdateEvent，
         并将栅格数据存入 DataBuffer 供导航模块使用。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -121,10 +122,10 @@ class SlamModule(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs: Any) -> None:
-        '''
+        """
         :brief 初始化 SLAM 模块
         :param kwargs: 覆盖配置参数
-        '''
+        """
         config = self._load_config("slam", overrides=kwargs)
 
         # 运行模式
@@ -219,9 +220,9 @@ class SlamModule(SubModule):
         self.logger.info("[Init] SLAM 初始化完成")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭 SLAM 模块
-        '''
+        """
         self._running = False
 
         # 等待自动保存线程退出
@@ -258,9 +259,9 @@ class SlamModule(SubModule):
         self.logger.info("[Shutdown] SLAM 已关闭")
 
     def restart(self, **kwargs: Any) -> None:
-        '''
+        """
         :brief 重启 SLAM 模块
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved_config = self._load_config_from_store()
@@ -270,9 +271,9 @@ class SlamModule(SubModule):
     # ============ 事件处理 ============
 
     def _on_odometry(self, event: OdometryUpdateEvent) -> None:
-        '''
+        """
         :brief 处理里程计更新，同步机器人位姿
-        '''
+        """
         with self._pose_lock:
             self._pose_x = event.x
             self._pose_y = event.y
@@ -286,13 +287,13 @@ class SlamModule(SubModule):
         self.stateStore.set(KEY_SLAM_POSE_YAW, event.yaw)
 
     def _on_lidar_scan(self, event: LidarScanEvent) -> None:
-        '''
+        """
         :brief 处理 LiDAR 扫描数据
         :desc
             local 模式: 更新本地占据栅格
             remote 模式: 仅转发原始数据到后端（via ws_streamer）
             hybrid 模式: 降分辨率本地更新 + 转发原始数据
-        '''
+        """
         if not self._running:
             return
 
@@ -318,27 +319,27 @@ class SlamModule(SubModule):
                 self._last_published_count = self._update_count
 
     def _on_start(self, event: SlamStartEvent) -> None:
-        '''
+        """
         :brief 启动 SLAM 建图
-        '''
+        """
         self._running = True
         self.stateStore.set(KEY_SLAM_RUNNING, True)
         self.stateStore.set(KEY_NAV_SLAM_ACTIVE, True)
         self.logger.info("[Control] SLAM 已启动")
 
     def _on_stop(self, event: SlamStopEvent) -> None:
-        '''
+        """
         :brief 停止 SLAM 建图（保留地图数据）
-        '''
+        """
         self._running = False
         self.stateStore.set(KEY_SLAM_RUNNING, False)
         self.stateStore.set(KEY_NAV_SLAM_ACTIVE, False)
         self.logger.info("[Control] SLAM 已停止")
 
     def _on_save_map(self, event: SlamSaveMapEvent) -> None:
-        '''
+        """
         :brief 处理保存地图事件
-        '''
+        """
         filename = event.filename if event.filename else None
         try:
             self.save_map(filename)
@@ -346,33 +347,32 @@ class SlamModule(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_load_map(self, event: SlamLoadMapEvent) -> None:
-        '''
+        """
         :brief 处理加载地图事件
-        '''
+        """
         try:
             self.load_map(event.filename)
         except Exception as e:
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_reset_map(self, event: SlamResetMapEvent) -> None:
-        '''
+        """
         :brief 处理重置地图事件
-        '''
+        """
         self.reset_map()
 
     def _on_remote_map(self, event: MapReceivedEvent) -> None:
-        '''
+        """
         :brief 接收后端处理完的地图数据
         :desc
             remote/hybrid 模式下，后端通过 ws_streamer 回传处理后的地图。
             将地图数据存入 DataBuffer 并发布 MapUpdateEvent。
-        '''
+        """
         if not event.map_data_id:
             return
 
         self.logger.info(
-            f"[Remote] 收到后端地图 {event.map_data_id} "
-            f"({event.width}x{event.height}, res={event.resolution})"
+            f"[Remote] 收到后端地图 {event.map_data_id} ({event.width}x{event.height}, res={event.resolution})"
         )
 
         # 更新状态
@@ -382,21 +382,23 @@ class SlamModule(SubModule):
         self.stateStore.set(KEY_SLAM_MAP_DATA_ID, event.map_data_id)
 
         # 发布地图更新事件供导航等模块使用
-        self.eventBus.publish(MapUpdateEvent(
-            source="slam",
-            map_id=event.map_data_id,
-            resolution=event.resolution,
-            width=event.width,
-            height=event.height,
-        ))
+        self.eventBus.publish(
+            MapUpdateEvent(
+                source="slam",
+                map_id=event.map_data_id,
+                resolution=event.resolution,
+                width=event.width,
+                height=event.height,
+            )
+        )
 
     # ============ 地图操作 ============
 
     def save_map(self, filename: Optional[str] = None) -> None:
-        '''
+        """
         :brief 保存当前地图到文件
         :param filename: 文件名（不含路径和后缀），为 None 则使用 map_id
-        '''
+        """
         if self._grid is None:
             self.logger.warning("[Map] 无栅格数据可保存")
             return
@@ -419,10 +421,10 @@ class SlamModule(SubModule):
         self.logger.info(f"[Map] 地图已保存: {filepath}")
 
     def load_map(self, filename: str) -> None:
-        '''
+        """
         :brief 从文件加载地图
         :param filename: 文件名（不含路径和后缀）
-        '''
+        """
         filepath = os.path.join(self._save_path, filename)
         grid_data, metadata = _load_map_file(filepath)
 
@@ -443,9 +445,9 @@ class SlamModule(SubModule):
         self.logger.info(f"[Map] 地图已加载: {filepath}")
 
     def reset_map(self) -> None:
-        '''
+        """
         :brief 重置地图为全未知状态
-        '''
+        """
         if self._grid is not None:
             self._grid.reset()
         self._update_count = 0
@@ -460,9 +462,9 @@ class SlamModule(SubModule):
     # ============ 内部方法 ============
 
     def _publish_map_update(self) -> None:
-        '''
+        """
         :brief 将栅格数据存入 DataBuffer 并发布 MapUpdateEvent
-        '''
+        """
         if self._grid is None:
             return
 
@@ -500,9 +502,9 @@ class SlamModule(SubModule):
         )
 
     def _auto_save_loop(self) -> None:
-        '''
+        """
         :brief 后台自动保存线程
-        '''
+        """
         while self._running:
             # 分段等待以支持快速退出
             waited = 0.0

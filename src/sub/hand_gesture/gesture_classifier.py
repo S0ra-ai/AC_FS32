@@ -1,4 +1,4 @@
-'''
+"""
 :brief 手势分类器
 :desc
     基于 MediaPipe 21 个手部关键点的手势分类。
@@ -11,11 +11,12 @@
 :history
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import math
-from typing import List, Optional
+from typing import List
 from sub.logger import Logger
 
 logger = Logger.get_logger("GestureClassifier")
@@ -28,12 +29,12 @@ except ImportError:
 
 
 def _vector_2d_angle(v1: "np.ndarray", v2: "np.ndarray") -> float:
-    '''
+    """
     :brief 计算两个二维向量的夹角（度）
     :param v1: 向量1
     :param v2: 向量2
     :return: 夹角（0-180度）
-    '''
+    """
     norm1 = np.linalg.norm(v1)
     norm2 = np.linalg.norm(v2)
 
@@ -46,7 +47,7 @@ def _vector_2d_angle(v1: "np.ndarray", v2: "np.ndarray") -> float:
 
 
 def _compute_finger_angles(landmarks: "np.ndarray") -> List[float]:
-    '''
+    """
     :brief 计算五根手指的弯曲角度
     :desc
         基于 MediaPipe 21 个手部关键点坐标，
@@ -54,7 +55,7 @@ def _compute_finger_angles(landmarks: "np.ndarray") -> List[float]:
         landmarks 形状：(21, 2) 或 (21, 3)，取前两维 (x, y)。
     :param landmarks: 关键点坐标数组
     :return: [拇指角, 食指角, 中指角, 无名指角, 小指角]
-    '''
+    """
     pts = landmarks[:, :2]  # 只取 x, y
 
     angles = []
@@ -98,24 +99,24 @@ def _compute_finger_angles(landmarks: "np.ndarray") -> List[float]:
 
 
 class GestureClassifier:
-    '''
+    """
     :brief 手势分类器
     :desc
         通过手指弯曲角度匹配预定义手势。
         支持识别：fist, open_palm, thumbs_up, peace, ok 等手势。
-    '''
+    """
 
     # 角度阈值
-    THR_BENT = 65.0       # 手指弯曲阈值（大于此值认为弯曲）
-    THR_THUMB = 10.0      # 拇指弯曲阈值
-    THR_SLIGHT = 49.0     # 轻微弯曲阈值
+    THR_BENT = 65.0  # 手指弯曲阈值（大于此值认为弯曲）
+    THR_THUMB = 10.0  # 拇指弯曲阈值
+    THR_SLIGHT = 49.0  # 轻微弯曲阈值
 
     def classify(self, hand_landmarks: "np.ndarray") -> str:
-        '''
+        """
         :brief 从 21 个手部关键点分类手势
         :param hand_landmarks: (21, 2) 或 (21, 3) 的关键点坐标数组
         :return: 手势名称字符串，无法识别时返回 "unknown"
-        '''
+        """
         if np is None:
             return "unknown"
 
@@ -131,83 +132,101 @@ class GestureClassifier:
             return "unknown"
 
     def _match_gesture(self, angles: List[float]) -> str:
-        '''
+        """
         :brief 根据五指角度匹配手势
         :param angles: [拇指, 食指, 中指, 无名指, 小指] 的角度列表
         :return: 手势名称
-        '''
+        """
         thumb, index, middle, ring, pinky = angles
 
         # fist: 所有手指弯曲
-        if (thumb > self.THR_THUMB
-                and index > self.THR_BENT
-                and middle > self.THR_BENT
-                and ring > self.THR_BENT
-                and pinky > self.THR_BENT):
+        if (
+            thumb > self.THR_THUMB
+            and index > self.THR_BENT
+            and middle > self.THR_BENT
+            and ring > self.THR_BENT
+            and pinky > self.THR_BENT
+        ):
             return "fist"
 
         # open_palm (five): 所有手指伸展
-        if (thumb < self.THR_SLIGHT
-                and index < self.THR_SLIGHT
-                and middle < self.THR_SLIGHT
-                and ring < self.THR_SLIGHT
-                and pinky < self.THR_SLIGHT):
+        if (
+            thumb < self.THR_SLIGHT
+            and index < self.THR_SLIGHT
+            and middle < self.THR_SLIGHT
+            and ring < self.THR_SLIGHT
+            and pinky < self.THR_SLIGHT
+        ):
             return "open_palm"
 
         # thumbs_up: 仅拇指伸展
-        if (thumb < self.THR_THUMB
-                and index > self.THR_BENT
-                and middle > self.THR_BENT
-                and ring > self.THR_BENT
-                and pinky > self.THR_BENT):
+        if (
+            thumb < self.THR_THUMB
+            and index > self.THR_BENT
+            and middle > self.THR_BENT
+            and ring > self.THR_BENT
+            and pinky > self.THR_BENT
+        ):
             return "thumbs_up"
 
         # peace (two): 食指+中指伸展，其余弯曲
-        if (thumb > self.THR_THUMB
-                and index < self.THR_SLIGHT
-                and middle < self.THR_SLIGHT
-                and ring > self.THR_BENT
-                and pinky > self.THR_BENT):
+        if (
+            thumb > self.THR_THUMB
+            and index < self.THR_SLIGHT
+            and middle < self.THR_SLIGHT
+            and ring > self.THR_BENT
+            and pinky > self.THR_BENT
+        ):
             return "peace"
 
         # one: 仅食指伸展
-        if (thumb > self.THR_THUMB
-                and index < self.THR_SLIGHT
-                and middle > self.THR_BENT
-                and ring > self.THR_BENT
-                and pinky > self.THR_BENT):
+        if (
+            thumb > self.THR_THUMB
+            and index < self.THR_SLIGHT
+            and middle > self.THR_BENT
+            and ring > self.THR_BENT
+            and pinky > self.THR_BENT
+        ):
             return "one"
 
         # three: 食指+中指+无名指伸展
-        if (thumb > self.THR_THUMB
-                and index < self.THR_SLIGHT
-                and middle < self.THR_SLIGHT
-                and ring < self.THR_SLIGHT
-                and pinky > self.THR_BENT):
+        if (
+            thumb > self.THR_THUMB
+            and index < self.THR_SLIGHT
+            and middle < self.THR_SLIGHT
+            and ring < self.THR_SLIGHT
+            and pinky > self.THR_BENT
+        ):
             return "three"
 
         # four: 除拇指外全部伸展
-        if (thumb > self.THR_THUMB
-                and index < self.THR_SLIGHT
-                and middle < self.THR_SLIGHT
-                and ring < self.THR_SLIGHT
-                and pinky < self.THR_SLIGHT):
+        if (
+            thumb > self.THR_THUMB
+            and index < self.THR_SLIGHT
+            and middle < self.THR_SLIGHT
+            and ring < self.THR_SLIGHT
+            and pinky < self.THR_SLIGHT
+        ):
             return "four"
 
         # ok: 拇指+食指接近（圆圈），其余伸展
-        if (thumb < self.THR_SLIGHT
-                and index < self.THR_SLIGHT
-                and middle > self.THR_BENT
-                and ring > self.THR_BENT
-                and pinky > self.THR_BENT):
+        if (
+            thumb < self.THR_SLIGHT
+            and index < self.THR_SLIGHT
+            and middle > self.THR_BENT
+            and ring > self.THR_BENT
+            and pinky > self.THR_BENT
+        ):
             return "ok"
 
         # six: 拇指+小指伸展，其余弯曲
-        if (thumb < self.THR_THUMB
-                and index > self.THR_BENT
-                and middle > self.THR_BENT
-                and ring > self.THR_BENT
-                and pinky < self.THR_SLIGHT):
+        if (
+            thumb < self.THR_THUMB
+            and index > self.THR_BENT
+            and middle > self.THR_BENT
+            and ring > self.THR_BENT
+            and pinky < self.THR_SLIGHT
+        ):
             return "six"
 
         return "unknown"

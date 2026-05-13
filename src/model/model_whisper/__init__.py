@@ -1,4 +1,4 @@
-'''
+"""
 :brief Whisper 模型加载
 :desc
     OpenAI Whisper 语音识别模型的加载和管理。
@@ -15,7 +15,7 @@
         :brief _resolve_sizes(None) 改为仅检查 default_size，避免误报
     0.1.0 - 2025/12/29
         :brief 初始版本
-'''
+"""
 
 import logging
 import time
@@ -38,10 +38,10 @@ except Exception:
 
 
 class ModelLoader(BaseModelLoader):
-    '''
+    """
     :brief Whisper 模型加载与管理器
-    '''
-    
+    """
+
     # 类属性：模型标识和默认配置
     model_name = "model_whisper"
     default_size = DEFAULT_SIZE
@@ -63,11 +63,11 @@ class ModelLoader(BaseModelLoader):
         logger.debug(f"Whisper model dir: {self.model_dir}")
 
     def get_allSizes(self) -> List[str]:
-        '''
+        """
         :brief 获取所有支持的模型尺寸
-        '''
+        """
         return self._SUPPORTED_SIZES.copy()
-    
+
     def initialize(
         self,
         *,
@@ -76,9 +76,9 @@ class ModelLoader(BaseModelLoader):
         verify_by_loading: bool,
         event_bus: Optional[Any] = None,
     ) -> None:
-        '''
+        """
         :brief 实现模型初始化接口
-        '''
+        """
         initialize_whisper_model(
             first_start=first_start,
             default_size=default_size,
@@ -86,15 +86,13 @@ class ModelLoader(BaseModelLoader):
             event_bus=event_bus,
         )
 
-    def verify(
-        self, size: Optional[str] = None, load: bool = False
-    ) -> Tuple[str, bool]:
-        '''
+    def verify(self, size: Optional[str] = None, load: bool = False) -> Tuple[str, bool]:
+        """
         :brief 验证模型文件完整性
 
         :return
             (size, is_valid)
-        '''
+        """
         sizes = self._resolve_sizes(size)
 
         results = []
@@ -106,9 +104,9 @@ class ModelLoader(BaseModelLoader):
         return results[0] if len(results) == 1 else ("all", all(r[1] for r in results))
 
     def install(self, size: Optional[str] = None) -> Tuple[str, bool]:
-        '''
+        """
         :brief 下载 / 安装 Whisper 模型
-        '''
+        """
         sizes = self._resolve_sizes(size)
 
         success = True
@@ -161,11 +159,7 @@ class ModelLoader(BaseModelLoader):
             model = whisper.load_model(size, download_root=str(self.model_dir))
             elapsed = time.time() - start
 
-            logger.info(
-                f"Model installed: {size}, "
-                f"time={elapsed:.2f}s, "
-                f"dims={model.dims}"
-            )
+            logger.info(f"Model installed: {size}, time={elapsed:.2f}s, dims={model.dims}")
 
             del model
             return True
@@ -176,18 +170,16 @@ class ModelLoader(BaseModelLoader):
 
 
 def _pick_size(loader: ModelLoader, desired: Optional[str]) -> str:
-    '''
+    """
     :brief 确定要使用的模型尺寸，必要时回退到默认值
-    '''
+    """
     available = loader.get_allSizes()
     fallback = desired or DEFAULT_SIZE
 
     if fallback not in available:
         fallback = DEFAULT_SIZE if DEFAULT_SIZE in available else available[0]
         if desired:
-            logger.warning(
-                f"Unsupported Whisper size '{desired}', fallback to '{fallback}'."
-            )
+            logger.warning(f"Unsupported Whisper size '{desired}', fallback to '{fallback}'.")
     return fallback
 
 
@@ -197,9 +189,9 @@ def initialize_whisper_model(
     verify_by_loading: bool,
     event_bus: Optional[Any] = None,
 ) -> None:
-    '''
+    """
     :brief 提供给核心初始化流程的注册入口
-    '''
+    """
     loader = ModelLoader()
     size = _pick_size(loader, default_size)
 
@@ -239,9 +231,9 @@ def initialize_whisper_model(
 
 
 def _publish_external_error(event_bus: Optional[Any], message: str, detail: str) -> None:
-    '''
+    """
     :brief 发布外部错误事件
-    '''
+    """
     if event_bus and ExternalErrorEvent:
         try:
             event_bus.publish(
@@ -271,9 +263,7 @@ def _publish_external_error(event_bus: Optional[Any], message: str, detail: str)
 
 
 if __name__ == "__main__":
-    logging.basicConfig(
-        level=logging.INFO, format="[%(levelname)s] %(name)s: %(message)s"
-    )
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(name)s: %(message)s")
 
     loader = ModelLoader()
 

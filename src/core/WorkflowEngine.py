@@ -1,4 +1,4 @@
-'''
+"""
 :brief 工作流引擎 - 事件驱动的任务流编排
 :desc
     WorkflowEngine 提供基于 JSON 定义的工作流编排能力。
@@ -11,26 +11,27 @@
 :history
     1.0.0 - 2026/03/21
         :brief 初始版本 - 工作流定义/DAG/执行/状态机
-'''
+"""
+
 import json
 import logging
 import threading
 import time
-from collections import defaultdict
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
 
 # ============ 数据结构 ============
 
+
 @dataclass
 class WorkflowStep:
-    '''
+    """
     :brief 工作流步骤定义
-    '''
+    """
+
     id: str = ""
     type: str = ""
     depends_on: List[str] = field(default_factory=list)
@@ -56,9 +57,10 @@ class WorkflowStep:
 
 @dataclass
 class WorkflowDefinition:
-    '''
+    """
     :brief 工作流定义
-    '''
+    """
+
     id: str = ""
     name: str = ""
     description: str = ""
@@ -86,22 +88,23 @@ class WorkflowStatus:
 
 # ============ 工作流引擎 ============
 
+
 class WorkflowEngine:
-    '''
+    """
     :brief 工作流引擎
     :desc
         负责加载、验证、执行工作流定义。
         通过 EventBus 发布/订阅事件完成步骤, 通过 StateStore 共享运行状态。
         同一时刻只允许运行一个工作流, 避免资源冲突。
-    '''
+    """
 
     def __init__(self, event_bus, state_store, submodule_registry=None):
-        '''
+        """
         :brief 初始化工作流引擎
         :param event_bus: EventBus 实例
         :param state_store: StateStore 实例
         :param submodule_registry: 子模块注册表 {name: SubModule}
-        '''
+        """
         self._event_bus = event_bus
         self._state_store = state_store
         self._submodule_registry = submodule_registry or {}
@@ -126,6 +129,7 @@ class WorkflowEngine:
             WorkflowExecuteRequestEvent,
             WorkflowAbortRequestEvent,
         )
+
         self._event_bus.subscribe(WorkflowExecuteRequestEvent, self._on_execute_request)
         self._event_bus.subscribe(WorkflowAbortRequestEvent, self._on_abort_request)
 
@@ -133,16 +137,22 @@ class WorkflowEngine:
         logger.info("[Workflow] WorkflowEngine initialized")
 
     def initialize(self):
-        '''
+        """
         :brief 初始化状态键
-        '''
+        """
         from core.pub.states.workflow import (
-            KEY_WORKFLOW_INITIALIZED, KEY_WORKFLOW_RUNNING,
-            KEY_WORKFLOW_CURRENT_ID, KEY_WORKFLOW_CURRENT_NAME,
-            KEY_WORKFLOW_CURRENT_STEP, KEY_WORKFLOW_STEPS_COMPLETED,
-            KEY_WORKFLOW_STEPS_TOTAL, KEY_WORKFLOW_STATUS,
-            KEY_WORKFLOW_REGISTERED_COUNT, KEY_WORKFLOW_EXECUTION_COUNT,
+            KEY_WORKFLOW_INITIALIZED,
+            KEY_WORKFLOW_RUNNING,
+            KEY_WORKFLOW_CURRENT_ID,
+            KEY_WORKFLOW_CURRENT_NAME,
+            KEY_WORKFLOW_CURRENT_STEP,
+            KEY_WORKFLOW_STEPS_COMPLETED,
+            KEY_WORKFLOW_STEPS_TOTAL,
+            KEY_WORKFLOW_STATUS,
+            KEY_WORKFLOW_REGISTERED_COUNT,
+            KEY_WORKFLOW_EXECUTION_COUNT,
         )
+
         self._state_store.set(KEY_WORKFLOW_INITIALIZED, True)
         self._state_store.set(KEY_WORKFLOW_RUNNING, False)
         self._state_store.set(KEY_WORKFLOW_CURRENT_ID, "")
@@ -158,13 +168,13 @@ class WorkflowEngine:
     # ============ 工作流加载 ============
 
     def load_from_file(self, filepath: str) -> int:
-        '''
+        """
         :brief 从 JSON 文件加载工作流定义
         :param filepath: workflows.json 路径
         :return 加载的工作流数量
-        '''
+        """
         try:
-            with open(filepath, 'r', encoding='utf-8') as f:
+            with open(filepath, "r", encoding="utf-8") as f:
                 data = json.load(f)
 
             workflows = data.get("workflows", [])
@@ -178,6 +188,7 @@ class WorkflowEngine:
 
             if self._initialized:
                 from core.pub.states.workflow import KEY_WORKFLOW_REGISTERED_COUNT
+
                 self._state_store.set(KEY_WORKFLOW_REGISTERED_COUNT, len(self._workflows))
 
             logger.info(f"[Workflow] Loaded {count} workflows from {filepath}")
@@ -193,9 +204,9 @@ class WorkflowEngine:
             return 0
 
     def _parse_workflow(self, data: Dict) -> Optional[WorkflowDefinition]:
-        '''
+        """
         :brief 解析单个工作流定义
-        '''
+        """
         try:
             steps = []
             for s in data.get("steps", []):
@@ -231,9 +242,9 @@ class WorkflowEngine:
             return None
 
     def _validate_workflow(self, wf: WorkflowDefinition) -> bool:
-        '''
+        """
         :brief 验证工作流定义有效性
-        '''
+        """
         if not wf.id:
             logger.error("[Workflow] Workflow missing 'id'")
             return False
@@ -246,8 +257,7 @@ class WorkflowEngine:
             if not step.id:
                 logger.error(f"[Workflow] Step in '{wf.id}' missing 'id'")
                 return False
-            if step.type not in ("publish_event", "wait_event", "check_state",
-                                  "module_action", "delay", "tts_notify"):
+            if step.type not in ("publish_event", "wait_event", "check_state", "module_action", "delay", "tts_notify"):
                 logger.error(f"[Workflow] Step '{step.id}' has invalid type: {step.type}")
                 return False
             for dep in step.depends_on:
@@ -263,9 +273,9 @@ class WorkflowEngine:
         return True
 
     def _has_cycle(self, steps: List[WorkflowStep]) -> bool:
-        '''
+        """
         :brief DAG 环检测 (DFS)
-        '''
+        """
         graph = {s.id: s.depends_on for s in steps}
         visited = set()
         rec_stack = set()
@@ -291,25 +301,27 @@ class WorkflowEngine:
     # ============ 工作流查询 ============
 
     def get_workflows(self) -> List[Dict[str, Any]]:
-        '''
+        """
         :brief 获取所有注册的工作流摘要
-        '''
+        """
         result = []
         for wf in self._workflows.values():
-            result.append({
-                "id": wf.id,
-                "name": wf.name,
-                "description": wf.description,
-                "trigger": wf.trigger,
-                "category": wf.category,
-                "step_count": len(wf.steps),
-            })
+            result.append(
+                {
+                    "id": wf.id,
+                    "name": wf.name,
+                    "description": wf.description,
+                    "trigger": wf.trigger,
+                    "category": wf.category,
+                    "step_count": len(wf.steps),
+                }
+            )
         return result
 
     def get_workflow_detail(self, workflow_id: str) -> Optional[Dict[str, Any]]:
-        '''
+        """
         :brief 获取工作流详情 (包含步骤)
-        '''
+        """
         wf = self._workflows.get(workflow_id)
         if not wf:
             return None
@@ -355,9 +367,9 @@ class WorkflowEngine:
         }
 
     def get_running_status(self) -> Dict[str, Any]:
-        '''
+        """
         :brief 获取当前运行状态
-        '''
+        """
         with self._lock:
             if not self._current_workflow:
                 return {
@@ -378,15 +390,16 @@ class WorkflowEngine:
 
     # ============ 工作流执行 ============
 
-    def execute(self, workflow_id: str, trigger: str = "manual",
-                params_override: Dict[str, Any] = None) -> Tuple[bool, str]:
-        '''
+    def execute(
+        self, workflow_id: str, trigger: str = "manual", params_override: Dict[str, Any] = None
+    ) -> Tuple[bool, str]:
+        """
         :brief 执行工作流
         :param workflow_id: 工作流ID
         :param trigger: 触发方式
         :param params_override: 参数覆盖
         :return (成功, 消息)
-        '''
+        """
         with self._lock:
             if self._current_status == WorkflowStatus.RUNNING:
                 return False, f"Workflow '{self._current_workflow.id}' is already running"
@@ -406,13 +419,16 @@ class WorkflowEngine:
 
         # 发布启动事件
         from core.pub.event.workflow import WorkflowStartedEvent
-        self._event_bus.publish(WorkflowStartedEvent(
-            source="workflow_engine",
-            workflow_id=wf.id,
-            workflow_name=wf.name,
-            total_steps=len(wf.steps),
-            trigger=trigger,
-        ))
+
+        self._event_bus.publish(
+            WorkflowStartedEvent(
+                source="workflow_engine",
+                workflow_id=wf.id,
+                workflow_name=wf.name,
+                total_steps=len(wf.steps),
+                trigger=trigger,
+            )
+        )
 
         self._log(f"Starting workflow: {wf.name} ({wf.id})")
 
@@ -428,9 +444,9 @@ class WorkflowEngine:
         return True, f"Workflow '{wf.name}' started"
 
     def abort(self, reason: str = "user") -> Tuple[bool, str]:
-        '''
+        """
         :brief 中止当前运行的工作流
-        '''
+        """
         with self._lock:
             if self._current_status != WorkflowStatus.RUNNING:
                 return False, "No workflow is running"
@@ -448,9 +464,9 @@ class WorkflowEngine:
         return True, f"Workflow '{wf_id}' abort requested"
 
     def _execute_workflow(self, wf: WorkflowDefinition, params_override: Dict):
-        '''
+        """
         :brief 工作流执行主循环 (在后台线程中运行)
-        '''
+        """
         start_time = time.time()
         completed_steps: Set[str] = set()
 
@@ -458,8 +474,7 @@ class WorkflowEngine:
             # 拓扑排序执行
             while True:
                 if self._abort_flag.is_set():
-                    self._finish_workflow(wf, WorkflowStatus.ABORTED,
-                                          start_time, len(completed_steps))
+                    self._finish_workflow(wf, WorkflowStatus.ABORTED, start_time, len(completed_steps))
                     return
 
                 # 找到可执行的步骤 (所有依赖已完成)
@@ -479,19 +494,14 @@ class WorkflowEngine:
                         all_done = False
 
                 if all_done:
-                    self._finish_workflow(wf, WorkflowStatus.COMPLETED,
-                                          start_time, len(completed_steps))
+                    self._finish_workflow(wf, WorkflowStatus.COMPLETED, start_time, len(completed_steps))
                     return
 
                 if not ready_steps:
                     # 无可执行步骤但未完成 = 死锁或全部失败
-                    has_failed = any(
-                        s in (StepStatus.FAILED, StepStatus.TIMEOUT)
-                        for s in self._step_statuses.values()
-                    )
+                    has_failed = any(s in (StepStatus.FAILED, StepStatus.TIMEOUT) for s in self._step_statuses.values())
                     if has_failed:
-                        self._finish_workflow(wf, WorkflowStatus.FAILED,
-                                              start_time, len(completed_steps))
+                        self._finish_workflow(wf, WorkflowStatus.FAILED, start_time, len(completed_steps))
                         return
                     time.sleep(0.1)
                     continue
@@ -499,30 +509,27 @@ class WorkflowEngine:
                 # 顺序执行就绪步骤 (单工作流模式, 一次执行一个)
                 for step in ready_steps:
                     if self._abort_flag.is_set():
-                        self._finish_workflow(wf, WorkflowStatus.ABORTED,
-                                              start_time, len(completed_steps))
+                        self._finish_workflow(wf, WorkflowStatus.ABORTED, start_time, len(completed_steps))
                         return
 
                     success = self._execute_step(wf, step)
                     if success:
                         completed_steps.add(step.id)
                     elif step.on_fail == "abort":
-                        self._finish_workflow(wf, WorkflowStatus.FAILED,
-                                              start_time, len(completed_steps))
+                        self._finish_workflow(wf, WorkflowStatus.FAILED, start_time, len(completed_steps))
                         return
                     # on_fail == "skip": 继续执行
 
         except Exception as e:
             logger.exception(f"[Workflow] Unexpected error in workflow '{wf.id}': {e}")
             self._log(f"Unexpected error: {e}")
-            self._finish_workflow(wf, WorkflowStatus.FAILED,
-                                  start_time, len(completed_steps))
+            self._finish_workflow(wf, WorkflowStatus.FAILED, start_time, len(completed_steps))
 
     def _execute_step(self, wf: WorkflowDefinition, step: WorkflowStep) -> bool:
-        '''
+        """
         :brief 执行单个步骤
         :return True=成功, False=失败
-        '''
+        """
         step_start = time.time()
 
         self._step_statuses[step.id] = StepStatus.RUNNING
@@ -531,6 +538,7 @@ class WorkflowEngine:
 
         # 更新当前步骤
         from core.pub.states.workflow import KEY_WORKFLOW_CURRENT_STEP
+
         self._state_store.set(KEY_WORKFLOW_CURRENT_STEP, step.id)
 
         try:
@@ -557,13 +565,13 @@ class WorkflowEngine:
                 self._log(f"Step [{step.id}] completed ({elapsed:.0f}ms)")
 
                 from core.pub.states.workflow import KEY_WORKFLOW_STEPS_COMPLETED
+
                 completed = self._state_store.get(KEY_WORKFLOW_STEPS_COMPLETED, 0)
                 self._state_store.set(KEY_WORKFLOW_STEPS_COMPLETED, completed + 1)
             else:
                 status = StepStatus.FAILED
                 self._step_statuses[step.id] = status
-                self._publish_step_event(wf, step, status, elapsed,
-                                          detail=step.fail_message or "Step failed")
+                self._publish_step_event(wf, step, status, elapsed, detail=step.fail_message or "Step failed")
                 self._log(f"Step [{step.id}] failed ({elapsed:.0f}ms)")
 
             return success
@@ -579,9 +587,9 @@ class WorkflowEngine:
     # ============ 步骤执行器 ============
 
     def _exec_publish_event(self, step: WorkflowStep) -> bool:
-        '''
+        """
         :brief 发布事件步骤
-        '''
+        """
         event_cls = self._event_bus.find_event_class(step.event_type)
         if not event_cls:
             self._log(f"Event type not found: {step.event_type}")
@@ -592,14 +600,17 @@ class WorkflowEngine:
             self._event_bus.publish(event)
             try:
                 from core.pub.event.runtime import RuntimeActionResultEvent, STATUS_ACCEPTED
-                self._event_bus.publish(RuntimeActionResultEvent(
-                    source="workflow_engine",
-                    domain="workflow",
-                    op=step.event_type,
-                    status=STATUS_ACCEPTED,
-                    message="Workflow event published; explicit observation/result still required for product success",
-                    observation={"step_type": step.type},
-                ))
+
+                self._event_bus.publish(
+                    RuntimeActionResultEvent(
+                        source="workflow_engine",
+                        domain="workflow",
+                        op=step.event_type,
+                        status=STATUS_ACCEPTED,
+                        message="Workflow event published; explicit observation/result still required for product success",
+                        observation={"step_type": step.type},
+                    )
+                )
             except Exception as e:
                 self._log(f"Failed to publish runtime accepted result for {step.event_type}: {e}")
             return True
@@ -608,9 +619,9 @@ class WorkflowEngine:
             return False
 
     def _exec_wait_event(self, step: WorkflowStep) -> bool:
-        '''
+        """
         :brief 等待事件步骤
-        '''
+        """
         event_cls = self._event_bus.find_event_class(step.event_type)
         if not event_cls:
             self._log(f"Event type not found: {step.event_type}")
@@ -643,9 +654,9 @@ class WorkflowEngine:
             self._event_bus.unsubscribe(event_cls, on_event)
 
     def _exec_check_state(self, step: WorkflowStep) -> bool:
-        '''
+        """
         :brief 检查状态步骤
-        '''
+        """
         actual = self._state_store.get(step.key)
         if actual == step.expect:
             return True
@@ -655,9 +666,9 @@ class WorkflowEngine:
         return False
 
     def _exec_module_action(self, step: WorkflowStep) -> bool:
-        '''
+        """
         :brief 模块操作步骤 (start/stop/reload)
-        '''
+        """
         module = self._submodule_registry.get(step.module)
         if module is None:
             self._log(f"Module not found: {step.module}")
@@ -665,15 +676,15 @@ class WorkflowEngine:
 
         try:
             if step.action == "start":
-                if hasattr(module, 'initialize'):
+                if hasattr(module, "initialize"):
                     module.initialize()
                     return True
             elif step.action == "stop":
-                if hasattr(module, 'shutdown'):
+                if hasattr(module, "shutdown"):
                     module.shutdown()
                     return True
             elif step.action == "reload":
-                if hasattr(module, 'restart'):
+                if hasattr(module, "restart"):
                     module.restart()
                     return True
             else:
@@ -685,9 +696,9 @@ class WorkflowEngine:
         return False
 
     def _exec_delay(self, step: WorkflowStep) -> bool:
-        '''
+        """
         :brief 延时步骤
-        '''
+        """
         remaining = step.duration
         while remaining > 0 and not self._abort_flag.is_set():
             sleep_time = min(remaining, 0.1)
@@ -696,9 +707,9 @@ class WorkflowEngine:
         return not self._abort_flag.is_set()
 
     def _exec_tts_notify(self, step: WorkflowStep) -> bool:
-        '''
+        """
         :brief TTS 通知步骤 (发布 TTSRequestEvent)
-        '''
+        """
         tts_event_cls = self._event_bus.find_event_class("TTSRequestEvent")
         if not tts_event_cls:
             self._log("TTSRequestEvent not found, skipping TTS notify")
@@ -714,11 +725,10 @@ class WorkflowEngine:
 
     # ============ 辅助方法 ============
 
-    def _finish_workflow(self, wf: WorkflowDefinition, status: str,
-                          start_time: float, completed_count: int):
-        '''
+    def _finish_workflow(self, wf: WorkflowDefinition, status: str, start_time: float, completed_count: int):
+        """
         :brief 结束工作流并发布完成/错误/中止事件
-        '''
+        """
         elapsed = (time.time() - start_time) * 1000
 
         with self._lock:
@@ -728,44 +738,51 @@ class WorkflowEngine:
         self._log(f"Workflow finished: {status} ({elapsed:.0f}ms, {completed_count}/{len(wf.steps)} steps)")
 
         from core.pub.event.workflow import (
-            WorkflowCompletedEvent, WorkflowErrorEvent, WorkflowAbortedEvent,
+            WorkflowCompletedEvent,
+            WorkflowErrorEvent,
+            WorkflowAbortedEvent,
         )
 
         if status == WorkflowStatus.COMPLETED:
-            self._event_bus.publish(WorkflowCompletedEvent(
-                source="workflow_engine",
-                workflow_id=wf.id,
-                workflow_name=wf.name,
-                total_elapsed_ms=elapsed,
-                steps_completed=completed_count,
-                steps_total=len(wf.steps),
-            ))
+            self._event_bus.publish(
+                WorkflowCompletedEvent(
+                    source="workflow_engine",
+                    workflow_id=wf.id,
+                    workflow_name=wf.name,
+                    total_elapsed_ms=elapsed,
+                    steps_completed=completed_count,
+                    steps_total=len(wf.steps),
+                )
+            )
         elif status == WorkflowStatus.FAILED:
             failed_steps = [
-                sid for sid, st in self._step_statuses.items()
-                if st in (StepStatus.FAILED, StepStatus.TIMEOUT)
+                sid for sid, st in self._step_statuses.items() if st in (StepStatus.FAILED, StepStatus.TIMEOUT)
             ]
-            self._event_bus.publish(WorkflowErrorEvent(
-                source="workflow_engine",
-                workflow_id=wf.id,
-                workflow_name=wf.name,
-                step_id=failed_steps[0] if failed_steps else "",
-                error_type="step_failed",
-                message=f"Workflow failed at step(s): {', '.join(failed_steps)}",
-            ))
+            self._event_bus.publish(
+                WorkflowErrorEvent(
+                    source="workflow_engine",
+                    workflow_id=wf.id,
+                    workflow_name=wf.name,
+                    step_id=failed_steps[0] if failed_steps else "",
+                    error_type="step_failed",
+                    message=f"Workflow failed at step(s): {', '.join(failed_steps)}",
+                )
+            )
         elif status == WorkflowStatus.ABORTED:
-            current_step = self._state_store.get(
-                "workflow.current_step", "")
-            self._event_bus.publish(WorkflowAbortedEvent(
-                source="workflow_engine",
-                workflow_id=wf.id,
-                workflow_name=wf.name,
-                reason="user",
-                aborted_at_step=current_step,
-            ))
+            current_step = self._state_store.get("workflow.current_step", "")
+            self._event_bus.publish(
+                WorkflowAbortedEvent(
+                    source="workflow_engine",
+                    workflow_id=wf.id,
+                    workflow_name=wf.name,
+                    reason="user",
+                    aborted_at_step=current_step,
+                )
+            )
 
         self._execution_count += 1
         from core.pub.states.workflow import KEY_WORKFLOW_EXECUTION_COUNT
+
         self._state_store.set(KEY_WORKFLOW_EXECUTION_COUNT, self._execution_count)
 
         with self._lock:
@@ -773,14 +790,18 @@ class WorkflowEngine:
             self._current_status = WorkflowStatus.IDLE
 
     def _update_state(self, wf: WorkflowDefinition, status: str):
-        '''
+        """
         :brief 更新 StateStore 中的工作流状态
-        '''
+        """
         from core.pub.states.workflow import (
-            KEY_WORKFLOW_RUNNING, KEY_WORKFLOW_CURRENT_ID,
-            KEY_WORKFLOW_CURRENT_NAME, KEY_WORKFLOW_STATUS,
-            KEY_WORKFLOW_STEPS_COMPLETED, KEY_WORKFLOW_STEPS_TOTAL,
+            KEY_WORKFLOW_RUNNING,
+            KEY_WORKFLOW_CURRENT_ID,
+            KEY_WORKFLOW_CURRENT_NAME,
+            KEY_WORKFLOW_STATUS,
+            KEY_WORKFLOW_STEPS_COMPLETED,
+            KEY_WORKFLOW_STEPS_TOTAL,
         )
+
         running = status == WorkflowStatus.RUNNING
         self._state_store.set(KEY_WORKFLOW_RUNNING, running)
         self._state_store.set(KEY_WORKFLOW_CURRENT_ID, wf.id if running else "")
@@ -790,31 +811,33 @@ class WorkflowEngine:
             self._state_store.set(KEY_WORKFLOW_STEPS_COMPLETED, 0)
             self._state_store.set(KEY_WORKFLOW_STEPS_TOTAL, len(wf.steps))
 
-    def _publish_step_event(self, wf: WorkflowDefinition, step: WorkflowStep,
-                             status: str, elapsed_ms: float, detail: str = ""):
-        '''
+    def _publish_step_event(
+        self, wf: WorkflowDefinition, step: WorkflowStep, status: str, elapsed_ms: float, detail: str = ""
+    ):
+        """
         :brief 发布步骤状态事件
-        '''
+        """
         from core.pub.event.workflow import WorkflowStepEvent
-        step_index = next(
-            (i for i, s in enumerate(wf.steps) if s.id == step.id), 0
+
+        step_index = next((i for i, s in enumerate(wf.steps) if s.id == step.id), 0)
+        self._event_bus.publish(
+            WorkflowStepEvent(
+                source="workflow_engine",
+                workflow_id=wf.id,
+                workflow_name=wf.name,
+                step_id=step.id,
+                step_type=step.type,
+                step_index=step_index,
+                status=status,
+                detail=detail,
+                elapsed_ms=elapsed_ms,
+            )
         )
-        self._event_bus.publish(WorkflowStepEvent(
-            source="workflow_engine",
-            workflow_id=wf.id,
-            workflow_name=wf.name,
-            step_id=step.id,
-            step_type=step.type,
-            step_index=step_index,
-            status=status,
-            detail=detail,
-            elapsed_ms=elapsed_ms,
-        ))
 
     def _log(self, message: str):
-        '''
+        """
         :brief 添加执行日志条目
-        '''
+        """
         entry = {
             "timestamp": time.time(),
             "message": message,
@@ -827,9 +850,9 @@ class WorkflowEngine:
     # ============ 事件处理 ============
 
     def _on_execute_request(self, event):
-        '''
+        """
         :brief 处理工作流执行请求事件
-        '''
+        """
         success, msg = self.execute(
             event.workflow_id,
             trigger=event.trigger,
@@ -839,17 +862,17 @@ class WorkflowEngine:
             logger.warning(f"[Workflow] Execute request failed: {msg}")
 
     def _on_abort_request(self, event):
-        '''
+        """
         :brief 处理工作流中止请求事件
-        '''
+        """
         success, msg = self.abort(reason=event.reason)
         if not success:
             logger.warning(f"[Workflow] Abort request failed: {msg}")
 
     def shutdown(self):
-        '''
+        """
         :brief 关闭工作流引擎
-        '''
+        """
         if self._current_status == WorkflowStatus.RUNNING:
             self.abort(reason="shutdown")
         logger.info("[Workflow] WorkflowEngine shutdown")

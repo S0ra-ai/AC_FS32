@@ -1,4 +1,4 @@
-'''
+"""
 :brief 导航恢复行为测试
 :desc 覆盖 no_progress、zero_velocity、oscillation_heading、后方障碍跳过后退等场景
 
@@ -8,15 +8,12 @@
 :history
     1.0.0 - 2025/07/10
         :brief 初始创建
-'''
+"""
 
-import math
 import sys
-import time
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
-import numpy as np
 
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
@@ -26,7 +23,7 @@ from core.EventBus import EventBus
 from core.StateStore import StateStore
 from core.StreamChannel import StreamChannel
 from core.pub.states.navigation import KEY_NAV_STATUS
-from sub.navigation import NavigationModule, STATUS_FAILED, STATUS_NAVIGATING
+from sub.navigation import NavigationModule, STATUS_FAILED
 from sub.navigation.states import (
     KEY_NAV_LAST_FAILURE_REASON,
     KEY_NAV_RECOVERY_ATTEMPTS,
@@ -38,9 +35,9 @@ def _runtime():
 
 
 def _make_nav_module(bus, store, db, stream, **overrides):
-    '''
+    """
     :brief 创建一个已初始化但禁用控制循环的 NavigationModule
-    '''
+    """
     nav = NavigationModule(bus, store, db, stream)
     config_overrides = {
         "recovery": {
@@ -69,10 +66,11 @@ def _make_nav_module(bus, store, db, stream, **overrides):
 
 # ---------- no_progress ----------
 
+
 def test_recovery_no_progress_attempts_increment_and_fail_after_max():
-    '''
+    """
     :brief 验证 no_progress 原因下恢复次数递增，超过上限后导航失败并写入正确原因
-    '''
+    """
     bus, store, db, stream = _runtime()
     nav = _make_nav_module(bus, store, db, stream)
 
@@ -101,10 +99,11 @@ def test_recovery_no_progress_attempts_increment_and_fail_after_max():
 
 # ---------- local_planner_zero_velocity ----------
 
+
 def test_recovery_zero_velocity_performs_backup_and_rotate():
-    '''
+    """
     :brief 验证 zero_velocity 原因下执行后退+旋转恢复
-    '''
+    """
     bus, store, db, stream = _runtime()
     nav = _make_nav_module(bus, store, db, stream)
 
@@ -127,10 +126,11 @@ def test_recovery_zero_velocity_performs_backup_and_rotate():
 
 # ---------- oscillation_heading ----------
 
+
 def test_recovery_oscillation_skips_backup():
-    '''
+    """
     :brief 验证 oscillation_heading 分类下跳过后退，直接旋转
-    '''
+    """
     bus, store, db, stream = _runtime()
     nav = _make_nav_module(bus, store, db, stream)
 
@@ -164,10 +164,11 @@ def test_recovery_oscillation_skips_backup():
 
 # ---------- 后方障碍跳过后退 ----------
 
+
 def test_recovery_backup_skipped_when_obstacle_behind():
-    '''
+    """
     :brief 验证后方有障碍物时跳过后退，仅旋转
-    '''
+    """
     bus, store, db, stream = _runtime()
     nav = _make_nav_module(bus, store, db, stream)
 
@@ -194,9 +195,9 @@ def test_recovery_backup_skipped_when_obstacle_behind():
 
 
 def test_recovery_backup_executed_when_no_obstacle_behind():
-    '''
+    """
     :brief 验证后方无障碍物时正常执行后退+旋转
-    '''
+    """
     bus, store, db, stream = _runtime()
     nav = _make_nav_module(bus, store, db, stream)
 
@@ -224,10 +225,11 @@ def test_recovery_backup_executed_when_no_obstacle_behind():
 
 # ---------- recovery_disabled ----------
 
+
 def test_recovery_disabled_fails_immediately():
-    '''
+    """
     :brief 验证恢复禁用时直接失败
-    '''
+    """
     bus, store, db, stream = _runtime()
     nav = _make_nav_module(bus, store, db, stream, recovery={"enabled": False, "max_attempts": 3})
 
@@ -243,10 +245,11 @@ def test_recovery_disabled_fails_immediately():
 
 # ---------- plan_path 失败导致终止 ----------
 
+
 def test_recovery_replan_failure_terminates_navigation():
-    '''
+    """
     :brief 验证重新规划失败后导航终止
-    '''
+    """
     bus, store, db, stream = _runtime()
     nav = _make_nav_module(bus, store, db, stream)
 

@@ -1,4 +1,4 @@
-'''
+"""
 :brief 唤醒词检测模块测试脚本
 :desc 测试WakeupController模块的初始化、配置加载、事件处理和音频流订阅等功能
     采用StreamChannel订阅音频流的方式进行测试
@@ -10,19 +10,16 @@
 :history
     0.1.0 - 2026/01/06
         :brief First Commit
-'''
+"""
+
 import sys
 import time
 import threading
-import queue
 import logging
 import numpy as np
 from pathlib import Path
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
@@ -40,11 +37,10 @@ from sub.wakeup_word import (
     WakeupStopEvent,
     KEY_WAKEUP_STATE,
     KEY_WAKEUP_WORD,
-    KEY_WAKEUP_ENABLED,
     STATE_WAKEUP_IDLE,
     STATE_WAKEUP_LISTENING,
-    STATE_WAKEUP_DETECTED,
 )
+
 # 从wakeup_word模块导入配置变量
 from sub.wakeup_word import (
     WAKEUP_WORD,
@@ -70,10 +66,10 @@ logger = Logger.get_logger("TestWakeup")
 
 
 class AudioStreamPublisher:
-    '''
+    """
     :brief 音频流发布器（测试用）
     :desc 使用 PyAudio 采集麦克风音频并发布到 StreamChannel
-    '''
+    """
 
     def __init__(self, channel: StreamChannel, sample_rate=16000, channels=1, chunk_size=1024):
         self._channel = channel
@@ -88,6 +84,7 @@ class AudioStreamPublisher:
     def start(self) -> bool:
         try:
             import pyaudio
+
             self._pa = pyaudio.PyAudio()
             self._stream = self._pa.open(
                 format=pyaudio.paInt16,
@@ -125,16 +122,16 @@ class AudioStreamPublisher:
 
 
 class VADWakeupTester:
-    '''
+    """
     :brief VAD唤醒词检测测试器
     :desc 基于VAD实现完整的唤醒词检测功能测试
-    '''
+    """
 
     def __init__(self, stream_channel: StreamChannel):
-        '''
+        """
         :brief 初始化测试器
         :param stream_channel: 音频流通道
-        '''
+        """
         self.stream_channel = stream_channel
         self.wakeup_word = WAKEUP_WORD
         self.enabled = WAKEUP_ENABLED
@@ -164,13 +161,13 @@ class VADWakeupTester:
         self._energy_history_size = 5
 
         self._wakeup_pattern = {
-            'name': self.wakeup_word,
-            'min_syllables': WAKEUP_MIN_SYLLABLES,
-            'max_syllables': WAKEUP_MAX_SYLLABLES,
-            'min_duration': WAKEUP_MIN_DURATION,
-            'max_duration': WAKEUP_MAX_DURATION,
-            'min_energy': WAKEUP_MIN_ENERGY,
-            'max_energy': WAKEUP_MAX_ENERGY
+            "name": self.wakeup_word,
+            "min_syllables": WAKEUP_MIN_SYLLABLES,
+            "max_syllables": WAKEUP_MAX_SYLLABLES,
+            "min_duration": WAKEUP_MIN_DURATION,
+            "max_duration": WAKEUP_MAX_DURATION,
+            "min_energy": WAKEUP_MIN_ENERGY,
+            "max_energy": WAKEUP_MAX_ENERGY,
         }
 
         self._wakeup_callback = None
@@ -179,23 +176,23 @@ class VADWakeupTester:
         logger.info(f"初始化VAD唤醒词检测测试器: 唤醒词='{self.wakeup_word}'")
 
     def set_wakeup_callback(self, callback):
-        '''
+        """
         :brief 设置唤醒成功回调
         :param callback: 回调函数 (text: str) -> None
-        '''
+        """
         self._wakeup_callback = callback
 
     def set_speech_callback(self, callback):
-        '''
+        """
         :brief 设置语音检测回调
         :param callback: 回调函数 (syllable_count: int, duration: float) -> None
-        '''
+        """
         self._speech_callback = callback
 
     def start(self) -> bool:
-        '''
+        """
         :brief 开始唤醒词检测
-        '''
+        """
         if not self.enabled:
             logger.warning("唤醒词检测未启用")
             return False
@@ -214,9 +211,9 @@ class VADWakeupTester:
         return True
 
     def stop(self) -> bool:
-        '''
+        """
         :brief 停止唤醒词检测
-        '''
+        """
         if not self._running:
             return True
 
@@ -231,10 +228,10 @@ class VADWakeupTester:
         return True
 
     def _on_audio_data(self, audio_data: bytes):
-        '''
+        """
         :brief 音频数据回调
         :param audio_data: 音频数据
-        '''
+        """
         if not self._running:
             return
 
@@ -259,17 +256,17 @@ class VADWakeupTester:
                     self._process_audio()
 
     def _detect_loop(self):
-        '''
+        """
         :brief 检测主循环
-        '''
+        """
         logger.info(f"开始监听唤醒词: '{self.wakeup_word}'")
 
     def _energy_vad_detect(self, audio_data: bytes) -> bool:
-        '''
+        """
         :brief 基于能量的VAD检测
         :param audio_data: 音频数据
         :return: 是否为语音
-        '''
+        """
         audio_np = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32)
         energy = np.mean(np.abs(audio_np))
 
@@ -283,15 +280,15 @@ class VADWakeupTester:
         return self._vad_speech_count >= self._vad_speech_threshold
 
     def _process_audio(self):
-        '''
+        """
         :brief 处理收集到的音频数据
-        '''
+        """
         if not self._audio_buffer:
             self._speech_active = False
             return
 
         try:
-            audio_data = b''.join(self._audio_buffer)
+            audio_data = b"".join(self._audio_buffer)
             self._audio_buffer = []
             self._speech_active = False
 
@@ -302,11 +299,11 @@ class VADWakeupTester:
             logger.error(f"处理音频数据错误: {e}")
 
     def _detect_wakeup_word(self, audio_data: bytes) -> bool:
-        '''
+        """
         :brief 基于音频特征检测唤醒词
         :param audio_data: 音频数据
         :return: 是否检测到唤醒词
-        '''
+        """
         audio_np = np.frombuffer(audio_data, dtype=np.int16)
         duration = len(audio_np) / self.sample_rate
         energy = np.mean(np.abs(audio_np))
@@ -320,19 +317,19 @@ class VADWakeupTester:
 
         pattern = self._wakeup_pattern
 
-        if not (pattern['min_duration'] < duration < pattern['max_duration']):
+        if not (pattern["min_duration"] < duration < pattern["max_duration"]):
             self._confirmation_frames = 0
             if duration > 0.1:
                 self._on_speech_detected(syllable_count, duration)
             return False
 
-        if not (pattern['min_energy'] < smoothed_energy < pattern['max_energy']):
+        if not (pattern["min_energy"] < smoothed_energy < pattern["max_energy"]):
             self._confirmation_frames = 0
             if smoothed_energy > 100:
                 self._on_speech_detected(syllable_count, duration)
             return False
 
-        if not (pattern['min_syllables'] <= syllable_count <= pattern['max_syllables']):
+        if not (pattern["min_syllables"] <= syllable_count <= pattern["max_syllables"]):
             self._confirmation_frames = 0
             if syllable_count > 0:
                 self._on_speech_detected(syllable_count, duration)
@@ -355,17 +352,17 @@ class VADWakeupTester:
         return False
 
     def _detect_syllables(self, audio_np: np.ndarray) -> int:
-        '''
+        """
         :brief 检测音频中的音节数量
         :param audio_np: 音频数据
         :return: 音节数
-        '''
+        """
         frame_size = int(self.sample_rate * 0.02)
         hop_size = int(frame_size * 0.5)
 
         frames = []
         for i in range(0, len(audio_np) - frame_size, hop_size):
-            frame = audio_np[i:i + frame_size]
+            frame = audio_np[i : i + frame_size]
             frames.append(frame)
 
         if not frames:
@@ -376,9 +373,11 @@ class VADWakeupTester:
 
         peaks = []
         for i in range(1, len(frame_energies) - 1):
-            if (frame_energies[i] > frame_energies[i - 1] and
-                frame_energies[i] > frame_energies[i + 1] and
-                frame_energies[i] > speech_threshold):
+            if (
+                frame_energies[i] > frame_energies[i - 1]
+                and frame_energies[i] > frame_energies[i + 1]
+                and frame_energies[i] > speech_threshold
+            ):
                 peaks.append(i)
 
         filtered_peaks = []
@@ -389,48 +388,44 @@ class VADWakeupTester:
         return len(filtered_peaks)
 
     def _on_wakeup_detected(self, text: str):
-        '''
+        """
         :brief 唤醒词检测成功回调
         :param text: 识别文本
-        '''
+        """
         logger.info(f"唤醒成功! 检测到唤醒词: '{text}'")
         if self._wakeup_callback:
             self._wakeup_callback(text)
 
     def _on_speech_detected(self, syllable_count: int, duration: float):
-        '''
+        """
         :brief 检测到语音但不是唤醒词的回调
         :param syllable_count: 检测到的音节数
         :param duration: 语音时长
-        '''
+        """
         logger.info(f"检测到语音: {syllable_count}个音节, {duration:.2f}s (不是唤醒词)")
         if self._speech_callback:
             self._speech_callback(syllable_count, duration)
 
     def cleanup(self):
-        '''
+        """
         :brief 清理资源
-        '''
+        """
         self.stop()
         logger.info("VAD唤醒词检测资源已清理")
 
 
 class TestMainController:
-    '''
+    """
     :brief 测试用主控类
     :desc 模拟MainController的核心功能，用于测试WakeupController模块
-    '''
+    """
 
     def __init__(self):
         self.event_bus = EventBus()
         self.state_store = StateStore()
         self.data_buffer = DataBuffer()
 
-        self.audio_stream_channel = StreamChannel(
-            name="wakeup_audio_stream",
-            maxsize=10,
-            drop_oldest=True
-        )
+        self.audio_stream_channel = StreamChannel(name="wakeup_audio_stream", maxsize=10, drop_oldest=True)
 
         self.received_events = []
         self.event_bus.subscribe(WakeupDetectedEvent, self._on_wakeup_detected)
@@ -441,53 +436,50 @@ class TestMainController:
         self.vad_tester = None
 
     def _on_wakeup_detected(self, event: WakeupDetectedEvent):
-        '''接收唤醒词检测事件'''
-        self.received_events.append(('wakeup_detected', event))
+        """接收唤醒词检测事件"""
+        self.received_events.append(("wakeup_detected", event))
         logger.info(f"唤醒词检测成功: {event.wakeup_word}, 置信度: {event.confidence:.2f}")
 
     def _on_state_change(self, event: WakeupStateChangeEvent):
-        '''接收状态变化事件'''
-        self.received_events.append(('state_change', event))
+        """接收状态变化事件"""
+        self.received_events.append(("state_change", event))
         logger.info(f"状态变化: {event.old_state} → {event.new_state}")
 
     def initialize_wakeup_controller(self):
-        '''初始化唤醒词控制器'''
+        """初始化唤醒词控制器"""
         self.wakeup_controller = WakeupController(
-            self.event_bus,
-            self.state_store,
-            self.data_buffer,
-            self.audio_stream_channel
+            self.event_bus, self.state_store, self.data_buffer, self.audio_stream_channel
         )
         self.wakeup_controller.initialize()
 
     def start_audio_stream(self) -> bool:
-        '''启动音频流发布'''
+        """启动音频流发布"""
         self.audio_publisher = AudioStreamPublisher(
             self.audio_stream_channel,
             sample_rate=WAKEUP_SAMPLE_RATE,
             channels=WAKEUP_CHANNELS,
-            chunk_size=WAKEUP_CHUNK_SIZE
+            chunk_size=WAKEUP_CHUNK_SIZE,
         )
         return self.audio_publisher.start()
 
     def stop_audio_stream(self) -> bool:
-        '''停止音频流发布'''
+        """停止音频流发布"""
         if self.audio_publisher:
             return self.audio_publisher.stop()
         return True
 
     def send_start_command(self):
-        '''发送启动命令'''
+        """发送启动命令"""
         self.event_bus.publish(WakeupStartEvent())
         time.sleep(0.2)
 
     def send_stop_command(self):
-        '''发送停止命令'''
+        """发送停止命令"""
         self.event_bus.publish(WakeupStopEvent())
         time.sleep(0.2)
 
     def shutdown(self):
-        '''关闭系统'''
+        """关闭系统"""
         if self.vad_tester:
             self.vad_tester.cleanup()
         self.stop_audio_stream()
@@ -496,9 +488,9 @@ class TestMainController:
 
 
 def test_initialization():
-    '''
+    """
     :brief 测试控制器初始化
-    '''
+    """
     logger.info("=" * 60)
     logger.info("测试1: 控制器初始化")
     logger.info("=" * 60)
@@ -522,14 +514,15 @@ def test_initialization():
     except Exception as e:
         logger.error(f"初始化测试失败: {e}")
         import traceback
+
         logger.error(traceback.format_exc())
         return None
 
 
 def test_config_loading(main_ctrl: TestMainController):
-    '''
+    """
     :brief 测试配置加载
-    '''
+    """
     logger.info("=" * 60)
     logger.info("测试2: 配置参数加载")
     logger.info("=" * 60)
@@ -564,9 +557,9 @@ def test_config_loading(main_ctrl: TestMainController):
 
 
 def test_vad_detection(main_ctrl: TestMainController):
-    '''
+    """
     :brief 测试VAD检测功能
-    '''
+    """
     logger.info("=" * 60)
     logger.info("测试3: VAD检测功能")
     logger.info("=" * 60)
@@ -578,9 +571,7 @@ def test_vad_detection(main_ctrl: TestMainController):
     try:
         vad_tester = VADWakeupTester(main_ctrl.audio_stream_channel)
         vad_tester.set_wakeup_callback(lambda text: logger.info(f"唤醒回调: {text}"))
-        vad_tester.set_speech_callback(
-            lambda count, duration: logger.info(f"语音回调: {count}个音节, {duration:.2f}s")
-        )
+        vad_tester.set_speech_callback(lambda count, duration: logger.info(f"语音回调: {count}个音节, {duration:.2f}s"))
 
         result = main_ctrl.start_audio_stream()
         if not result:
@@ -598,13 +589,14 @@ def test_vad_detection(main_ctrl: TestMainController):
     except Exception as e:
         logger.error(f"VAD检测测试失败: {e}")
         import traceback
+
         logger.error(traceback.format_exc())
 
 
 def test_syllable_detection(main_ctrl: TestMainController):
-    '''
+    """
     :brief 测试音节检测功能
-    '''
+    """
     logger.info("=" * 60)
     logger.info("测试4: 音节检测功能")
     logger.info("=" * 60)
@@ -631,13 +623,14 @@ def test_syllable_detection(main_ctrl: TestMainController):
     except Exception as e:
         logger.error(f"音节检测功能测试失败: {e}")
         import traceback
+
         logger.error(traceback.format_exc())
 
 
 def test_start_stop(main_ctrl: TestMainController):
-    '''
+    """
     :brief 测试启动和停止功能
-    '''
+    """
     logger.info("=" * 60)
     logger.info("测试5: 启动和停止功能")
     logger.info("=" * 60)
@@ -676,13 +669,14 @@ def test_start_stop(main_ctrl: TestMainController):
     except Exception as e:
         logger.error(f"启动停止测试失败: {e}")
         import traceback
+
         logger.error(traceback.format_exc())
 
 
 def test_shutdown(main_ctrl: TestMainController):
-    '''
+    """
     :brief 测试关闭功能
-    '''
+    """
     logger.info("=" * 60)
     logger.info("测试6: 关闭功能")
     logger.info("=" * 60)
@@ -700,10 +694,10 @@ def test_shutdown(main_ctrl: TestMainController):
 
 
 def test_wakeup_detection(main_ctrl: TestMainController):
-    '''
+    """
     :brief 实际麦克风唤醒词检测测试
     :desc 使用真实麦克风进行唤醒词检测测试
-    '''
+    """
     logger.info("=" * 60)
     logger.info("测试7: 实际麦克风唤醒词检测")
     logger.info("=" * 60)
@@ -758,13 +752,14 @@ def test_wakeup_detection(main_ctrl: TestMainController):
     except Exception as e:
         logger.error(f"唤醒词检测测试失败: {e}")
         import traceback
+
         logger.error(traceback.format_exc())
 
 
 def main():
-    '''
+    """
     :brief 主测试函数
-    '''
+    """
     logger.info("=" * 60)
     logger.info("唤醒词检测模块测试套件")
     logger.info(f"唤醒词: {WAKEUP_WORD}")

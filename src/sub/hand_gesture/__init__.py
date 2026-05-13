@@ -1,4 +1,4 @@
-'''
+"""
 :brief 手势识别子模块
 :desc
     基于 MediaPipe Hands 的手势识别模块。订阅视频流通道获取帧数据，
@@ -13,7 +13,8 @@
         :brief 修复_stop_recognizing: 移除_recognizing前置条件, 始终尝试取消视频订阅防止泄漏
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import time
@@ -58,13 +59,13 @@ except ImportError:
 
 
 class HandGestureRecognizer(SubModule):
-    '''
+    """
     :brief 手势识别器
     :desc
         接收 GestureStartEvent 启动识别，订阅 video_stream 通道处理帧数据，
         使用 MediaPipe Hands 检测手部关键点，通过 GestureClassifier 分类手势，
         发布 GestureDetectedEvent 和可选的 GestureActionEvent。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -86,9 +87,9 @@ class HandGestureRecognizer(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化手势识别模块
-        '''
+        """
         try:
             config = self._load_config("hand_gesture", kwargs)
 
@@ -124,9 +125,9 @@ class HandGestureRecognizer(SubModule):
             self.handle_error(e, fatal=True, error_code="E6001")
 
     def _init_mediapipe(self) -> None:
-        '''
+        """
         :brief 初始化 MediaPipe Hands 检测器
-        '''
+        """
         if mp is None:
             logger.warning("[HandGesture] mediapipe 未安装，手势检测不可用")
             return
@@ -209,10 +210,10 @@ class HandGestureRecognizer(SubModule):
     # ============ 帧处理 ============
 
     def _process_frame(self, frame: "np.ndarray") -> None:
-        '''
+        """
         :brief 处理视频帧，检测手势
         :param frame: BGR 格式图像帧
-        '''
+        """
         if not self._recognizing or self._hands is None or cv2 is None or _np is None:
             return
 
@@ -259,12 +260,14 @@ class HandGestureRecognizer(SubModule):
                 self.stateStore.set(KEY_GESTURE_CONFIDENCE, confidence)
 
                 # 发布手势检测事件
-                self.eventBus.publish(GestureDetectedEvent(
-                    source=self.module_name,
-                    gesture_name=gesture_name,
-                    confidence=confidence,
-                    hand_landmarks=landmarks_list,
-                ))
+                self.eventBus.publish(
+                    GestureDetectedEvent(
+                        source=self.module_name,
+                        gesture_name=gesture_name,
+                        confidence=confidence,
+                        hand_landmarks=landmarks_list,
+                    )
+                )
 
                 # 手势-动作映射
                 if gesture_name in self._gesture_actions:
@@ -283,34 +286,52 @@ class HandGestureRecognizer(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _execute_action(self, gesture_name: str, action: str) -> None:
-        '''
+        """
         :brief 执行手势映射的动作
         :param gesture_name: 手势名称
         :param action: 动作名称
-        '''
+        """
         # 发布手势动作事件
-        self.eventBus.publish(GestureActionEvent(
-            source=self.module_name,
-            gesture_name=gesture_name,
-            action=action,
-        ))
+        self.eventBus.publish(
+            GestureActionEvent(
+                source=self.module_name,
+                gesture_name=gesture_name,
+                action=action,
+            )
+        )
 
         # 内置动作映射
         if action == "stop":
             self.eventBus.publish(ChassisStopEvent(source=self.module_name))
         elif action == "forward":
-            self.eventBus.publish(ChassisMoveEvent(
-                source=self.module_name, linear_speed=0.2, angular_speed=0.0,
-            ))
+            self.eventBus.publish(
+                ChassisMoveEvent(
+                    source=self.module_name,
+                    linear_speed=0.2,
+                    angular_speed=0.0,
+                )
+            )
         elif action == "speed_up":
-            self.eventBus.publish(ChassisMoveEvent(
-                source=self.module_name, linear_speed=0.4, angular_speed=0.0,
-            ))
+            self.eventBus.publish(
+                ChassisMoveEvent(
+                    source=self.module_name,
+                    linear_speed=0.4,
+                    angular_speed=0.0,
+                )
+            )
         elif action == "turn_left":
-            self.eventBus.publish(ChassisMoveEvent(
-                source=self.module_name, linear_speed=0.1, angular_speed=-0.5,
-            ))
+            self.eventBus.publish(
+                ChassisMoveEvent(
+                    source=self.module_name,
+                    linear_speed=0.1,
+                    angular_speed=-0.5,
+                )
+            )
         elif action == "turn_right":
-            self.eventBus.publish(ChassisMoveEvent(
-                source=self.module_name, linear_speed=0.1, angular_speed=0.5,
-            ))
+            self.eventBus.publish(
+                ChassisMoveEvent(
+                    source=self.module_name,
+                    linear_speed=0.1,
+                    angular_speed=0.5,
+                )
+            )

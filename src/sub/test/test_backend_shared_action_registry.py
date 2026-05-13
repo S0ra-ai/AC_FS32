@@ -67,10 +67,15 @@ def test_backend_conversation_command_builder_accepts_shared_ops_and_legacy_alia
     bridge = FakeMqttBridge()
     builder = ConversationCommandBuilder()
 
-    results = asyncio.run(builder.execute_actions([
-        CommandAction(device_id="car-1", action="move.forward", params={"speed": 0.2}),
-        CommandAction(device_id="car-1", action="stop", params={}),
-    ], bridge))
+    results = asyncio.run(
+        builder.execute_actions(
+            [
+                CommandAction(device_id="car-1", action="move.forward", params={"speed": 0.2}),
+                CommandAction(device_id="car-1", action="stop", params={}),
+            ],
+            bridge,
+        )
+    )
 
     assert [result.status for result in results] == ["accepted", "accepted"]
     assert bridge.published[0][1]["cmd"] == "move"
@@ -104,14 +109,16 @@ def test_backend_action_results_are_persisted_as_acceptance_records():
     ctx = ContextManager(session_factory=session_factory)
     ctx.add_action_results(
         "conv-1",
-        [CommandAction(
-            device_id="car-1",
-            action="move.forward",
-            params={"speed": 0.2},
-            status="accepted",
-            command_id="cmd-1",
-            result_message="mqtt_publish_accepted",
-        )],
+        [
+            CommandAction(
+                device_id="car-1",
+                action="move.forward",
+                params={"speed": 0.2},
+                status="accepted",
+                command_id="cmd-1",
+                result_message="mqtt_publish_accepted",
+            )
+        ],
         user_id="user-1",
     )
 
@@ -144,12 +151,14 @@ def test_robot_mqtt_remote_product_op_enters_plan_executor_path():
         StreamChannel(name="test"),
     )
 
-    module._handle_control_message({
-        "op": "move.forward",
-        "command_id": "cmd-1",
-        "params": {"speed": 0.2, "duration": 1.0},
-        "trace_id": "trace-1",
-    })
+    module._handle_control_message(
+        {
+            "op": "move.forward",
+            "command_id": "cmd-1",
+            "params": {"speed": 0.2, "duration": 1.0},
+            "trace_id": "trace-1",
+        }
+    )
 
     assert len(candidates) == 1
     assert candidates[0].steps[0]["op"] == "move.forward"
@@ -169,15 +178,17 @@ def test_robot_mqtt_publishes_runtime_action_result_to_backend_events():
     module._connected = True
     module._publish = lambda suffix, payload, qos=1: published.append((suffix, payload, qos))
 
-    module._on_action_result_publish(RuntimeActionResultEvent(
-        source="plan_executor",
-        command_id="cmd-1",
-        op="move.forward",
-        status="succeeded",
-        message="done",
-        observation={"status": "IDLE"},
-        trace_id="trace-1",
-    ))
+    module._on_action_result_publish(
+        RuntimeActionResultEvent(
+            source="plan_executor",
+            command_id="cmd-1",
+            op="move.forward",
+            status="succeeded",
+            message="done",
+            observation={"status": "IDLE"},
+            trace_id="trace-1",
+        )
+    )
 
     assert published[0][0] == "events"
     assert published[0][1]["type"] == "action_result"
@@ -200,27 +211,32 @@ def test_backend_event_handler_updates_robot_action_result(monkeypatch):
     db = session_factory()
     try:
         db.add(Device(device_id="car-1", name="car", is_online=True))
-        db.add(ActionResultRecord(
-            command_id="cmd-1",
-            device_id="car-1",
-            action="move.forward",
-            status="accepted",
-            source="backend",
-        ))
+        db.add(
+            ActionResultRecord(
+                command_id="cmd-1",
+                device_id="car-1",
+                action="move.forward",
+                status="accepted",
+                source="backend",
+            )
+        )
         db.commit()
     finally:
         db.close()
 
-    handle_event("car-1", {
-        "type": "action_result",
-        "command_id": "cmd-1",
-        "op": "move.forward",
-        "status": "succeeded",
-        "message": "plan succeeded",
-        "observation": {"status": "IDLE"},
-        "elapsed_ms": 42.0,
-        "source_mode": "real",
-    })
+    handle_event(
+        "car-1",
+        {
+            "type": "action_result",
+            "command_id": "cmd-1",
+            "op": "move.forward",
+            "status": "succeeded",
+            "message": "plan succeeded",
+            "observation": {"status": "IDLE"},
+            "elapsed_ms": 42.0,
+            "source_mode": "real",
+        },
+    )
 
     db = session_factory()
     try:

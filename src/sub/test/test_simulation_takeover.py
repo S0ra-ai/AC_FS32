@@ -10,6 +10,7 @@ project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 if "pyaudio" not in sys.modules:
+
     class _DummyPyAudio:
         def __init__(self, *args, **kwargs):
             pass
@@ -166,7 +167,9 @@ def test_simulation_enter_safe_stops_before_mode_becomes_active_and_requires_ree
     runtime.set_main_controller(main)
     runtime.initialize()
 
-    event_bus.subscribe(ChassisStopEvent, lambda event: stop_modes.append(state_store.get(KEY_SYSTEM_SIMULATION_MODE, False)))
+    event_bus.subscribe(
+        ChassisStopEvent, lambda event: stop_modes.append(state_store.get(KEY_SYSTEM_SIMULATION_MODE, False))
+    )
     event_bus.subscribe(TeleopEnableEvent, lambda event: teleop_modes.append(event.enabled))
 
     event_bus.publish(SimulationModeEnterEvent(platform_type="car"))
@@ -212,7 +215,9 @@ def test_teleop_publishes_stop_when_axes_return_to_zero():
     event_bus, state_store, data_buffer, stream_channel, main = _build_runtime_env()
     received = []
 
-    event_bus.subscribe(ChassisMoveEvent, lambda event: received.append(("move", event.linear_speed, event.angular_speed)))
+    event_bus.subscribe(
+        ChassisMoveEvent, lambda event: received.append(("move", event.linear_speed, event.angular_speed))
+    )
     event_bus.subscribe(ChassisStopEvent, lambda event: received.append(("stop", event.emergency)))
 
     teleop = TeleopController(event_bus, state_store, data_buffer, stream_channel)

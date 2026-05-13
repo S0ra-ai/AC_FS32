@@ -1,4 +1,4 @@
-'''
+"""
 :brief RES-08 离线模式与本地降级服务
 :desc 监控后端/MQTT/WS 连通性，超时进入 DEGRADED 离线行为，并维护轻量本地环形缓冲。
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief 添加离线监控、固定大小事件/日志缓冲和重连 flush hook
-'''
+"""
+
 from __future__ import annotations
 
 import json
@@ -51,9 +52,10 @@ FatalStateHook = Callable[[], bool]
 
 @dataclass
 class ConnectivityChannel:
-    '''
+    """
     :brief 单个连接通道状态
-    '''
+    """
+
     name: str
     connected: bool = False
     last_heartbeat_monotonic: float = 0.0
@@ -62,9 +64,9 @@ class ConnectivityChannel:
 
 
 class LocalRingBuffer:
-    '''
+    """
     :brief 轻量固定大小本地环形缓冲
-    '''
+    """
 
     def __init__(
         self,
@@ -84,9 +86,9 @@ class LocalRingBuffer:
             self._load_cache()
 
     def append(self, record: Dict[str, Any]) -> None:
-        '''
+        """
         :brief 写入单条记录，超过容量时丢弃最旧项
-        '''
+        """
         safe_record = self._sanitize(record)
         with self._lock:
             was_full = len(self._records) >= self.max_records
@@ -100,16 +102,16 @@ class LocalRingBuffer:
                     self._append_cache_locked(safe_record)
 
     def snapshot(self) -> List[Dict[str, Any]]:
-        '''
+        """
         :brief 返回当前缓冲快照
-        '''
+        """
         with self._lock:
             return list(self._records)
 
     def clear(self) -> None:
-        '''
+        """
         :brief 清空内存与文件缓存
-        '''
+        """
         with self._lock:
             self._records.clear()
             if self.persist_enabled and self.cache_path:
@@ -162,9 +164,9 @@ class LocalRingBuffer:
 
 
 class OfflineLogBufferHandler(logging.Handler):
-    '''
+    """
     :brief 离线期间将日志摘要写入本地环形缓冲
-    '''
+    """
 
     def __init__(self, service: "OfflineModeService"):
         super().__init__(level=logging.INFO)
@@ -174,24 +176,26 @@ class OfflineLogBufferHandler(logging.Handler):
         try:
             if not self.service.is_offline:
                 return
-            self.service.append_record({
-                "type": "log",
-                "timestamp": record.created,
-                "level": record.levelname,
-                "logger": record.name,
-                "message": self.format(record),
-            })
+            self.service.append_record(
+                {
+                    "type": "log",
+                    "timestamp": record.created,
+                    "level": record.levelname,
+                    "logger": record.name,
+                    "message": self.format(record),
+                }
+            )
         except Exception:
             pass
 
 
 class OfflineModeService:
-    '''
+    """
     :brief 后端连接监控与离线降级服务
     :desc
         任一后端链路心跳可维持在线；所有 backend/mqtt/ws 链路超过 timeout
         未连接时进入离线 DEGRADED 行为。重连后在无 active fatal 且当前非 SAFE 时恢复 NORMAL。
-    '''
+    """
 
     DEFAULT_TIMEOUT_SECONDS = 30.0
     DEFAULT_CHECK_INTERVAL_SECONDS = 1.0
@@ -264,9 +268,9 @@ class OfflineModeService:
         has_active_fatal_hook: Optional[FatalStateHook] = None,
         project_root: Optional[Path] = None,
     ) -> "OfflineModeService":
-        '''
+        """
         :brief 从 system.json resilience.offline_mode 配置创建服务
-        '''
+        """
         cfg = config or {}
         root = project_root or Path.cwd()
         cache_file = str(cfg.get("cache_file", "logs/offline-buffer.jsonl"))
@@ -289,9 +293,9 @@ class OfflineModeService:
         )
 
     def start(self) -> None:
-        '''
+        """
         :brief 启动后台监控线程并订阅事件（幂等）
-        '''
+        """
         if not self.enabled:
             logger.info("[OfflineMode] Disabled by config")
             return
@@ -315,9 +319,9 @@ class OfflineModeService:
         )
 
     def stop(self) -> None:
-        '''
+        """
         :brief 停止后台监控线程并取消订阅
-        '''
+        """
         with self._lock:
             thread = self._thread
             self._thread = None
@@ -336,9 +340,9 @@ class OfflineModeService:
         metadata: Optional[Dict[str, Any]] = None,
         source: str = "OfflineModeService",
     ) -> None:
-        '''
+        """
         :brief 上报后端/MQTT/WS 心跳或连接状态
-        '''
+        """
         name = self._normalize_channel(channel)
         now_mono = time.monotonic()
         now_wall = float(timestamp) if timestamp is not None else time.time()
@@ -353,29 +357,27 @@ class OfflineModeService:
         self._evaluate_connectivity(now_mono, source=source)
 
     def append_record(self, record: Dict[str, Any]) -> None:
-        '''
+        """
         :brief 写入本地离线缓冲
-        '''
+        """
         self.buffer.append(record)
         self._update_states()
 
     def check_once(self, now_monotonic: Optional[float] = None) -> None:
-        '''
+        """
         :brief 执行一次连通性扫描，供测试和主循环手动调用
-        '''
+        """
         self._evaluate_connectivity(now_monotonic or time.monotonic(), source="OfflineModeService")
 
     def snapshot(self) -> Dict[str, Any]:
-        '''
+        """
         :brief 返回服务状态快照
-        '''
+        """
         with self._lock:
             return {
                 "offline": self._offline,
                 "timeout_seconds": self.timeout_seconds,
-                "channels": {
-                    name: asdict(channel) for name, channel in self._channels.items()
-                },
+                "channels": {name: asdict(channel) for name, channel in self._channels.items()},
                 "buffer_size": len(self.buffer),
                 "buffer_dropped": self.buffer.dropped_count,
                 "cache_path": str(self.buffer.cache_path) if self.buffer.cache_path else "",
@@ -415,21 +417,25 @@ class OfflineModeService:
     def _enter_offline(self, *, source: str) -> None:
         reason = f"connectivity_timeout:{self.timeout_seconds:g}s"
         logger.warning("[OfflineMode] Entering offline/degraded mode: %s", reason)
-        self.append_record({
-            "type": "connectivity",
-            "status": "offline",
-            "reason": reason,
-            "timestamp": time.time(),
-            "channels": self._channel_summary(),
-        })
-        self.event_bus.publish(ConnectivityStatusEvent(
-            source=source,
-            status="offline",
-            offline=True,
-            reason=reason,
-            channels=self._channel_summary(),
-            buffer_size=len(self.buffer),
-        ))
+        self.append_record(
+            {
+                "type": "connectivity",
+                "status": "offline",
+                "reason": reason,
+                "timestamp": time.time(),
+                "channels": self._channel_summary(),
+            }
+        )
+        self.event_bus.publish(
+            ConnectivityStatusEvent(
+                source=source,
+                status="offline",
+                offline=True,
+                reason=reason,
+                channels=self._channel_summary(),
+                buffer_size=len(self.buffer),
+            )
+        )
         if self.mode_transition_hook:
             current_mode = str(self.state_store.get("system.mode", SYSTEM_MODE_NORMAL))
             if current_mode == SYSTEM_MODE_NORMAL:
@@ -438,14 +444,16 @@ class OfflineModeService:
     def _enter_online(self, *, source: str) -> None:
         reason = "connectivity_restored"
         logger.info("[OfflineMode] Connectivity restored")
-        self.event_bus.publish(ConnectivityStatusEvent(
-            source=source,
-            status="online",
-            offline=False,
-            reason=reason,
-            channels=self._channel_summary(),
-            buffer_size=len(self.buffer),
-        ))
+        self.event_bus.publish(
+            ConnectivityStatusEvent(
+                source=source,
+                status="online",
+                offline=False,
+                reason=reason,
+                channels=self._channel_summary(),
+                buffer_size=len(self.buffer),
+            )
+        )
         self._flush_buffer()
         if self._can_restore_normal() and self.mode_transition_hook:
             self.mode_transition_hook(SYSTEM_MODE_NORMAL, reason, "OfflineModeService")
@@ -478,14 +486,16 @@ class OfflineModeService:
             self._last_flush_status = "pending_no_backend_hook"
             self.state_store.set(KEY_SYSTEM_OFFLINE_FLUSH_PENDING, True)
         self.state_store.set(KEY_SYSTEM_OFFLINE_LAST_FLUSH_STATUS, self._last_flush_status)
-        self.event_bus.publish(OfflineBufferFlushEvent(
-            source="OfflineModeService",
-            record_count=len(records),
-            dropped_count=self.buffer.dropped_count,
-            flushed=flushed,
-            status=self._last_flush_status,
-            cache_path=str(self.buffer.cache_path or ""),
-        ))
+        self.event_bus.publish(
+            OfflineBufferFlushEvent(
+                source="OfflineModeService",
+                record_count=len(records),
+                dropped_count=self.buffer.dropped_count,
+                flushed=flushed,
+                status=self._last_flush_status,
+                cache_path=str(self.buffer.cache_path or ""),
+            )
+        )
 
     def _can_restore_normal(self) -> bool:
         current_mode = str(self.state_store.get("system.mode", SYSTEM_MODE_NORMAL))

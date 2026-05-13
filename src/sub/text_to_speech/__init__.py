@@ -1,4 +1,4 @@
-'''
+"""
 :brief 文字转语音模块
 
 :desc
@@ -22,7 +22,8 @@
     1.0.0 - 2026/01/09
         :brief 初始版本
         :details 实现基本的TTS功能，支持Piper TTS引擎
-'''
+"""
+
 from __future__ import annotations
 import logging
 import threading
@@ -30,6 +31,7 @@ from typing import TYPE_CHECKING, Optional
 import uuid
 
 from config import CONFIG_PATH
+
 CONFIG_FILE = CONFIG_PATH / "text_to_speech.json"
 
 # 核心组件
@@ -96,8 +98,9 @@ _ENGINE_MAP: dict[str, type[TTSEngine]] = {
 if TYPE_CHECKING:
     pass
 
+
 class TextToSpeechController(SubModule):
-    '''文字转语音控制器'''
+    """文字转语音控制器"""
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -187,7 +190,7 @@ class TextToSpeechController(SubModule):
         self.eventBus.subscribe(SystemStoppingEvent, self._on_system_stopping)
         self.eventBus.subscribe(TTSRequestEvent, self._on_tts_request)
         self.eventBus.subscribe(TTSEngineConfigEvent, self._on_engine_config)
-    
+
     def unsubscribe_events(self):
         self.eventBus.unsubscribe(SystemStoppingEvent, self._on_system_stopping)
         self.eventBus.unsubscribe(TTSRequestEvent, self._on_tts_request)
@@ -225,12 +228,12 @@ class TextToSpeechController(SubModule):
             return False
 
     def _load_config(self):
-        '''
+        """
         :brief 加载配置参数
         :desc 优先使用 ConfigManager，回退到直接读取 JSON 文件
-        '''
+        """
         import json
-        
+
         default_config = {
             "TTS_ENABLED": DEFAULT_TTS_ENABLED,
             "TTS_RATE": DEFAULT_TTS_RATE,
@@ -244,9 +247,9 @@ class TextToSpeechController(SubModule):
             "TTS_PITCH": DEFAULT_TTS_PITCH,
             "TTS_SPEED": DEFAULT_TTS_SPEED,
         }
-        
+
         config_data = default_config.copy()
-        
+
         # 尝试使用 ConfigManager
         try:
             config_mgr = self.get_config_manager()
@@ -259,13 +262,13 @@ class TextToSpeechController(SubModule):
             # 回退：直接读取配置文件
             if CONFIG_FILE.exists():
                 try:
-                    with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
+                    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                         file_config = json.load(f)
                         config_data.update(file_config)
                     self.logger.info(f"从 {CONFIG_FILE} 加载 TTS 配置")
                 except Exception as e2:
                     self.logger.warning(f"加载配置文件失败: {e2}，使用默认值")
-        
+
         # 从配置设置参数
         self._enabled = config_data.get("enabled", DEFAULT_TTS_ENABLED)
         self._engine = config_data.get("engine", DEFAULT_TTS_ENGINE)
@@ -280,8 +283,10 @@ class TextToSpeechController(SubModule):
         self._voice = config_data.get("voice", DEFAULT_TTS_VOICE)
         self._pitch = config_data.get("pitch", DEFAULT_TTS_PITCH)
         self._speed = config_data.get("speed", DEFAULT_TTS_SPEED)
-        
-        self.logger.debug(f"[Config] TTS配置: enabled={self._enabled}, engine={self._engine}, model={self._model}, sample_rate={self._sample_rate}")
+
+        self.logger.debug(
+            f"[Config] TTS配置: enabled={self._enabled}, engine={self._engine}, model={self._model}, sample_rate={self._sample_rate}"
+        )
 
     def _init_states(self):
         self.stateStore.set(KEY_TTS_ENABLED, self._enabled)
@@ -316,11 +321,11 @@ class TextToSpeechController(SubModule):
         self.stateStore.set(KEY_TTS_IS_SPEAKING, is_speaking)
 
     def _create_engine(self, engine_name: str) -> Optional[TTSEngine]:
-        '''
+        """
         :brief 根据引擎名称创建 TTSEngine 实例
         :param engine_name: 引擎名称（piper / aliyun）
         :return TTSEngine 实例，不支持的引擎返回 None
-        '''
+        """
         engine_cls = _ENGINE_MAP.get(engine_name)
         if engine_cls is None:
             self.logger.error(f"[Engine] 不支持的 TTS 引擎: '{engine_name}'，可选: {list(_ENGINE_MAP.keys())}")
@@ -334,24 +339,18 @@ class TextToSpeechController(SubModule):
         return engine_cls(config_dict)
 
     def _initialize_engine(self):
-        '''
+        """
         :brief 创建并初始化当前配置的 TTS 引擎
-        '''
+        """
         try:
             self.logger.info(f"[Engine] 初始化 TTS 引擎: {self._engine}")
             engine = self._create_engine(self._engine)
             if engine is None:
-                self.handle_error(
-                    RuntimeError(f"无法创建 TTS 引擎: {self._engine}"),
-                    fatal=False, error_code="E6001"
-                )
+                self.handle_error(RuntimeError(f"无法创建 TTS 引擎: {self._engine}"), fatal=False, error_code="E6001")
                 return
 
             if not engine.initialize():
-                self.handle_error(
-                    RuntimeError(f"TTS 引擎初始化失败: {self._engine}"),
-                    fatal=False, error_code="E6001"
-                )
+                self.handle_error(RuntimeError(f"TTS 引擎初始化失败: {self._engine}"), fatal=False, error_code="E6001")
                 return
 
             self._tts_engine_instance = engine
@@ -363,9 +362,9 @@ class TextToSpeechController(SubModule):
             raise
 
     def _cleanup_engine(self):
-        '''
+        """
         :brief 关闭并释放当前 TTS 引擎
-        '''
+        """
         acquired = self._tts_engine_lock.acquire(timeout=3.0)
         if not acquired:
             self.logger.error("[Engine] 无法获取引擎锁（可能死锁），跳过引擎清理")
@@ -423,7 +422,7 @@ class TextToSpeechController(SubModule):
             self._audio_output_channel.publish(audio_data)
             self.logger.debug(f"已发布音频数据到输出通道，大小: {len(audio_data)} bytes")
             return True
-        except Exception as e:
+        except Exception:
             self.logger.exception("播放音频失败")
             return False
 
@@ -432,12 +431,9 @@ class TextToSpeechController(SubModule):
             # 如果正在说话，发布结束说话事件
             self._set_speaking(False)
             self._set_state(STATE_TTS_IDLE, "说话结束")
-            self.eventBus.publish(TTSSpeakEndEvent(
-                text=self._current_text, 
-                request_id=self._current_request_id, 
-                success=True, 
-                error=None
-            ))
+            self.eventBus.publish(
+                TTSSpeakEndEvent(text=self._current_text, request_id=self._current_request_id, success=True, error=None)
+            )
         self._current_request_id = None
         self._current_text = ""
 
@@ -451,10 +447,12 @@ class TextToSpeechController(SubModule):
             self._speak_thread.join(timeout=1.0)
         self._interrupt_event.clear()
         request_id = str(uuid.uuid4())
-        self._speak_thread = threading.Thread(target=self._speak_async, args=(request_id, text), kwargs=kwargs, daemon=True)
+        self._speak_thread = threading.Thread(
+            target=self._speak_async, args=(request_id, text), kwargs=kwargs, daemon=True
+        )
         self._speak_thread.start()
         return request_id
-    
+
     def _speak_async(self, request_id, text, **kwargs):
         success = False
         error = None
@@ -463,40 +461,40 @@ class TextToSpeechController(SubModule):
             if self._shutdown_event.is_set() or self._interrupt_event.is_set():
                 self.logger.warning("TTS模块已关闭或被中断，跳过说话请求")
                 return
-                
+
             self._current_request_id = request_id
             self._current_text = text
             self._set_state(STATE_TTS_SPEAKING, "开始说话")
             self._set_speaking(True)
             self.eventBus.publish(TTSSpeakStartEvent(text=text, request_id=request_id))
-            
+
             # 检查是否已关闭或被中断
             if self._shutdown_event.is_set() or self._interrupt_event.is_set():
                 self.logger.warning("TTS模块已关闭或被中断，取消说话请求")
                 return
-                
+
             self.logger.info("[Process] 开始生成音频数据...")
             # 生成音频数据并播放
             audio_data = self._synthesize_speech(text, **kwargs)
             self.logger.info(f"[Process] 音频数据生成完成，大小: {len(audio_data) if audio_data else 0} bytes")
-            
+
             # 检查是否已关闭或被中断
             if self._shutdown_event.is_set() or self._interrupt_event.is_set():
                 self.logger.warning("[TTS] 模块已关闭或被中断，取消音频播放")
                 return
-                
+
             if audio_data:
                 self.logger.info("开始播放音频...")
                 self.eventBus.publish(AudioOutputStreamControlEvent(action="start"))
                 self._play_audio(audio_data)
-                
+
                 # 等待音频播放完成：publish() 是非阻塞的，必须等待 ALSA 消费完数据
                 frame_count = len(audio_data) // (self._channels * 2)  # int16 = 2 bytes/frame
                 playback_time = frame_count / self._sample_rate
                 wait_time = playback_time + 0.3  # 额外 300ms 安全余量
                 self.logger.debug(f"[Audio] 等待播放完成: {playback_time:.2f}s + 0.3s 余量")
                 self._shutdown_event.wait(timeout=wait_time)
-                
+
                 self.eventBus.publish(AudioOutputStreamControlEvent(action="stop"))
                 self.logger.info("[Audio] 音频播放完成")
                 success = True
@@ -512,21 +510,25 @@ class TextToSpeechController(SubModule):
             self._set_speaking(False)
             self._set_state(STATE_TTS_IDLE, "说话结束")
             # 确保事件被发布
-            self.eventBus.publish(TTSSpeakEndEvent(text=self._current_text, request_id=self._current_request_id, success=success, error=error))
+            self.eventBus.publish(
+                TTSSpeakEndEvent(
+                    text=self._current_text, request_id=self._current_request_id, success=success, error=error
+                )
+            )
             self._current_request_id = None
             self._current_text = ""
-    
+
     def _on_system_stopping(self, event):
         self.logger.info(f"[Event] 收到系统停止事件: {event.reason}")
         self.shutdown()
-    
+
     def _on_tts_request(self, event):
         self.logger.debug(f"[Event] 收到TTS请求: {event.text}")
         text = event.text
         rate = event.rate
         volume = event.volume
         self.speak(text, rate=rate, volume=volume)
-    
+
     def _on_engine_config(self, event):
         self.logger.debug("[Event] 收到引擎配置变更请求")
         config_changed = False
@@ -559,28 +561,28 @@ class TextToSpeechController(SubModule):
 
 
 __all__ = [
-    'TextToSpeechController',
-    'TTSRequestEvent',
-    'TTSStateChangeEvent',
-    'TTSSpeakStartEvent',
-    'TTSSpeakEndEvent',
-    'TTSEngineConfigEvent',
-    'KEY_TTS_ENABLED',
-    'KEY_TTS_ENGINE',
-    'KEY_TTS_RATE',
-    'KEY_TTS_VOLUME',
-    'KEY_TTS_MODEL',
-    'KEY_TTS_STATE',
-    'KEY_TTS_IS_SPEAKING',
-    'KEY_TTS_SAMPLE_RATE',
-    'KEY_TTS_CHANNELS',
-    'KEY_TTS_CHUNK_SIZE',
-    'KEY_TTS_BUFFER_SIZE',
-    'KEY_TTS_LANGUAGE',
-    'KEY_TTS_VOICE',
-    'KEY_TTS_PITCH',
-    'KEY_TTS_SPEED',
-    'STATE_TTS_IDLE',
-    'STATE_TTS_SPEAKING',
-    'STATE_TTS_ERROR',
+    "TextToSpeechController",
+    "TTSRequestEvent",
+    "TTSStateChangeEvent",
+    "TTSSpeakStartEvent",
+    "TTSSpeakEndEvent",
+    "TTSEngineConfigEvent",
+    "KEY_TTS_ENABLED",
+    "KEY_TTS_ENGINE",
+    "KEY_TTS_RATE",
+    "KEY_TTS_VOLUME",
+    "KEY_TTS_MODEL",
+    "KEY_TTS_STATE",
+    "KEY_TTS_IS_SPEAKING",
+    "KEY_TTS_SAMPLE_RATE",
+    "KEY_TTS_CHANNELS",
+    "KEY_TTS_CHUNK_SIZE",
+    "KEY_TTS_BUFFER_SIZE",
+    "KEY_TTS_LANGUAGE",
+    "KEY_TTS_VOICE",
+    "KEY_TTS_PITCH",
+    "KEY_TTS_SPEED",
+    "STATE_TTS_IDLE",
+    "STATE_TTS_SPEAKING",
+    "STATE_TTS_ERROR",
 ]

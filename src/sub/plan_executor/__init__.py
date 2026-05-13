@@ -1,4 +1,4 @@
-'''
+"""
 :brief PlanExecutor submodule.
 :desc
     Executes accepted semantic plans through the shared Action Registry.
@@ -11,7 +11,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add minimal registry-backed PlanExecutor
-'''
+"""
+
 from __future__ import annotations
 
 import importlib
@@ -62,9 +63,9 @@ logger = Logger.get_logger("PlanExecutor")
 
 
 class PlanExecutor(SubModule):
-    '''
+    """
     :brief Registry-backed semantic plan executor.
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -77,15 +78,19 @@ class PlanExecutor(SubModule):
         self._lock = threading.RLock()
 
     def initialize(self, **kwargs) -> None:
-        self._load_config("plan_executor", overrides=kwargs, defaults={
-            "max_candidate_cache": 20,
-            "source_mode": "real",
-            "arbitration": {
-                "enabled": True,
-                "required": True,
-                "ack_timeout_ms": 500,
+        self._load_config(
+            "plan_executor",
+            overrides=kwargs,
+            defaults={
+                "max_candidate_cache": 20,
+                "source_mode": "real",
+                "arbitration": {
+                    "enabled": True,
+                    "required": True,
+                    "ack_timeout_ms": 500,
+                },
             },
-        })
+        )
         self._registry = load_default_registry()
         self._capabilities = load_default_manifest()
         self.stateStore.set(KEY_ACTION_REGISTRY_VERSION, self._registry.version)
@@ -181,7 +186,9 @@ class PlanExecutor(SubModule):
             self.stateStore.set(KEY_PLAN_EXECUTOR_RUNNING, False)
             self.stateStore.set(KEY_SEMANTIC_CURRENT_STEP_ID, "")
 
-    def _execute_step(self, candidate: PlanCandidateEvent, step: Dict[str, Any], index: int, total: int) -> tuple[bool, str]:
+    def _execute_step(
+        self, candidate: PlanCandidateEvent, step: Dict[str, Any], index: int, total: int
+    ) -> tuple[bool, str]:
         assert self._registry is not None
         assert self._capabilities is not None
         op = str(step.get("op", ""))
@@ -203,19 +210,21 @@ class PlanExecutor(SubModule):
         if capability.status in {STATUS_UNSUPPORTED, STATUS_UNAVAILABLE}:
             return False, capability.reason
 
-        self.eventBus.publish(PlanStepStartedEvent(
-            source=self.module_name,
-            trace_id=candidate.trace_id,
-            correlation_id=step_id,
-            plan_id=candidate.plan_id,
-            step_id=step_id,
-            action_id=step_id,
-            op=op,
-            params=params,
-            step_index=index,
-            total_steps=total,
-            risk_level=action.get("risk_level", "safe"),
-        ))
+        self.eventBus.publish(
+            PlanStepStartedEvent(
+                source=self.module_name,
+                trace_id=candidate.trace_id,
+                correlation_id=step_id,
+                plan_id=candidate.plan_id,
+                step_id=step_id,
+                action_id=step_id,
+                op=op,
+                params=params,
+                step_index=index,
+                total_steps=total,
+                risk_level=action.get("risk_level", "safe"),
+            )
+        )
 
         observation_cls = self._resolve_event_class(action.get("observation", {}).get("event", ""))
         observer = (
@@ -224,50 +233,57 @@ class PlanExecutor(SubModule):
                 observation_cls,
                 predicate=self._build_observation_predicate(observation_cls, op, step_id),
             )
-            if observation_cls else None
+            if observation_cls
+            else None
         )
         if observer:
             observer.subscribe()
         try:
             accepted, arbitration_message = self._submit_arbitrated_command(candidate, step_id, op, params, action)
             if not accepted:
-                self.eventBus.publish(PlanStepFinishedEvent(
-                    source=self.module_name,
-                    trace_id=candidate.trace_id,
-                    correlation_id=step_id,
-                    plan_id=candidate.plan_id,
-                    step_id=step_id,
-                    action_id=step_id,
-                    op=op,
-                    status=STATUS_REJECTED,
-                    message=arbitration_message,
-                    risk_level=action.get("risk_level", "safe"),
-                ))
-                self.eventBus.publish(RuntimeActionResultEvent(
-                    source=self.module_name,
-                    trace_id=candidate.trace_id,
-                    correlation_id=step_id,
-                    command_id=step_id,
-                    domain=self._domain_for_op(op),
-                    op=op,
-                    status=STATUS_REJECTED,
-                    message=arbitration_message,
-                ))
+                self.eventBus.publish(
+                    PlanStepFinishedEvent(
+                        source=self.module_name,
+                        trace_id=candidate.trace_id,
+                        correlation_id=step_id,
+                        plan_id=candidate.plan_id,
+                        step_id=step_id,
+                        action_id=step_id,
+                        op=op,
+                        status=STATUS_REJECTED,
+                        message=arbitration_message,
+                        risk_level=action.get("risk_level", "safe"),
+                    )
+                )
+                self.eventBus.publish(
+                    RuntimeActionResultEvent(
+                        source=self.module_name,
+                        trace_id=candidate.trace_id,
+                        correlation_id=step_id,
+                        command_id=step_id,
+                        domain=self._domain_for_op(op),
+                        op=op,
+                        status=STATUS_REJECTED,
+                        message=arbitration_message,
+                    )
+                )
                 return False, arbitration_message
 
             adapter_event = self._build_adapter_event(action, params)
             self.eventBus.publish(adapter_event)
-            self.eventBus.publish(RuntimeActionResultEvent(
-                source=self.module_name,
-                trace_id=candidate.trace_id,
-                correlation_id=step_id,
-                causation_id=adapter_event.event_id,
-                command_id=step_id,
-                domain=self._domain_for_op(op),
-                op=op,
-                status=STATUS_ACCEPTED,
-                message="action dispatched; waiting for observation",
-            ))
+            self.eventBus.publish(
+                RuntimeActionResultEvent(
+                    source=self.module_name,
+                    trace_id=candidate.trace_id,
+                    correlation_id=step_id,
+                    causation_id=adapter_event.event_id,
+                    command_id=step_id,
+                    domain=self._domain_for_op(op),
+                    op=op,
+                    status=STATUS_ACCEPTED,
+                    message="action dispatched; waiting for observation",
+                )
+            )
 
             timeout_s = max(0.1, float(action.get("timeout_ms", 30000)) / 1000.0)
             observed = observer.wait(timeout_s) if observer else None
@@ -278,56 +294,64 @@ class PlanExecutor(SubModule):
             else:
                 status, message, success = self._resolve_observation_status(observed)
             observation = _event_to_observation(observed)
-            self.eventBus.publish(PlanStepFinishedEvent(
-                source=self.module_name,
-                trace_id=candidate.trace_id,
-                correlation_id=step_id,
-                plan_id=candidate.plan_id,
-                step_id=step_id,
-                action_id=step_id,
-                op=op,
-                status=status,
-                message=message,
-                observation=observation,
-                risk_level=action.get("risk_level", "safe"),
-            ))
-            self.eventBus.publish(RuntimeActionResultEvent(
-                source=self.module_name,
-                trace_id=candidate.trace_id,
-                correlation_id=step_id,
-                causation_id=adapter_event.event_id,
-                command_id=step_id,
-                domain=self._domain_for_op(op),
-                op=op,
-                status=status,
-                message=message,
-                observation=observation,
-            ))
+            self.eventBus.publish(
+                PlanStepFinishedEvent(
+                    source=self.module_name,
+                    trace_id=candidate.trace_id,
+                    correlation_id=step_id,
+                    plan_id=candidate.plan_id,
+                    step_id=step_id,
+                    action_id=step_id,
+                    op=op,
+                    status=status,
+                    message=message,
+                    observation=observation,
+                    risk_level=action.get("risk_level", "safe"),
+                )
+            )
+            self.eventBus.publish(
+                RuntimeActionResultEvent(
+                    source=self.module_name,
+                    trace_id=candidate.trace_id,
+                    correlation_id=step_id,
+                    causation_id=adapter_event.event_id,
+                    command_id=step_id,
+                    domain=self._domain_for_op(op),
+                    op=op,
+                    status=status,
+                    message=message,
+                    observation=observation,
+                )
+            )
             return success, message
         except Exception as exc:
             message = str(exc)
-            self.eventBus.publish(PlanStepFinishedEvent(
-                source=self.module_name,
-                trace_id=candidate.trace_id,
-                correlation_id=step_id,
-                plan_id=candidate.plan_id,
-                step_id=step_id,
-                action_id=step_id,
-                op=op,
-                status=STATUS_FAILED,
-                message=message,
-                risk_level=action.get("risk_level", "safe"),
-            ))
-            self.eventBus.publish(RuntimeActionResultEvent(
-                source=self.module_name,
-                trace_id=candidate.trace_id,
-                correlation_id=step_id,
-                command_id=step_id,
-                domain=self._domain_for_op(op),
-                op=op,
-                status=STATUS_FAILED,
-                message=message,
-            ))
+            self.eventBus.publish(
+                PlanStepFinishedEvent(
+                    source=self.module_name,
+                    trace_id=candidate.trace_id,
+                    correlation_id=step_id,
+                    plan_id=candidate.plan_id,
+                    step_id=step_id,
+                    action_id=step_id,
+                    op=op,
+                    status=STATUS_FAILED,
+                    message=message,
+                    risk_level=action.get("risk_level", "safe"),
+                )
+            )
+            self.eventBus.publish(
+                RuntimeActionResultEvent(
+                    source=self.module_name,
+                    trace_id=candidate.trace_id,
+                    correlation_id=step_id,
+                    command_id=step_id,
+                    domain=self._domain_for_op(op),
+                    op=op,
+                    status=STATUS_FAILED,
+                    message=message,
+                )
+            )
             return False, message
         finally:
             if observer:
@@ -360,20 +384,22 @@ class PlanExecutor(SubModule):
         )
         waiter.subscribe()
         try:
-            self.eventBus.publish(RuntimeCommandEvent(
-                source=self.module_name,
-                trace_id=candidate.trace_id,
-                correlation_id=step_id,
-                command_id=step_id,
-                domain=self._domain_for_op(op),
-                op=op,
-                params=params,
-                owner=self.module_name,
-                timeout_ms=int(action.get("timeout_ms", 30000)),
-                expected_observation=action.get("observation", {}).get("event", ""),
-                priority=PRIORITY_HIGH if action.get("risk_level") == "dangerous" else PRIORITY_NORMAL,
-                risk_level=action.get("risk_level", "safe"),
-            ))
+            self.eventBus.publish(
+                RuntimeCommandEvent(
+                    source=self.module_name,
+                    trace_id=candidate.trace_id,
+                    correlation_id=step_id,
+                    command_id=step_id,
+                    domain=self._domain_for_op(op),
+                    op=op,
+                    params=params,
+                    owner=self.module_name,
+                    timeout_ms=int(action.get("timeout_ms", 30000)),
+                    expected_observation=action.get("observation", {}).get("event", ""),
+                    priority=PRIORITY_HIGH if action.get("risk_level") == "dangerous" else PRIORITY_NORMAL,
+                    risk_level=action.get("risk_level", "safe"),
+                )
+            )
             ack_timeout = max(0.01, float(arbitration.get("ack_timeout_ms", 500)) / 1000.0)
             result = waiter.wait(ack_timeout)
             if isinstance(result, RuntimeActionResultEvent):
@@ -439,26 +465,30 @@ class PlanExecutor(SubModule):
         self.stateStore.set(KEY_SEMANTIC_PLAN_STATUS, status)
         if status == PLAN_STATUS_FAILED:
             self.stateStore.set(KEY_SEMANTIC_LAST_FAILURE, summary)
-        self.eventBus.publish(PlanFinishedEvent(
-            source=self.module_name,
-            trace_id=candidate.trace_id,
-            correlation_id=candidate.plan_id,
-            plan_id=candidate.plan_id,
-            status=status,
-            summary=summary,
-            failed_step_id=failed_step_id,
-            elapsed_ms=elapsed_ms,
-        ))
+        self.eventBus.publish(
+            PlanFinishedEvent(
+                source=self.module_name,
+                trace_id=candidate.trace_id,
+                correlation_id=candidate.plan_id,
+                plan_id=candidate.plan_id,
+                status=status,
+                summary=summary,
+                failed_step_id=failed_step_id,
+                elapsed_ms=elapsed_ms,
+            )
+        )
 
     def _publish_plan_finished(self, event: PlanAcceptedEvent, status: str, summary: str) -> None:
-        self.eventBus.publish(PlanFinishedEvent(
-            source=self.module_name,
-            trace_id=event.trace_id,
-            correlation_id=event.plan_id,
-            plan_id=event.plan_id,
-            status=status,
-            summary=summary,
-        ))
+        self.eventBus.publish(
+            PlanFinishedEvent(
+                source=self.module_name,
+                trace_id=event.trace_id,
+                correlation_id=event.plan_id,
+                plan_id=event.plan_id,
+                status=status,
+                summary=summary,
+            )
+        )
 
 
 class _ObservationWaiter:

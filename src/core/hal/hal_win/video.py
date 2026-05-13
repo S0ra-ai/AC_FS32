@@ -1,17 +1,18 @@
-'''
+"""
 :brief Windows 平台摄像头管理
 :desc
     使用 OpenCV 作为摄像头接口，支持 Media Foundation 和 DirectShow 两种后端。
     Media Foundation 是 Windows 7 及以上版本的标准摄像头接口，推荐使用。
     DirectShow 是较旧的接口，兼容性较好，但可能不支持某些新特性。
-    
+
 :author k1d
 :date 2025/12/28
 :version 0.1.0
 :history
     0.1.0 - 2025/12/28
         :brief First Commit
-'''
+"""
+
 try:
     import cv2
 except ImportError:
@@ -20,6 +21,7 @@ import logging
 from typing import List, Dict, Optional, Tuple, Any
 
 logger = logging.getLogger(__name__)
+
 
 class VideoDeviceManager:
     @staticmethod
@@ -34,13 +36,10 @@ class VideoDeviceManager:
         for index in range(max_check):
             cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
             if cap.isOpened():
-                available_devices.append({
-                    "id": index,
-                    "name": f"Camera {index}",
-                    "backend": "DSHOW"
-                })
+                available_devices.append({"id": index, "name": f"Camera {index}", "backend": "DSHOW"})
                 cap.release()
         return available_devices
+
 
 class Camera:
     def __init__(self, device_id: int = 0, width: int = 640, height: int = 480, fps: int = 30):
@@ -53,13 +52,13 @@ class Camera:
 
     @property
     def is_open(self) -> bool:
-        '''设备是否已打开'''
+        """设备是否已打开"""
         return self._is_open
 
     def open(self) -> bool:
         if self._is_open:
             return True
-        
+
         try:
             # 优先尝试 Media Foundation (Windows 7+ 标准 API)
             self.cap = cv2.VideoCapture(self.device_id, cv2.CAP_MSMF)
@@ -67,15 +66,15 @@ class Camera:
                 logger.warning(f"Failed to open camera {self.device_id} with MSMF, trying DirectShow...")
                 # 回退到 DirectShow (旧版 Windows API)
                 self.cap = cv2.VideoCapture(self.device_id, cv2.CAP_DSHOW)
-            
+
             if not self.cap.isOpened():
                 logger.error(f"Failed to open camera {self.device_id} with both MSMF and DSHOW")
                 return False
-            
+
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
             self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
             self.cap.set(cv2.CAP_PROP_FPS, self.fps)
-            
+
             self._is_open = True
             logger.info(f"Camera {self.device_id} opened.")
             return True
@@ -90,7 +89,7 @@ class Camera:
         """
         if not self._is_open or self.cap is None:
             return False, None
-        
+
         ret, frame = self.cap.read()
         return ret, frame
 

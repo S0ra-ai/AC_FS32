@@ -1,4 +1,4 @@
-'''
+"""
 :brief Compute Worker 测试
 :desc 测试 SLAM 处理、artifact 生成和 worker 逻辑
 
@@ -8,7 +8,7 @@
 :history
     1.0.0 - 2026/03/24
         :brief 初始创建
-'''
+"""
 
 import json
 import os
@@ -28,14 +28,15 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from compute_slam import process_mapping_session, _generate_simulated_scans
-from compute_artifact import create_artifact_bundle, compute_sha256, upload_artifact
+from compute_artifact import create_artifact_bundle, compute_sha256
 
 
 # ── Fixtures ─────────────────────────────────────────────────
 
+
 @pytest.fixture
 def tmp_dir():
-    '''创建临时目录，测试后清理'''
+    """创建临时目录，测试后清理"""
     d = tempfile.mkdtemp(prefix="compute_test_")
     yield d
     shutil.rmtree(d, ignore_errors=True)
@@ -43,7 +44,7 @@ def tmp_dir():
 
 @pytest.fixture
 def sample_grid():
-    '''生成测试用栅格数据'''
+    """生成测试用栅格数据"""
     np.random.seed(42)
     grid = np.random.randn(200, 200).astype(np.float64) * 2.0
     return grid
@@ -51,7 +52,7 @@ def sample_grid():
 
 @pytest.fixture
 def sample_metadata():
-    '''生成测试用元数据'''
+    """生成测试用元数据"""
     return {
         "session_id": "test-session-001",
         "grid_width": 200,
@@ -67,11 +68,12 @@ def sample_metadata():
 
 # ── SLAM 处理测试 ────────────────────────────────────────────
 
+
 class TestSlamProcessing:
-    '''测试 compute_slam 模块'''
+    """测试 compute_slam 模块"""
 
     def test_generate_simulated_scans(self):
-        '''测试模拟扫描生成'''
+        """测试模拟扫描生成"""
         scans = _generate_simulated_scans(num_frames=10, scan_points_per_frame=36)
         assert len(scans) == 10
         assert all("pose" in s and "scan_points" in s for s in scans)
@@ -79,7 +81,7 @@ class TestSlamProcessing:
         assert all("x" in s["pose"] and "y" in s["pose"] for s in scans)
 
     def test_process_mapping_session_with_simulated_data(self, tmp_dir):
-        '''测试使用模拟数据处理建图会话'''
+        """测试使用模拟数据处理建图会话"""
         session_id = "sim-session-001"
         output_dir = os.path.join(tmp_dir, session_id, "slam")
 
@@ -102,7 +104,7 @@ class TestSlamProcessing:
         assert os.path.isfile(os.path.join(output_dir, "metadata.json"))
 
     def test_process_mapping_session_with_frame_files(self, tmp_dir):
-        '''测试从帧文件处理建图会话'''
+        """测试从帧文件处理建图会话"""
         session_id = "file-session-001"
         frames_dir = os.path.join(tmp_dir, "frames")
         output_dir = os.path.join(tmp_dir, session_id, "slam")
@@ -132,7 +134,7 @@ class TestSlamProcessing:
         assert metadata["total_cells_updated"] > 0
 
     def test_process_mapping_session_empty_frames_dir(self, tmp_dir):
-        '''测试空帧目录时使用模拟数据'''
+        """测试空帧目录时使用模拟数据"""
         session_id = "empty-session-001"
         frames_dir = os.path.join(tmp_dir, "empty_frames")
         os.makedirs(frames_dir, exist_ok=True)
@@ -152,11 +154,12 @@ class TestSlamProcessing:
 
 # ── Artifact 生成测试 ────────────────────────────────────────
 
+
 class TestArtifactGeneration:
-    '''测试 compute_artifact 模块'''
+    """测试 compute_artifact 模块"""
 
     def test_create_artifact_bundle(self, tmp_dir, sample_grid, sample_metadata):
-        '''测试 artifact bundle 生成'''
+        """测试 artifact bundle 生成"""
         output_dir = os.path.join(tmp_dir, "artifact")
 
         bundle = create_artifact_bundle(
@@ -178,6 +181,7 @@ class TestArtifactGeneration:
         assert os.path.isfile(os.path.join(output_dir, "metadata.json"))
 
         from PIL import Image
+
         img = Image.open(bundle["png_path"])
         assert img.mode == "L"
         assert img.size == (200, 200)
@@ -191,7 +195,7 @@ class TestArtifactGeneration:
         assert len(bundle["checksum"]) == 71
 
     def test_compute_sha256(self, tmp_dir):
-        '''测试 SHA256 计算'''
+        """测试 SHA256 计算"""
         test_file = os.path.join(tmp_dir, "test.bin")
         with open(test_file, "wb") as f:
             f.write(b"Hello, AC_FS32!")
@@ -201,7 +205,7 @@ class TestArtifactGeneration:
         assert compute_sha256(test_file) == checksum
 
     def test_quality_metrics(self, sample_grid, tmp_dir):
-        '''测试质量指标计算'''
+        """测试质量指标计算"""
         output_dir = os.path.join(tmp_dir, "quality_test")
         metadata = {"session_id": "quality-test", "grid_width": 200, "grid_height": 200}
 
@@ -222,12 +226,13 @@ class TestArtifactGeneration:
 
 # ── Worker 逻辑测试 ──────────────────────────────────────────
 
+
 class TestWorkerLogic:
-    '''测试 compute_worker 模块'''
+    """测试 compute_worker 模块"""
 
     @patch("compute_worker.requests.get")
     def test_poll_queued_jobs_success(self, mock_get):
-        '''测试成功轮询排队任务'''
+        """测试成功轮询排队任务"""
         from compute_worker import poll_queued_jobs
 
         mock_response = MagicMock()
@@ -252,7 +257,7 @@ class TestWorkerLogic:
 
     @patch("compute_worker.requests.get")
     def test_poll_queued_jobs_empty(self, mock_get):
-        '''测试无排队任务'''
+        """测试无排队任务"""
         from compute_worker import poll_queued_jobs
 
         mock_response = MagicMock()
@@ -266,7 +271,7 @@ class TestWorkerLogic:
 
     @patch("compute_worker.requests.get")
     def test_poll_queued_jobs_network_error(self, mock_get):
-        '''测试网络错误时返回空列表'''
+        """测试网络错误时返回空列表"""
         import requests
         from compute_worker import poll_queued_jobs
 
@@ -276,7 +281,7 @@ class TestWorkerLogic:
 
     @patch("compute_worker.requests.post")
     def test_update_job_progress(self, mock_post):
-        '''测试进度上报'''
+        """测试进度上报"""
         from compute_worker import update_job_progress
 
         mock_response = MagicMock()
@@ -295,7 +300,7 @@ class TestWorkerLogic:
     @patch("compute_worker.process_mapping_session")
     @patch("compute_worker.update_job_progress")
     def test_process_job_success(self, mock_progress, mock_slam, mock_bundle, mock_upload):
-        '''测试完整任务处理流程'''
+        """测试完整任务处理流程"""
         from compute_worker import process_job
 
         mock_grid = np.zeros((100, 100), dtype=np.float64)
@@ -324,7 +329,7 @@ class TestWorkerLogic:
     @patch("compute_worker.update_job_progress")
     @patch("compute_worker.process_mapping_session")
     def test_process_job_failure(self, mock_slam, mock_progress):
-        '''测试任务处理失败'''
+        """测试任务处理失败"""
         from compute_worker import process_job
 
         mock_slam.side_effect = RuntimeError("SLAM 处理失败")
@@ -340,11 +345,12 @@ class TestWorkerLogic:
 
 # ── 集成测试 ─────────────────────────────────────────────────
 
+
 class TestIntegration:
-    '''端到端集成测试'''
+    """端到端集成测试"""
 
     def test_full_pipeline(self, tmp_dir):
-        '''测试完整处理管线：SLAM → artifact → 文件验证'''
+        """测试完整处理管线：SLAM → artifact → 文件验证"""
         session_id = "integration-test"
         slam_dir = os.path.join(tmp_dir, "slam")
         artifact_dir = os.path.join(tmp_dir, "artifact")
@@ -372,6 +378,7 @@ class TestIntegration:
         assert bundle["checksum"].startswith("sha256:")
 
         from PIL import Image
+
         img = Image.open(bundle["png_path"])
         assert img.size == (200, 200)
         assert img.mode == "L"

@@ -87,13 +87,15 @@ def test_semantic_planner_maps_legacy_llm_actions_to_registry_ops():
     bus.subscribe(PlanCandidateEvent, candidates.append)
 
     planner.initialize(routes=ROUTES, action_aliases=ALIASES)
-    bus.publish(SemanticRequestEvent(
-        source="test",
-        trace_id="trace-legacy",
-        request_id="request-legacy",
-        text="move",
-        context={"llm_actions": ["forward(0.3,2.0)"]},
-    ))
+    bus.publish(
+        SemanticRequestEvent(
+            source="test",
+            trace_id="trace-legacy",
+            request_id="request-legacy",
+            text="move",
+            context={"llm_actions": ["forward(0.3,2.0)"]},
+        )
+    )
     planner.shutdown()
 
     assert candidates[-1].steps[0]["op"] == "move.forward"
@@ -106,15 +108,21 @@ def test_semantic_planner_supports_multistep_plan_dsl_and_param_defaults():
     candidates = []
     bus.subscribe(PlanCandidateEvent, candidates.append)
 
-    planner.initialize(routes=[{
-        "keywords": ["巡逻"],
-        "summary": "前进后停止",
-        "steps": [
-            {"op": "move.forward", "params": {"speed": 0.2}},
-            {"op": "move.stop", "params": {}},
-        ],
-    }])
-    bus.publish(SemanticRequestEvent(source="test", trace_id="trace-multi", request_id="request-multi", text="开始巡逻"))
+    planner.initialize(
+        routes=[
+            {
+                "keywords": ["巡逻"],
+                "summary": "前进后停止",
+                "steps": [
+                    {"op": "move.forward", "params": {"speed": 0.2}},
+                    {"op": "move.stop", "params": {}},
+                ],
+            }
+        ]
+    )
+    bus.publish(
+        SemanticRequestEvent(source="test", trace_id="trace-multi", request_id="request-multi", text="开始巡逻")
+    )
     planner.shutdown()
 
     assert len(candidates[-1].steps) == 2
@@ -128,11 +136,15 @@ def test_semantic_planner_rejects_invalid_plan_dsl_params():
     rejects = []
     bus.subscribe(PlanRejectedEvent, rejects.append)
 
-    planner.initialize(routes=[{
-        "keywords": ["错误"],
-        "op": "move.forward",
-        "params": {"speed": "fast", "duration": 1.0},
-    }])
+    planner.initialize(
+        routes=[
+            {
+                "keywords": ["错误"],
+                "op": "move.forward",
+                "params": {"speed": "fast", "duration": 1.0},
+            }
+        ]
+    )
     bus.publish(SemanticRequestEvent(source="test", trace_id="trace-bad", request_id="request-bad", text="错误动作"))
     planner.shutdown()
 
@@ -151,7 +163,11 @@ def test_semantic_planner_and_executor_run_real_event_adapter_path():
         bus.publish(ChassisPresetActionCompleteEvent(source="controller", action=event.action, success=True))
 
     def on_candidate(event):
-        bus.publish(PlanAcceptedEvent(source="test", trace_id=event.trace_id, request_id=event.request_id, plan_id=event.plan_id))
+        bus.publish(
+            PlanAcceptedEvent(
+                source="test", trace_id=event.trace_id, request_id=event.request_id, plan_id=event.plan_id
+            )
+        )
 
     bus.subscribe(ChassisPresetActionEvent, on_preset)
     bus.subscribe(PlanFinishedEvent, finished.append)

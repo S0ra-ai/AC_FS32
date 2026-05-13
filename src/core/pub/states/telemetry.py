@@ -1,4 +1,4 @@
-'''
+"""
 :brief Normalized telemetry state keys.
 
 :author AI
@@ -7,7 +7,7 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add telemetry summary state keys
-'''
+"""
 
 KEY_TELEMETRY_POSE = "telemetry.pose"
 KEY_TELEMETRY_BATTERY = "telemetry.battery"

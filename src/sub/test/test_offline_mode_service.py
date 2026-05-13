@@ -1,4 +1,4 @@
-'''
+"""
 :brief RES-08 离线模式服务测试
 :desc 覆盖超时降级、心跳保活、重连 flush 和本地环形缓冲容量。
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief 初始版本（RES-08）
-'''
+"""
+
 import sys
 import time
 from pathlib import Path
@@ -29,6 +30,7 @@ from core.pub.states.system import (  # noqa: E402
     SYSTEM_MODE_DEGRADED,
     SYSTEM_MODE_NORMAL,
 )
+
 
 def _build_service(timeout=0.5, flush_hook=None):
     bus = EventBus()

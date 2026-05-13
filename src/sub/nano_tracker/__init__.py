@@ -1,4 +1,4 @@
-'''
+"""
 :brief 通用目标追踪子模块
 :desc 基于 OpenCV TrackerNano (NanoTrack ONNX) 的轻量级目标追踪。
      支持任意目标的实时追踪和 PID 跟踪控制。
@@ -14,7 +14,8 @@
         :brief 修复模型路径: 默认 model_dir 补全 model_nanotrack 子目录
     1.0.0 - 2026/03/19
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import os
@@ -67,21 +68,20 @@ logger = Logger.get_logger("NanoTracker")
 
 
 class SimplePID:
-    '''
+    """
     :brief 简易 PID 控制器
     :desc 用于线速度和角速度的闭环控制
-    '''
+    """
 
-    def __init__(self, kp: float, ki: float, kd: float,
-                 output_min: float, output_max: float):
-        '''
+    def __init__(self, kp: float, ki: float, kd: float, output_min: float, output_max: float):
+        """
         :brief 初始化 PID 控制器
         :param kp: 比例系数
         :param ki: 积分系数
         :param kd: 微分系数
         :param output_min: 输出下限
         :param output_max: 输出上限
-        '''
+        """
         self.kp = kp
         self.ki = ki
         self.kd = kd
@@ -91,12 +91,12 @@ class SimplePID:
         self._prev_error: float = 0.0
 
     def compute(self, error: float, dt: float) -> float:
-        '''
+        """
         :brief 计算 PID 输出
         :param error: 当前误差
         :param dt: 时间步长（秒）
         :return: 经过限幅的控制输出
-        '''
+        """
         if dt <= 0:
             return 0.0
 
@@ -118,15 +118,15 @@ class SimplePID:
         return max(self.output_min, min(self.output_max, output))
 
     def reset(self) -> None:
-        '''
+        """
         :brief 重置 PID 内部状态
-        '''
+        """
         self._integral = 0.0
         self._prev_error = 0.0
 
 
 class NanoTracker(SubModule):
-    '''
+    """
     :brief NanoTrack 通用目标追踪控制器
     :desc
         基于 OpenCV TrackerNano 的轻量级目标追踪模块。
@@ -137,7 +137,7 @@ class NanoTracker(SubModule):
         - 需要 OpenCV contrib 模块（cv2.TrackerNano）
         - 需要 NanoTrack ONNX 模型文件（backbone + neckhead）
         - 需要摄像头提供视频流
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -182,10 +182,10 @@ class NanoTracker(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化 NanoTracker 模块
         :param kwargs: 配置覆盖参数
-        '''
+        """
         try:
             # 1. 加载配置
             config = self._load_config("nano_tracker", overrides=kwargs)
@@ -219,9 +219,9 @@ class NanoTracker(SubModule):
             raise
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭 NanoTracker 模块
-        '''
+        """
         try:
             # 停止追踪
             if self._state != STATE_IDLE:
@@ -243,10 +243,10 @@ class NanoTracker(SubModule):
             self.handle_error(e, fatal=False, error_code="E7002")
 
     def restart(self, **kwargs) -> None:
-        '''
+        """
         :brief 重启模块
         :param kwargs: 新配置参数
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved_config = self._load_config_from_store()
@@ -256,18 +256,18 @@ class NanoTracker(SubModule):
     # ============ 事件订阅 ============
 
     def subscribe_events(self) -> None:
-        '''
+        """
         :brief 订阅所需事件
-        '''
+        """
         self.eventBus.subscribe(NanoTrackStartEvent, self._on_nano_track_start)
         self.eventBus.subscribe(NanoTrackStopEvent, self._on_nano_track_stop)
         self.eventBus.subscribe(TrackingStartEvent, self._on_tracking_start)
         self.eventBus.subscribe(TrackingStopEvent, self._on_tracking_stop)
 
     def unsubscribe_events(self) -> None:
-        '''
+        """
         :brief 取消订阅事件
-        '''
+        """
         self.eventBus.unsubscribe(NanoTrackStartEvent, self._on_nano_track_start)
         self.eventBus.unsubscribe(NanoTrackStopEvent, self._on_nano_track_stop)
         self.eventBus.unsubscribe(TrackingStartEvent, self._on_tracking_start)
@@ -276,10 +276,10 @@ class NanoTracker(SubModule):
     # ============ 事件处理 ============
 
     def _on_nano_track_start(self, event: NanoTrackStartEvent) -> None:
-        '''
+        """
         :brief 处理 NanoTrack 启动事件
         :param event: NanoTrackStartEvent，包含初始目标框
-        '''
+        """
         if event.bbox is None:
             logger.warning("[NanoTrack] 启动事件缺少 bbox，忽略")
             return
@@ -293,26 +293,26 @@ class NanoTracker(SubModule):
         self._start_tracking(event.bbox)
 
     def _on_nano_track_stop(self, event: NanoTrackStopEvent) -> None:
-        '''
+        """
         :brief 处理 NanoTrack 停止事件
-        '''
+        """
         logger.info("[NanoTrack] 收到停止指令")
         self._stop_tracking(reason="手动停止")
 
     def _on_tracking_start(self, event: TrackingStartEvent) -> None:
-        '''
+        """
         :brief 处理通用追踪启动事件（target_type="nano" 时响应）
         :param event: TrackingStartEvent
-        '''
+        """
         if event.target_type != "nano":
             return
         logger.info("[NanoTrack] 收到通用追踪启动事件 (target_type=nano)，等待 bbox")
 
     def _on_tracking_stop(self, event: TrackingStopEvent) -> None:
-        '''
+        """
         :brief 处理通用追踪停止事件（target_type="nano" 时响应）
         :param event: TrackingStopEvent
-        '''
+        """
         if event.target_type != "nano":
             return
         self._stop_tracking(reason="通用停止事件")
@@ -320,21 +320,24 @@ class NanoTracker(SubModule):
     # ============ 追踪控制 ============
 
     def _start_tracking(self, bbox: Tuple[int, int, int, int]) -> None:
-        '''
+        """
         :brief 启动追踪
         :param bbox: (x, y, w, h) 初始目标框（像素坐标）
-        '''
+        """
         # 模型不可用时拒绝启动追踪
-        if not getattr(self, '_model_available', False):
+        if not getattr(self, "_model_available", False):
             logger.error("[NanoTrack] 模型文件缺失，无法启动追踪")
             from core.pub.event.lifecycle import SubmoduleErrorEvent
-            self.eventBus.publish(SubmoduleErrorEvent(
-                source=self.module_name,
-                module_name=self.module_name,
-                error_type="MODEL_MISSING",
-                error_message="NanoTrack 模型文件缺失，追踪功能不可用",
-                recoverable=False,
-            ))
+
+            self.eventBus.publish(
+                SubmoduleErrorEvent(
+                    source=self.module_name,
+                    module_name=self.module_name,
+                    error_type="MODEL_MISSING",
+                    error_message="NanoTrack 模型文件缺失，追踪功能不可用",
+                    recoverable=False,
+                )
+            )
             return
 
         try:
@@ -354,10 +357,12 @@ class NanoTracker(SubModule):
             self._subscribe_video()
 
             # 发布追踪启动事件
-            self.eventBus.publish(TrackingStartEvent(
-                source=self.module_name,
-                target_type="nano",
-            ))
+            self.eventBus.publish(
+                TrackingStartEvent(
+                    source=self.module_name,
+                    target_type="nano",
+                )
+            )
 
             logger.info(f"[NanoTrack] 开始追踪，初始框: {bbox}")
             self._update_state_store()
@@ -367,10 +372,10 @@ class NanoTracker(SubModule):
             self.handle_error(e, fatal=False, error_code="E7003")
 
     def _stop_tracking(self, reason: str = "") -> None:
-        '''
+        """
         :brief 停止追踪
         :param reason: 停止原因
-        '''
+        """
         with self._lock:
             was_tracking = self._state != STATE_IDLE
             self._set_state(STATE_IDLE)
@@ -385,15 +390,15 @@ class NanoTracker(SubModule):
         if was_tracking:
             # 停止底盘运动
             if self._auto_follow:
-                self.eventBus.publish(ChassisStopEvent(
-                    source=self.module_name
-                ))
+                self.eventBus.publish(ChassisStopEvent(source=self.module_name))
 
             # 发布追踪停止事件
-            self.eventBus.publish(TrackingStopEvent(
-                source=self.module_name,
-                target_type="nano",
-            ))
+            self.eventBus.publish(
+                TrackingStopEvent(
+                    source=self.module_name,
+                    target_type="nano",
+                )
+            )
 
             self._update_state_store()
             logger.info(f"[NanoTrack] 追踪已停止，原因: {reason}")
@@ -401,28 +406,28 @@ class NanoTracker(SubModule):
     # ============ 视频帧处理 ============
 
     def _subscribe_video(self) -> None:
-        '''
+        """
         :brief 订阅视频流通道
-        '''
+        """
         if self._video_channel is not None and not self._frame_subscribed:
             self._video_channel.subscribe(self._on_video_frame)
             self._frame_subscribed = True
             logger.debug("[NanoTrack] 已订阅视频流")
 
     def _unsubscribe_video(self) -> None:
-        '''
+        """
         :brief 取消视频流订阅
-        '''
+        """
         if self._video_channel is not None and self._frame_subscribed:
             self._video_channel.unsubscribe(self._on_video_frame)
             self._frame_subscribed = False
             logger.debug("[NanoTrack] 已取消视频流订阅")
 
     def _on_video_frame(self, frame: np.ndarray) -> None:
-        '''
+        """
         :brief 视频帧回调，执行逐帧追踪
         :param frame: BGR 图像帧
-        '''
+        """
         with self._lock:
             if self._state == STATE_IDLE:
                 return
@@ -455,12 +460,12 @@ class NanoTracker(SubModule):
             self.handle_error(e, fatal=False, error_code="E7004")
 
     def _on_tracking_success(self, box: Tuple, img_w: int, img_h: int) -> None:
-        '''
+        """
         :brief 追踪成功时的处理
         :param box: (x, y, w, h) 追踪框
         :param img_w: 图像宽度
         :param img_h: 图像高度
-        '''
+        """
         x, y, w, h = int(box[0]), int(box[1]), int(box[2]), int(box[3])
 
         # 归一化坐标
@@ -476,16 +481,18 @@ class NanoTracker(SubModule):
             self._set_state(STATE_TRACKING)
 
         # 发布追踪结果事件
-        self.eventBus.publish(TrackingResultEvent(
-            source=self.module_name,
-            target_type="nano",
-            x=norm_x,
-            y=norm_y,
-            width=norm_w,
-            height=norm_h,
-            confidence=1.0,
-            found=True,
-        ))
+        self.eventBus.publish(
+            TrackingResultEvent(
+                source=self.module_name,
+                target_type="nano",
+                x=norm_x,
+                y=norm_y,
+                width=norm_w,
+                height=norm_h,
+                confidence=1.0,
+                found=True,
+            )
+        )
 
         # PID 跟随控制
         if self._auto_follow:
@@ -494,9 +501,9 @@ class NanoTracker(SubModule):
         self._update_state_store()
 
     def _on_tracking_failure(self) -> None:
-        '''
+        """
         :brief 追踪失败时的处理
-        '''
+        """
         with self._lock:
             self._lost_count += 1
             lost_count = self._lost_count
@@ -504,33 +511,34 @@ class NanoTracker(SubModule):
 
         if lost_count >= self._max_lost_frames:
             # 连续丢失超过阈值，判定目标丢失
-            logger.warning(
-                f"[NanoTrack] 目标连续丢失 {lost_count} 帧，停止追踪"
-            )
+            logger.warning(f"[NanoTrack] 目标连续丢失 {lost_count} 帧，停止追踪")
 
-            self.eventBus.publish(TrackingLostEvent(
-                source=self.module_name,
-                target_type="nano",
-                reason=f"连续丢失 {lost_count} 帧",
-            ))
+            self.eventBus.publish(
+                TrackingLostEvent(
+                    source=self.module_name,
+                    target_type="nano",
+                    reason=f"连续丢失 {lost_count} 帧",
+                )
+            )
 
             self._stop_tracking(reason=f"连续丢失 {lost_count} 帧")
         else:
             # 短暂丢失，停止运动但保持追踪状态
             if self._auto_follow:
-                self.eventBus.publish(ChassisMoveEvent(
-                    source=self.module_name,
-                    linear_speed=0.0,
-                    angular_speed=0.0,
-                ))
+                self.eventBus.publish(
+                    ChassisMoveEvent(
+                        source=self.module_name,
+                        linear_speed=0.0,
+                        angular_speed=0.0,
+                    )
+                )
 
             self._update_state_store()
 
     # ============ PID 控制 ============
 
-    def _update_follow_control(self, x: int, y: int, w: int, h: int,
-                               img_w: int, img_h: int) -> None:
-        '''
+    def _update_follow_control(self, x: int, y: int, w: int, h: int, img_w: int, img_h: int) -> None:
+        """
         :brief 更新跟随控制输出
         :desc 使用 PID 控制器计算角速度（居中目标）和线速度（保持距离）
         :param x: 目标框左上角 x
@@ -539,7 +547,7 @@ class NanoTracker(SubModule):
         :param h: 目标框高度
         :param img_w: 图像宽度
         :param img_h: 图像高度
-        '''
+        """
         now = time.time()
         dt = now - self._last_control_time
         self._last_control_time = now
@@ -561,25 +569,25 @@ class NanoTracker(SubModule):
         linear_speed = self._linear_pid.compute(area_error, dt)
 
         # 速度限幅
-        linear_speed = max(-self._max_linear_speed,
-                           min(self._max_linear_speed, linear_speed))
-        angular_speed = max(-self._max_angular_speed,
-                            min(self._max_angular_speed, angular_speed))
+        linear_speed = max(-self._max_linear_speed, min(self._max_linear_speed, linear_speed))
+        angular_speed = max(-self._max_angular_speed, min(self._max_angular_speed, angular_speed))
 
         # 发布底盘控制指令
-        self.eventBus.publish(ChassisMoveEvent(
-            source=self.module_name,
-            linear_speed=linear_speed,
-            angular_speed=angular_speed,
-        ))
+        self.eventBus.publish(
+            ChassisMoveEvent(
+                source=self.module_name,
+                linear_speed=linear_speed,
+                angular_speed=angular_speed,
+            )
+        )
 
     # ============ 内部工具方法 ============
 
     def _apply_config(self, config: dict) -> None:
-        '''
+        """
         :brief 应用配置参数
         :param config: 配置字典
-        '''
+        """
         self._auto_follow = config.get("auto_follow", False)
         self._max_lost_frames = config.get("max_lost_frames", DEFAULT_MAX_LOST_FRAMES)
         self._max_linear_speed = config.get("max_linear_speed", DEFAULT_MAX_LINEAR_SPEED)
@@ -588,10 +596,10 @@ class NanoTracker(SubModule):
         self._target_area_ratio = config.get("target_area_ratio", DEFAULT_TARGET_AREA_RATIO)
 
     def _resolve_model_paths(self, config: dict) -> None:
-        '''
+        """
         :brief 解析 ONNX 模型文件路径
         :param config: 配置字典
-        '''
+        """
         model_dir = config.get("model_dir", "")
         if not model_dir:
             model_dir = os.path.join(MODEL_PATH, "model_nanotrack")
@@ -618,9 +626,9 @@ class NanoTracker(SubModule):
             logger.warning("[NanoTrack] 模型文件不完整，追踪功能将不可用")
 
     def _init_tracker_params(self) -> None:
-        '''
+        """
         :brief 初始化 TrackerNano 参数对象
-        '''
+        """
         if not self._model_available:
             logger.warning("[NanoTrack] 模型不可用，跳过 TrackerNano 参数初始化")
             return
@@ -630,10 +638,10 @@ class NanoTracker(SubModule):
         self._tracker_params.neckhead = self._neckhead_path
 
     def _init_pid_controllers(self, config: dict) -> None:
-        '''
+        """
         :brief 初始化 PID 控制器
         :param config: 配置字典
-        '''
+        """
         pid_cfg = config.get("pid", {})
 
         self._angular_pid = SimplePID(
@@ -653,9 +661,9 @@ class NanoTracker(SubModule):
         )
 
     def _reset_tracking_data(self) -> None:
-        '''
+        """
         :brief 重置追踪数据
-        '''
+        """
         self._current_bbox = None
         self._lost_count = 0
         self._frame_count = 0
@@ -667,18 +675,18 @@ class NanoTracker(SubModule):
             self._linear_pid.reset()
 
     def _set_state(self, new_state: str) -> None:
-        '''
+        """
         :brief 设置状态（需在锁内调用或初始化阶段调用）
         :param new_state: 新状态值
-        '''
+        """
         if self._state != new_state:
             logger.debug(f"[NanoTrack] 状态变更: {self._state} → {new_state}")
             self._state = new_state
 
     def _update_state_store(self) -> None:
-        '''
+        """
         :brief 更新 StateStore 中的追踪状态
-        '''
+        """
         with self._lock:
             state = self._state
             bbox = self._current_bbox

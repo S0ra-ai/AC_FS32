@@ -1,4 +1,4 @@
-'''
+"""
 :brief LLM Service 子模块
 :desc LLM 接口管理服务。负责 Provider 生命周期、多 Provider 管理、
       提示词模板加载、RAG 知识检索。其他模块通过 StateStore 获取 Provider
@@ -17,7 +17,8 @@
 :history
     1.0.0 - 2025/07/15
         :brief 初始版本，从 llm_agent 拆分 Provider 管理
-'''
+"""
+
 from __future__ import annotations
 
 import json
@@ -46,10 +47,10 @@ logger = Logger.get_logger("LLMService")
 
 
 class LLMService(SubModule):
-    '''
+    """
     :brief LLM Service 子模块
     :desc 管理 LLM Provider 连接、提示词模板、知识检索
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -67,9 +68,9 @@ class LLMService(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化 LLM Service
-        '''
+        """
         try:
             config = self._load_config("llm_service", kwargs)
 
@@ -123,6 +124,7 @@ class LLMService(SubModule):
             knowledge_path = ""
             if config_mgr:
                 from config import CONFIG_PATH
+
                 prompts_path = str(CONFIG_PATH / "prompts")
                 knowledge_path = str(CONFIG_PATH / "knowledge")
 
@@ -150,27 +152,25 @@ class LLMService(SubModule):
 
             # 7. 发布就绪事件
             if is_ready:
-                self.eventBus.publish(LLMServiceReadyEvent(
-                    source=self.module_name,
-                    provider_name=self._active_provider_name,
-                    model_info=json.dumps(self._active_provider.get_model_info()),
-                ))
+                self.eventBus.publish(
+                    LLMServiceReadyEvent(
+                        source=self.module_name,
+                        provider_name=self._active_provider_name,
+                        model_info=json.dumps(self._active_provider.get_model_info()),
+                    )
+                )
 
             self._initialized = True
             self._ready = is_ready
-            logger.info(
-                f"[LLMService] 初始化完成 "
-                f"active={self._active_provider_name} "
-                f"providers={enabled_names}"
-            )
+            logger.info(f"[LLMService] 初始化完成 active={self._active_provider_name} providers={enabled_names}")
 
         except Exception as e:
             self.handle_error(e, fatal=True, error_code="E6001")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭 LLM Service
-        '''
+        """
         self.unsubscribe_events()
 
         for name, provider in self._providers.items():
@@ -212,9 +212,9 @@ class LLMService(SubModule):
     # ============ 事件处理 ============
 
     def _on_provider_switch(self, event: LLMProviderSwitchEvent) -> None:
-        '''
+        """
         :brief 切换活跃 Provider（线程安全）
-        '''
+        """
         name = event.provider_name
         with self._lock:
             if name not in self._providers:
@@ -233,16 +233,18 @@ class LLMService(SubModule):
 
         logger.info(f"[LLMService] 已切换至 Provider: {name}")
 
-        self.eventBus.publish(LLMServiceReadyEvent(
-            source=self.module_name,
-            provider_name=name,
-            model_info=json.dumps(model_info),
-        ))
+        self.eventBus.publish(
+            LLMServiceReadyEvent(
+                source=self.module_name,
+                provider_name=name,
+                model_info=json.dumps(model_info),
+            )
+        )
 
     def _on_model_switch(self, event: LLMModelSwitchEvent) -> None:
-        '''
+        """
         :brief 切换活跃 Provider 的模型
-        '''
+        """
         if not self._active_provider or not event.model_name:
             return
 
@@ -257,19 +259,19 @@ class LLMService(SubModule):
     # ============ 公共 API ============
 
     def get_provider(self, name: Optional[str] = None) -> Optional[LLMProvider]:
-        '''
+        """
         :brief 获取 Provider 实例
         :param name: Provider 名称，None 则返回活跃 Provider
         :return: LLMProvider 实例或 None
-        '''
+        """
         if name:
             return self._providers.get(name)
         return self._active_provider
 
     def list_providers(self) -> List[str]:
-        '''
+        """
         :brief 列出所有已初始化的 Provider 名称
-        '''
+        """
         return list(self._providers.keys())
 
     def chat(
@@ -278,13 +280,13 @@ class LLMService(SubModule):
         image_b64: Optional[str] = None,
         provider_name: Optional[str] = None,
     ) -> str:
-        '''
+        """
         :brief 统一聊天接口
         :param messages: OpenAI 格式消息列表
         :param image_b64: 可选的 base64 编码图像
         :param provider_name: 指定 Provider，None 使用活跃 Provider
         :return: 模型响应文本
-        '''
+        """
         if not self._ready:
             logger.error("[LLMService] 服务未就绪")
             return ""
@@ -296,13 +298,13 @@ class LLMService(SubModule):
         return provider.chat(messages, image_b64)
 
     def get_prompt_manager(self) -> Optional[PromptManager]:
-        '''
+        """
         :brief 获取 PromptManager 实例
-        '''
+        """
         return self._prompt_manager
 
     def get_knowledge_base(self) -> Optional[KnowledgeBase]:
-        '''
+        """
         :brief 获取 KnowledgeBase 实例
-        '''
+        """
         return self._knowledge_base

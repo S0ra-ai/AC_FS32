@@ -1,4 +1,4 @@
-'''
+"""
 :brief 硬件抽象层
 :description
     根据运行平台自动选择对应的硬件驱动实现。
@@ -14,7 +14,8 @@
         :brief 添加 Linux/ARM 平台支持，添加 MotorDriver
     1.0.0 - 2025/12/27
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import sys
@@ -49,9 +50,9 @@ _PLATFORM = sys.platform
 _MACHINE = platform.machine().lower()
 
 # 判断是否为 ARM 平台（树莓派等）
-_IS_ARM = any(arm in _MACHINE for arm in ['arm', 'aarch'])
-_IS_LINUX = _PLATFORM.startswith('linux')
-_IS_WINDOWS = _PLATFORM.startswith('win')
+_IS_ARM = any(arm in _MACHINE for arm in ["arm", "aarch"])
+_IS_LINUX = _PLATFORM.startswith("linux")
+_IS_WINDOWS = _PLATFORM.startswith("win")
 
 logger.debug(f"Platform detection: platform={_PLATFORM}, machine={_MACHINE}, is_arm={_IS_ARM}")
 
@@ -67,11 +68,12 @@ if _IS_WINDOWS:
         LidarSimulator,
         LidarDeviceManager,
     )
+
     logger.info("HAL: Using Windows backend (PyAudio + OpenCV)")
-    
+
     # Linux 平台无 LinuxLidarDevice
     LinuxLidarDevice = None  # type: ignore
-    
+
 elif _IS_LINUX:
     # Linux 平台（包括树莓派）
     from .hal_linux import (
@@ -83,18 +85,19 @@ elif _IS_LINUX:
         LinuxLidarDevice,
         LidarDeviceManager,
     )
+
     if _IS_ARM:
         logger.info("HAL: Using Linux ARM backend (picamera2 + pyalsaaudio)")
     else:
         logger.info("HAL: Using Linux backend (OpenCV + pyalsaaudio)")
-    
+
     # Linux 平台无 LidarSimulator
     LidarSimulator = None  # type: ignore
-    
+
 else:
     # 不支持的平台，提供空实现
     logger.warning(f"Unsupported platform: {_PLATFORM}. HAL devices will not be available.")
-    
+
     Camera = None  # type: ignore
     VideoDeviceManager = None  # type: ignore
     AudioInput = None  # type: ignore
@@ -106,10 +109,10 @@ else:
 
 
 def get_platform_info() -> dict:
-    '''
+    """
     :brief 获取平台信息
     :return: 平台信息字典
-    '''
+    """
     return {
         "platform": _PLATFORM,
         "machine": _MACHINE,
@@ -120,41 +123,41 @@ def get_platform_info() -> dict:
 
 
 def is_hal_available() -> bool:
-    '''
+    """
     :brief 检查 HAL 是否可用
     :return: 可用返回 True
-    '''
+    """
     return Camera is not None
 
 
 __all__ = [
     # 基类
-    'DeviceInfo',
-    'HALDevice',
-    'VideoDevice',
-    'AudioInputDevice',
-    'AudioOutputDevice',
-    'MotorDriverBase',
-    'LidarDevice',
-    'ScanPoint',
-    'BaseVideoDeviceManager',
-    'BaseAudioDeviceManager',
-    'BaseLidarDeviceManager',
+    "DeviceInfo",
+    "HALDevice",
+    "VideoDevice",
+    "AudioInputDevice",
+    "AudioOutputDevice",
+    "MotorDriverBase",
+    "LidarDevice",
+    "ScanPoint",
+    "BaseVideoDeviceManager",
+    "BaseAudioDeviceManager",
+    "BaseLidarDeviceManager",
     # 电机驱动
-    'MotorDriver',
-    'Board',
+    "MotorDriver",
+    "Board",
     # LiDAR 驱动
-    'LidarDriver',
+    "LidarDriver",
     # 平台实现（可能为 None）
-    'Camera',
-    'VideoDeviceManager',
-    'AudioInput',
-    'AudioOutput',
-    'AudioDeviceManager',
-    'LidarSimulator',
-    'LinuxLidarDevice',
-    'LidarDeviceManager',
+    "Camera",
+    "VideoDeviceManager",
+    "AudioInput",
+    "AudioOutput",
+    "AudioDeviceManager",
+    "LidarSimulator",
+    "LinuxLidarDevice",
+    "LidarDeviceManager",
     # 工具函数
-    'get_platform_info',
-    'is_hal_available',
+    "get_platform_info",
+    "is_hal_available",
 ]

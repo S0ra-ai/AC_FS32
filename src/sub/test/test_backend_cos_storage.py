@@ -1,4 +1,4 @@
-'''
+"""
 :brief COS 存储管理器单元测试
 :desc 覆盖 disabled fallback、URL 生成、checksum 验证。
 
@@ -8,13 +8,11 @@
 :history
     1.0.0 - 2026/03/24
         :brief Initial creation
-'''
+"""
 
 import hashlib
 import json
-import os
 import sys
-import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -33,9 +31,9 @@ from backend.mapping.cos_storage import CosArtifactStorage, get_cos_storage
 
 @pytest.fixture
 def disabled_config(tmp_path):
-    '''
+    """
     :brief 创建 disabled COS 配置文件
-    '''
+    """
     cfg = {
         "_meta": {"version": "1.2.0"},
         "cos": {
@@ -55,9 +53,9 @@ def disabled_config(tmp_path):
 
 @pytest.fixture
 def enabled_config(tmp_path):
-    '''
+    """
     :brief 创建 enabled COS 配置文件（真实 SDK 可能不可用，用 mock）
-    '''
+    """
     cfg = {
         "_meta": {"version": "1.2.0"},
         "cos": {
@@ -77,9 +75,9 @@ def enabled_config(tmp_path):
 
 @pytest.fixture
 def local_artifacts_dir(tmp_path):
-    '''
+    """
     :brief 提供本地产物目录并写入测试文件
-    '''
+    """
     artifacts_dir = tmp_path / "data" / "artifacts"
     artifacts_dir.mkdir(parents=True)
     return artifacts_dir
@@ -89,9 +87,9 @@ def local_artifacts_dir(tmp_path):
 
 
 class TestDisabledFallback:
-    '''
+    """
     :brief COS disabled 时回退到本地文件存储
-    '''
+    """
 
     def test_disabled_returns_local_upload_url(self, disabled_config):
         storage = CosArtifactStorage(config_path=disabled_config)
@@ -164,9 +162,9 @@ class TestDisabledFallback:
 
 
 class TestCosUrlGeneration:
-    '''
+    """
     :brief COS enabled 时使用 SDK 生成预签名 URL
-    '''
+    """
 
     @patch("backend.mapping.cos_storage.CosArtifactStorage._load_config")
     def test_upload_url_cos_enabled(self, mock_load):
@@ -178,8 +176,7 @@ class TestCosUrlGeneration:
         }
         mock_client = MagicMock()
         mock_client.get_presigned_url.return_value = (
-            "https://ac-fs32-artifacts.cos.ap-guangzhou.myqcloud.com/"
-            "artifacts/test-001?signed=abc"
+            "https://ac-fs32-artifacts.cos.ap-guangzhou.myqcloud.com/artifacts/test-001?signed=abc"
         )
         storage._client = mock_client
 
@@ -204,8 +201,7 @@ class TestCosUrlGeneration:
         storage._cos_config = {"bucket": "ac-fs32-artifacts", "region": "ap-guangzhou"}
         mock_client = MagicMock()
         mock_client.get_presigned_url.return_value = (
-            "https://ac-fs32-artifacts.cos.ap-guangzhou.myqcloud.com/"
-            "artifacts/test-002?signed=xyz"
+            "https://ac-fs32-artifacts.cos.ap-guangzhou.myqcloud.com/artifacts/test-002?signed=xyz"
         )
         storage._client = mock_client
 
@@ -241,9 +237,9 @@ class TestCosUrlGeneration:
 
 
 class TestCosChecksumVerification:
-    '''
+    """
     :brief COS enabled 时通过 HEAD 对象获取 ETag 校验
-    '''
+    """
 
     @patch("backend.mapping.cos_storage.CosArtifactStorage._load_config")
     def test_verify_checksum_match(self, mock_load):
@@ -292,9 +288,9 @@ class TestCosChecksumVerification:
 
 
 class TestCosDelete:
-    '''
+    """
     :brief COS enabled 时调用 SDK 删除对象
-    '''
+    """
 
     @patch("backend.mapping.cos_storage.CosArtifactStorage._load_config")
     def test_delete_success(self, mock_load):
@@ -329,13 +325,14 @@ class TestCosDelete:
 
 
 class TestSingleton:
-    '''
+    """
     :brief 验证 get_cos_storage 单例行为
-    '''
+    """
 
     def test_singleton_returns_same_instance(self, disabled_config):
         # 重置全局单例
         import backend.mapping.cos_storage as mod
+
         mod._cos_storage = None
 
         s1 = get_cos_storage()

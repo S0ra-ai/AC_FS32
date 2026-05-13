@@ -1,4 +1,4 @@
-'''
+"""
 :brief LLM Agent 子模块
 :desc
     集成大语言模型实现语音控制机器人交互。
@@ -30,7 +30,8 @@
         :brief 重构：Provider 管理移交 llm_service，提示词模板化，动作注册表配置化
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import base64
@@ -66,10 +67,10 @@ logger = Logger.get_logger("LLMAgent")
 
 
 class LLMAgent(SubModule):
-    '''
+    """
     :brief LLM Agent 子模块
     :desc 对话管理、动作分发（Provider 由 llm_service 管理）
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -92,9 +93,9 @@ class LLMAgent(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化 LLM Agent 模块
-        '''
+        """
         try:
             config = self._load_config("llm_agent", kwargs)
 
@@ -108,7 +109,9 @@ class LLMAgent(SubModule):
             registry_config = config.get("action_registry", {})
             self._action_registry = ActionRegistry(registry_config)
             self._dispatcher = ActionDispatcher(
-                self.eventBus, self._action_registry, self.module_name,
+                self.eventBus,
+                self._action_registry,
+                self.module_name,
                 state_store=self.stateStore,
             )
 
@@ -152,9 +155,9 @@ class LLMAgent(SubModule):
             self.handle_error(e, fatal=True, error_code="E6001")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭 LLM Agent 模块
-        '''
+        """
         self.unsubscribe_events()
 
         if self._video_channel:
@@ -198,9 +201,9 @@ class LLMAgent(SubModule):
     # ============ 事件处理 ============
 
     def _on_llm_service_ready(self, event: LLMServiceReadyEvent) -> None:
-        '''
+        """
         :brief LLM Service 就绪/切换时更新状态
-        '''
+        """
         self.stateStore.set(KEY_LLM_AGENT_READY, True)
         try:
             model_info = json.loads(event.model_info) if event.model_info else {}
@@ -211,13 +214,13 @@ class LLMAgent(SubModule):
         logger.info(f"[LLMAgent] LLM Service 就绪: provider={event.provider_name}")
 
     def _on_agent_request(self, event: AgentRequestEvent) -> None:
-        '''
+        """
         :brief 处理 Agent 请求事件（混合语义理解）
         :desc 三级语义理解策略：
               Level 1: 关键词匹配（零开销，覆盖90%日常指令）
               Level 2: LLM 理解（需 Provider 就绪）
         :param event: AgentRequestEvent
-        '''
+        """
         if not self._initialized:
             return
 
@@ -241,8 +244,9 @@ class LLMAgent(SubModule):
                         f"[LLMAgent] 关键词匹配命中: {match_result.action_id} "
                         f"confidence={match_result.confidence} type={match_result.match_type}"
                     )
-                    self._emit_parsing_result(text, match_result.action_id,
-                                              {"confidence": match_result.confidence}, "keyword")
+                    self._emit_parsing_result(
+                        text, match_result.action_id, {"confidence": match_result.confidence}, "keyword"
+                    )
                     self._handle_keyword_match(match_result, text)
                     return
 
@@ -257,12 +261,12 @@ class LLMAgent(SubModule):
             self._processing_lock.release()
 
     def _handle_keyword_match(self, match_result: MatchResult, text: str) -> None:
-        '''
+        """
         :brief 处理关键词匹配结果
         :desc 直接通过 ActionDispatcher 分发，跳过 LLM 调用
         :param match_result: 关键词匹配结果
         :param text: 原始用户输入
-        '''
+        """
         action_id = match_result.action_id
         action_def = self._action_registry.get_action(action_id) if self._action_registry else None
 
@@ -279,7 +283,7 @@ class LLMAgent(SubModule):
             if "colors" in match_result.params:
                 # RGB 特殊处理
                 colors = match_result.params["colors"]
-                action_str = f"rgb_control"
+                action_str = "rgb_control"
             else:
                 args = ",".join(f"'{v}'" for v in param_values)
                 action_str = f"{action_id}({args})"
@@ -311,27 +315,31 @@ class LLMAgent(SubModule):
             response_text = f"执行失败：{desc}"
 
         # 发布响应事件
-        self.eventBus.publish(AgentResponseEvent(
-            source=self.module_name,
-            response_text=response_text,
-            actions=[action_str],
-            intent="command",
-        ))
+        self.eventBus.publish(
+            AgentResponseEvent(
+                source=self.module_name,
+                response_text=response_text,
+                actions=[action_str],
+                intent="command",
+            )
+        )
 
         # TTS 播报
-        self.eventBus.publish(TTSRequestEvent(
-            source=self.module_name,
-            text=response_text,
-        ))
+        self.eventBus.publish(
+            TTSRequestEvent(
+                source=self.module_name,
+                text=response_text,
+            )
+        )
 
         self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, True)
 
     def _handle_llm_request(self, text: str, include_vision: bool = False) -> None:
-        '''
+        """
         :brief 通过 LLM 处理请求（Level 2）
         :param text: 用户输入文本
         :param include_vision: 是否携带视觉帧
-        '''
+        """
         # 1. 构建消息列表
         messages = self._build_messages(text)
 
@@ -356,14 +364,16 @@ class LLMAgent(SubModule):
             self._emit_parsing_result(text, intent, {"actions": actions}, "llm")
 
             # 4. 发布 AgentResponseEvent
-            self.eventBus.publish(AgentResponseEvent(
-                source=self.module_name,
-                response_text=response_text,
-                actions=actions,
-                intent=intent,
-                need_confirm=need_confirm,
-                need_vision=need_vision,
-            ))
+            self.eventBus.publish(
+                AgentResponseEvent(
+                    source=self.module_name,
+                    response_text=response_text,
+                    actions=actions,
+                    intent=intent,
+                    need_confirm=need_confirm,
+                    need_vision=need_vision,
+                )
+            )
 
             # 5. 提交语义规划；旧 direct dispatch 仅作为显式兼容路径
             if actions:
@@ -381,10 +391,12 @@ class LLMAgent(SubModule):
 
             # 6. TTS 播报
             if response_text:
-                self.eventBus.publish(TTSRequestEvent(
-                    source=self.module_name,
-                    text=response_text,
-                ))
+                self.eventBus.publish(
+                    TTSRequestEvent(
+                        source=self.module_name,
+                        text=response_text,
+                    )
+                )
 
             # 7. 更新对话历史
             self._add_to_history("user", text)
@@ -396,9 +408,9 @@ class LLMAgent(SubModule):
             self.stateStore.set(KEY_LLM_AGENT_LAST_SUCCESS, False)
 
     def _on_clear_history(self, event: LLMConversationClearEvent) -> None:
-        '''
+        """
         :brief 清除对话历史
-        '''
+        """
         with self._history_lock:
             self._history.clear()
         self.stateStore.set(KEY_LLM_AGENT_HISTORY_LENGTH, 0)
@@ -412,59 +424,68 @@ class LLMAgent(SubModule):
         response_hint: str = "已提交语义规划，等待计划确认或执行结果",
         publish_response: bool = True,
     ) -> None:
-        '''
+        """
         :brief 提交语义规划请求，避免 llm_agent 直接执行硬件动作
-        '''
-        self.eventBus.publish(SemanticRequestEvent(
-            source=self.module_name,
-            text=text,
-            entrypoint=entrypoint,
-            context=context,
-        ))
+        """
+        self.eventBus.publish(
+            SemanticRequestEvent(
+                source=self.module_name,
+                text=text,
+                entrypoint=entrypoint,
+                context=context,
+            )
+        )
         if publish_response:
-            self.eventBus.publish(AgentResponseEvent(
-                source=self.module_name,
-                response_text=response_hint,
-                actions=[context.get("legacy_action")] if context.get("legacy_action") else [],
-                intent="command",
-                need_confirm=True,
-            ))
-            self.eventBus.publish(TTSRequestEvent(
-                source=self.module_name,
-                text=response_hint,
-            ))
+            self.eventBus.publish(
+                AgentResponseEvent(
+                    source=self.module_name,
+                    response_text=response_hint,
+                    actions=[context.get("legacy_action")] if context.get("legacy_action") else [],
+                    intent="command",
+                    need_confirm=True,
+                )
+            )
+            self.eventBus.publish(
+                TTSRequestEvent(
+                    source=self.module_name,
+                    text=response_hint,
+                )
+            )
 
     def _emit_parsing_result(self, raw_text: str, intent: str, params: dict, method: str) -> None:
-        '''
+        """
         :brief 发布命令解析结果事件（用于仿真面板可视化）
-        '''
+        """
         try:
             from core.pub.event.simulation import CommandParsingResultEvent
-            self.eventBus.publish(CommandParsingResultEvent(
-                source=self.module_name,
-                raw_text=raw_text,
-                parsed_intent=intent,
-                parsed_params=params,
-                confidence=params.get("confidence", 0.0),
-                method=method,
-            ))
+
+            self.eventBus.publish(
+                CommandParsingResultEvent(
+                    source=self.module_name,
+                    raw_text=raw_text,
+                    parsed_intent=intent,
+                    parsed_params=params,
+                    confidence=params.get("confidence", 0.0),
+                    method=method,
+                )
+            )
         except Exception:
             pass  # 仿真事件非关键路径
 
     # ============ 视频流处理 ============
 
     def _on_video_frame(self, frame: "np.ndarray") -> None:
-        '''
+        """
         :brief 接收视频帧，保留最新一帧到 DataBuffer
-        '''
+        """
         if self.dataBuffer.exists(self._frame_data_id):
             self.dataBuffer.release(self._frame_data_id)
         self.dataBuffer.put(self._frame_data_id, frame, metadata={"source": self.module_name, "format": "numpy"})
 
     def _capture_frame_b64(self) -> Optional[str]:
-        '''
+        """
         :brief 捕获最新帧并编码为 base64
-        '''
+        """
         frame = self.dataBuffer.get(self._frame_data_id) if self.dataBuffer.exists(self._frame_data_id) else None
 
         if frame is None:
@@ -473,6 +494,7 @@ class LLMAgent(SubModule):
 
         try:
             import cv2
+
             _, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
             return base64.b64encode(buffer).decode("utf-8")
         except ImportError:
@@ -485,10 +507,10 @@ class LLMAgent(SubModule):
     # ============ LLM 调用 ============
 
     def _build_system_prompt(self, config: Dict) -> str:
-        '''
+        """
         :brief 构建系统提示词
         :desc 优先使用 PromptManager 模板，fallback 到 config 中的 system_prompt
-        '''
+        """
         prompt_mgr = self.stateStore.get("llm_service.prompt_manager")
         knowledge_base = self.stateStore.get("llm_service.knowledge_base")
 
@@ -526,9 +548,9 @@ class LLMAgent(SubModule):
 
     @staticmethod
     def _default_actions_text() -> str:
-        '''
+        """
         :brief 默认动作库文本（当 action_registry 为空时）
-        '''
+        """
         return """- 红灯：(255,0,0)
 - 绿灯：(0,255,0)
 - 蓝灯：(0,0,255)
@@ -545,11 +567,11 @@ class LLMAgent(SubModule):
 - 停止追踪：stop_tracking"""
 
     def _build_messages(self, user_text: str) -> List[Dict[str, str]]:
-        '''
+        """
         :brief 构建 LLM 消息列表
         :param user_text: 用户输入文本
         :return: OpenAI 格式消息列表
-        '''
+        """
         # RAG 知识注入
         knowledge_base = self.stateStore.get("llm_service.knowledge_base")
         enriched_prompt = self._system_prompt
@@ -571,9 +593,9 @@ class LLMAgent(SubModule):
         messages: List[Dict],
         image_b64: Optional[str] = None,
     ) -> Optional[Dict]:
-        '''
+        """
         :brief 通过 llm_service provider 调用 LLM
-        '''
+        """
         provider = self.stateStore.get("llm_service.provider")
         if provider is None:
             logger.error("[LLMAgent] LLM Provider 不可用（llm_service 未就绪）")
@@ -590,11 +612,11 @@ class LLMAgent(SubModule):
         return self._parse_llm_response(raw_response)
 
     def _parse_llm_response(self, raw: str) -> Optional[Dict]:
-        '''
+        """
         :brief 解析 LLM 响应为结构化字典
         :desc 支持 JSON 和 Markdown 代码块包裹的 JSON。
               提取 intent/need_confirm/need_vision 字段，兼容旧格式。
-        '''
+        """
         text = raw.strip()
 
         # 移除 Markdown 代码块
@@ -607,7 +629,7 @@ class LLMAgent(SubModule):
         start = text.find("{")
         end = text.rfind("}")
         if start != -1 and end != -1 and end > start:
-            json_str = text[start:end + 1]
+            json_str = text[start : end + 1]
             try:
                 result = json.loads(json_str)
                 if isinstance(result, dict):
@@ -632,15 +654,14 @@ class LLMAgent(SubModule):
                 logger.warning(f"[LLMAgent] JSON 解析失败: {json_str[:100]}")
 
         logger.debug("[LLMAgent] 未找到 JSON，使用纯文本响应")
-        return {"action": [], "response": text[:200], "intent": "question",
-                "need_confirm": False, "need_vision": False}
+        return {"action": [], "response": text[:200], "intent": "question", "need_confirm": False, "need_vision": False}
 
     # ============ 对话历史 ============
 
     def _add_to_history(self, role: str, content: str) -> None:
-        '''
+        """
         :brief 添加消息到对话历史
-        '''
+        """
         if not content:
             return
 

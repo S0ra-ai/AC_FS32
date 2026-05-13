@@ -1,4 +1,4 @@
-'''
+"""
 :brief Capability and source-mode manifest helpers.
 :desc
     Loads product capability declarations and evaluates their current
@@ -10,13 +10,14 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add capability manifest evaluation
-'''
+"""
+
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, Optional
+from typing import Any, Dict, Iterable
 
 from core.pub.states.system import PLATFORM_CONST_TO_KEY, PLATFORM_TEST
 
@@ -34,9 +35,10 @@ SOURCE_SIM = "sim"
 
 @dataclass
 class CapabilityStatus:
-    '''
+    """
     :brief Evaluated capability status.
-    '''
+    """
+
     capability: str
     status: str
     reason: str = ""
@@ -58,9 +60,9 @@ class CapabilityStatus:
 
 
 class CapabilityManifest:
-    '''
+    """
     :brief Capability manifest loader/evaluator.
-    '''
+    """
 
     def __init__(self, data: Dict[str, Any]):
         self._data = data
@@ -74,10 +76,10 @@ class CapabilityManifest:
             return cls(json.load(fh))
 
     def validate(self) -> None:
-        '''
+        """
         :brief Validate manifest shape.
         :raises ValueError: when required fields are missing.
-        '''
+        """
         if not self.capabilities:
             raise ValueError("capability manifest must define capabilities")
         for name, capability in self.capabilities.items():

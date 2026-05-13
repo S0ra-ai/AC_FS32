@@ -12,7 +12,15 @@ project_root = Path(__file__).parent.parent.parent.parent
 sys.path.insert(0, str(project_root))
 sys.path.insert(0, str(project_root / "src"))
 
-from backend.database.models import Base, ComputeMappingJob, Device, MapArtifact, MapRegionSuggestion, MappingSession, User
+from backend.database.models import (
+    Base,
+    ComputeMappingJob,
+    Device,
+    MapArtifact,
+    MapRegionSuggestion,
+    MappingSession,
+    User,
+)
 from backend.mapping import router as mapping_router
 from backend.mapping.schemas import (
     ComputeArtifactReport,
@@ -51,7 +59,11 @@ def test_mapping_session_creates_compute_contract_and_shared_mapping_command(mon
     _seed_device(session_factory)
     user = SimpleNamespace(id="user-1", role="admin")
     published = []
-    monkeypatch.setattr(mapping_router, "_publish_control_command", lambda device_id, action, params=None: published.append((device_id, action, params)))
+    monkeypatch.setattr(
+        mapping_router,
+        "_publish_control_command",
+        lambda device_id, action, params=None: published.append((device_id, action, params)),
+    )
 
     db = session_factory()
     try:
@@ -128,9 +140,13 @@ def test_compute_progress_and_artifact_are_candidate_not_active():
         assert db.query(MappingSession).filter(MappingSession.id == "session-1").one().status == "candidate"
         assert db.query(ComputeMappingJob).filter(ComputeMappingJob.id == "job-1").one().status == "succeeded"
 
-        sessions = mapping_router.api_list_mapping_sessions(device_id=None, status_filter=None, limit=50, db=db, _user=user)
+        sessions = mapping_router.api_list_mapping_sessions(
+            device_id=None, status_filter=None, limit=50, db=db, _user=user
+        )
         jobs = mapping_router.api_list_compute_jobs(device_id=None, status_filter=None, limit=50, db=db, _user=user)
-        artifacts = mapping_router.api_list_map_artifacts(device_id=None, status_filter=None, limit=50, db=db, _user=user)
+        artifacts = mapping_router.api_list_map_artifacts(
+            device_id=None, status_filter=None, limit=50, db=db, _user=user
+        )
         assert sessions.data["total"] == 1
         assert jobs.data["items"][0]["device_id"] == "car-1"
         assert artifacts.data["items"][0]["map_version"] == "map-v1"
@@ -185,7 +201,9 @@ def test_camera_frame_relay_uses_real_frames_and_reports_unavailable(monkeypatch
     monkeypatch.setattr(streaming_router, "camera_relay", relay)
     monkeypatch.setattr("backend.streaming.lidar_receiver.camera_relay", relay)
 
-    unavailable = streaming_router.api_camera_status("car-1", _user=User(id="user-1", username="tester", password_hash="hash"))
+    unavailable = streaming_router.api_camera_status(
+        "car-1", _user=User(id="user-1", username="tester", password_hash="hash")
+    )
     assert unavailable.data["available"] is False
     assert unavailable.data["reason"] == "no_camera_frame"
 
@@ -209,7 +227,9 @@ def test_camera_frame_relay_uses_real_frames_and_reports_unavailable(monkeypatch
 
     asyncio.run(receiver._process_frame("car-1", msgpack.packb(frame, use_bin_type=True)))
 
-    status = streaming_router.api_camera_status("car-1", _user=User(id="user-1", username="tester", password_hash="hash"))
+    status = streaming_router.api_camera_status(
+        "car-1", _user=User(id="user-1", username="tester", password_hash="hash")
+    )
     assert status.data["available"] is True
     assert status.data["source_mode"] == "real"
     assert status.data["width"] == 640
@@ -332,14 +352,16 @@ def test_region_suggestions_require_user_confirmation_and_robot_acceptance():
 
         reported = mapping_router.api_report_region_suggestions(
             "artifact-1",
-            RegionSuggestionBatch(suggestions=[
-                RegionSuggestionCreate(
-                    suggested_name="客厅",
-                    region_type="room",
-                    geometry={"type": "polygon", "points": [[0, 0], [1, 0], [1, 1]]},
-                    confidence=0.81,
-                )
-            ]),
+            RegionSuggestionBatch(
+                suggestions=[
+                    RegionSuggestionCreate(
+                        suggested_name="客厅",
+                        region_type="room",
+                        geometry={"type": "polygon", "points": [[0, 0], [1, 0], [1, 1]]},
+                        confidence=0.81,
+                    )
+                ]
+            ),
             db=db,
             _user=user,
         )

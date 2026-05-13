@@ -1,4 +1,4 @@
-'''
+"""
 :brief MotorDriver 硬件看门狗喂狗机制单元测试 (RES-01)
 :desc
     本测试不依赖真实串口, 通过 Mock 替换 MotorDriver 内部 _port,
@@ -11,7 +11,8 @@
 :author AI
 :date 2026/04/30
 :version 1.0.0
-'''
+"""
+
 from __future__ import annotations
 
 import sys
@@ -37,8 +38,9 @@ from core.pub.event.errors import SubsystemErrorEvent  # noqa: E402
 
 # ---------- 测试夹具 ----------
 
+
 def _build_driver(write_side_effect=None):
-    '''构造一个不打开真实串口、但 _port 已被 Mock 的 MotorDriver'''
+    """构造一个不打开真实串口、但 _port 已被 Mock 的 MotorDriver"""
     drv = MotorDriver(device="MOCK", baudrate=1000000, timeout=0.1)
     mock_port = MagicMock()
     mock_port.is_open = True
@@ -50,7 +52,7 @@ def _build_driver(write_side_effect=None):
 
 
 def _decode_subcmd(call_bytes: bytes) -> int:
-    '''从写入字节流提取 SubCmd: 0xAA 0x55 FuncID Length SubCmd CRC8'''
+    """从写入字节流提取 SubCmd: 0xAA 0x55 FuncID Length SubCmd CRC8"""
     assert len(call_bytes) == 6, f"watchdog frame length must be 6, got {len(call_bytes)}"
     assert call_bytes[0] == 0xAA and call_bytes[1] == 0x55
     assert call_bytes[2] == int(PacketFunction.PACKET_FUNC_WATCHDOG)
@@ -59,6 +61,7 @@ def _decode_subcmd(call_bytes: bytes) -> int:
 
 
 # ---------- 测试用例 ----------
+
 
 def test_feed_watchdog_writes_correct_frame():
     drv, port = _build_driver()
@@ -75,7 +78,7 @@ def test_feed_watchdog_writes_correct_frame():
 
 
 def test_start_watchdog_emits_reset_then_heartbeats():
-    '''验证第一帧为 RESET 握手, 后续按 200ms 节奏发送 HEARTBEAT'''
+    """验证第一帧为 RESET 握手, 后续按 200ms 节奏发送 HEARTBEAT"""
     drv, port = _build_driver()
     drv.configure_watchdog(enabled=True, interval_ms=200, max_failures=5)
     try:
@@ -109,8 +112,7 @@ def test_stop_watchdog_no_residual_writes():
         # 静默期: 1 秒内不应再有任何 write 调用
         time.sleep(1.0)
         assert port.write.call_count == count_after_stop, (
-            f"watchdog still writing after stop: "
-            f"{port.write.call_count - count_after_stop} extra calls"
+            f"watchdog still writing after stop: {port.write.call_count - count_after_stop} extra calls"
         )
         assert drv._wd_active is False
         assert drv._wd_thread is None
@@ -119,7 +121,7 @@ def test_stop_watchdog_no_residual_writes():
 
 
 def test_consecutive_failures_publish_subsystem_error_event():
-    '''串口连续写入失败到达阈值时, 应发布一次 SubsystemErrorEvent'''
+    """串口连续写入失败到达阈值时, 应发布一次 SubsystemErrorEvent"""
     bus = EventBus()
     store = StateStore()
     received: list = []
@@ -139,8 +141,9 @@ def test_consecutive_failures_publish_subsystem_error_event():
     try:
         drv.start_watchdog()
         # 等待至少 3 次失败 + 一些缓冲
-        assert evt_received.wait(timeout=3.0), \
+        assert evt_received.wait(timeout=3.0), (
             f"SubsystemErrorEvent not received in time; fail_count={drv._wd_fail_count}"
+        )
         drv.stop_watchdog()
     finally:
         drv._is_open = False

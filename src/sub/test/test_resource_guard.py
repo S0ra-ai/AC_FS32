@@ -1,4 +1,4 @@
-'''
+"""
 :brief RES-07 ResourceGuard 测试
 :desc 使用注入式指标 reader 验证阈值告警、模式切换与资源保护动作。
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief 初始版本
-'''
+"""
+
 import sys
 from pathlib import Path
 

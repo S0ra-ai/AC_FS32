@@ -1,4 +1,4 @@
-'''
+"""
 :brief RES-06 远程救援服务测试
 :desc 覆盖签名校验、状态快照、日志限制与模块重启事件发布。
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief 初始版本
-'''
+"""
+
 import shutil
 import sys
 import time
@@ -28,7 +29,6 @@ from core.private.states import KEY_INTERNAL_SUBMODULES_STATUS
 
 
 class TestRemoteRescueService(unittest.TestCase):
-
     def setUp(self):
         self.event_bus = EventBus()
         self.state_store = StateStore()
@@ -96,19 +96,26 @@ class TestRemoteRescueService(unittest.TestCase):
 
     def test_get_logs_applies_size_limit_and_redaction(self):
         log_file = self.log_dir / "system.log"
-        log_file.write_text("\n".join([
-            "line 1 ok",
-            "line 2 token=abc123",
-            "line 3 password: hunter2",
-            "line 4 Bearer abc.def.ghi",
-            "line 5 end",
-            "line 6 overflow",
-        ]), encoding="utf-8")
-        result = self.service.handle_command_event(self._event(
-            "get_logs",
-            params={"max_bytes": 80, "max_lines": 4, "file": "system.log"},
-            nonce="get-logs",
-        ))
+        log_file.write_text(
+            "\n".join(
+                [
+                    "line 1 ok",
+                    "line 2 token=abc123",
+                    "line 3 password: hunter2",
+                    "line 4 Bearer abc.def.ghi",
+                    "line 5 end",
+                    "line 6 overflow",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        result = self.service.handle_command_event(
+            self._event(
+                "get_logs",
+                params={"max_bytes": 80, "max_lines": 4, "file": "system.log"},
+                nonce="get-logs",
+            )
+        )
         self.assertTrue(result.success)
         content = result.result["logs"][0]["content"]
         self.assertLessEqual(result.result["logs"][0]["bytes"], 120)
@@ -120,11 +127,13 @@ class TestRemoteRescueService(unittest.TestCase):
     def test_restart_module_emits_reload_request(self):
         reloads = []
         self.event_bus.subscribe(SubmoduleReloadRequestEvent, reloads.append)
-        result = self.service.handle_command_event(self._event(
-            "restart_module",
-            params={"module": "controller"},
-            nonce="restart-module",
-        ))
+        result = self.service.handle_command_event(
+            self._event(
+                "restart_module",
+                params={"module": "controller"},
+                nonce="restart-module",
+            )
+        )
         self.assertTrue(result.success)
         self.assertEqual(result.status, "accepted")
         self.assertEqual(len(reloads), 1)

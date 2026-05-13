@@ -83,12 +83,14 @@ def test_localization_fusion_uses_scan_to_scan_delta_when_match_confidence_is_go
 def test_navigation_rejects_goal_without_accepted_map_even_when_pose_is_valid():
     bus, store, data_buffer, stream = _runtime()
     navigation = NavigationModule(bus, store, data_buffer, stream)
-    navigation.initialize(localization_gate={
-        "enabled": True,
-        "use_fused_pose": True,
-        "min_pose_confidence": 0.55,
-        "require_accepted_map": True,
-    })
+    navigation.initialize(
+        localization_gate={
+            "enabled": True,
+            "use_fused_pose": True,
+            "min_pose_confidence": 0.55,
+            "require_accepted_map": True,
+        }
+    )
     try:
         store.set(KEY_LOCALIZATION_POSE_VALID, True)
         store.set(KEY_LOCALIZATION_CONFIDENCE, 0.9)
@@ -111,9 +113,12 @@ def test_navigation_uses_dynamic_obstacles_and_reports_no_progress_reason():
         dynamic_obstacles={"ttl_s": 5.0, "progress_timeout_s": 0.01, "min_progress_delta": 0.03},
     )
     try:
-        bus.publish(FusedSceneEvent(source="perception_fusion", objects=[
-            {"id": "obs-1", "object_type": "obstacle", "x": 0.5, "y": 0.0, "confidence": 0.9}
-        ]))
+        bus.publish(
+            FusedSceneEvent(
+                source="perception_fusion",
+                objects=[{"id": "obs-1", "object_type": "obstacle", "x": 0.5, "y": 0.0, "confidence": 0.9}],
+            )
+        )
         obstacles = navigation._get_nearby_obstacles(0.0, 0.0, radius=1.0)
         assert (0.5, 0.0) in obstacles
         assert store.get(KEY_NAV_DYNAMIC_OBSTACLE_COUNT) == 1

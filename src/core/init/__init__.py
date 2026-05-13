@@ -1,4 +1,4 @@
-'''
+"""
 :brief 初始化模块统一入口
 :desc 提供初始化器注册表、加载器协议和启动钩子管理
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/01/04
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import importlib
@@ -26,9 +27,9 @@ logger = logging.getLogger("core.init")
 
 
 class InitCallable(Protocol):
-    '''
+    """
     :brief 初始化函数签名
-    '''
+    """
 
     def __call__(
         self,
@@ -42,9 +43,9 @@ class InitCallable(Protocol):
 
 @dataclass
 class InitSpec:
-    '''
+    """
     :brief 初始化任务定义
-    '''
+    """
 
     name: str
     callback: InitCallable
@@ -55,9 +56,9 @@ _INIT_REGISTRY: Dict[str, InitSpec] = {}
 
 
 def register_initializer(name: str, callback: InitCallable, order: int = 100) -> None:
-    '''
+    """
     :brief 注册一个初始化函数
-    '''
+    """
     if name in _INIT_REGISTRY:
         logger.warning(f"Initializer '{name}' already registered. Overwriting.")
 
@@ -66,9 +67,9 @@ def register_initializer(name: str, callback: InitCallable, order: int = 100) ->
 
 
 def discover_initializers() -> None:
-    '''
+    """
     :brief 自动导入同目录下的初始化模块
-    '''
+    """
     root = Path(__file__).resolve().parent
 
     for py_file in sorted(root.glob("*.py")):
@@ -90,9 +91,9 @@ def initialize_all(
     data_buffer: Optional["DataBuffer"] = None,
     **kwargs: Any,
 ) -> None:
-    '''
+    """
     :brief 依次执行已注册的初始化任务
-    '''
+    """
     discover_initializers()
 
     specs = sorted(_INIT_REGISTRY.values(), key=lambda s: s.order)

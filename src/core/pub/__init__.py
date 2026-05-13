@@ -1,4 +1,4 @@
-'''
+"""
 :brief 公共模块导出
 :desc 包含系统公共事件和状态定义
 
@@ -8,7 +8,7 @@
 :history
     1.0.0 - 2026/01/04
         :brief 初始版本
-'''
+"""
 
 from . import event
 from . import states
@@ -18,8 +18,6 @@ from .event import *
 from .states import *
 
 __all__ = [
-    'event',
-    'states',
+    "event",
+    "states",
 ]
-
-

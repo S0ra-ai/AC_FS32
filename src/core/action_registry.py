@@ -1,4 +1,4 @@
-'''
+"""
 :brief Shared Action Registry loader and validator.
 :desc
     Product-level action catalog shared by robot edge, backend, Monitor,
@@ -10,7 +10,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add shared action registry validation
-'''
+"""
+
 from __future__ import annotations
 
 import json
@@ -38,9 +39,9 @@ REQUIRED_ACTION_FIELDS = {
 
 
 class ActionRegistry:
-    '''
+    """
     :brief Shared product action registry.
-    '''
+    """
 
     def __init__(self, data: Dict[str, Any]):
         self._data = data
@@ -84,9 +85,9 @@ class ActionRegistry:
         platform: int,
         source_mode: str,
     ) -> Dict[str, Dict[str, Any]]:
-        '''
+        """
         :brief Attach current capability status to each action.
-        '''
+        """
         evaluated: Dict[str, Dict[str, Any]] = {}
         for op, action in sorted(self.actions.items()):
             capability_name = action.get("capability_required", "")

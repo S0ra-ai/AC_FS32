@@ -52,12 +52,25 @@ def test_telemetry_bridge_publishes_pose_battery_imu_camera_lidar_map_and_action
 
     bridge.initialize()
     bus.publish(OdometryUpdateEvent(source="controller", x=1.0, y=2.0, yaw=0.5, linear_speed=0.1, angular_speed=0.2))
-    bus.publish(LocalizationPoseEvent(source="localization_fusion", x=1.2, y=2.1, yaw=0.6, linear_speed=0.1, angular_speed=0.2, confidence=0.9, valid=True))
+    bus.publish(
+        LocalizationPoseEvent(
+            source="localization_fusion",
+            x=1.2,
+            y=2.1,
+            yaw=0.6,
+            linear_speed=0.1,
+            angular_speed=0.2,
+            confidence=0.9,
+            valid=True,
+        )
+    )
     bus.publish(SensorDataEvent(source="controller", battery_mv=7400, imu=(0, 0, 1, 0.1, 0.2, 0.3)))
     bus.publish(VideoStreamControlEvent(source="camera", action="start", width=640, height=480, fps=10))
     bus.publish(LidarScanEvent(source="lidar", scan_points=[(0.0, 1.2, 100), (1.0, 0.8, 100)], scan_time=12.0))
     bus.publish(MapUpdateEvent(source="slam", map_id="map-1", resolution=0.05, width=10, height=20))
-    bus.publish(RuntimeActionResultEvent(source="plan_executor", command_id="cmd-1", op="move.stop", status=STATUS_SUCCEEDED))
+    bus.publish(
+        RuntimeActionResultEvent(source="plan_executor", command_id="cmd-1", op="move.stop", status=STATUS_SUCCEEDED)
+    )
     bridge.shutdown()
 
     assert store.get(KEY_TELEMETRY_POSE)["x"] == 1.2

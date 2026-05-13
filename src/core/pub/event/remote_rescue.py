@@ -1,4 +1,4 @@
-'''
+"""
 :brief RES-06 远程救援通道公共事件
 :desc 定义车端接收远程救援命令与返回执行结果的事件契约。
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief 添加 RemoteRescueCommandEvent 与 RemoteRescueResultEvent
-'''
+"""
+
 from dataclasses import dataclass, field
 from typing import Any, Dict
 
@@ -17,7 +18,8 @@ from core.EventBus import Event
 
 @dataclass
 class RemoteRescueCommandEvent(Event):
-    '''远程救援命令事件'''
+    """远程救援命令事件"""
+
     command_type: str = ""
     command_id: str = ""
     params: Dict[str, Any] = field(default_factory=dict)
@@ -29,7 +31,8 @@ class RemoteRescueCommandEvent(Event):
 
 @dataclass
 class RemoteRescueResultEvent(Event):
-    '''远程救援命令执行结果事件'''
+    """远程救援命令执行结果事件"""
+
     command_type: str = ""
     command_id: str = ""
     success: bool = False

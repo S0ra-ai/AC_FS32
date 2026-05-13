@@ -1,4 +1,4 @@
-'''
+"""
 :brief 运动学策略模块
 :desc
     提供底盘运动学的策略模式实现。
@@ -18,12 +18,13 @@
         :brief 历史版本曾包含四足运动学实现（现已迁入 bak）
     1.0.0 - 2026/03/18
         :brief 初始版本，实现阿克曼运动学，四足占位
-'''
+"""
+
 from .base import KinematicsBase, KinematicsResult
 from .ackermann import AckermannKinematics
 
 __all__ = [
-    'KinematicsBase',
-    'KinematicsResult',
-    'AckermannKinematics',
+    "KinematicsBase",
+    "KinematicsResult",
+    "AckermannKinematics",
 ]

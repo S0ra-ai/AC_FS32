@@ -1,4 +1,4 @@
-'''
+"""
 :brief WebSocket 流数据客户端子模块
 :desc 高带宽数据（LiDAR 扫描、视频帧）传输到后端服务器。
       订阅 LiDAR 扫描事件 → 压缩(msgpack) → WebSocket 发送。
@@ -17,7 +17,8 @@
         :brief 统一日志为 Logger.get_logger
     1.0.0 - 2026/03/19
         :brief 初始版本，LiDAR/视频流发送 + 地图接收
-'''
+"""
+
 from __future__ import annotations
 
 import json
@@ -40,6 +41,7 @@ logger = Logger.get_logger("WsStreamer")
 
 try:
     import websocket
+
     _HAS_WEBSOCKET = True
 except ImportError:
     _HAS_WEBSOCKET = False
@@ -47,6 +49,7 @@ except ImportError:
 
 try:
     import msgpack
+
     _HAS_MSGPACK = True
 except ImportError:
     _HAS_MSGPACK = False
@@ -54,10 +57,10 @@ except ImportError:
 
 
 class WsStreamerModule(SubModule):
-    '''
+    """
     :brief WebSocket 流数据客户端子模块
     :desc 管理 WebSocket 连接，发送 LiDAR/视频流，接收后端处理结果
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -79,13 +82,14 @@ class WsStreamerModule(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化 WebSocket 流客户端
-        '''
+        """
         if not _HAS_WEBSOCKET:
             self.handle_error(
                 ImportError("websocket-client 库未安装"),
-                fatal=True, error_code="E1015",
+                fatal=True,
+                error_code="E1015",
             )
             return
 
@@ -98,12 +102,13 @@ class WsStreamerModule(SubModule):
             _PROD_WS_HOSTS = ("fs.k1d.tech",)
             if self.is_debug():
                 from urllib.parse import urlparse
+
                 parsed = urlparse(self._server_url)
                 if parsed.hostname in _PROD_WS_HOSTS:
                     self._server_url = "ws://localhost:8000/ws/stream"
                     logger.info("[WS] Debug模式: 自动切换到本地 ws://localhost:8000/ws/stream")
 
-            self._device_id= config.get("device_id", "")
+            self._device_id = config.get("device_id", "")
             self._max_fps = config.get("max_fps", 10)
             self._stream_types = config.get("stream_types", ["lidar"])
 
@@ -147,9 +152,9 @@ class WsStreamerModule(SubModule):
             self.handle_error(e, fatal=True, error_code="E5002")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭 WebSocket 流客户端
-        '''
+        """
         self._running = False
         self.unsubscribe_events()
 
@@ -191,6 +196,7 @@ class WsStreamerModule(SubModule):
         if "lidar" in self._stream_types:
             try:
                 from sub.lidar_controller.events import LidarScanEvent
+
                 self.eventBus.subscribe(LidarScanEvent, self._on_lidar_scan)
             except ImportError:
                 logger.debug("[WS] LidarScanEvent 不可用，跳过 LiDAR 流")
@@ -198,6 +204,7 @@ class WsStreamerModule(SubModule):
     def unsubscribe_events(self) -> None:
         try:
             from sub.lidar_controller.events import LidarScanEvent
+
             self.eventBus.unsubscribe(LidarScanEvent, self._on_lidar_scan)
         except ImportError:
             pass
@@ -205,9 +212,9 @@ class WsStreamerModule(SubModule):
     # ============ 数据源处理 ============
 
     def _on_lidar_scan(self, event) -> None:
-        '''
+        """
         :brief 处理 LiDAR 扫描事件，加入发送队列
-        '''
+        """
         if not self._connected:
             return
 
@@ -221,9 +228,9 @@ class WsStreamerModule(SubModule):
         self._enqueue_frame(data)
 
     def _enqueue_frame(self, data: Dict) -> None:
-        '''
+        """
         :brief 加入发送队列（背压控制：满则丢弃最旧帧）
-        '''
+        """
         try:
             self._send_queue.put_nowait(data)
         except queue.Full:
@@ -240,10 +247,10 @@ class WsStreamerModule(SubModule):
     # ============ WebSocket 连接管理 ============
 
     def _ws_connect_loop(self) -> None:
-        '''
+        """
         :brief WebSocket 连接循环（自动重连）
         :desc 超过 max_retries 次连续失败后停止重连，避免日志刷屏
-        '''
+        """
         full_url = f"{self._server_url}/{self._device_id}"
         reconnect_delay = 1.0
         max_retries = 10
@@ -286,10 +293,12 @@ class WsStreamerModule(SubModule):
         self.stateStore.set(KEY_WS_CONNECTED, True)
         logger.info("[WS] 连接已建立")
 
-        self.eventBus.publish(StreamConnectedEvent(
-            source=self.module_name,
-            server_url=self._server_url,
-        ))
+        self.eventBus.publish(
+            StreamConnectedEvent(
+                source=self.module_name,
+                server_url=self._server_url,
+            )
+        )
 
     def _ws_on_message(self, ws, message) -> None:
         self._frames_received += 1
@@ -323,17 +332,19 @@ class WsStreamerModule(SubModule):
         self.stateStore.set(KEY_WS_CONNECTED, False)
         logger.info(f"[WS] 连接关闭 code={close_status_code}")
 
-        self.eventBus.publish(StreamDisconnectedEvent(
-            source=self.module_name,
-            reason=str(close_msg or close_status_code),
-        ))
+        self.eventBus.publish(
+            StreamDisconnectedEvent(
+                source=self.module_name,
+                reason=str(close_msg or close_status_code),
+            )
+        )
 
     # ============ 发送循环 ============
 
     def _send_loop(self) -> None:
-        '''
+        """
         :brief 从队列取数据并发送
-        '''
+        """
         frame_interval = 1.0 / max(1, self._max_fps)
 
         while self._running:
@@ -365,10 +376,10 @@ class WsStreamerModule(SubModule):
     # ============ 数据处理 ============
 
     def _handle_map_update(self, data: Dict) -> None:
-        '''
+        """
         :brief 处理后端发送的地图更新数据
         :param data: 地图数据字典
-        '''
+        """
         map_data_id = f"ws_streamer.map_{int(time.time())}"
         map_payload = data.get("map_data")
 
@@ -376,17 +387,23 @@ class WsStreamerModule(SubModule):
             # 存入 DataBuffer
             if self.dataBuffer.exists(map_data_id):
                 self.dataBuffer.release(map_data_id)
-            self.dataBuffer.put(map_data_id, map_payload, metadata={
-                "source": self.module_name,
-                "resolution": data.get("resolution", 0.05),
-            })
+            self.dataBuffer.put(
+                map_data_id,
+                map_payload,
+                metadata={
+                    "source": self.module_name,
+                    "resolution": data.get("resolution", 0.05),
+                },
+            )
 
-            self.eventBus.publish(MapReceivedEvent(
-                source=self.module_name,
-                map_data_id=map_data_id,
-                resolution=data.get("resolution", 0.05),
-                width=data.get("width", 0),
-                height=data.get("height", 0),
-                origin_x=data.get("origin_x", 0.0),
-                origin_y=data.get("origin_y", 0.0),
-            ))
+            self.eventBus.publish(
+                MapReceivedEvent(
+                    source=self.module_name,
+                    map_data_id=map_data_id,
+                    resolution=data.get("resolution", 0.05),
+                    width=data.get("width", 0),
+                    height=data.get("height", 0),
+                    origin_x=data.get("origin_x", 0.0),
+                    origin_y=data.get("origin_y", 0.0),
+                )
+            )

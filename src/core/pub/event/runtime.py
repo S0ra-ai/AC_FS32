@@ -1,4 +1,4 @@
-'''
+"""
 :brief Runtime command, result, observation, and trace events.
 :desc
     Shared events for the governed event runtime. These events are the
@@ -10,7 +10,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add command/result/observation/trace event contracts
-'''
+"""
+
 from __future__ import annotations
 
 import time
@@ -43,9 +44,10 @@ RISK_DISABLED = "disabled"
 
 @dataclass
 class RuntimeMetadataEvent(Event):
-    '''
+    """
     :brief Base class for new normalized runtime events.
-    '''
+    """
+
     trace_id: str = ""
     correlation_id: str = ""
     causation_id: str = ""
@@ -65,9 +67,10 @@ class RuntimeMetadataEvent(Event):
 
 @dataclass
 class RuntimeCommandEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Normalized command request.
-    '''
+    """
+
     command_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     op: str = ""
     params: Dict[str, Any] = field(default_factory=dict)
@@ -84,9 +87,10 @@ class RuntimeCommandEvent(RuntimeMetadataEvent):
 
 @dataclass
 class RuntimeActionResultEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Explicit outcome for a command/action.
-    '''
+    """
+
     command_id: str = ""
     op: str = ""
     status: str = STATUS_ACCEPTED
@@ -103,9 +107,10 @@ class RuntimeActionResultEvent(RuntimeMetadataEvent):
 
 @dataclass
 class RuntimeObservationEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Observation produced by robot modules while a command/task runs.
-    '''
+    """
+
     observation_type: str = ""
     command_id: str = ""
     data: Dict[str, Any] = field(default_factory=dict)
@@ -113,9 +118,10 @@ class RuntimeObservationEvent(RuntimeMetadataEvent):
 
 @dataclass
 class RuntimeTraceEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Normalized trace record for Monitor/backend/user timelines.
-    '''
+    """
+
     record_type: str = "event"
     task_id: str = ""
     plan_id: str = ""
@@ -128,9 +134,10 @@ class RuntimeTraceEvent(RuntimeMetadataEvent):
 
 @dataclass
 class RuntimeHandlerSlowEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Diagnostic event emitted when a synchronous handler exceeds budget.
-    '''
+    """
+
     handler: str = ""
     handled_event_type: str = ""
     handled_event_id: str = ""
@@ -142,9 +149,10 @@ class RuntimeHandlerSlowEvent(RuntimeMetadataEvent):
 
 @dataclass
 class RuntimeQueueStatusEvent(RuntimeMetadataEvent):
-    '''
+    """
     :brief Managed dispatcher queue diagnostic.
-    '''
+    """
+
     queue_name: str = ""
     queued: int = 0
     active: int = 0
@@ -160,9 +168,9 @@ def result_from_command(
     elapsed_ms: float = 0.0,
     error_code: str = "",
 ) -> RuntimeActionResultEvent:
-    '''
+    """
     :brief Build a result event preserving command trace metadata.
-    '''
+    """
     return RuntimeActionResultEvent(
         source="event_runtime",
         trace_id=command.trace_id,

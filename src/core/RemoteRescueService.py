@@ -1,4 +1,4 @@
-'''
+"""
 :brief RES-06 远程救援服务
 :desc 验证、审计并执行远程救援命令，提供日志拉取、状态快照和安全恢复入口。
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -19,7 +20,7 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Any, Dict, Iterable, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from core.EventBus import EventBus
 from core.StateStore import StateStore
@@ -43,10 +44,10 @@ audit_logger = logging.getLogger("RemoteRescue.audit")
 
 
 class RemoteRescueService:
-    '''
+    """
     :brief RES-06 远程救援命令处理器
     :desc 只执行通过配置认证的救援命令；所有命令都会发布显式结果并写入审计日志。
-    '''
+    """
 
     SUPPORTED_COMMANDS = {
         "get_logs",
@@ -217,12 +218,14 @@ class RemoteRescueService:
             content = self.redact_text(content)
             encoded_len = len(content.encode("utf-8"))
             remaining = max(0, remaining - encoded_len)
-            logs.append({
-                "file": file_path.name,
-                "content": content,
-                "truncated": truncated or remaining == 0,
-                "bytes": encoded_len,
-            })
+            logs.append(
+                {
+                    "file": file_path.name,
+                    "content": content,
+                    "truncated": truncated or remaining == 0,
+                    "bytes": encoded_len,
+                }
+            )
 
         return {
             "status": "succeeded",
@@ -278,13 +281,15 @@ class RemoteRescueService:
             if module_name not in submodules and module_name not in configs:
                 raise RemoteRescueError("module_not_found", f"Module not found: {module_name}")
 
-        self.event_bus.publish(SubmoduleReloadRequestEvent(
-            source="RemoteRescue",
-            module_name=module_name,
-            reason="remote_rescue_restart_module",
-            detail=f"command_id={event.command_id}",
-            preserve_config=True,
-        ))
+        self.event_bus.publish(
+            SubmoduleReloadRequestEvent(
+                source="RemoteRescue",
+                module_name=module_name,
+                reason="remote_rescue_restart_module",
+                detail=f"command_id={event.command_id}",
+                preserve_config=True,
+            )
+        )
         return {
             "status": "accepted",
             "message": "module_restart_requested",
@@ -293,13 +298,15 @@ class RemoteRescueService:
 
     def _cmd_full_restart(self, event: RemoteRescueCommandEvent) -> Dict[str, Any]:
         timeout = float(event.params.get("timeout", self.config.get("full_restart_timeout_seconds", 10.0)))
-        self.event_bus.publish(SystemShutdownRequestEvent(
-            source="RemoteRescue",
-            reason="remote_rescue_full_restart",
-            detail=f"command_id={event.command_id}; process manager should restart the process",
-            graceful=True,
-            timeout=timeout,
-        ))
+        self.event_bus.publish(
+            SystemShutdownRequestEvent(
+                source="RemoteRescue",
+                reason="remote_rescue_full_restart",
+                detail=f"command_id={event.command_id}; process manager should restart the process",
+                graceful=True,
+                timeout=timeout,
+            )
+        )
         return {
             "status": "accepted",
             "message": "full_restart_requested",
@@ -315,13 +322,15 @@ class RemoteRescueService:
         else:
             self.state_store.set(KEY_SYSTEM_MODE, mode)
             if changed:
-                self.event_bus.publish(SystemModeChangeEvent(
-                    source="RemoteRescue",
-                    old_mode=old_mode,
-                    new_mode=mode,
-                    reason=reason,
-                    detail=f"command_id={event.command_id}",
-                ))
+                self.event_bus.publish(
+                    SystemModeChangeEvent(
+                        source="RemoteRescue",
+                        old_mode=old_mode,
+                        new_mode=mode,
+                        reason=reason,
+                        detail=f"command_id={event.command_id}",
+                    )
+                )
         return {
             "status": "succeeded",
             "message": "system_mode_updated",
@@ -460,6 +469,7 @@ class RemoteRescueService:
             return raw
         try:
             from config import PROJECT_ROOT
+
             return PROJECT_ROOT / raw
         except Exception:
             return Path.cwd() / raw
@@ -532,7 +542,7 @@ class RemoteRescueService:
 
 
 class RemoteRescueError(Exception):
-    '''远程救援命令错误，必须反馈给调用方。'''
+    """远程救援命令错误，必须反馈给调用方。"""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)

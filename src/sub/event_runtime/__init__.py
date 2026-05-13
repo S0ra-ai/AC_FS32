@@ -1,4 +1,4 @@
-'''
+"""
 :brief Governed event runtime helpers.
 :desc
     Provides command arbitration, managed slow-path dispatch, and local trace
@@ -10,7 +10,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add arbitration, dispatcher, and trace recorder
-'''
+"""
+
 from __future__ import annotations
 
 import json
@@ -53,9 +54,10 @@ PRIORITY_ORDER = {
 
 @dataclass
 class ArbitrationState:
-    '''
+    """
     :brief Current command owner state.
-    '''
+    """
+
     owner: str = ""
     command_id: str = ""
     op: str = ""
@@ -64,9 +66,9 @@ class ArbitrationState:
 
 
 class CommandArbitrator:
-    '''
+    """
     :brief Single-owner command arbitration for movement/control domains.
-    '''
+    """
 
     def __init__(self, event_bus: EventBus):
         self._event_bus = event_bus
@@ -74,10 +76,10 @@ class CommandArbitrator:
         self._active_by_domain: Dict[str, ArbitrationState] = {}
 
     def submit(self, command: RuntimeCommandEvent) -> bool:
-        '''
+        """
         :brief Accept or reject a command based on owner/priority.
         :return True if accepted.
-        '''
+        """
         now = time.time()
         owner = command.owner or command.source
         with self._lock:
@@ -87,31 +89,35 @@ class CommandArbitrator:
                 active = None
 
             if active and not self._can_preempt(command, active):
-                self._event_bus.publish(result_from_command(
-                    command,
-                    STATUS_REJECTED,
-                    f"Command rejected: domain '{command.domain}' is owned by '{active.owner}'",
-                    {"active_owner": active.owner, "active_command_id": active.command_id},
-                    error_code="COMMAND_CONFLICT",
-                ))
+                self._event_bus.publish(
+                    result_from_command(
+                        command,
+                        STATUS_REJECTED,
+                        f"Command rejected: domain '{command.domain}' is owned by '{active.owner}'",
+                        {"active_owner": active.owner, "active_command_id": active.command_id},
+                        error_code="COMMAND_CONFLICT",
+                    )
+                )
                 return False
 
             if active and active.command_id != command.command_id:
-                self._event_bus.publish(RuntimeActionResultEvent(
-                    source="event_runtime",
-                    trace_id=command.trace_id,
-                    correlation_id=active.command_id,
-                    causation_id=command.event_id,
-                    source_mode=command.source_mode,
-                    priority=command.priority,
-                    risk_level=command.risk_level,
-                    visibility=command.visibility,
-                    domain=command.domain,
-                    command_id=active.command_id,
-                    op=active.op,
-                    status=STATUS_SUPERSEDED,
-                    message=f"Command superseded by {owner}",
-                ))
+                self._event_bus.publish(
+                    RuntimeActionResultEvent(
+                        source="event_runtime",
+                        trace_id=command.trace_id,
+                        correlation_id=active.command_id,
+                        causation_id=command.event_id,
+                        source_mode=command.source_mode,
+                        priority=command.priority,
+                        risk_level=command.risk_level,
+                        visibility=command.visibility,
+                        domain=command.domain,
+                        command_id=active.command_id,
+                        op=active.op,
+                        status=STATUS_SUPERSEDED,
+                        message=f"Command superseded by {owner}",
+                    )
+                )
 
             timeout_s = max(0.1, command.timeout_ms / 1000.0)
             self._active_by_domain[command.domain] = ArbitrationState(
@@ -126,9 +132,9 @@ class CommandArbitrator:
         return True
 
     def complete(self, result: RuntimeActionResultEvent) -> None:
-        '''
+        """
         :brief Release ownership when a terminal result is observed.
-        '''
+        """
         if result.status not in {
             STATUS_SUCCEEDED,
             STATUS_FAILED,
@@ -166,9 +172,9 @@ class _QueuedCommand:
 
 
 class ManagedEventDispatcher:
-    '''
+    """
     :brief Priority dispatcher for slow/remote command handlers.
-    '''
+    """
 
     def __init__(
         self,
@@ -202,9 +208,9 @@ class ManagedEventDispatcher:
         command: RuntimeCommandEvent,
         handler: Callable[[RuntimeCommandEvent], Dict[str, Any] | None],
     ) -> bool:
-        '''
+        """
         :brief Queue a slow-path command for managed execution.
-        '''
+        """
         with self._lock:
             self._sequence += 1
             item = _QueuedCommand(
@@ -218,13 +224,15 @@ class ManagedEventDispatcher:
         except queue.Full:
             with self._lock:
                 self._dropped += 1
-            self._event_bus.publish(result_from_command(
-                command,
-                STATUS_REJECTED,
-                f"Queue '{self._queue_name}' is full",
-                {"queue": self._queue_name},
-                error_code="QUEUE_FULL",
-            ))
+            self._event_bus.publish(
+                result_from_command(
+                    command,
+                    STATUS_REJECTED,
+                    f"Queue '{self._queue_name}' is full",
+                    {"queue": self._queue_name},
+                    error_code="QUEUE_FULL",
+                )
+            )
             return False
 
         self._event_bus.publish(result_from_command(command, STATUS_ACCEPTED, f"Queued in {self._queue_name}"))
@@ -256,37 +264,43 @@ class ManagedEventDispatcher:
             observation = item.handler(command) or {}
             elapsed_ms = (time.perf_counter() - start) * 1000
             if elapsed_ms > command.timeout_ms:
-                self._event_bus.publish(result_from_command(
-                    command,
-                    STATUS_TIMEOUT,
-                    f"Command timed out after {elapsed_ms:.0f}ms",
-                    observation,
-                    elapsed_ms=elapsed_ms,
-                    error_code="COMMAND_TIMEOUT",
-                ))
+                self._event_bus.publish(
+                    result_from_command(
+                        command,
+                        STATUS_TIMEOUT,
+                        f"Command timed out after {elapsed_ms:.0f}ms",
+                        observation,
+                        elapsed_ms=elapsed_ms,
+                        error_code="COMMAND_TIMEOUT",
+                    )
+                )
             else:
-                self._event_bus.publish(result_from_command(
-                    command,
-                    STATUS_SUCCEEDED,
-                    "Command succeeded",
-                    observation,
-                    elapsed_ms=elapsed_ms,
-                ))
+                self._event_bus.publish(
+                    result_from_command(
+                        command,
+                        STATUS_SUCCEEDED,
+                        "Command succeeded",
+                        observation,
+                        elapsed_ms=elapsed_ms,
+                    )
+                )
         except Exception as exc:
             elapsed_ms = (time.perf_counter() - start) * 1000
-            self._event_bus.publish(result_from_command(
-                command,
-                STATUS_FAILED,
-                str(exc),
-                elapsed_ms=elapsed_ms,
-                error_code=type(exc).__name__,
-            ))
+            self._event_bus.publish(
+                result_from_command(
+                    command,
+                    STATUS_FAILED,
+                    str(exc),
+                    elapsed_ms=elapsed_ms,
+                    error_code=type(exc).__name__,
+                )
+            )
 
 
 class TraceRecorder:
-    '''
+    """
     :brief Local JSONL trace recorder with bounded retention.
-    '''
+    """
 
     def __init__(
         self,
@@ -338,7 +352,7 @@ class TraceRecorder:
         with self._lock:
             self._records.append(record)
             if len(self._records) > self._max_memory_records:
-                del self._records[:len(self._records) - self._max_memory_records]
+                del self._records[: len(self._records) - self._max_memory_records]
             with self._trace_file.open("a", encoding="utf-8") as fh:
                 fh.write(line + "\n")
 
@@ -361,9 +375,9 @@ __all__ = [
 
 
 class EventRuntimeModule(SubModule):
-    '''
+    """
     :brief SubModule wrapper for event governance runtime.
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -437,21 +451,21 @@ class EventRuntimeModule(SubModule):
         self.initialize(**saved)
 
     def submit_command(self, command: RuntimeCommandEvent) -> bool:
-        '''
+        """
         :brief Submit a normalized command to arbitration.
-        '''
+        """
         return self._arbitrator.submit(command)
 
     def complete_command(self, result: RuntimeActionResultEvent) -> None:
-        '''
+        """
         :brief Release ownership for terminal command results.
-        '''
+        """
         self._arbitrator.complete(result)
 
     def get_diagnostics(self) -> Dict[str, Any]:
-        '''
+        """
         :brief Return runtime diagnostics for Monitor.
-        '''
+        """
         return {
             "initialized": self._initialized,
             "active_commands": self._arbitrator.get_active(),
@@ -474,6 +488,7 @@ class EventRuntimeModule(SubModule):
             return path
         try:
             from config import PROJECT_ROOT
+
             return PROJECT_ROOT / path
         except Exception:
             return Path.cwd() / path

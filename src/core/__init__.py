@@ -1,4 +1,4 @@
-'''
+"""
 :brief 核心模块
 :desc
     前置导入所有核心组件和扩展模块。
@@ -12,7 +12,7 @@
         :brief 移除内部模块的 try/except，缺失即致命错误
     1.0.0 - 2025/12/27
         :brief 初始版本
-'''
+"""
 
 # 核心组件
 from .EventBus import EventBus, Event
@@ -44,27 +44,27 @@ from .MainController import MainController
 
 
 __all__ = [
-    'EventBus',
-    'Event',
-    'StateStore',
-    'DataBuffer',
-    'DataStatus',
-    'StreamChannel',
-    'ModelManager',
-    'get_model_manager',
-    'VideoDeviceManager',
-    'Camera',
-    'AudioDeviceManager',
-    'AudioInput',
-    'AudioOutput',
-    'initialize_all',
-    'register_initializer',
-    'discover_initializers',
-    'SubModule',
-    'ModelLoader',
-    'initialize_models',
-    'register_model',
-    'discover_and_register_models',
-    'MODEL_REGISTRY',
-    'MainController',
+    "EventBus",
+    "Event",
+    "StateStore",
+    "DataBuffer",
+    "DataStatus",
+    "StreamChannel",
+    "ModelManager",
+    "get_model_manager",
+    "VideoDeviceManager",
+    "Camera",
+    "AudioDeviceManager",
+    "AudioInput",
+    "AudioOutput",
+    "initialize_all",
+    "register_initializer",
+    "discover_initializers",
+    "SubModule",
+    "ModelLoader",
+    "initialize_models",
+    "register_model",
+    "discover_and_register_models",
+    "MODEL_REGISTRY",
+    "MainController",
 ]

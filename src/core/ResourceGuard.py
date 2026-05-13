@@ -1,4 +1,4 @@
-'''
+"""
 :brief RES-07 资源监控守护
 :desc 后台采集温度、内存、磁盘与电池指标，触发降级/SAFE 和轻量资源保护动作。
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief RES-07 ResourceGuard 初始实现
-'''
+"""
+
 from __future__ import annotations
 
 import gc
@@ -49,7 +50,8 @@ ModeChangeCallback = Callable[[str, str, str], bool]
 
 @dataclass
 class ResourceMetrics:
-    '''资源指标快照。None 表示平台不支持或当前未知。'''
+    """资源指标快照。None 表示平台不支持或当前未知。"""
+
     cpu_temp_c: Optional[float] = None
     memory_percent: Optional[float] = None
     disk_percent: Optional[float] = None
@@ -58,10 +60,10 @@ class ResourceMetrics:
 
 
 class ResourceGuard:
-    '''
+    """
     :brief 资源监控守护服务
     :desc 后台线程执行指标采集和策略判断，避免在 EventBus handler 中阻塞。
-    '''
+    """
 
     DEFAULT_CONFIG: Dict[str, Any] = {
         "enabled": False,
@@ -128,9 +130,9 @@ class ResourceGuard:
         system_config: Optional[Dict[str, Any]],
         **kwargs: Any,
     ) -> "ResourceGuard":
-        '''
+        """
         :brief 从 system.json resilience.resource_guard 创建服务
-        '''
+        """
         cfg = ((system_config or {}).get("resilience", {}) or {}).get("resource_guard", {}) or {}
         logging_cfg = (system_config or {}).get("logging", {}) or {}
         log_dir = kwargs.pop("log_dir", Path(str(logging_cfg.get("log_dir", "logs"))))
@@ -149,7 +151,7 @@ class ResourceGuard:
         return float(default)
 
     def start(self) -> None:
-        '''启动后台监控线程（幂等）。'''
+        """启动后台监控线程（幂等）。"""
         if not self.enabled:
             logger.info("[ResourceGuard] disabled")
             return
@@ -162,7 +164,7 @@ class ResourceGuard:
         logger.info("[ResourceGuard] started: interval=%.2fs", self.check_interval_seconds)
 
     def stop(self) -> None:
-        '''停止后台监控线程（幂等）。'''
+        """停止后台监控线程（幂等）。"""
         with self._lock:
             thread = self._thread
             self._thread = None
@@ -173,7 +175,7 @@ class ResourceGuard:
                 logger.warning("[ResourceGuard] monitor thread did not stop within timeout")
 
     def check_once(self) -> ResourceMetrics:
-        '''采集一次指标并执行策略，供测试和手动巡检调用。'''
+        """采集一次指标并执行策略，供测试和手动巡检调用。"""
         metrics = self.collect_metrics()
         self._store_snapshot(metrics)
         self.event_bus.publish(ResourceSnapshotEvent(source="ResourceGuard", metrics=self._metrics_dict(metrics)))
@@ -181,7 +183,7 @@ class ResourceGuard:
         return metrics
 
     def collect_metrics(self) -> ResourceMetrics:
-        '''采集平台安全指标。'''
+        """采集平台安全指标。"""
         battery_percent, battery_mv = self._read_battery()
         return ResourceMetrics(
             cpu_temp_c=self._safe_read("cpu_temp", self.cpu_temp_reader),
@@ -197,24 +199,28 @@ class ResourceGuard:
                 self.check_once()
             except Exception as exc:
                 logger.exception("[ResourceGuard] monitor check failed")
-                self.event_bus.publish(ControllerErrorEvent(
-                    source="ResourceGuard",
-                    context="resource_guard.check",
-                    message=str(exc),
-                    detail=exc.__class__.__name__,
-                ))
+                self.event_bus.publish(
+                    ControllerErrorEvent(
+                        source="ResourceGuard",
+                        context="resource_guard.check",
+                        message=str(exc),
+                        detail=exc.__class__.__name__,
+                    )
+                )
 
     def _safe_read(self, name: str, reader: MetricReader) -> Optional[float]:
         try:
             value = reader()
         except (OSError, RuntimeError, ValueError) as exc:
             logger.warning("[ResourceGuard] %s metric unavailable: %s", name, exc)
-            self.event_bus.publish(ControllerErrorEvent(
-                source="ResourceGuard",
-                context=f"resource_guard.{name}",
-                message=str(exc),
-                detail=exc.__class__.__name__,
-            ))
+            self.event_bus.publish(
+                ControllerErrorEvent(
+                    source="ResourceGuard",
+                    context=f"resource_guard.{name}",
+                    message=str(exc),
+                    detail=exc.__class__.__name__,
+                )
+            )
             return None
         if value is None:
             return None
@@ -222,12 +228,14 @@ class ResourceGuard:
             return float(value)
         except (TypeError, ValueError) as exc:
             logger.warning("[ResourceGuard] %s metric invalid: %s", name, exc)
-            self.event_bus.publish(ControllerErrorEvent(
-                source="ResourceGuard",
-                context=f"resource_guard.{name}",
-                message=str(exc),
-                detail=exc.__class__.__name__,
-            ))
+            self.event_bus.publish(
+                ControllerErrorEvent(
+                    source="ResourceGuard",
+                    context=f"resource_guard.{name}",
+                    message=str(exc),
+                    detail=exc.__class__.__name__,
+                )
+            )
             return None
 
     def _read_battery(self) -> tuple[Optional[float], Optional[float]]:
@@ -237,12 +245,14 @@ class ResourceGuard:
             raw = self.battery_reader()
         except (OSError, RuntimeError, ValueError, AttributeError) as exc:
             logger.warning("[ResourceGuard] battery metric unavailable: %s", exc)
-            self.event_bus.publish(ControllerErrorEvent(
-                source="ResourceGuard",
-                context="resource_guard.battery",
-                message=str(exc),
-                detail=exc.__class__.__name__,
-            ))
+            self.event_bus.publish(
+                ControllerErrorEvent(
+                    source="ResourceGuard",
+                    context="resource_guard.battery",
+                    message=str(exc),
+                    detail=exc.__class__.__name__,
+                )
+            )
             return None, None
         return self._normalize_battery(raw)
 
@@ -262,8 +272,12 @@ class ResourceGuard:
             return None, None
         if 0.0 <= value <= 100.0:
             return value, None
-        empty = self._threshold(self.config.get("battery_voltage_empty_mv"), self.DEFAULT_CONFIG["battery_voltage_empty_mv"])
-        full = self._threshold(self.config.get("battery_voltage_full_mv"), self.DEFAULT_CONFIG["battery_voltage_full_mv"])
+        empty = self._threshold(
+            self.config.get("battery_voltage_empty_mv"), self.DEFAULT_CONFIG["battery_voltage_empty_mv"]
+        )
+        full = self._threshold(
+            self.config.get("battery_voltage_full_mv"), self.DEFAULT_CONFIG["battery_voltage_full_mv"]
+        )
         if full <= empty:
             return None, value
         percent = max(0.0, min(100.0, (value - empty) * 100.0 / (full - empty)))
@@ -294,17 +308,23 @@ class ResourceGuard:
         temp = metrics.cpu_temp_c
         if temp is not None:
             safe_c = self._threshold(self.config.get("cpu_temp_safe_c"), self.DEFAULT_CONFIG["cpu_temp_safe_c"])
-            degraded_c = self._threshold(self.config.get("cpu_temp_degraded_c"), self.DEFAULT_CONFIG["cpu_temp_degraded_c"])
+            degraded_c = self._threshold(
+                self.config.get("cpu_temp_degraded_c"), self.DEFAULT_CONFIG["cpu_temp_degraded_c"]
+            )
             if temp > safe_c:
                 self._warn_once("cpu_temp_safe", "CRITICAL", f"CPU temperature {temp:.1f}C > {safe_c:.1f}C", metrics)
                 self._transition(SYSTEM_MODE_SAFE, f"resource_cpu_temp:{temp:.1f}C")
             elif temp > degraded_c:
-                self._warn_once("cpu_temp_degraded", "WARNING", f"CPU temperature {temp:.1f}C > {degraded_c:.1f}C", metrics)
+                self._warn_once(
+                    "cpu_temp_degraded", "WARNING", f"CPU temperature {temp:.1f}C > {degraded_c:.1f}C", metrics
+                )
                 self._transition(SYSTEM_MODE_DEGRADED, f"resource_cpu_temp:{temp:.1f}C")
 
         memory = metrics.memory_percent
         if memory is not None:
-            limit = self._threshold(self.config.get("memory_warning_percent"), self.DEFAULT_CONFIG["memory_warning_percent"])
+            limit = self._threshold(
+                self.config.get("memory_warning_percent"), self.DEFAULT_CONFIG["memory_warning_percent"]
+            )
             if memory > limit and self._warn_once(
                 "memory_high",
                 "WARNING",
@@ -316,7 +336,9 @@ class ResourceGuard:
 
         disk = metrics.disk_percent
         if disk is not None:
-            limit = self._threshold(self.config.get("disk_warning_percent"), self.DEFAULT_CONFIG["disk_warning_percent"])
+            limit = self._threshold(
+                self.config.get("disk_warning_percent"), self.DEFAULT_CONFIG["disk_warning_percent"]
+            )
             if disk > limit:
                 self.state_store.set(KEY_RESOURCE_LOG_HEAVY_PAUSED, True)
                 if self._warn_once("disk_high", "WARNING", f"Disk usage {disk:.1f}% > {limit:.1f}%", metrics):
@@ -325,8 +347,12 @@ class ResourceGuard:
 
         battery = metrics.battery_percent
         if battery is not None:
-            safe_limit = self._threshold(self.config.get("battery_safe_percent"), self.DEFAULT_CONFIG["battery_safe_percent"])
-            low_limit = self._threshold(self.config.get("battery_low_percent"), self.DEFAULT_CONFIG["battery_low_percent"])
+            safe_limit = self._threshold(
+                self.config.get("battery_safe_percent"), self.DEFAULT_CONFIG["battery_safe_percent"]
+            )
+            low_limit = self._threshold(
+                self.config.get("battery_low_percent"), self.DEFAULT_CONFIG["battery_low_percent"]
+            )
             if battery < safe_limit:
                 self._warn_once("battery_safe", "CRITICAL", f"Battery {battery:.1f}% < {safe_limit:.1f}%", metrics)
                 self._transition(SYSTEM_MODE_SAFE, f"resource_battery:{battery:.1f}%")
@@ -339,11 +365,13 @@ class ResourceGuard:
                 )
                 if self._return_home_available():
                     if first_warning:
-                        self.event_bus.publish(ResourceReturnHomeRequestEvent(
-                            source="ResourceGuard",
-                            reason=f"battery_low:{battery:.1f}%",
-                            battery_percent=battery,
-                        ))
+                        self.event_bus.publish(
+                            ResourceReturnHomeRequestEvent(
+                                source="ResourceGuard",
+                                reason=f"battery_low:{battery:.1f}%",
+                                battery_percent=battery,
+                            )
+                        )
                         self._publish_action("return_home_request", f"battery={battery:.1f}%")
                 else:
                     self._transition(SYSTEM_MODE_DEGRADED, f"resource_battery:{battery:.1f}%")
@@ -355,13 +383,15 @@ class ResourceGuard:
             self._active_conditions.add(condition)
         self.state_store.set(KEY_RESOURCE_LAST_WARNING, condition)
         logger.warning("[ResourceGuard] %s", message)
-        self.event_bus.publish(ResourceWarningEvent(
-            source="ResourceGuard",
-            resource=condition,
-            level=level,
-            message=message,
-            metrics=self._metrics_dict(metrics),
-        ))
+        self.event_bus.publish(
+            ResourceWarningEvent(
+                source="ResourceGuard",
+                resource=condition,
+                level=level,
+                message=message,
+                metrics=self._metrics_dict(metrics),
+            )
+        )
         return True
 
     def _publish_action(self, action: str, detail: str) -> None:

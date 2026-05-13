@@ -1,4 +1,4 @@
-'''
+"""
 :brief DWA 局部路径规划器
 :desc
     动态窗口法 (Dynamic Window Approach) 局部规划器。
@@ -11,7 +11,8 @@
 :history
     1.0.0 - 2025/01/15
         :brief 初始创建
-'''
+"""
+
 from __future__ import annotations
 
 import math
@@ -19,19 +20,19 @@ from typing import Dict, Any, List, Optional, Tuple
 
 
 class DWAPlanner:
-    '''
+    """
     :brief 动态窗口法局部规划器
     :desc
         采样速度空间 (v, ω) 并预测轨迹，
         根据目标朝向、障碍物距离和速度对轨迹评分，
         返回最优速度指令。
-    '''
+    """
 
     def __init__(self, config: Optional[Dict[str, Any]] = None):
-        '''
+        """
         :brief 初始化 DWA 规划器
         :param config: 配置字典
-        '''
+        """
         cfg = config or {}
         self._max_speed: float = cfg.get("max_speed", 0.3)
         self._max_angular_speed: float = cfg.get("max_angular_speed", 1.0)
@@ -60,7 +61,7 @@ class DWAPlanner:
         current_v: float,
         current_w: float,
     ) -> Tuple[float, float]:
-        '''
+        """
         :brief 计算最优速度指令
         :param pose: 当前位姿 (x, y, yaw)
         :param goal: 局部目标点 (x, y) 世界坐标
@@ -68,7 +69,7 @@ class DWAPlanner:
         :param current_v: 当前线速度 (m/s)
         :param current_w: 当前角速度 (rad/s)
         :return: (v, w) 最优线速度和角速度
-        '''
+        """
         # 动态窗口
         v_min = max(0.0, current_v - self._max_linear_accel * self._dt)
         v_max = min(self._max_speed, current_v + self._max_linear_accel * self._dt)
@@ -101,9 +102,7 @@ class DWAPlanner:
                     w += self._angular_resolution
                     continue
 
-                speed_score = (
-                    abs(v) / self._max_speed if self._max_speed > 0 else 0.0
-                )
+                speed_score = abs(v) / self._max_speed if self._max_speed > 0 else 0.0
 
                 total = (
                     self._goal_cost_gain * goal_score
@@ -127,13 +126,13 @@ class DWAPlanner:
         v: float,
         w: float,
     ) -> List[Tuple[float, float, float]]:
-        '''
+        """
         :brief 预测轨迹
         :param pose: 初始位姿 (x, y, yaw)
         :param v: 线速度 (m/s)
         :param w: 角速度 (rad/s)
         :return: 轨迹点列表 [(x, y, yaw), ...]
-        '''
+        """
         x, y, yaw = pose
         traj = [(x, y, yaw)]
         elapsed = 0.0
@@ -150,10 +149,10 @@ class DWAPlanner:
         state: Tuple[float, float, float],
         goal: Tuple[float, float],
     ) -> float:
-        '''
+        """
         :brief 计算目标朝向评分
         :desc 轨迹末端朝向与目标方向的一致程度，值越大越好
-        '''
+        """
         dx = goal[0] - state[0]
         dy = goal[1] - state[1]
         target_angle = math.atan2(dy, dx)
@@ -170,10 +169,10 @@ class DWAPlanner:
         traj: List[Tuple[float, float, float]],
         obstacles: List[Tuple[float, float]],
     ) -> float:
-        '''
+        """
         :brief 计算障碍物评分
         :desc 轨迹中离最近障碍物的最小距离，太近则返回负无穷
-        '''
+        """
         if not obstacles:
             return 1.0
 

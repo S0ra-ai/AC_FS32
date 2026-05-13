@@ -1,4 +1,4 @@
-'''
+"""
 :brief 人员跟随模块
 :desc
     基于视觉检测和 LiDAR 避障的人员跟随控制模块。
@@ -13,7 +13,8 @@
         :brief 统一日志为 Logger.get_logger
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import math
@@ -55,21 +56,20 @@ logger = Logger.get_logger("PersonFollower")
 
 
 class SimplePID:
-    '''
+    """
     :brief 简易 PID 控制器
     :desc 用于线速度和角速度的闭环控制
-    '''
+    """
 
-    def __init__(self, kp: float, ki: float, kd: float,
-                 output_min: float, output_max: float):
-        '''
+    def __init__(self, kp: float, ki: float, kd: float, output_min: float, output_max: float):
+        """
         :brief 初始化 PID 控制器
         :param kp: 比例系数
         :param ki: 积分系数
         :param kd: 微分系数
         :param output_min: 输出下限
         :param output_max: 输出上限
-        '''
+        """
         self.kp = kp
         self.ki = ki
         self.kd = kd
@@ -80,12 +80,12 @@ class SimplePID:
         self._last_time: Optional[float] = None
 
     def compute(self, error: float, dt: float) -> float:
-        '''
+        """
         :brief 计算 PID 输出
         :param error: 当前误差
         :param dt: 时间步长（秒）
         :return: 经过限幅的控制输出
-        '''
+        """
         if dt <= 0:
             return 0.0
 
@@ -107,16 +107,16 @@ class SimplePID:
         return max(self.output_min, min(self.output_max, output))
 
     def reset(self) -> None:
-        '''
+        """
         :brief 重置 PID 内部状态
-        '''
+        """
         self._integral = 0.0
         self._prev_error = 0.0
         self._last_time = None
 
 
 class PersonFollower(SubModule):
-    '''
+    """
     :brief 人员跟随控制器
     :desc
         接收视觉检测结果，锁定目标人员并通过底盘控制器跟随。
@@ -126,7 +126,7 @@ class PersonFollower(SubModule):
         - 需要 YOLO 检测模块（yolo_detector）提供 DetectionResultEvent
         - 需要 LiDAR 模块（lidar_controller）提供 LidarScanEvent
         - 需要底盘控制模块（controller）执行运动指令
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -159,7 +159,7 @@ class PersonFollower(SubModule):
         self._target_bbox: Optional[Tuple[float, float, float, float]] = None
         self._target_distance: float = 0.0
         self._target_angle: float = 0.0
-        self._obstacle_min_distance: float = float('inf')
+        self._obstacle_min_distance: float = float("inf")
 
         # 计时器
         self._lost_timer: float = 0.0
@@ -175,10 +175,10 @@ class PersonFollower(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化人员跟随模块
         :param kwargs: 配置覆盖参数
-        '''
+        """
         try:
             # 1. 加载配置
             config = self._load_config("person_follower", overrides=kwargs)
@@ -203,9 +203,9 @@ class PersonFollower(SubModule):
             raise
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭人员跟随模块
-        '''
+        """
         try:
             # 停止跟随
             if self._state != STATE_IDLE:
@@ -221,10 +221,10 @@ class PersonFollower(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs) -> None:
-        '''
+        """
         :brief 重启模块
         :param kwargs: 新配置参数
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved_config = self._load_config_from_store()
@@ -234,9 +234,9 @@ class PersonFollower(SubModule):
     # ============ 事件订阅 ============
 
     def subscribe_events(self) -> None:
-        '''
+        """
         :brief 订阅所需事件
-        '''
+        """
         self.eventBus.subscribe(FollowStartEvent, self._on_follow_start)
         self.eventBus.subscribe(FollowStopEvent, self._on_follow_stop)
         self.eventBus.subscribe(DetectionResultEvent, self._on_detection_result)
@@ -244,9 +244,9 @@ class PersonFollower(SubModule):
         self.eventBus.subscribe(VoiceConfirmResponseEvent, self._on_confirm_response)
 
     def unsubscribe_events(self) -> None:
-        '''
+        """
         :brief 取消订阅事件
-        '''
+        """
         self.eventBus.unsubscribe(FollowStartEvent, self._on_follow_start)
         self.eventBus.unsubscribe(FollowStopEvent, self._on_follow_stop)
         self.eventBus.unsubscribe(DetectionResultEvent, self._on_detection_result)
@@ -256,10 +256,10 @@ class PersonFollower(SubModule):
     # ============ 事件处理 ============
 
     def _on_follow_start(self, event: FollowStartEvent) -> None:
-        '''
+        """
         :brief 处理跟随启动事件
         :param event: FollowStartEvent
-        '''
+        """
         with self._lock:
             if self._state != STATE_IDLE:
                 logger.info("[Follow] 已在跟随/搜索中，忽略重复启动")
@@ -275,29 +275,26 @@ class PersonFollower(SubModule):
         self._start_search_rotation()
 
     def _on_follow_stop(self, event: FollowStopEvent) -> None:
-        '''
+        """
         :brief 处理跟随停止事件
         :param event: FollowStopEvent
-        '''
+        """
         logger.info(f"[Follow] 收到停止指令，原因: {event.reason or '手动停止'}")
         self._stop_following()
         self._publish_tts("stopped")
 
     def _on_detection_result(self, event: DetectionResultEvent) -> None:
-        '''
+        """
         :brief 处理检测结果事件
         :param event: DetectionResultEvent，包含检测框列表
-        '''
+        """
         with self._lock:
             if self._state == STATE_IDLE:
                 return
             current_state = self._state
 
         # 过滤出 person 类别
-        persons = [
-            d for d in event.detections
-            if d.get("class_name") == "person" and d.get("confidence", 0) > 0.3
-        ]
+        persons = [d for d in event.detections if d.get("class_name") == "person" and d.get("confidence", 0) > 0.3]
 
         if not persons:
             self._handle_no_person(current_state)
@@ -318,7 +315,7 @@ class PersonFollower(SubModule):
         if bbox_height > 0.01:
             target_distance = self._person_height_ref / (bbox_height * 2.0 * math.tan(fov_rad / 2.0))
         else:
-            target_distance = float('inf')
+            target_distance = float("inf")
 
         now = time.time()
 
@@ -331,7 +328,9 @@ class PersonFollower(SubModule):
             if self._state == STATE_SEARCHING:
                 # 首次检测到人 → 进入确认状态
                 self._set_state(STATE_CONFIRMING)
-                logger.info(f"[Detection] 检测到目标，距离: {target_distance:.2f}m, 角度: {math.degrees(target_angle):.1f}°，等待用户确认")
+                logger.info(
+                    f"[Detection] 检测到目标，距离: {target_distance:.2f}m, 角度: {math.degrees(target_angle):.1f}°，等待用户确认"
+                )
                 self._update_state_store(target_distance, target_angle, True)
 
                 # 停止搜索旋转
@@ -372,16 +371,16 @@ class PersonFollower(SubModule):
         self._update_follow_control()
 
     def _on_lidar_scan(self, event: LidarScanEvent) -> None:
-        '''
+        """
         :brief 处理 LiDAR 扫描事件
         :param event: LidarScanEvent，包含扫描点列表
-        '''
+        """
         with self._lock:
             if self._state == STATE_IDLE:
                 return
 
         # 提取前方扇区障碍物（-30° ~ +30°）
-        min_dist = float('inf')
+        min_dist = float("inf")
         for point in event.scan_points:
             if len(point) < 2:
                 continue
@@ -401,10 +400,10 @@ class PersonFollower(SubModule):
     # ============ 控制逻辑 ============
 
     def _update_follow_control(self) -> None:
-        '''
+        """
         :brief 更新跟随控制输出
         :desc 使用 PID 控制器计算线速度和角速度，融合障碍物避让
-        '''
+        """
         now = time.time()
 
         with self._lock:
@@ -445,35 +444,41 @@ class PersonFollower(SubModule):
             linear_speed = math.copysign(self._min_speed, linear_speed)
 
         # 发布底盘控制指令
-        self.eventBus.publish(ChassisMoveEvent(
-            source=self.module_name,
-            linear_speed=linear_speed,
-            angular_speed=angular_speed,
-        ))
+        self.eventBus.publish(
+            ChassisMoveEvent(
+                source=self.module_name,
+                linear_speed=linear_speed,
+                angular_speed=angular_speed,
+            )
+        )
 
         # 发布跟随状态
-        self.eventBus.publish(FollowStatusEvent(
-            source=self.module_name,
-            state=state,
-            target_distance=target_distance,
-            target_angle=target_angle,
-            target_found=True,
-        ))
+        self.eventBus.publish(
+            FollowStatusEvent(
+                source=self.module_name,
+                state=state,
+                target_distance=target_distance,
+                target_angle=target_angle,
+                target_found=True,
+            )
+        )
 
     def _start_search_rotation(self) -> None:
-        '''
+        """
         :brief 启动搜索旋转（慢速原地旋转寻找目标）
-        '''
-        self.eventBus.publish(ChassisMoveEvent(
-            source=self.module_name,
-            linear_speed=0.0,
-            angular_speed=self._search_rotation_speed,
-        ))
+        """
+        self.eventBus.publish(
+            ChassisMoveEvent(
+                source=self.module_name,
+                linear_speed=0.0,
+                angular_speed=self._search_rotation_speed,
+            )
+        )
 
     def _stop_following(self) -> None:
-        '''
+        """
         :brief 停止跟随，复位状态
-        '''
+        """
         with self._lock:
             self._cancel_lost_watchdog()
             self._confirm_id = None
@@ -495,10 +500,10 @@ class PersonFollower(SubModule):
     # ============ 无目标处理 ============
 
     def _handle_no_person(self, current_state: str) -> None:
-        '''
+        """
         :brief 未检测到目标时的处理逻辑
         :param current_state: 当前状态
-        '''
+        """
         now = time.time()
 
         with self._lock:
@@ -566,10 +571,10 @@ class PersonFollower(SubModule):
     # ============ 辅助方法 ============
 
     def _apply_config(self, config: Dict[str, Any]) -> None:
-        '''
+        """
         :brief 应用配置参数
         :param config: 配置字典
-        '''
+        """
         self._follow_distance = config.get("follow_distance", 1.0)
         self._distance_tolerance = config.get("distance_tolerance", 0.3)
         self._max_speed = config.get("max_speed", 0.3)
@@ -584,10 +589,10 @@ class PersonFollower(SubModule):
         self._confirm_timeout = config.get("confirm_timeout", 10.0)
 
     def _init_pid_controllers(self, config: Dict[str, Any]) -> None:
-        '''
+        """
         :brief 初始化 PID 控制器
         :param config: 配置字典
-        '''
+        """
         pid_cfg = config.get("pid", {})
 
         linear_cfg = pid_cfg.get("linear", {})
@@ -609,10 +614,10 @@ class PersonFollower(SubModule):
         )
 
     def _set_state(self, new_state: str) -> None:
-        '''
+        """
         :brief 设置跟随状态（需在锁内调用）
         :param new_state: 新状态
-        '''
+        """
         old_state = self._state
         self._state = new_state
         self.stateStore.set(KEY_PERSON_FOLLOWER_STATE, new_state)
@@ -620,18 +625,18 @@ class PersonFollower(SubModule):
             logger.info(f"[Follow] 状态转换: {old_state} → {new_state}")
 
     def _cancel_lost_watchdog(self) -> None:
-        '''
+        """
         :brief 取消 LOST 状态看门狗定时器
-        '''
+        """
         if self._lost_watchdog is not None:
             self._lost_watchdog.cancel()
             self._lost_watchdog = None
 
     def _on_lost_timeout(self) -> None:
-        '''
+        """
         :brief LOST 状态超时回调，询问用户是否继续搜索
         :desc 由 Timer 线程调用，需获取锁并检查状态防止竞态
-        '''
+        """
         with self._lock:
             if self._state != STATE_LOST:
                 return
@@ -650,50 +655,52 @@ class PersonFollower(SubModule):
         self._request_voice_confirm("lost_confirm_prompt", "lost_confirm")
 
     def _reset_tracking_data(self) -> None:
-        '''
+        """
         :brief 重置跟踪数据（需在锁内调用）
-        '''
+        """
         self._target_bbox = None
         self._target_distance = 0.0
         self._target_angle = 0.0
-        self._obstacle_min_distance = float('inf')
+        self._obstacle_min_distance = float("inf")
         self._lost_timer = 0.0
         self._search_timer = 0.0
 
     def _update_state_store(self, distance: float, angle: float, found: bool) -> None:
-        '''
+        """
         :brief 更新 StateStore 中的跟随状态
         :param distance: 目标距离
         :param angle: 目标角度
         :param found: 是否找到目标
-        '''
+        """
         self.stateStore.set(KEY_PERSON_FOLLOWER_TARGET_DISTANCE, distance)
         self.stateStore.set(KEY_PERSON_FOLLOWER_TARGET_ANGLE, angle)
         self.stateStore.set(KEY_PERSON_FOLLOWER_TARGET_FOUND, found)
 
     def _publish_tts(self, key: str) -> None:
-        '''
+        """
         :brief 发布 TTS 语音反馈
         :param key: tts_feedback 配置中的键名
-        '''
+        """
         text = self._tts_feedback.get(key, "")
         if text:
             try:
-                self.eventBus.publish(TTSRequestEvent(
-                    source=self.module_name,
-                    text=text,
-                    priority=5,
-                ))
+                self.eventBus.publish(
+                    TTSRequestEvent(
+                        source=self.module_name,
+                        text=text,
+                        priority=5,
+                    )
+                )
             except Exception as e:
                 logger.debug(f"[Follow] TTS 发布失败: {e}")
 
     # ============ 语音确认 ============
 
     def _on_confirm_response(self, event: VoiceConfirmResponseEvent) -> None:
-        '''
+        """
         :brief 处理语音确认响应
         :param event: VoiceConfirmResponseEvent
-        '''
+        """
         with self._lock:
             # 只处理自己发出的确认请求
             if self._confirm_id is None or event.confirmation_id != self._confirm_id:
@@ -707,10 +714,10 @@ class PersonFollower(SubModule):
             self._handle_lost_confirm(event)
 
     def _handle_follow_confirm(self, event: VoiceConfirmResponseEvent) -> None:
-        '''
+        """
         :brief 处理跟随确认结果
         :desc 用户确认后开始跟随，拒绝或超时则回到 IDLE
-        '''
+        """
         if event.confirmed:
             with self._lock:
                 self._set_state(STATE_FOLLOWING)
@@ -731,10 +738,10 @@ class PersonFollower(SubModule):
             self.eventBus.publish(FollowStopEvent(reason=reason))
 
     def _handle_lost_confirm(self, event: VoiceConfirmResponseEvent) -> None:
-        '''
+        """
         :brief 处理丢失确认结果
         :desc 用户确认继续搜索，否则停止跟随
-        '''
+        """
         if event.confirmed:
             with self._lock:
                 self._set_state(STATE_SEARCHING)
@@ -753,11 +760,11 @@ class PersonFollower(SubModule):
             self.eventBus.publish(FollowStopEvent(reason="user_cancelled"))
 
     def _request_voice_confirm(self, tts_key: str, confirm_prefix: str) -> None:
-        '''
+        """
         :brief 发起语音确认请求
         :param tts_key: tts_feedback 中的提示语键名
         :param confirm_prefix: 确认 ID 前缀
-        '''
+        """
         prompt = self._tts_feedback.get(tts_key, "")
         if not prompt:
             # 没有配置提示语，降级为直接确认（跟随）或直接停止（丢失）
@@ -778,20 +785,22 @@ class PersonFollower(SubModule):
         with self._lock:
             self._confirm_id = confirm_id
 
-        self.eventBus.publish(VoiceConfirmRequestEvent(
-            source=self.module_name,
-            prompt=prompt,
-            confirmation_id=confirm_id,
-            timeout=self._confirm_timeout,
-        ))
+        self.eventBus.publish(
+            VoiceConfirmRequestEvent(
+                source=self.module_name,
+                prompt=prompt,
+                confirmation_id=confirm_id,
+                timeout=self._confirm_timeout,
+            )
+        )
 
     @staticmethod
     def _bbox_area(bbox: List[float]) -> float:
-        '''
+        """
         :brief 计算归一化 bbox 面积
         :param bbox: [x1, y1, x2, y2] 归一化坐标
         :return: bbox 面积
-        '''
+        """
         if len(bbox) < 4:
             return 0.0
         return max(0.0, bbox[2] - bbox[0]) * max(0.0, bbox[3] - bbox[1])

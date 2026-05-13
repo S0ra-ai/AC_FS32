@@ -1,4 +1,4 @@
-'''
+"""
 :brief 颜色目标追踪子模块
 :desc
     基于 LAB 颜色空间的目标追踪，通过 PID 控制驱动底盘跟随目标。
@@ -11,7 +11,8 @@
 :history
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 from typing import Any, Dict, Optional, TYPE_CHECKING
@@ -48,12 +49,12 @@ logger = Logger.get_logger("ObjectTracking")
 
 
 class ObjectTracker(SubModule):
-    '''
+    """
     :brief 颜色目标追踪器
     :desc
         接收 TrackingStartEvent 启动追踪，订阅 video_stream 通道处理帧数据，
         通过颜色检测 + PID 计算底盘控制指令。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -73,9 +74,9 @@ class ObjectTracker(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化目标追踪模块
-        '''
+        """
         try:
             # 1. 加载配置
             config = self._load_config("object_tracking", kwargs)
@@ -125,18 +126,18 @@ class ObjectTracker(SubModule):
             self.handle_error(e, fatal=True, error_code="E6001")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭目标追踪模块
-        '''
+        """
         self._stop_tracking()
         self.unsubscribe_events()
         self._initialized = False
         logger.info("[ObjectTracker] 已关闭")
 
     def restart(self, **kwargs) -> None:
-        '''
+        """
         :brief 重启模块
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved_config = self._load_config_from_store()
@@ -156,9 +157,9 @@ class ObjectTracker(SubModule):
     # ============ 事件处理 ============
 
     def _on_tracking_start(self, event: TrackingStartEvent) -> None:
-        '''
+        """
         :brief 处理追踪启动事件
-        '''
+        """
         if event.target_type != "color":
             return
 
@@ -183,17 +184,17 @@ class ObjectTracker(SubModule):
         logger.info(f"[ObjectTracker] 开始追踪颜色: {self._target_color}")
 
     def _on_tracking_stop(self, event: TrackingStopEvent) -> None:
-        '''
+        """
         :brief 处理追踪停止事件
-        '''
+        """
         if event.target_type != "color":
             return
         self._stop_tracking()
 
     def _stop_tracking(self) -> None:
-        '''
+        """
         :brief 停止追踪并清理状态
-        '''
+        """
         if self._tracking and self._video_channel:
             self._video_channel.unsubscribe(self._process_frame)
 
@@ -212,10 +213,10 @@ class ObjectTracker(SubModule):
     # ============ 帧处理 ============
 
     def _process_frame(self, frame: "np.ndarray") -> None:
-        '''
+        """
         :brief 处理视频帧，执行颜色检测与 PID 控制
         :param frame: BGR 格式图像帧
-        '''
+        """
         if not self._tracking or self._color_detector is None:
             return
 
@@ -260,23 +261,27 @@ class ObjectTracker(SubModule):
                     self._pid_dist.reset()
 
                 # 发布底盘控制事件
-                self.eventBus.publish(ChassisMoveEvent(
-                    source=self.module_name,
-                    linear_speed=linear_speed,
-                    angular_speed=angular_speed,
-                ))
+                self.eventBus.publish(
+                    ChassisMoveEvent(
+                        source=self.module_name,
+                        linear_speed=linear_speed,
+                        angular_speed=angular_speed,
+                    )
+                )
 
                 # 发布追踪结果事件
-                self.eventBus.publish(TrackingResultEvent(
-                    source=self.module_name,
-                    target_type="color",
-                    x=nx,
-                    y=ny,
-                    width=nw,
-                    height=nh,
-                    confidence=1.0,
-                    found=True,
-                ))
+                self.eventBus.publish(
+                    TrackingResultEvent(
+                        source=self.module_name,
+                        target_type="color",
+                        x=nx,
+                        y=ny,
+                        width=nw,
+                        height=nh,
+                        confidence=1.0,
+                        found=True,
+                    )
+                )
 
             else:
                 # 未检测到目标
@@ -284,20 +289,24 @@ class ObjectTracker(SubModule):
                 self.stateStore.set(KEY_TRACKING_LOST_COUNT, self._lost_count)
 
                 # 发布未找到结果
-                self.eventBus.publish(TrackingResultEvent(
-                    source=self.module_name,
-                    target_type="color",
-                    found=False,
-                ))
+                self.eventBus.publish(
+                    TrackingResultEvent(
+                        source=self.module_name,
+                        target_type="color",
+                        found=False,
+                    )
+                )
 
                 if self._lost_count >= self._max_lost_count:
                     # 持续丢失，停止底盘并发布丢失事件
                     self.eventBus.publish(ChassisStopEvent(source=self.module_name))
-                    self.eventBus.publish(TrackingLostEvent(
-                        source=self.module_name,
-                        target_type="color",
-                        reason=f"连续 {self._lost_count} 帧未检测到目标",
-                    ))
+                    self.eventBus.publish(
+                        TrackingLostEvent(
+                            source=self.module_name,
+                            target_type="color",
+                            reason=f"连续 {self._lost_count} 帧未检测到目标",
+                        )
+                    )
                     self._lost_count = 0
 
         except Exception as e:

@@ -1,4 +1,4 @@
-'''
+"""
 :brief 跌倒检测子模块
 :desc 基于 MoveNet Lightning (TFLite) 的人体姿态跌倒检测。
      使用关键点平均高度 + 3帧时序缓冲判定跌倒。
@@ -14,7 +14,8 @@
         :brief 修复 ChassisMoveEvent import 路径, _process_frame 线程安全, _trigger_alerts 锁保护
     1.0.0 - 2026/03/19
         :brief 初始版本，从 bak/ 迁移并适配事件驱动架构
-'''
+"""
+
 from __future__ import annotations
 
 import os
@@ -55,21 +56,23 @@ except ImportError:
 _interpreter_class = None
 try:
     from tflite_runtime.interpreter import Interpreter
+
     _interpreter_class = Interpreter
 except ImportError:
     try:
         import tensorflow as tf
+
         _interpreter_class = tf.lite.Interpreter
     except ImportError:
         pass
 
 
 class FallDetector(SubModule):
-    '''
+    """
     :brief 跌倒检测子模块
     :desc 使用 MoveNet Lightning TFLite 检测人体姿态，
          通过关键点平均Y坐标判定是否跌倒。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -100,10 +103,10 @@ class FallDetector(SubModule):
         self._lock = threading.Lock()
 
     def initialize(self, **kwargs: Any) -> None:
-        '''
+        """
         :brief 初始化跌倒检测模块
         :desc 加载配置、MoveNet 模型、订阅事件
-        '''
+        """
         try:
             config = self._load_config("fall_detection", overrides=kwargs)
 
@@ -111,6 +114,7 @@ class FallDetector(SubModule):
             model_path = config.get("model_path", "")
             if not model_path:
                 from config import MODEL_PATH
+
                 model_path = os.path.join(MODEL_PATH, "movenet_lightning.tflite")
 
             # Detection params
@@ -147,10 +151,10 @@ class FallDetector(SubModule):
             self.handle_error(e, fatal=True, error_code="E6001")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭跌倒检测模块
         :desc 停止检测、取消事件订阅、释放模型
-        '''
+        """
         if not self._initialized:
             return
 
@@ -169,10 +173,10 @@ class FallDetector(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs: Any) -> None:
-        '''
+        """
         :brief 重启跌倒检测模块
         :desc 保存配置 → 关闭 → 恢复配置 → 重新初始化
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved = self._load_config_from_store()
@@ -198,10 +202,10 @@ class FallDetector(SubModule):
     # ── Detection control ──
 
     def _start_detection(self) -> None:
-        '''
+        """
         :brief 启动跌倒检测
         :desc 订阅视频流，开始逐帧推理
-        '''
+        """
         if self._detecting:
             return
 
@@ -222,9 +226,9 @@ class FallDetector(SubModule):
         logger.info("[FallDetection] 检测已启动")
 
     def _stop_detection(self) -> None:
-        '''
+        """
         :brief 停止跌倒检测
-        '''
+        """
         if self._video_channel:
             try:
                 self._video_channel.unsubscribe(self._process_frame)
@@ -238,11 +242,11 @@ class FallDetector(SubModule):
     # ── Model loading ──
 
     def _load_model(self, model_path: str) -> bool:
-        '''
+        """
         :brief 加载 MoveNet Lightning TFLite 模型
         :param model_path: 模型文件路径
         :return: 是否加载成功
-        '''
+        """
         if _interpreter_class is None:
             logger.error("[FallDetection] tflite-runtime 未安装")
             return False
@@ -257,7 +261,7 @@ class FallDetector(SubModule):
             self._input_details = self._interpreter.get_input_details()
             self._output_details = self._interpreter.get_output_details()
 
-            input_shape = self._input_details[0]['shape']
+            input_shape = self._input_details[0]["shape"]
             logger.info(f"[FallDetection] MoveNet 模型已加载 (input: {input_shape})")
             return True
 
@@ -269,13 +273,13 @@ class FallDetector(SubModule):
     # ── Frame processing ──
 
     def _process_frame(self, frame) -> None:
-        '''
+        """
         :brief 处理视频帧，执行跌倒检测
         :param frame: numpy 图像帧 (BGR)
         :desc MoveNet 输出 [1, 1, 17, 3] 关键点 (y, x, confidence)。
              计算高置信度关键点的平均 Y 坐标，若超过阈值则标记为疑似跌倒。
              3帧缓冲中 >=confirm_count 帧标记跌倒则确认。
-        '''
+        """
         with self._lock:
             if not self._detecting or self._interpreter is None:
                 return
@@ -292,24 +296,24 @@ class FallDetector(SubModule):
 
         try:
             # Preprocess: resize to model input size (192x192 for Lightning)
-            input_shape = self._input_details[0]['shape']
+            input_shape = self._input_details[0]["shape"]
             input_h, input_w = input_shape[1], input_shape[2]
 
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             resized = cv2.resize(rgb, (input_w, input_h))
 
-            input_dtype = self._input_details[0]['dtype']
+            input_dtype = self._input_details[0]["dtype"]
             if input_dtype == np.uint8:
                 input_data = np.expand_dims(resized, axis=0).astype(np.uint8)
             else:
                 input_data = np.expand_dims(resized, axis=0).astype(np.float32) / 255.0
 
             # Inference
-            self._interpreter.set_tensor(self._input_details[0]['index'], input_data)
+            self._interpreter.set_tensor(self._input_details[0]["index"], input_data)
             self._interpreter.invoke()
 
             # Parse keypoints: shape [1, 1, 17, 3] → y, x, confidence
-            keypoints = self._interpreter.get_tensor(self._output_details[0]['index'])
+            keypoints = self._interpreter.get_tensor(self._output_details[0]["index"])
             kp = keypoints[0, 0]  # shape: [17, 3]
 
             # Filter by confidence
@@ -330,19 +334,21 @@ class FallDetector(SubModule):
                 self._fall_buffer.append(1 if is_fall_frame else 0)
 
                 if len(self._fall_buffer) >= self._buffer_size:
-                    fall_count = sum(self._fall_buffer[-self._buffer_size:])
-                    self._fall_buffer = self._fall_buffer[-self._buffer_size:]
+                    fall_count = sum(self._fall_buffer[-self._buffer_size :])
+                    self._fall_buffer = self._fall_buffer[-self._buffer_size :]
 
                     if fall_count >= self._confirm_count and not self._is_fallen:
                         self._is_fallen = True
                         self.stateStore.set(KEY_FALL_DETECTED, True)
                         logger.warning("[FallDetection] 检测到跌倒")
 
-                        self.eventBus.publish(FallDetectedEvent(
-                            source=self.module_name,
-                            avg_y=float(avg_y),
-                            confidence=float(np.mean(kp[confident_mask, 2])),
-                        ))
+                        self.eventBus.publish(
+                            FallDetectedEvent(
+                                source=self.module_name,
+                                avg_y=float(avg_y),
+                                confidence=float(np.mean(kp[confident_mask, 2])),
+                            )
+                        )
 
                         self._trigger_alerts()
 
@@ -351,9 +357,11 @@ class FallDetector(SubModule):
                         self.stateStore.set(KEY_FALL_DETECTED, False)
                         logger.info("[FallDetection] 跌倒恢复")
 
-                        self.eventBus.publish(FallRecoveredEvent(
-                            source=self.module_name,
-                        ))
+                        self.eventBus.publish(
+                            FallRecoveredEvent(
+                                source=self.module_name,
+                            )
+                        )
 
         except Exception as e:
             self.handle_error(e, fatal=False, error_code="E6002")
@@ -361,10 +369,10 @@ class FallDetector(SubModule):
     # ── Alert actions ──
 
     def _trigger_alerts(self) -> None:
-        '''
+        """
         :brief 触发跌倒警报（蜂鸣器 + 可选求救运动）
         :desc 受 alert_cooldown 冷却时间限制，避免重复告警
-        '''
+        """
         now = time.time()
         with self._lock:
             if now - self._last_alert_time < self._alert_cooldown:
@@ -378,9 +386,9 @@ class FallDetector(SubModule):
             threading.Thread(target=self._distress_motion, daemon=True).start()
 
     def _buzzer_alert(self) -> None:
-        '''
+        """
         :brief 蜂鸣器警报：连续短鸣 5 次
-        '''
+        """
         try:
             motor = self.get_hal_device("motor")
             if motor is None:
@@ -393,30 +401,36 @@ class FallDetector(SubModule):
             logger.debug(f"[FallDetection] 蜂鸣器警报异常: {e}")
 
     def _distress_motion(self) -> None:
-        '''
+        """
         :brief 求救运动：前后摆动 3 次后停止
-        '''
+        """
         try:
             from sub.controller.events import ChassisMoveEvent
 
             for _ in range(3):
-                self.eventBus.publish(ChassisMoveEvent(
-                    source=self.module_name,
-                    linear_speed=0.15,
-                    angular_speed=0.0,
-                ))
+                self.eventBus.publish(
+                    ChassisMoveEvent(
+                        source=self.module_name,
+                        linear_speed=0.15,
+                        angular_speed=0.0,
+                    )
+                )
                 time.sleep(0.3)
-                self.eventBus.publish(ChassisMoveEvent(
-                    source=self.module_name,
-                    linear_speed=-0.15,
-                    angular_speed=0.0,
-                ))
+                self.eventBus.publish(
+                    ChassisMoveEvent(
+                        source=self.module_name,
+                        linear_speed=-0.15,
+                        angular_speed=0.0,
+                    )
+                )
                 time.sleep(0.3)
             # Stop
-            self.eventBus.publish(ChassisMoveEvent(
-                source=self.module_name,
-                linear_speed=0.0,
-                angular_speed=0.0,
-            ))
+            self.eventBus.publish(
+                ChassisMoveEvent(
+                    source=self.module_name,
+                    linear_speed=0.0,
+                    angular_speed=0.0,
+                )
+            )
         except Exception as e:
             logger.debug(f"[FallDetection] 求救运动异常: {e}")

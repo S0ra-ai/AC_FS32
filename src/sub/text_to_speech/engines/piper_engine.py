@@ -1,4 +1,4 @@
-'''
+"""
 :brief Piper 离线语音合成引擎
 :desc 基于 Piper TTS 的离线语音合成实现，
       从原 TextToSpeechController 模块提取模型加载和合成逻辑
@@ -9,7 +9,8 @@
 :history
     1.0.0 - 2026/03/18
         :brief 初始版本，从 text_to_speech/__init__.py 提取 Piper 相关逻辑
-'''
+"""
+
 from __future__ import annotations
 
 import threading
@@ -24,6 +25,7 @@ logger = Logger.get_logger("PiperEngine")
 # 可选依赖
 try:
     from piper.voice import PiperVoice
+
     _PIPER_AVAILABLE = True
 except ImportError:
     PiperVoice = None  # type: ignore
@@ -32,19 +34,19 @@ except ImportError:
 
 
 class PiperTTSEngine(TTSEngine):
-    '''
+    """
     :brief Piper 离线 TTS 引擎
     :desc 使用 Piper TTS 模型进行离线语音合成，
           支持中文 zh_CN-huayan-medium 模型
-    '''
+    """
 
     def __init__(self, config: dict):
-        '''
+        """
         :brief 构造函数
         :param config: 配置字典，支持以下键：
             - model: 模型名称
             - sample_rate: 采样率
-        '''
+        """
         super().__init__(config)
         self._model_name: str = config.get("model", "zh_CN-huayan-medium")
         self._sample_rate_val: int = config.get("sample_rate", 22050)
@@ -52,11 +54,11 @@ class PiperTTSEngine(TTSEngine):
         self._lock = threading.Lock()
 
     def initialize(self) -> bool:
-        '''
+        """
         :brief 初始化 Piper TTS 引擎
         :desc 通过 ModelManager 查找模型路径，验证模型文件存在
         :return 是否初始化成功
-        '''
+        """
         if not _PIPER_AVAILABLE:
             logger.error("[Piper] piper-tts 不可用，请安装: pip install piper-tts")
             return False
@@ -85,12 +87,12 @@ class PiperTTSEngine(TTSEngine):
             return False
 
     def synthesize(self, text: str) -> Optional[bytes]:
-        '''
+        """
         :brief 合成语音
         :desc 将文本合成为 PCM int16 音频字节
         :param text: 待合成文本
         :return int16 PCM 音频字节 (S16_LE)，失败返回 None
-        '''
+        """
         if not self._initialized:
             logger.error("[Piper] 引擎未初始化")
             return None
@@ -122,19 +124,19 @@ class PiperTTSEngine(TTSEngine):
                 if not audio_bytes_list:
                     return None
 
-                return b''.join(audio_bytes_list)
+                return b"".join(audio_bytes_list)
 
             except Exception as e:
                 logger.error(f"[Piper] 合成失败: {e}")
                 return None
 
     def synthesize_stream(self, text: str) -> Generator[bytes, None, None]:
-        '''
+        """
         :brief 流式合成语音
         :desc 逐块生成 PCM int16 音频数据
         :param text: 待合成文本
         :return 音频数据块生成器
-        '''
+        """
         if not self._initialized:
             logger.error("[Piper] 引擎未初始化")
             return
@@ -157,9 +159,9 @@ class PiperTTSEngine(TTSEngine):
                 logger.error(f"[Piper] 流式合成失败: {e}")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 释放 Piper 资源
-        '''
+        """
         with self._lock:
             self._voice = None
         self._initialized = False
@@ -180,17 +182,18 @@ class PiperTTSEngine(TTSEngine):
     # ---- 内部方法 ----
 
     def _resolve_model_paths(self) -> tuple[Optional[Path], Optional[Path]]:
-        '''
+        """
         :brief 解析模型文件路径
         :desc 优先通过 ModelManager 获取，回退到 MODEL_PATH/piper/ 目录
         :return (model_path, config_path) 元组
-        '''
+        """
         model_path = None
         config_path = None
 
         # 通过 ModelManager 获取
         try:
             from core.ModelManager import get_model_manager
+
             model_manager = get_model_manager()
             if model_manager and model_manager.is_registered("model_piper"):
                 model_path = model_manager.get_model_path("model_piper", self._model_name, ".onnx")
@@ -202,6 +205,7 @@ class PiperTTSEngine(TTSEngine):
         if model_path is None or config_path is None:
             try:
                 from config import MODEL_PATH
+
                 model_dir = MODEL_PATH / "model_piper"
             except ImportError:
                 model_dir = Path("model/model_piper")

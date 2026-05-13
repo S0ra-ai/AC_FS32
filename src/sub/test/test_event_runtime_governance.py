@@ -197,7 +197,9 @@ def test_event_runtime_module_initializes_dispatcher_trace_and_diagnostics(tmp_p
     bus = EventBus()
     module = EventRuntimeModule(bus, StateStore(), DataBuffer(), StreamChannel(name="test"))
 
-    module.initialize(trace={"enabled": True, "dir": str(tmp_path), "retention_seconds": 86400}, dispatcher={"enabled": True})
+    module.initialize(
+        trace={"enabled": True, "dir": str(tmp_path), "retention_seconds": 86400}, dispatcher={"enabled": True}
+    )
     command = RuntimeCommandEvent(source="unit", owner="unit", domain="motion", op="move.forward")
 
     assert module.submit_command(command) is True
@@ -216,12 +218,14 @@ def test_legacy_action_dispatcher_emits_accepted_runtime_result():
     legacy_results = []
     runtime_results = []
     stop_events = []
-    registry = ActionRegistry({
-        "stop": {
-            "event_class": "sub.controller.events.ChassisStopEvent",
-            "params": {},
+    registry = ActionRegistry(
+        {
+            "stop": {
+                "event_class": "sub.controller.events.ChassisStopEvent",
+                "params": {},
+            }
         }
-    })
+    )
 
     from core.pub.event.ai import ActionResultEvent
 

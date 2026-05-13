@@ -1,4 +1,4 @@
-'''
+"""
 :brief 巡线子模块
 :desc
     基于多 ROI 区域扫描的巡线模块。对图像底部多个水平条带进行颜色检测，
@@ -10,11 +10,12 @@
 :history
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
+from typing import Dict, List, Optional, TYPE_CHECKING
 
 from core.EventBus import Event
 from core.init.submod import SubModule
@@ -45,15 +46,18 @@ logger = Logger.get_logger("LineFollowing")
 # Events
 # ================================================================
 
+
 @dataclass
 class LineFollowingStartEvent(Event):
-    '''巡线启动事件'''
+    """巡线启动事件"""
+
     target_color: str = "black"
 
 
 @dataclass
 class LineFollowingStopEvent(Event):
-    '''巡线停止事件'''
+    """巡线停止事件"""
+
     pass
 
 
@@ -61,32 +65,32 @@ class LineFollowingStopEvent(Event):
 # States
 # ================================================================
 
-'''
+"""
 巡线目标颜色
 :type str
 :values 颜色名称，如 "black"、"red"
-'''
+"""
 KEY_LINE_TARGET_COLOR = "line_following.target_color"
 
-'''
+"""
 巡线偏移量（归一化）
 :type float
 :values -1.0 到 1.0，负值表示偏左，正值表示偏右
-'''
+"""
 KEY_LINE_OFFSET = "line_following.offset"
 
-'''
+"""
 巡线是否检测到线
 :type bool
 :values True - 检测到线 | False - 未检测到
-'''
+"""
 KEY_LINE_DETECTED = "line_following.detected"
 
-'''
+"""
 巡线丢失计数
 :type int
 :values 连续未检测到线的帧数
-'''
+"""
 KEY_LINE_LOST_COUNT = "line_following.lost_count"
 
 
@@ -94,14 +98,15 @@ KEY_LINE_LOST_COUNT = "line_following.lost_count"
 # Main Class
 # ================================================================
 
+
 class LineFollower(SubModule):
-    '''
+    """
     :brief 巡线控制器
     :desc
         接收 TrackingStartEvent(target_type="line") 或 LineFollowingStartEvent 启动巡线，
         订阅 video_stream 通道，在多个 ROI 区域检测目标线颜色，
         加权计算偏移量后通过 PID 控制底盘转向。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -121,9 +126,9 @@ class LineFollower(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化巡线模块
-        '''
+        """
         try:
             config = self._load_config("line_following", kwargs)
 
@@ -135,11 +140,14 @@ class LineFollower(SubModule):
             min_contour_area = config.get("min_contour_area", 50)
 
             # ROI 区域配置
-            self._roi_zones = config.get("roi_zones", [
-                {"y_start": 0.90, "y_end": 0.95, "weight": 1.0},
-                {"y_start": 0.80, "y_end": 0.85, "weight": 0.8},
-                {"y_start": 0.70, "y_end": 0.75, "weight": 0.6},
-            ])
+            self._roi_zones = config.get(
+                "roi_zones",
+                [
+                    {"y_start": 0.90, "y_end": 0.95, "weight": 1.0},
+                    {"y_start": 0.80, "y_end": 0.85, "weight": 0.8},
+                    {"y_start": 0.70, "y_end": 0.75, "weight": 0.6},
+                ],
+            )
             self._weight_sum = sum(z.get("weight", 1.0) for z in self._roi_zones)
             if self._weight_sum == 0:
                 self._weight_sum = 1.0
@@ -258,10 +266,10 @@ class LineFollower(SubModule):
     # ============ 帧处理 ============
 
     def _process_frame(self, frame: "np.ndarray") -> None:
-        '''
+        """
         :brief 处理视频帧，多 ROI 加权巡线
         :param frame: BGR 格式图像帧
-        '''
+        """
         if not self._following or self._color_detector is None:
             return
 
@@ -277,8 +285,10 @@ class LineFollower(SubModule):
                 weight = zone.get("weight", 1.0)
 
                 result = self._color_detector.detect_in_roi(
-                    frame, self._target_color,
-                    y_start=y_start, y_end=y_end,
+                    frame,
+                    self._target_color,
+                    y_start=y_start,
+                    y_end=y_end,
                 )
 
                 if result is not None:
@@ -303,21 +313,25 @@ class LineFollower(SubModule):
                     angular_speed = self._pid.compute(offset * 100)
                     angular_speed = max(-2.0, min(2.0, angular_speed))
 
-                self.eventBus.publish(ChassisMoveEvent(
-                    source=self.module_name,
-                    linear_speed=self._speed,
-                    angular_speed=angular_speed,
-                ))
+                self.eventBus.publish(
+                    ChassisMoveEvent(
+                        source=self.module_name,
+                        linear_speed=self._speed,
+                        angular_speed=angular_speed,
+                    )
+                )
 
                 # 发布追踪结果
-                self.eventBus.publish(TrackingResultEvent(
-                    source=self.module_name,
-                    target_type="line",
-                    x=center_x / w,
-                    y=0.85,
-                    found=True,
-                    confidence=weight_detected / self._weight_sum,
-                ))
+                self.eventBus.publish(
+                    TrackingResultEvent(
+                        source=self.module_name,
+                        target_type="line",
+                        x=center_x / w,
+                        y=0.85,
+                        found=True,
+                        confidence=weight_detected / self._weight_sum,
+                    )
+                )
 
             else:
                 # 未检测到线
@@ -325,19 +339,23 @@ class LineFollower(SubModule):
                 self.stateStore.set(KEY_LINE_DETECTED, False)
                 self.stateStore.set(KEY_LINE_LOST_COUNT, self._lost_count)
 
-                self.eventBus.publish(TrackingResultEvent(
-                    source=self.module_name,
-                    target_type="line",
-                    found=False,
-                ))
+                self.eventBus.publish(
+                    TrackingResultEvent(
+                        source=self.module_name,
+                        target_type="line",
+                        found=False,
+                    )
+                )
 
                 if self._lost_count >= self._max_lost_count:
                     self.eventBus.publish(ChassisStopEvent(source=self.module_name))
-                    self.eventBus.publish(TrackingLostEvent(
-                        source=self.module_name,
-                        target_type="line",
-                        reason=f"连续 {self._lost_count} 帧未检测到线",
-                    ))
+                    self.eventBus.publish(
+                        TrackingLostEvent(
+                            source=self.module_name,
+                            target_type="line",
+                            reason=f"连续 {self._lost_count} 帧未检测到线",
+                        )
+                    )
                     self._lost_count = 0
 
         except Exception as e:

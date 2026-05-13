@@ -1,4 +1,4 @@
-'''
+"""
 :brief QR 码检测子模块
 :desc 基于 OpenCV QRCodeDetector 的实时 QR 码识别。
      支持连续检测和去重，零额外依赖。
@@ -9,7 +9,8 @@
 :history
     1.0.0 - 2026/03/19
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import time
@@ -44,13 +45,13 @@ except ImportError:
 
 
 class QRDetector(SubModule):
-    '''
+    """
     :brief QR 码检测器
     :desc
         接收 QRDetectionStartEvent 启动检测，订阅 video_stream 通道处理帧数据，
         使用 cv2.QRCodeDetector 解码 QR 码，对结果去重后发布 QRCodeDetectedEvent。
         若 cv2.QRCodeDetector 检测失败，自动回退到 pyzbar（如可用）。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -70,9 +71,9 @@ class QRDetector(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化 QR 码检测模块
-        '''
+        """
         try:
             config = self._load_config("qr_detector", kwargs)
 
@@ -100,10 +101,10 @@ class QRDetector(SubModule):
             self.handle_error(e, fatal=True, error_code="E6001")
 
     def _init_detector(self) -> None:
-        '''
+        """
         :brief 初始化 QR 码检测后端
         :desc 优先使用 cv2.QRCodeDetector，不可用时回退到 pyzbar
-        '''
+        """
         self._use_pyzbar = False
         self._detector = None
 
@@ -123,9 +124,9 @@ class QRDetector(SubModule):
         logger.warning("[QRDetector] 无可用 QR 码检测后端 (需要 opencv-python 或 pyzbar)")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭 QR 码检测模块
-        '''
+        """
         self._stop_detecting()
 
         self._detector = None
@@ -135,9 +136,9 @@ class QRDetector(SubModule):
         logger.info("[QRDetector] 已关闭")
 
     def restart(self, **kwargs) -> None:
-        '''
+        """
         :brief 重启 QR 码检测模块
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved_config = self._load_config_from_store()
@@ -157,9 +158,9 @@ class QRDetector(SubModule):
     # ============ 事件处理 ============
 
     def _on_start(self, event: QRDetectionStartEvent) -> None:
-        '''
+        """
         :brief 处理 QR 码检测启动事件
-        '''
+        """
         if self._detector is None and not self._use_pyzbar:
             self._init_detector()
             if self._detector is None and not self._use_pyzbar:
@@ -176,15 +177,15 @@ class QRDetector(SubModule):
         logger.info("[QRDetector] QR 码检测已启动")
 
     def _on_stop(self, event: QRDetectionStopEvent) -> None:
-        '''
+        """
         :brief 处理 QR 码检测停止事件
-        '''
+        """
         self._stop_detecting()
 
     def _stop_detecting(self) -> None:
-        '''
+        """
         :brief 停止检测并取消视频流订阅
-        '''
+        """
         if self._detecting and self._video_channel:
             self._video_channel.unsubscribe(self._process_frame)
 
@@ -196,10 +197,10 @@ class QRDetector(SubModule):
     # ============ 帧处理 ============
 
     def _process_frame(self, frame: "np.ndarray") -> None:
-        '''
+        """
         :brief 处理视频帧，检测 QR 码
         :param frame: BGR 格式图像帧
-        '''
+        """
         if not self._detecting:
             return
 
@@ -219,10 +220,10 @@ class QRDetector(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _detect_opencv(self, frame: "np.ndarray") -> None:
-        '''
+        """
         :brief 使用 cv2.QRCodeDetector 检测 QR 码
         :param frame: BGR 格式图像帧
-        '''
+        """
         data, points, _ = self._detector.detectAndDecode(frame)
 
         if not data:
@@ -238,10 +239,10 @@ class QRDetector(SubModule):
         self._publish_detection(data, cx, cy, norm_points)
 
     def _detect_pyzbar(self, frame: "np.ndarray") -> None:
-        '''
+        """
         :brief 使用 pyzbar 检测 QR 码（回退方案）
         :param frame: BGR 格式图像帧
-        '''
+        """
         decoded_list = _pyzbar.decode(frame)
 
         for obj in decoded_list:
@@ -256,10 +257,7 @@ class QRDetector(SubModule):
             h, w = frame.shape[:2]
             norm_points = []
             if obj.polygon:
-                norm_points = [
-                    (round(float(pt.x) / w, 4), round(float(pt.y) / h, 4))
-                    for pt in obj.polygon
-                ]
+                norm_points = [(round(float(pt.x) / w, 4), round(float(pt.y) / h, 4)) for pt in obj.polygon]
 
             cx, cy = self._compute_center(norm_points)
             self._publish_detection(data, cx, cy, norm_points)
@@ -267,11 +265,11 @@ class QRDetector(SubModule):
     # ============ 辅助方法 ============
 
     def _dedup_check(self, data: str) -> bool:
-        '''
+        """
         :brief 去重检查：相同内容在冷却时间内不重复发布
         :param data: QR 码解码内容
         :return True 表示应发布，False 表示应跳过
-        '''
+        """
         now = time.time()
 
         if data in self._last_detected_data:
@@ -282,60 +280,61 @@ class QRDetector(SubModule):
 
         # 清理过期条目
         cutoff = now - self._dedup_cooldown * 3
-        self._last_detected_data = {
-            k: v for k, v in self._last_detected_data.items() if v > cutoff
-        }
+        self._last_detected_data = {k: v for k, v in self._last_detected_data.items() if v > cutoff}
 
         return True
 
     @staticmethod
     def _normalize_points(points, width: int, height: int) -> list:
-        '''
+        """
         :brief 将像素坐标归一化到 0-1 范围
         :param points: cv2.QRCodeDetector 返回的顶点数组
         :param width: 帧宽度
         :param height: 帧高度
         :return 归一化的 (x, y) 元组列表
-        '''
+        """
         norm = []
         if points is not None and len(points) > 0:
             for pt in points[0]:
-                norm.append((
-                    round(float(pt[0]) / width, 4),
-                    round(float(pt[1]) / height, 4),
-                ))
+                norm.append(
+                    (
+                        round(float(pt[0]) / width, 4),
+                        round(float(pt[1]) / height, 4),
+                    )
+                )
         return norm
 
     @staticmethod
     def _compute_center(norm_points: list) -> tuple:
-        '''
+        """
         :brief 计算归一化顶点的中心坐标
         :param norm_points: 归一化的 (x, y) 元组列表
         :return (center_x, center_y)
-        '''
+        """
         if norm_points:
             cx = sum(p[0] for p in norm_points) / len(norm_points)
             cy = sum(p[1] for p in norm_points) / len(norm_points)
             return round(cx, 4), round(cy, 4)
         return 0.5, 0.5
 
-    def _publish_detection(self, data: str, cx: float, cy: float,
-                           norm_points: list) -> None:
-        '''
+    def _publish_detection(self, data: str, cx: float, cy: float, norm_points: list) -> None:
+        """
         :brief 发布 QR 码检测结果
-        '''
+        """
         self._detection_count += 1
 
         self.stateStore.set(KEY_QR_LAST_DATA, data)
         self.stateStore.set(KEY_QR_DETECTION_COUNT, self._detection_count)
 
-        self.eventBus.publish(QRCodeDetectedEvent(
-            source=self.module_name,
-            qr_data=data,
-            center_x=cx,
-            center_y=cy,
-            polygon_points=norm_points,
-            frame_id=self._frame_count,
-        ))
+        self.eventBus.publish(
+            QRCodeDetectedEvent(
+                source=self.module_name,
+                qr_data=data,
+                center_x=cx,
+                center_y=cy,
+                polygon_points=norm_points,
+                frame_id=self._frame_count,
+            )
+        )
 
         logger.info(f"[QRDetector] 检测到 QR 码: {data[:50]}")

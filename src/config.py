@@ -1,4 +1,4 @@
-'''
+"""
 :brief 路径常量定义
 :desc 定义项目根目录、配置文件目录、模型目录等全局路径常量
 
@@ -8,7 +8,8 @@
 :history
     1.0.0 - 2025/12/27
         :brief 初始版本
-'''
+"""
+
 from pathlib import Path
 
 ROOT_PATH = Path(__file__).parent

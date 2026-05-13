@@ -1,4 +1,4 @@
-'''
+"""
 :brief 感知融合子模块
 :desc 订阅 LiDAR、视觉检测、目标追踪、里程计等事件，
       将多传感器数据融合到统一的世界坐标系对象列表中。
@@ -16,7 +16,8 @@
         :brief 完整重构：SubModule 模式、多传感器融合、卡尔曼滤波
     1.0.0 - 2026/01/10
         :brief 初始版本（DynamicObstacleLayer 骨架）
-'''
+"""
+
 from __future__ import annotations
 
 import math
@@ -57,13 +58,13 @@ from .obstacle_tracker import ObstacleTracker
 
 
 class PerceptionFusion(SubModule):
-    '''
+    """
     :brief 感知融合子模块
     :desc
         整合 LiDAR、视觉检测、目标追踪数据。
         在后台守护线程中以固定频率运行融合循环，
         周期性发布融合场景事件。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -85,16 +86,16 @@ class PerceptionFusion(SubModule):
         self._obstacle_tracker: Optional[ObstacleTracker] = None
 
         # 配置参数（默认值）
-        self._fusion_rate = 10.0        # Hz
-        self._max_object_age = 2.0      # s
+        self._fusion_rate = 10.0  # Hz
+        self._max_object_age = 2.0  # s
 
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化感知融合模块
         :param kwargs: 可覆盖配置文件中的参数
-        '''
+        """
         try:
             # 1. 加载配置
             config = self._load_config(
@@ -164,9 +165,9 @@ class PerceptionFusion(SubModule):
             raise
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭感知融合模块
-        '''
+        """
         if not self._initialized:
             return
 
@@ -187,9 +188,9 @@ class PerceptionFusion(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs) -> None:
-        '''
+        """
         :brief 重启感知融合模块
-        '''
+        """
         self.logger.info("[Restart] 正在重启感知融合模块...")
         self._save_config_to_store()
         self.shutdown()
@@ -218,7 +219,7 @@ class PerceptionFusion(SubModule):
     # ============ 事件处理 ============
 
     def _on_lidar_scan(self, event: LidarScanEvent) -> None:
-        '''处理 LiDAR 扫描事件'''
+        """处理 LiDAR 扫描事件"""
         if not self._running or self._engine is None:
             return
 
@@ -238,7 +239,7 @@ class PerceptionFusion(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_obstacle_detected(self, event: ObstacleDetectedEvent) -> None:
-        '''处理障碍物检测事件'''
+        """处理障碍物检测事件"""
         if not self._running or self._obstacle_tracker is None:
             return
 
@@ -259,7 +260,7 @@ class PerceptionFusion(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_detection_result(self, event: DetectionResultEvent) -> None:
-        '''处理视觉检测结果事件'''
+        """处理视觉检测结果事件"""
         if not self._running or self._engine is None:
             return
 
@@ -279,7 +280,7 @@ class PerceptionFusion(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_tracking_result(self, event: TrackingResultEvent) -> None:
-        '''处理目标追踪结果事件'''
+        """处理目标追踪结果事件"""
         if not self._running or self._engine is None:
             return
 
@@ -306,7 +307,7 @@ class PerceptionFusion(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _on_odometry_update(self, event: OdometryUpdateEvent) -> None:
-        '''处理里程计更新事件'''
+        """处理里程计更新事件"""
         self._robot_x = event.x
         self._robot_y = event.y
         self._robot_yaw = event.yaw
@@ -318,7 +319,7 @@ class PerceptionFusion(SubModule):
     # ============ 融合循环 ============
 
     def _start_fusion_loop(self) -> None:
-        '''启动后台融合循环线程'''
+        """启动后台融合循环线程"""
         with self._lock:
             if self._running:
                 return
@@ -335,7 +336,7 @@ class PerceptionFusion(SubModule):
         self.logger.info(f"[Fusion] 融合循环已启动 (频率: {self._fusion_rate} Hz)")
 
     def _stop_fusion_loop(self) -> None:
-        '''停止后台融合循环线程'''
+        """停止后台融合循环线程"""
         with self._lock:
             self._running = False
         if self._fusion_thread and self._fusion_thread.is_alive():
@@ -346,10 +347,10 @@ class PerceptionFusion(SubModule):
         self.stateStore.set(KEY_FUSION_ACTIVE, False)
 
     def _fusion_loop(self) -> None:
-        '''
+        """
         :brief 融合主循环
         :desc 以固定频率执行预测、清理和场景发布
-        '''
+        """
         interval = 1.0 / max(self._fusion_rate, 1.0)
         last_time = time.monotonic()
 
@@ -391,32 +392,36 @@ class PerceptionFusion(SubModule):
     # ============ 发布与状态 ============
 
     def _publish_scene(self, objects: list) -> None:
-        '''发布 FusedSceneEvent'''
+        """发布 FusedSceneEvent"""
         obj_dicts = []
         for obj in objects:
             obj_dicts.append(obj.to_dict())
 
             # 对高置信度新对象发布单独事件
             if obj.hit_count <= 2 and obj.confidence >= 0.5:
-                self.eventBus.publish(FusedObjectEvent(
-                    source=self.module_name,
-                    object_id=obj.id,
-                    object_type=obj.object_type,
-                    x=obj.x,
-                    y=obj.y,
-                    vx=obj.vx,
-                    vy=obj.vy,
-                    confidence=obj.confidence,
-                ))
+                self.eventBus.publish(
+                    FusedObjectEvent(
+                        source=self.module_name,
+                        object_id=obj.id,
+                        object_type=obj.object_type,
+                        x=obj.x,
+                        y=obj.y,
+                        vx=obj.vx,
+                        vy=obj.vy,
+                        confidence=obj.confidence,
+                    )
+                )
 
-        self.eventBus.publish(FusedSceneEvent(
-            source=self.module_name,
-            objects=obj_dicts,
-            timestamp=time.monotonic(),
-        ))
+        self.eventBus.publish(
+            FusedSceneEvent(
+                source=self.module_name,
+                objects=obj_dicts,
+                timestamp=time.monotonic(),
+            )
+        )
 
     def _update_states(self, objects: list) -> None:
-        '''更新 StateStore 中的融合状态'''
+        """更新 StateStore 中的融合状态"""
         count = len(objects)
         self.stateStore.set(KEY_FUSION_OBJECT_COUNT, count)
 

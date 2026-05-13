@@ -1,4 +1,4 @@
-'''
+"""
 :brief 遥控控制子模块
 :desc
     提供手柄/摇杆遥控控制功能。支持两种输入源：
@@ -40,13 +40,14 @@
         :brief 修复 STM32 手柄轮询时 enable_reception 未持续调用导致实机无响应
     1.0.0 - 2025/01/15
         :brief 初始创建
-'''
+"""
+
 from __future__ import annotations
 
 import threading
 import time
 from dataclasses import dataclass
-from typing import Optional, Dict, Any, TYPE_CHECKING
+from typing import Optional, Dict, TYPE_CHECKING
 
 from core.EventBus import Event
 from core.init.submod import SubModule
@@ -58,11 +59,12 @@ from sub.controller.events import (
     LEDEvent,
     RGBEvent,
 )
-from core.pub.states.system import PLATFORM_CAR, PLATFORM_TEST
+from core.pub.states.system import PLATFORM_TEST
 
 # USB 手柄库（可选依赖 — Linux: inputs，Windows: pygame）
 try:
     import inputs as _inputs_lib
+
     HAS_INPUTS_LIB = True
 except ImportError:
     _inputs_lib = None  # type: ignore
@@ -71,6 +73,7 @@ except ImportError:
 # pygame 手柄库（Windows 跨平台备选）
 try:
     import pygame as _pygame_lib
+
     _pygame_lib.joystick.init()
     HAS_PYGAME = True
 except ImportError:
@@ -84,7 +87,7 @@ if not HAS_INPUTS_LIB and not HAS_PYGAME:
     Logger.get_logger("Teleop").debug("[Deps] inputs/pygame 库均不可用，USB 手柄遥控将禁用")
 
 if TYPE_CHECKING:
-    from core.EventBus import EventBus
+    pass
 
 logger = Logger.get_logger("Teleop")
 
@@ -93,77 +96,83 @@ logger = Logger.get_logger("Teleop")
 # Events
 # ================================================================
 
+
 @dataclass
 class TeleopEnableEvent(Event):
     """启用/禁用遥控"""
+
     enabled: bool = True
 
 
 @dataclass
 class TeleopModeChangeEvent(Event):
     """切换遥控输入源"""
+
     mode: str = "usb_gamepad"  # "usb_gamepad" | "stm32"
 
 
 @dataclass
 class TeleopSpeedScaleEvent(Event):
     """速度缩放变更通知"""
+
     scale: float = 0.5
 
 
 @dataclass
 class GamepadConnectedEvent(Event):
     """手柄连接事件"""
-    device_name: str = ""          # 设备名称，如 "Xbox Wireless Controller"
-    device_type: str = "unknown"   # "xbox" | "ps" | "rog" | "stm32_ps2" | "generic"
-    input_mode: str = "none"       # "usb_gamepad" | "stm32" | "none"
+
+    device_name: str = ""  # 设备名称，如 "Xbox Wireless Controller"
+    device_type: str = "unknown"  # "xbox" | "ps" | "rog" | "stm32_ps2" | "generic"
+    input_mode: str = "none"  # "usb_gamepad" | "stm32" | "none"
 
 
 @dataclass
 class GamepadDisconnectedEvent(Event):
     """手柄断开事件"""
+
     device_name: str = ""
     device_type: str = "unknown"
-    reason: str = ""               # 断开原因
+    reason: str = ""  # 断开原因
 
 
 # ================================================================
 # States
 # ================================================================
 
-'''
+"""
 遥控是否激活
 :type bool
 :values True - 遥控激活 | False - 遥控未激活
-'''
+"""
 KEY_TELEOP_ACTIVE = "teleop.active"
 
-'''
+"""
 遥控输入模式
 :type str
 :values "usb_gamepad" | "stm32" | "none"
-'''
+"""
 KEY_TELEOP_MODE = "teleop.mode"
 
-'''
+"""
 速度缩放比例
 :type float
 :values 0.0 ~ 1.0
-'''
+"""
 KEY_TELEOP_SPEED_SCALE = "teleop.speed_scale"
 
-'''
+"""
 遥控设备名称
 :type str
 :values 设备名称字符串，如 "Xbox Controller"
-'''
+"""
 KEY_TELEOP_DEVICE = "teleop.device"
 
-'''
+"""
 手柄设备类型
 :type str
 :values "xbox" | "ps" | "rog" | "stm32_ps2" | "generic" | "unknown"
-'''
+"""
 KEY_TELEOP_DEVICE_TYPE = "teleop.device_type"
 
 
@@ -173,14 +182,14 @@ KEY_TELEOP_DEVICE_TYPE = "teleop.device_type"
 
 # USB 手柄轴名到内部名称的映射
 _USB_AXIS_MAP: Dict[str, str] = {
-    "ABS_Y": "left_y",      # 左摇杆 Y（前后）
-    "ABS_X": "left_x",      # 左摇杆 X
-    "ABS_RX": "right_x",    # 右摇杆 X（转向）
-    "ABS_RY": "right_y",    # 右摇杆 Y
-    "ABS_HAT0X": "hat_x",   # D-pad X
-    "ABS_HAT0Y": "hat_y",   # D-pad Y
-    "ABS_Z": "lt",           # 左扳机 (Xbox/ROG)
-    "ABS_RZ": "rt",          # 右扳机 (Xbox/ROG)
+    "ABS_Y": "left_y",  # 左摇杆 Y（前后）
+    "ABS_X": "left_x",  # 左摇杆 X
+    "ABS_RX": "right_x",  # 右摇杆 X（转向）
+    "ABS_RY": "right_y",  # 右摇杆 Y
+    "ABS_HAT0X": "hat_x",  # D-pad X
+    "ABS_HAT0Y": "hat_y",  # D-pad Y
+    "ABS_Z": "lt",  # 左扳机 (Xbox/ROG)
+    "ABS_RZ": "rt",  # 右扳机 (Xbox/ROG)
 }
 
 # USB 手柄轴最大值（用于归一化）
@@ -195,56 +204,56 @@ _STM32_AXIS_MAP = {
     1: "left_y",
     2: "right_x",
     3: "right_y",
-    4: "rt",        # R2 扳机 (0.0 或 1.0)
-    5: "lt",        # L2 扳机 (0.0 或 1.0)
-    6: "hat_x",     # D-pad X
-    7: "hat_y",     # D-pad Y
+    4: "rt",  # R2 扳机 (0.0 或 1.0)
+    5: "lt",  # L2 扳机 (0.0 或 1.0)
+    6: "hat_x",  # D-pad X
+    7: "hat_y",  # D-pad Y
 }
 
 # STM32 手柄按键索引映射（PS2 布局，与 motor_driver.get_gamepad() 对应）
 _STM32_BUTTON_MAP: Dict[int, str] = {
-    0: "BTN_SOUTH",    # Cross (×) / A
-    1: "BTN_EAST",     # Circle (○) / B
-    3: "BTN_WEST",     # Square (□) / X
-    4: "BTN_NORTH",    # Triangle (△) / Y
-    6: "BTN_TL",       # L1 / LB
-    7: "BTN_TR",       # R1 / RB
+    0: "BTN_SOUTH",  # Cross (×) / A
+    1: "BTN_EAST",  # Circle (○) / B
+    3: "BTN_WEST",  # Square (□) / X
+    4: "BTN_NORTH",  # Triangle (△) / Y
+    6: "BTN_TL",  # L1 / LB
+    7: "BTN_TR",  # R1 / RB
     10: "BTN_SELECT",  # Select / Back
-    11: "BTN_START",   # Start / Menu
+    11: "BTN_START",  # Start / Menu
 }
 
 # pygame (SDL) 手柄轴索引映射（Xbox 360/One 标准布局）
 _PYGAME_AXIS_MAP = {
-    0: "left_x",       # 左摇杆 X
-    1: "left_y",       # 左摇杆 Y（推上为负）
-    2: "lt",           # LT 扳机（-1=松开, 1=按下）
-    3: "right_x",      # 右摇杆 X
-    4: "right_y",      # 右摇杆 Y
-    5: "rt",           # RT 扳机（-1=松开, 1=按下）
+    0: "left_x",  # 左摇杆 X
+    1: "left_y",  # 左摇杆 Y（推上为负）
+    2: "lt",  # LT 扳机（-1=松开, 1=按下）
+    3: "right_x",  # 右摇杆 X
+    4: "right_y",  # 右摇杆 Y
+    5: "rt",  # RT 扳机（-1=松开, 1=按下）
 }
 
 # pygame 手柄按键索引映射（Xbox 360/One 标准布局）
 _PYGAME_BUTTON_MAP: Dict[int, str] = {
-    0: "BTN_SOUTH",    # A
-    1: "BTN_EAST",     # B
-    2: "BTN_WEST",     # X
-    3: "BTN_NORTH",    # Y
-    4: "BTN_TL",       # LB
-    5: "BTN_TR",       # RB
-    6: "BTN_SELECT",   # Back / View
-    7: "BTN_START",    # Start / Menu
-    8: "BTN_THUMBL",   # 左摇杆按下 L3
-    9: "BTN_THUMBR",   # 右摇杆按下 R3
+    0: "BTN_SOUTH",  # A
+    1: "BTN_EAST",  # B
+    2: "BTN_WEST",  # X
+    3: "BTN_NORTH",  # Y
+    4: "BTN_TL",  # LB
+    5: "BTN_TR",  # RB
+    6: "BTN_SELECT",  # Back / View
+    7: "BTN_START",  # Start / Menu
+    8: "BTN_THUMBL",  # 左摇杆按下 L3
+    9: "BTN_THUMBR",  # 右摇杆按下 R3
 }
 
 # RGB 预设颜色（循环切换）
 _RGB_COLORS = [
-    [(0, 255, 0, 0), (1, 255, 0, 0)],       # 红
-    [(0, 0, 255, 0), (1, 0, 255, 0)],        # 绿
-    [(0, 0, 0, 255), (1, 0, 0, 255)],        # 蓝
-    [(0, 255, 255, 0), (1, 255, 255, 0)],    # 黄
-    [(0, 0, 255, 255), (1, 0, 255, 255)],    # 青
-    [(0, 0, 0, 0), (1, 0, 0, 0)],            # 关
+    [(0, 255, 0, 0), (1, 255, 0, 0)],  # 红
+    [(0, 0, 255, 0), (1, 0, 255, 0)],  # 绿
+    [(0, 0, 0, 255), (1, 0, 0, 255)],  # 蓝
+    [(0, 255, 255, 0), (1, 255, 255, 0)],  # 黄
+    [(0, 0, 255, 255), (1, 0, 255, 255)],  # 青
+    [(0, 0, 0, 0), (1, 0, 0, 0)],  # 关
 ]
 
 
@@ -258,11 +267,11 @@ _GAMEPAD_TYPE_PATTERNS = {
 
 
 def _classify_gamepad(device_name: str) -> str:
-    '''
+    """
     :brief 根据设备名称识别手柄类型
     :param device_name: USB HID 报告的设备名称
     :return "xbox" | "ps" | "rog" | "switch" | "generic"
-    '''
+    """
     name_lower = device_name.lower()
     for gtype, keywords in _GAMEPAD_TYPE_PATTERNS.items():
         for kw in keywords:
@@ -275,13 +284,14 @@ def _classify_gamepad(device_name: str) -> str:
 # Main Class
 # ================================================================
 
+
 class TeleopController(SubModule):
-    '''
+    """
     :brief 遥控控制器
     :desc
         后台线程轮询手柄输入，将摇杆轴映射为底盘运动指令，
         将按键映射为外设控制（蜂鸣器、LED、RGB）和速度缩放。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -303,10 +313,14 @@ class TeleopController(SubModule):
 
         # 输入状态
         self._axes: Dict[str, float] = {
-            "left_x": 0.0, "left_y": 0.0,
-            "right_x": 0.0, "right_y": 0.0,
-            "hat_x": 0.0, "hat_y": 0.0,
-            "lt": 0.0, "rt": 0.0,
+            "left_x": 0.0,
+            "left_y": 0.0,
+            "right_x": 0.0,
+            "right_y": 0.0,
+            "hat_x": 0.0,
+            "hat_y": 0.0,
+            "lt": 0.0,
+            "rt": 0.0,
         }
         self._buttons: Dict[str, bool] = {}
         self._prev_buttons: Dict[str, bool] = {}
@@ -333,11 +347,11 @@ class TeleopController(SubModule):
     # ================================================================
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化遥控模块
         :desc 加载配置、检测平台和输入源、订阅事件、启动轮询线程。
               活跃系统统一使用小车映射方案。
-        '''
+        """
         # 检测平台类型
         try:
             self._platform = self.get_effective_platform()
@@ -354,18 +368,22 @@ class TeleopController(SubModule):
             "speed_up": "BTN_TR",
         }
 
-        config = self._load_config("teleop", overrides=kwargs, defaults={
-            "enabled": True,
-            "input_source": "auto",
-            "drive_mode": "trigger",
-            "max_linear_speed": 0.35,
-            "max_angular_speed": 1.5,
-            "deadzone": 0.1,
-            "poll_rate": 20,
-            "speed_scale_step": 0.1,
-            "initial_speed_scale": 0.5,
-            "button_mapping": default_car_mapping,
-        })
+        config = self._load_config(
+            "teleop",
+            overrides=kwargs,
+            defaults={
+                "enabled": True,
+                "input_source": "auto",
+                "drive_mode": "trigger",
+                "max_linear_speed": 0.35,
+                "max_angular_speed": 1.5,
+                "deadzone": 0.1,
+                "poll_rate": 20,
+                "speed_scale_step": 0.1,
+                "initial_speed_scale": 0.5,
+                "button_mapping": default_car_mapping,
+            },
+        )
 
         self._max_linear = float(config.get("max_linear_speed", 0.35))
         self._max_angular = float(config.get("max_angular_speed", 1.5))
@@ -402,10 +420,10 @@ class TeleopController(SubModule):
         self._initialized = True
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭遥控模块
         :desc 停止轮询线程、取消事件订阅、发送停止指令
-        '''
+        """
         self.logger.info("[Shutdown] 正在关闭遥控模块...")
         self._running = False
 
@@ -433,9 +451,9 @@ class TeleopController(SubModule):
         self.logger.info("[Shutdown] 遥控模块已关闭")
 
     def restart(self, **kwargs) -> None:
-        '''
+        """
         :brief 重启遥控模块
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved = self._load_config_from_store()
@@ -459,9 +477,9 @@ class TeleopController(SubModule):
     # ================================================================
 
     def _on_teleop_enable(self, event: TeleopEnableEvent) -> None:
-        '''
+        """
         :brief 处理遥控启用/禁用事件
-        '''
+        """
         if event.enabled and not self._running:
             if self._input_mode == "none":
                 self._detect_input_source("auto")
@@ -481,9 +499,9 @@ class TeleopController(SubModule):
             self.logger.info("[Event] 遥控已禁用")
 
     def _on_mode_change(self, event: TeleopModeChangeEvent) -> None:
-        '''
+        """
         :brief 处理输入模式切换事件
-        '''
+        """
         was_running = self._running
         if was_running:
             self._running = False
@@ -517,11 +535,11 @@ class TeleopController(SubModule):
     # ================================================================
 
     def _detect_input_source(self, preference: str) -> None:
-        '''
+        """
         :brief 检测可用的输入源
         :param preference: "auto" | "usb_gamepad" | "stm32"
         :desc 优先级: inputs(Linux) → pygame(Windows/跨平台) → STM32
-        '''
+        """
         self._usb_gamepad = None
         self._pygame_joystick = None
         self._input_mode = "none"
@@ -545,10 +563,10 @@ class TeleopController(SubModule):
             self._try_stm32_gamepad()
 
     def _try_usb_gamepad(self) -> bool:
-        '''
+        """
         :brief 尝试连接 USB 手柄，识别类型并发布连接事件
         :return True 如果成功
-        '''
+        """
         if not HAS_INPUTS_LIB:
             self.logger.debug("[Detect] inputs 库未安装，跳过 USB 手柄检测")
             return False
@@ -557,28 +575,27 @@ class TeleopController(SubModule):
             if gamepads:
                 self._usb_gamepad = gamepads[0]
                 self._input_mode = "usb_gamepad"
-                device_name = getattr(self._usb_gamepad, 'name', 'Unknown')
+                device_name = getattr(self._usb_gamepad, "name", "Unknown")
                 device_type = _classify_gamepad(device_name)
                 self._device_name = device_name
                 self._device_type = device_type
                 self.stateStore.set(KEY_TELEOP_DEVICE, device_name)
                 self.stateStore.set(KEY_TELEOP_DEVICE_TYPE, device_type)
-                self.logger.info(
-                    f"[Detect] 检测到 USB 手柄: {device_name} "
-                    f"(类型: {device_type}, 协议: USB HID)"
-                )
+                self.logger.info(f"[Detect] 检测到 USB 手柄: {device_name} (类型: {device_type}, 协议: USB HID)")
                 # 列出其他已连接的手柄
                 if len(gamepads) > 1:
                     for i, gp in enumerate(gamepads[1:], 2):
-                        name = getattr(gp, 'name', 'Unknown')
+                        name = getattr(gp, "name", "Unknown")
                         self.logger.info(f"[Detect]   第 {i} 个手柄: {name} (未使用)")
                 # 发布连接事件
-                self.eventBus.publish(GamepadConnectedEvent(
-                    source=self.module_name,
-                    device_name=device_name,
-                    device_type=device_type,
-                    input_mode="usb_gamepad",
-                ))
+                self.eventBus.publish(
+                    GamepadConnectedEvent(
+                        source=self.module_name,
+                        device_name=device_name,
+                        device_type=device_type,
+                        input_mode="usb_gamepad",
+                    )
+                )
                 return True
             else:
                 self.logger.debug("[Detect] 未检测到 USB 手柄")
@@ -587,10 +604,10 @@ class TeleopController(SubModule):
         return False
 
     def _try_pygame_gamepad(self) -> bool:
-        '''
+        """
         :brief 尝试通过 pygame (SDL) 检测手柄（Windows/跨平台备选）
         :return True 如果成功
-        '''
+        """
         if not HAS_PYGAME:
             self.logger.debug("[Detect] pygame 库未安装，跳过 SDL 手柄检测")
             return False
@@ -621,24 +638,26 @@ class TeleopController(SubModule):
             # 列出其他手柄
             for i in range(1, count):
                 other = _pygame_lib.joystick.Joystick(i)
-                self.logger.info(f"[Detect]   第 {i+1} 个手柄: {other.get_name()} (未使用)")
+                self.logger.info(f"[Detect]   第 {i + 1} 个手柄: {other.get_name()} (未使用)")
             # 发布连接事件
-            self.eventBus.publish(GamepadConnectedEvent(
-                source=self.module_name,
-                device_name=device_name,
-                device_type=device_type,
-                input_mode="pygame",
-            ))
+            self.eventBus.publish(
+                GamepadConnectedEvent(
+                    source=self.module_name,
+                    device_name=device_name,
+                    device_type=device_type,
+                    input_mode="pygame",
+                )
+            )
             return True
         except Exception as e:
             self.logger.debug(f"[Detect] pygame 手柄检测失败: {e}")
         return False
 
     def _try_stm32_gamepad(self) -> bool:
-        '''
+        """
         :brief 尝试通过 STM32 HAL 获取手柄数据
         :return True 如果成功
-        '''
+        """
         motor = self.get_hal_device("motor")
         if motor is None:
             self.logger.debug("[Detect] MotorDriver HAL 不可用，跳过 STM32 手柄检测")
@@ -652,15 +671,15 @@ class TeleopController(SubModule):
                 self._device_type = "stm32_ps2"
                 self.stateStore.set(KEY_TELEOP_DEVICE, self._device_name)
                 self.stateStore.set(KEY_TELEOP_DEVICE_TYPE, self._device_type)
-                self.logger.info(
-                    "[Detect] 检测到 STM32 手柄 (类型: PS2, 协议: STM32 串口)"
+                self.logger.info("[Detect] 检测到 STM32 手柄 (类型: PS2, 协议: STM32 串口)")
+                self.eventBus.publish(
+                    GamepadConnectedEvent(
+                        source=self.module_name,
+                        device_name=self._device_name,
+                        device_type=self._device_type,
+                        input_mode="stm32",
+                    )
                 )
-                self.eventBus.publish(GamepadConnectedEvent(
-                    source=self.module_name,
-                    device_name=self._device_name,
-                    device_type=self._device_type,
-                    input_mode="stm32",
-                ))
                 return True
             else:
                 self.logger.debug("[Detect] STM32 手柄无数据")
@@ -673,9 +692,9 @@ class TeleopController(SubModule):
     # ================================================================
 
     def _start_poll_thread(self) -> None:
-        '''
+        """
         :brief 启动手柄输入轮询线程
-        '''
+        """
         self._running = True
         self._poll_thread = threading.Thread(
             target=self._poll_loop,
@@ -685,10 +704,10 @@ class TeleopController(SubModule):
         self._poll_thread.start()
 
     def _poll_loop(self) -> None:
-        '''
+        """
         :brief 手柄输入轮询主循环
         :desc 按配置频率读取手柄数据并处理
-        '''
+        """
         interval = 1.0 / self._poll_rate
         self.logger.info(f"[Poll] 轮询线程启动, 频率: {self._poll_rate}Hz, 模式: {self._input_mode}")
 
@@ -709,23 +728,27 @@ class TeleopController(SubModule):
             except Exception as e:
                 self.logger.error(f"[Poll] 轮询异常: {e}")
                 # 输入设备断开时停止
-                if "No gamepad" in str(e) or "FileNotFoundError" in str(type(e).__name__) \
-                   or "disconnected" in str(e).lower() or "Joystick" in str(e):
-                    self.logger.warning(
-                        f"[Poll] 手柄连接断开: {self._device_name} ({self._device_type})"
-                    )
+                if (
+                    "No gamepad" in str(e)
+                    or "FileNotFoundError" in str(type(e).__name__)
+                    or "disconnected" in str(e).lower()
+                    or "Joystick" in str(e)
+                ):
+                    self.logger.warning(f"[Poll] 手柄连接断开: {self._device_name} ({self._device_type})")
                     self._running = False
                     self.stateStore.set(KEY_TELEOP_ACTIVE, False)
                     self.stateStore.set(KEY_TELEOP_MODE, "none")
                     self.stateStore.set(KEY_TELEOP_DEVICE_TYPE, "unknown")
                     self._motion_active = False
                     self.eventBus.publish(ChassisStopEvent(source=self.module_name))
-                    self.eventBus.publish(GamepadDisconnectedEvent(
-                        source=self.module_name,
-                        device_name=self._device_name,
-                        device_type=self._device_type,
-                        reason=str(e),
-                    ))
+                    self.eventBus.publish(
+                        GamepadDisconnectedEvent(
+                            source=self.module_name,
+                            device_name=self._device_name,
+                            device_type=self._device_type,
+                            reason=str(e),
+                        )
+                    )
                     self._device_type = "unknown"
                     self._device_name = ""
                     break
@@ -742,10 +765,10 @@ class TeleopController(SubModule):
     # ================================================================
 
     def _poll_usb_gamepad(self) -> None:
-        '''
+        """
         :brief 读取 USB 手柄输入事件
         :desc 使用 inputs 库的非阻塞读取，处理轴和按键事件
-        '''
+        """
         if self._usb_gamepad is None:
             return
 
@@ -780,10 +803,10 @@ class TeleopController(SubModule):
     # ================================================================
 
     def _poll_pygame_gamepad(self) -> None:
-        '''
+        """
         :brief 读取 pygame 手柄输入
         :desc 通过 SDL 直接读取轴/按键/十字键状态，适用于 Windows XInput/DirectInput
-        '''
+        """
         js = self._pygame_joystick
         if js is None:
             return
@@ -834,11 +857,11 @@ class TeleopController(SubModule):
     # ================================================================
 
     def _poll_stm32_gamepad(self) -> None:
-        '''
+        """
         :brief 读取 STM32 手柄数据
         :desc 通过 HAL MotorDriver.get_gamepad() 获取 (axes, buttons)。
               按键使用索引映射（非顺序），与 motor_driver 的 PS2 布局对应。
-        '''
+        """
         motor = self.get_hal_device("motor")
         if motor is None:
             return
@@ -869,14 +892,14 @@ class TeleopController(SubModule):
     # ================================================================
 
     def _process_axes(self) -> None:
-        '''
+        """
         :brief 处理摇杆轴数据，发布底盘运动事件
         :desc
             支持两种驱动模式：
             - trigger（竞速）: RT=前进, LT=后退/刹车, 左摇杆X=转向
             - stick（摇杆）: 左摇杆Y=前进/后退, 右摇杆X=转向
             D-pad 始终可作为固定速度覆盖。
-        '''
+        """
         if self._drive_mode == "trigger":
             # 竞速模式：RT - LT = 线速度（0~1 各自），左摇杆 X = 转向
             rt = self._axes.get("rt", 0.0)
@@ -918,11 +941,13 @@ class TeleopController(SubModule):
         linear_speed = max(-self._max_linear, min(self._max_linear, linear_speed))
         angular_speed = max(-self._max_angular, min(self._max_angular, angular_speed))
 
-        self.eventBus.publish(ChassisMoveEvent(
-            source=self.module_name,
-            linear_speed=linear_speed,
-            angular_speed=angular_speed,
-        ))
+        self.eventBus.publish(
+            ChassisMoveEvent(
+                source=self.module_name,
+                linear_speed=linear_speed,
+                angular_speed=angular_speed,
+            )
+        )
         self._motion_active = True
         self.stateStore.set(
             "teleop.last_command",
@@ -934,10 +959,10 @@ class TeleopController(SubModule):
     # ================================================================
 
     def _process_buttons(self) -> None:
-        '''
+        """
         :brief 处理按键事件
         :desc 检测按键按下边沿（rising edge），触发对应动作
-        '''
+        """
         for btn_name, is_pressed in self._buttons.items():
             was_pressed = self._prev_buttons.get(btn_name, False)
 
@@ -948,46 +973,54 @@ class TeleopController(SubModule):
                     self._handle_button_action(action)
 
     def _handle_button_action(self, action: str) -> None:
-        '''
+        """
         :brief 执行按键动作
         :param action: 动作名称
-        '''
+        """
         if action == "emergency_stop":
             self.logger.info("[Button] 紧急停止")
             self._motion_active = False
             self.stateStore.set("teleop.last_command", "emergency_stop")
-            self.eventBus.publish(ChassisStopEvent(
-                source=self.module_name,
-                emergency=True,
-            ))
+            self.eventBus.publish(
+                ChassisStopEvent(
+                    source=self.module_name,
+                    emergency=True,
+                )
+            )
 
         elif action == "buzzer":
             self.logger.debug("[Button] 蜂鸣器")
             self.stateStore.set("teleop.last_command", "buzzer")
-            self.eventBus.publish(BuzzerEvent(
-                source=self.module_name,
-                frequency=2500,
-                duration=0.1,
-            ))
+            self.eventBus.publish(
+                BuzzerEvent(
+                    source=self.module_name,
+                    frequency=2500,
+                    duration=0.1,
+                )
+            )
 
         elif action == "led_toggle":
             self._led_on = not self._led_on
             self.logger.debug(f"[Button] LED {'开' if self._led_on else '关'}")
             self.stateStore.set("teleop.last_command", f"led:{int(self._led_on)}")
-            self.eventBus.publish(LEDEvent(
-                source=self.module_name,
-                on=self._led_on,
-            ))
+            self.eventBus.publish(
+                LEDEvent(
+                    source=self.module_name,
+                    on=self._led_on,
+                )
+            )
 
         elif action == "rgb_toggle":
             self._rgb_index = (self._rgb_index + 1) % len(_RGB_COLORS)
             colors = _RGB_COLORS[self._rgb_index]
             self.logger.debug(f"[Button] RGB 切换 → 颜色组 {self._rgb_index}")
             self.stateStore.set("teleop.last_command", f"rgb:{self._rgb_index}")
-            self.eventBus.publish(RGBEvent(
-                source=self.module_name,
-                colors=colors,
-            ))
+            self.eventBus.publish(
+                RGBEvent(
+                    source=self.module_name,
+                    colors=colors,
+                )
+            )
 
         elif action == "speed_down":
             old = self._speed_scale
@@ -996,10 +1029,12 @@ class TeleopController(SubModule):
             self.stateStore.set(KEY_TELEOP_SPEED_SCALE, self._speed_scale)
             self.stateStore.set("teleop.last_command", f"speed:{self._speed_scale:.2f}")
             self.logger.info(f"[Button] 速度比例: {old:.2f} → {self._speed_scale:.2f}")
-            self.eventBus.publish(TeleopSpeedScaleEvent(
-                source=self.module_name,
-                scale=self._speed_scale,
-            ))
+            self.eventBus.publish(
+                TeleopSpeedScaleEvent(
+                    source=self.module_name,
+                    scale=self._speed_scale,
+                )
+            )
 
         elif action == "speed_up":
             old = self._speed_scale
@@ -1008,7 +1043,9 @@ class TeleopController(SubModule):
             self.stateStore.set(KEY_TELEOP_SPEED_SCALE, self._speed_scale)
             self.stateStore.set("teleop.last_command", f"speed:{self._speed_scale:.2f}")
             self.logger.info(f"[Button] 速度比例: {old:.2f} → {self._speed_scale:.2f}")
-            self.eventBus.publish(TeleopSpeedScaleEvent(
-                source=self.module_name,
-                scale=self._speed_scale,
-            ))
+            self.eventBus.publish(
+                TeleopSpeedScaleEvent(
+                    source=self.module_name,
+                    scale=self._speed_scale,
+                )
+            )

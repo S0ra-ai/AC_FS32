@@ -1,4 +1,4 @@
-'''
+"""
 :brief 校准工具子模块
 :desc
     提供底盘线速度、角速度和舵机中位的交互式校准工具，
@@ -16,7 +16,8 @@
         :brief 新增 IMU/摄像头/LiDAR 硬件校准，支持 TTS 语音引导
     1.0.0 - 2025/01/15
         :brief 初始创建
-'''
+"""
+
 from __future__ import annotations
 
 import time
@@ -80,13 +81,13 @@ IMU_SAMPLE_DURATION = 30
 
 
 class CalibrationModule(SubModule):
-    '''
+    """
     :brief 校准工具子模块
     :desc
         协调线速度、角速度和舵机中位校准流程。
         通过 CalibrationStartEvent 触发校准，CalibrationStopEvent 取消。
         校准结果通过 CalibrationResultEvent 发布并保存到 controller.json。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -105,17 +106,21 @@ class CalibrationModule(SubModule):
         self._hw_cancel = threading.Event()
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化校准模块
         :param kwargs: 配置参数（可覆盖配置文件中的值）
-        '''
+        """
         try:
             # 1. 加载配置
-            config = self._load_config("calibration", overrides=kwargs, defaults={
-                "linear": {"speed": 0.2, "duration": 5.0, "repeat_count": 3},
-                "angular": {"speed": 1.0, "target_angle": 6.2832, "repeat_count": 3},
-                "servo": {"step_size": 10, "min_position": 500, "max_position": 2500},
-            })
+            config = self._load_config(
+                "calibration",
+                overrides=kwargs,
+                defaults={
+                    "linear": {"speed": 0.2, "duration": 5.0, "repeat_count": 3},
+                    "angular": {"speed": 1.0, "target_angle": 6.2832, "repeat_count": 3},
+                    "servo": {"step_size": 10, "min_position": 500, "max_position": 2500},
+                },
+            )
             self._current_config = config
 
             # 2. 创建校准器
@@ -153,9 +158,9 @@ class CalibrationModule(SubModule):
             raise
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭校准模块
-        '''
+        """
         if not self._initialized:
             return
 
@@ -186,9 +191,9 @@ class CalibrationModule(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs) -> None:
-        '''
+        """
         :brief 重启校准模块
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved = self._load_config_from_store()
@@ -196,17 +201,17 @@ class CalibrationModule(SubModule):
         self.initialize(**saved)
 
     def subscribe_events(self) -> None:
-        '''
+        """
         :brief 订阅校准相关事件
-        '''
+        """
         self.eventBus.subscribe(CalibrationStartEvent, self._on_calibration_start)
         self.eventBus.subscribe(CalibrationStopEvent, self._on_calibration_stop)
         self.eventBus.subscribe(HardwareCalibrationStartEvent, self._on_hw_calibration_start)
 
     def unsubscribe_events(self) -> None:
-        '''
+        """
         :brief 取消订阅事件
-        '''
+        """
         self.eventBus.unsubscribe(CalibrationStartEvent, self._on_calibration_start)
         self.eventBus.unsubscribe(CalibrationStopEvent, self._on_calibration_stop)
         self.eventBus.unsubscribe(HardwareCalibrationStartEvent, self._on_hw_calibration_start)
@@ -214,38 +219,36 @@ class CalibrationModule(SubModule):
     # ============ 事件处理 ============
 
     def _on_calibration_start(self, event: CalibrationStartEvent) -> None:
-        '''
+        """
         :brief 处理校准启动请求
-        '''
+        """
         cal_type = event.calibration_type
         if cal_type not in CALIBRATION_TYPES:
-            self.logger.warning(
-                f"[Calibration] 不支持的校准类型: {cal_type}, "
-                f"支持: {CALIBRATION_TYPES}"
+            self.logger.warning(f"[Calibration] 不支持的校准类型: {cal_type}, 支持: {CALIBRATION_TYPES}")
+            self.eventBus.publish(
+                CalibrationResultEvent(
+                    source="CalibrationModule",
+                    calibration_type=cal_type,
+                    correction_factor=1.0,
+                    message=f"不支持的校准类型: {cal_type}",
+                    success=False,
+                )
             )
-            self.eventBus.publish(CalibrationResultEvent(
-                source="CalibrationModule",
-                calibration_type=cal_type,
-                correction_factor=1.0,
-                message=f"不支持的校准类型: {cal_type}",
-                success=False,
-            ))
             return
 
         with self._thread_lock:
             if self.stateStore.get(KEY_CALIBRATION_RUNNING, False):
                 current_type = self.stateStore.get(KEY_CALIBRATION_TYPE, "")
-                self.logger.warning(
-                    f"[Calibration] 已有校准正在进行 ({current_type})，"
-                    f"请先停止再启动新的校准"
+                self.logger.warning(f"[Calibration] 已有校准正在进行 ({current_type})，请先停止再启动新的校准")
+                self.eventBus.publish(
+                    CalibrationResultEvent(
+                        source="CalibrationModule",
+                        calibration_type=cal_type,
+                        correction_factor=1.0,
+                        message=f"已有校准正在进行 ({current_type})",
+                        success=False,
+                    )
                 )
-                self.eventBus.publish(CalibrationResultEvent(
-                    source="CalibrationModule",
-                    calibration_type=cal_type,
-                    correction_factor=1.0,
-                    message=f"已有校准正在进行 ({current_type})",
-                    success=False,
-                ))
                 return
 
             # 标记校准运行中
@@ -264,20 +267,20 @@ class CalibrationModule(SubModule):
         self.logger.info(f"[Calibration] 启动 {cal_type} 校准")
 
     def _on_calibration_stop(self, event: CalibrationStopEvent) -> None:
-        '''
+        """
         :brief 处理校准停止请求
-        '''
+        """
         self.logger.info("[Calibration] 收到停止校准请求")
         self._cancel_active_calibration()
 
     # ============ 校准执行 ============
 
     def _run_calibration(self, cal_type: str, target_value: float) -> None:
-        '''
+        """
         :brief 在后台线程中执行校准流程
         :param cal_type: 校准类型
         :param target_value: 目标值
-        '''
+        """
         try:
             if cal_type == "linear":
                 self._run_linear_calibration(target_value)
@@ -287,30 +290,34 @@ class CalibrationModule(SubModule):
                 self._run_servo_calibration(target_value)
         except Exception as e:
             self.logger.error(f"[Calibration] 校准过程异常: {e}")
-            self.eventBus.publish(CalibrationResultEvent(
-                source="CalibrationModule",
-                calibration_type=cal_type,
-                correction_factor=1.0,
-                message=f"校准异常: {e}",
-                success=False,
-            ))
+            self.eventBus.publish(
+                CalibrationResultEvent(
+                    source="CalibrationModule",
+                    calibration_type=cal_type,
+                    correction_factor=1.0,
+                    message=f"校准异常: {e}",
+                    success=False,
+                )
+            )
         finally:
             self.stateStore.set(KEY_CALIBRATION_RUNNING, False)
             self.stateStore.set(KEY_CALIBRATION_TYPE, "")
 
     def _run_linear_calibration(self, target_distance: float) -> None:
-        '''
+        """
         :brief 执行线速度校准
-        '''
+        """
         factor = self._linear_calibrator.run(target_distance)
         if factor is None:
-            self.eventBus.publish(CalibrationResultEvent(
-                source="CalibrationModule",
-                calibration_type="linear",
-                correction_factor=1.0,
-                message="线速度校准被取消或失败",
-                success=False,
-            ))
+            self.eventBus.publish(
+                CalibrationResultEvent(
+                    source="CalibrationModule",
+                    calibration_type="linear",
+                    correction_factor=1.0,
+                    message="线速度校准被取消或失败",
+                    success=False,
+                )
+            )
             return
 
         # 保存到配置
@@ -325,27 +332,31 @@ class CalibrationModule(SubModule):
         self.stateStore.set(KEY_CALIBRATION_RESULT, result)
         self.stateStore.set(KEY_CALIBRATION_PROGRESS, "线速度校准完成")
 
-        self.eventBus.publish(CalibrationResultEvent(
-            source="CalibrationModule",
-            calibration_type="linear",
-            correction_factor=factor,
-            message=f"线速度修正系数: {factor:.4f}",
-            success=True,
-        ))
+        self.eventBus.publish(
+            CalibrationResultEvent(
+                source="CalibrationModule",
+                calibration_type="linear",
+                correction_factor=factor,
+                message=f"线速度修正系数: {factor:.4f}",
+                success=True,
+            )
+        )
 
     def _run_angular_calibration(self, target_angle: float) -> None:
-        '''
+        """
         :brief 执行角速度校准
-        '''
+        """
         factor = self._angular_calibrator.run(target_angle)
         if factor is None:
-            self.eventBus.publish(CalibrationResultEvent(
-                source="CalibrationModule",
-                calibration_type="angular",
-                correction_factor=1.0,
-                message="角速度校准被取消或失败",
-                success=False,
-            ))
+            self.eventBus.publish(
+                CalibrationResultEvent(
+                    source="CalibrationModule",
+                    calibration_type="angular",
+                    correction_factor=1.0,
+                    message="角速度校准被取消或失败",
+                    success=False,
+                )
+            )
             return
 
         # 保存到配置
@@ -360,18 +371,20 @@ class CalibrationModule(SubModule):
         self.stateStore.set(KEY_CALIBRATION_RESULT, result)
         self.stateStore.set(KEY_CALIBRATION_PROGRESS, "角速度校准完成")
 
-        self.eventBus.publish(CalibrationResultEvent(
-            source="CalibrationModule",
-            calibration_type="angular",
-            correction_factor=factor,
-            message=f"角速度修正系数: {factor:.4f}",
-            success=True,
-        ))
+        self.eventBus.publish(
+            CalibrationResultEvent(
+                source="CalibrationModule",
+                calibration_type="angular",
+                correction_factor=factor,
+                message=f"角速度修正系数: {factor:.4f}",
+                success=True,
+            )
+        )
 
     def _run_servo_calibration(self, target_value: float) -> None:
-        '''
+        """
         :brief 执行舵机中位校准
-        '''
+        """
         servo_id = int(target_value) if target_value > 0 else 1
 
         # 从 controller.json 读取当前中位值
@@ -389,13 +402,15 @@ class CalibrationModule(SubModule):
         motor_driver = self.get_hal_device("motor")
         if motor_driver is None:
             self.logger.warning("[Calibration] MotorDriver 不可用，无法进行舵机校准")
-            self.eventBus.publish(CalibrationResultEvent(
-                source="CalibrationModule",
-                calibration_type="servo",
-                correction_factor=float(initial_position),
-                message="MotorDriver 不可用",
-                success=False,
-            ))
+            self.eventBus.publish(
+                CalibrationResultEvent(
+                    source="CalibrationModule",
+                    calibration_type="servo",
+                    correction_factor=float(initial_position),
+                    message="MotorDriver 不可用",
+                    success=False,
+                )
+            )
             return
 
         new_position = self._servo_calibrator.run(
@@ -405,13 +420,15 @@ class CalibrationModule(SubModule):
         )
 
         if new_position is None:
-            self.eventBus.publish(CalibrationResultEvent(
-                source="CalibrationModule",
-                calibration_type="servo",
-                correction_factor=float(initial_position),
-                message="舵机校准被取消",
-                success=False,
-            ))
+            self.eventBus.publish(
+                CalibrationResultEvent(
+                    source="CalibrationModule",
+                    calibration_type="servo",
+                    correction_factor=float(initial_position),
+                    message="舵机校准被取消",
+                    success=False,
+                )
+            )
             return
 
         # 保存到配置
@@ -427,22 +444,24 @@ class CalibrationModule(SubModule):
         self.stateStore.set(KEY_CALIBRATION_RESULT, result)
         self.stateStore.set(KEY_CALIBRATION_PROGRESS, "舵机校准完成")
 
-        self.eventBus.publish(CalibrationResultEvent(
-            source="CalibrationModule",
-            calibration_type="servo",
-            correction_factor=float(new_position),
-            message=f"舵机 {servo_id} 中位值: {new_position}μs",
-            success=True,
-        ))
+        self.eventBus.publish(
+            CalibrationResultEvent(
+                source="CalibrationModule",
+                calibration_type="servo",
+                correction_factor=float(new_position),
+                message=f"舵机 {servo_id} 中位值: {new_position}μs",
+                success=True,
+            )
+        )
 
     # ============ 配置保存 ============
 
     def _save_correction_factor(self, cal_type: str, factor: float) -> None:
-        '''
+        """
         :brief 保存修正系数到 controller.json
         :param cal_type: "linear" 或 "angular"
         :param factor: 修正系数
-        '''
+        """
         config_mgr = self.get_config_manager()
         if config_mgr is None:
             self.logger.warning("[Calibration] ConfigManager 不可用，无法保存修正系数")
@@ -454,14 +473,10 @@ class CalibrationModule(SubModule):
 
             if cal_type == "linear":
                 odometry["linear_correction_factor"] = round(factor, 6)
-                self.logger.info(
-                    f"[Calibration] 保存线速度修正系数: {factor:.6f}"
-                )
+                self.logger.info(f"[Calibration] 保存线速度修正系数: {factor:.6f}")
             elif cal_type == "angular":
                 odometry["angular_correction_factor"] = round(factor, 6)
-                self.logger.info(
-                    f"[Calibration] 保存角速度修正系数: {factor:.6f}"
-                )
+                self.logger.info(f"[Calibration] 保存角速度修正系数: {factor:.6f}")
 
             chassis_cfg["odometry"] = odometry
             config_mgr.save("controller", chassis_cfg)
@@ -471,10 +486,10 @@ class CalibrationModule(SubModule):
             self.logger.error(f"[Calibration] 保存修正系数失败: {e}")
 
     def _save_servo_neutral(self, position: int) -> None:
-        '''
+        """
         :brief 保存舵机中位值到 controller.json
         :param position: 中位 PWM 值 (μs)
-        '''
+        """
         config_mgr = self.get_config_manager()
         if config_mgr is None:
             self.logger.warning("[Calibration] ConfigManager 不可用，无法保存舵机中位值")
@@ -486,9 +501,7 @@ class CalibrationModule(SubModule):
             servo["steering_center"] = position
             chassis_cfg["servo"] = servo
             config_mgr.save("controller", chassis_cfg)
-            self.logger.info(
-                f"[Calibration] 舵机中位值已保存: {position}μs"
-            )
+            self.logger.info(f"[Calibration] 舵机中位值已保存: {position}μs")
 
         except Exception as e:
             self.logger.error(f"[Calibration] 保存舵机中位值失败: {e}")
@@ -496,9 +509,9 @@ class CalibrationModule(SubModule):
     # ============ 辅助方法 ============
 
     def _cancel_active_calibration(self) -> None:
-        '''
+        """
         :brief 取消当前活跃的校准
-        '''
+        """
         if self._linear_calibrator and self._linear_calibrator.is_running:
             self._linear_calibrator.cancel()
         if self._angular_calibrator and self._angular_calibrator.is_running:
@@ -509,10 +522,10 @@ class CalibrationModule(SubModule):
     # ============ 硬件校准事件处理 ============
 
     def _on_hw_calibration_start(self, event: HardwareCalibrationStartEvent) -> None:
-        '''
+        """
         :brief 处理硬件校准启动请求
         :param event: 硬件校准启动事件
-        '''
+        """
         device_type = event.device_type
         cal_type = event.calibration_type
 
@@ -523,26 +536,28 @@ class CalibrationModule(SubModule):
 
         if device_type not in HW_DEVICE_TYPES:
             self.logger.warning(f"[Calibration] 不支持的设备类型: {device_type}")
-            self.eventBus.publish(CalibrationErrorEvent(
-                source="CalibrationModule",
-                device_type=device_type,
-                error_message=f"不支持的设备类型: {device_type}",
-                recoverable=True,
-            ))
+            self.eventBus.publish(
+                CalibrationErrorEvent(
+                    source="CalibrationModule",
+                    device_type=device_type,
+                    error_message=f"不支持的设备类型: {device_type}",
+                    recoverable=True,
+                )
+            )
             return
 
         with self._thread_lock:
             if self.stateStore.get(KEY_HW_CALIBRATION_RUNNING, False):
                 current = self.stateStore.get(KEY_HW_CALIBRATION_DEVICE, "")
-                self.logger.warning(
-                    f"[Calibration] 硬件校准正在进行 ({current})，请先等待完成"
+                self.logger.warning(f"[Calibration] 硬件校准正在进行 ({current})，请先等待完成")
+                self.eventBus.publish(
+                    CalibrationErrorEvent(
+                        source="CalibrationModule",
+                        device_type=device_type,
+                        error_message=f"硬件校准正在进行 ({current})",
+                        recoverable=True,
+                    )
                 )
-                self.eventBus.publish(CalibrationErrorEvent(
-                    source="CalibrationModule",
-                    device_type=device_type,
-                    error_message=f"硬件校准正在进行 ({current})",
-                    recoverable=True,
-                ))
                 return
 
             self.stateStore.set(KEY_HW_CALIBRATION_RUNNING, True)
@@ -560,11 +575,11 @@ class CalibrationModule(SubModule):
         self.logger.info(f"[Calibration] 启动 {device_type} 硬件校准 (模式: {cal_type})")
 
     def _run_hw_calibration(self, device_type: str, cal_type: str) -> None:
-        '''
+        """
         :brief 在后台线程中执行硬件校准
         :param device_type: 设备类型 ("imu" | "camera" | "lidar")
         :param cal_type: 校准类型 ("quick" | "full")
-        '''
+        """
         try:
             if device_type == "imu":
                 self._calibrate_imu(cal_type)
@@ -574,12 +589,14 @@ class CalibrationModule(SubModule):
                 self._calibrate_lidar(cal_type)
         except Exception as e:
             self.logger.error(f"[Calibration] 硬件校准异常: {e}")
-            self.eventBus.publish(CalibrationErrorEvent(
-                source="CalibrationModule",
-                device_type=device_type,
-                error_message=str(e),
-                recoverable=True,
-            ))
+            self.eventBus.publish(
+                CalibrationErrorEvent(
+                    source="CalibrationModule",
+                    device_type=device_type,
+                    error_message=str(e),
+                    recoverable=True,
+                )
+            )
         finally:
             self.stateStore.set(KEY_HW_CALIBRATION_RUNNING, False)
             self.stateStore.set(KEY_HW_CALIBRATION_DEVICE, "")
@@ -587,11 +604,11 @@ class CalibrationModule(SubModule):
     # ============ IMU 校准 ============
 
     def _calibrate_imu(self, cal_type: str) -> None:
-        '''
+        """
         :brief 执行 IMU 校准
         :desc 采集 IMU 数据，计算加速度计偏移量（bias），保存到 calibration.json
         :param cal_type: 校准类型 ("quick" 约 10 秒, "full" 约 30 秒)
-        '''
+        """
         duration = 10 if cal_type == "quick" else IMU_SAMPLE_DURATION
 
         # 发布引导语音
@@ -605,12 +622,14 @@ class CalibrationModule(SubModule):
         motor_driver = self.get_hal_device("motor")
         if motor_driver is None:
             self.logger.warning("[Calibration] MotorDriver 不可用，无法读取 IMU")
-            self.eventBus.publish(CalibrationErrorEvent(
-                source="CalibrationModule",
-                device_type="imu",
-                error_message="MotorDriver 不可用，无法读取 IMU 数据",
-                recoverable=True,
-            ))
+            self.eventBus.publish(
+                CalibrationErrorEvent(
+                    source="CalibrationModule",
+                    device_type="imu",
+                    error_message="MotorDriver 不可用，无法读取 IMU 数据",
+                    recoverable=True,
+                )
+            )
             return
 
         # 确保接收已启用
@@ -620,7 +639,9 @@ class CalibrationModule(SubModule):
             self.logger.debug(f"[Calibration] 启用数据接收异常: {e}")
 
         self._speak(f"开始采集数据，请保持静止 {duration} 秒")
-        self._publish_hw_progress("imu", 5, f"开始 IMU 数据采集 ({duration}s)", f"开始采集数据，请保持静止 {duration} 秒")
+        self._publish_hw_progress(
+            "imu", 5, f"开始 IMU 数据采集 ({duration}s)", f"开始采集数据，请保持静止 {duration} 秒"
+        )
 
         # 采集 IMU 数据
         samples: List[tuple] = []
@@ -641,7 +662,8 @@ class CalibrationModule(SubModule):
             if (i + 1) % (total_samples // 10 or 1) == 0:
                 self.stateStore.set(KEY_HW_CALIBRATION_PROGRESS, progress)
                 self._publish_hw_progress(
-                    "imu", progress,
+                    "imu",
+                    progress,
                     f"已采集 {len(samples)} 个样本 ({progress}%)",
                     "",
                 )
@@ -649,12 +671,14 @@ class CalibrationModule(SubModule):
             time.sleep(sample_interval)
 
         if len(samples) < 10:
-            self.eventBus.publish(CalibrationErrorEvent(
-                source="CalibrationModule",
-                device_type="imu",
-                error_message=f"IMU 数据采集不足 (仅 {len(samples)} 个样本)",
-                recoverable=True,
-            ))
+            self.eventBus.publish(
+                CalibrationErrorEvent(
+                    source="CalibrationModule",
+                    device_type="imu",
+                    error_message=f"IMU 数据采集不足 (仅 {len(samples)} 个样本)",
+                    recoverable=True,
+                )
+            )
             self._speak("校准失败，IMU 数据采集不足，请检查传感器连接")
             return
 
@@ -673,44 +697,51 @@ class CalibrationModule(SubModule):
         self._publish_hw_progress("imu", 95, "正在保存校准参数", "")
 
         # 保存到 calibration.json
-        self._save_hw_calibration("imu", {
-            "bias": bias,
-            "calibrated": True,
-            "calibrated_at": datetime.now().isoformat(),
-        })
+        self._save_hw_calibration(
+            "imu",
+            {
+                "bias": bias,
+                "calibrated": True,
+                "calibrated_at": datetime.now().isoformat(),
+            },
+        )
 
         self.stateStore.set(KEY_HW_IMU_CALIBRATED, True)
         self._publish_hw_progress("imu", 100, "IMU 校准完成", "IMU 校准完成，参数已保存")
         self._speak("IMU 校准完成，参数已保存")
 
-        self.eventBus.publish(CalibrationCompleteEvent(
-            source="CalibrationModule",
-            device_type="imu",
-            success=True,
-            message=f"IMU 校准完成，bias={bias}，共 {n} 个样本",
-        ))
+        self.eventBus.publish(
+            CalibrationCompleteEvent(
+                source="CalibrationModule",
+                device_type="imu",
+                success=True,
+                message=f"IMU 校准完成，bias={bias}，共 {n} 个样本",
+            )
+        )
         self.logger.info(f"[Calibration] IMU 校准完成: bias={bias}, samples={n}")
 
     # ============ 摄像头校准 ============
 
     def _calibrate_camera(self, cal_type: str) -> None:
-        '''
+        """
         :brief 执行摄像头校准
         :desc 摄像头校准框架。实际棋盘格标定需要 OpenCV，此处提供框架和状态管理。
         :param cal_type: 校准类型
-        '''
+        """
         self._speak("摄像头校准需要使用棋盘格标定板")
         self._publish_hw_progress("camera", 0, "准备摄像头校准", "摄像头校准需要使用棋盘格标定板")
 
         camera = self.get_hal_device("camera")
         if camera is None:
             self.logger.warning("[Calibration] 摄像头不可用")
-            self.eventBus.publish(CalibrationErrorEvent(
-                source="CalibrationModule",
-                device_type="camera",
-                error_message="摄像头设备不可用",
-                recoverable=True,
-            ))
+            self.eventBus.publish(
+                CalibrationErrorEvent(
+                    source="CalibrationModule",
+                    device_type="camera",
+                    error_message="摄像头设备不可用",
+                    recoverable=True,
+                )
+            )
             self._speak("摄像头设备不可用，无法进行校准")
             return
 
@@ -727,12 +758,14 @@ class CalibrationModule(SubModule):
         except ImportError:
             self._publish_hw_progress("camera", 100, "OpenCV 不可用", "需要安装 opencv-python")
             self._speak("摄像头校准需要 OpenCV 库，请先安装")
-            self.eventBus.publish(CalibrationCompleteEvent(
-                source="CalibrationModule",
-                device_type="camera",
-                success=False,
-                message="OpenCV 不可用",
-            ))
+            self.eventBus.publish(
+                CalibrationCompleteEvent(
+                    source="CalibrationModule",
+                    device_type="camera",
+                    success=False,
+                    message="OpenCV 不可用",
+                )
+            )
             return
 
         board_size = (9, 6)
@@ -740,7 +773,7 @@ class CalibrationModule(SubModule):
         criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
 
         objp = np.zeros((board_size[0] * board_size[1], 3), np.float32)
-        objp[:, :2] = np.mgrid[0:board_size[0], 0:board_size[1]].T.reshape(-1, 2)
+        objp[:, :2] = np.mgrid[0 : board_size[0], 0 : board_size[1]].T.reshape(-1, 2)
         objp *= square_size
 
         obj_points = []
@@ -770,8 +803,9 @@ class CalibrationModule(SubModule):
                 obj_points.append(objp)
                 img_points.append(corners_refined)
                 progress = 20 + int(60 * len(obj_points) / required_frames)
-                self._publish_hw_progress("camera", min(progress, 80),
-                                          f"已采集 {len(obj_points)}/{required_frames}", "检测到棋盘格")
+                self._publish_hw_progress(
+                    "camera", min(progress, 80), f"已采集 {len(obj_points)}/{required_frames}", "检测到棋盘格"
+                )
                 if len(obj_points) >= required_frames:
                     break
                 time.sleep(0.5)
@@ -781,12 +815,14 @@ class CalibrationModule(SubModule):
         if len(obj_points) < 3:
             self._publish_hw_progress("camera", 100, "采集帧数不足", "请确保标定板清晰可见")
             self._speak("棋盘格图像采集不足，校准失败")
-            self.eventBus.publish(CalibrationCompleteEvent(
-                source="CalibrationModule",
-                device_type="camera",
-                success=False,
-                message=f"仅采集到 {len(obj_points)} 帧，至少需要 3 帧",
-            ))
+            self.eventBus.publish(
+                CalibrationCompleteEvent(
+                    source="CalibrationModule",
+                    device_type="camera",
+                    success=False,
+                    message=f"仅采集到 {len(obj_points)} 帧，至少需要 3 帧",
+                )
+            )
             return
 
         self._publish_hw_progress("camera", 85, "计算标定参数", "正在计算相机内参和畸变系数")
@@ -813,50 +849,55 @@ class CalibrationModule(SubModule):
             except Exception as e:
                 self.logger.error(f"[Calibration] 保存摄像头标定结果失败: {e}")
 
-        self._publish_hw_progress("camera", 100, "摄像头校准完成",
-                                  f"重投影误差: {ret:.4f}")
+        self._publish_hw_progress("camera", 100, "摄像头校准完成", f"重投影误差: {ret:.4f}")
         self._speak(f"摄像头校准完成，重投影误差 {ret:.4f}")
 
-        self.eventBus.publish(CalibrationCompleteEvent(
-            source="CalibrationModule",
-            device_type="camera",
-            success=calibrated,
-            message=f"标定完成，重投影误差: {ret:.4f}，使用 {len(obj_points)} 帧",
-        ))
+        self.eventBus.publish(
+            CalibrationCompleteEvent(
+                source="CalibrationModule",
+                device_type="camera",
+                success=calibrated,
+                message=f"标定完成，重投影误差: {ret:.4f}，使用 {len(obj_points)} 帧",
+            )
+        )
         self.logger.info(f"[Calibration] 摄像头校准完成, reprojection_error={ret:.4f}")
 
     # ============ LiDAR 校准 ============
 
     def _calibrate_lidar(self, cal_type: str) -> None:
-        '''
+        """
         :brief 执行 LiDAR 校准
         :desc 验证 LiDAR 配置参数并保存
         :param cal_type: 校准类型
-        '''
+        """
         self._speak("正在配置激光雷达滤波参数")
         self._publish_hw_progress("lidar", 0, "开始 LiDAR 校准", "正在配置激光雷达滤波参数")
 
         # 读取当前 lidar 配置
         config_mgr = self.get_config_manager()
         if config_mgr is None:
-            self.eventBus.publish(CalibrationErrorEvent(
-                source="CalibrationModule",
-                device_type="lidar",
-                error_message="ConfigManager 不可用",
-                recoverable=True,
-            ))
+            self.eventBus.publish(
+                CalibrationErrorEvent(
+                    source="CalibrationModule",
+                    device_type="lidar",
+                    error_message="ConfigManager 不可用",
+                    recoverable=True,
+                )
+            )
             return
 
         try:
             cal_cfg = config_mgr.load("calibration")
             lidar_cfg = cal_cfg.get("lidar", {})
         except Exception as e:
-            self.eventBus.publish(CalibrationErrorEvent(
-                source="CalibrationModule",
-                device_type="lidar",
-                error_message=f"无法加载 LiDAR 配置: {e}",
-                recoverable=True,
-            ))
+            self.eventBus.publish(
+                CalibrationErrorEvent(
+                    source="CalibrationModule",
+                    device_type="lidar",
+                    error_message=f"无法加载 LiDAR 配置: {e}",
+                    recoverable=True,
+                )
+            )
             return
 
         self._publish_hw_progress("lidar", 30, "读取 LiDAR 配置", "")
@@ -880,64 +921,74 @@ class CalibrationModule(SubModule):
         range_max = filters.get("range_max_m", 12.0)
 
         self._publish_hw_progress(
-            "lidar", 70,
+            "lidar",
+            70,
             f"滤波参数: 角度[{angle_min:.1f}, {angle_max:.1f}]rad, 范围[{range_min:.1f}, {range_max:.1f}]m",
             "",
         )
 
         # 标记为已校准
-        self._save_hw_calibration("lidar", {
-            "calibrated": True,
-            "calibrated_at": datetime.now().isoformat(),
-        })
+        self._save_hw_calibration(
+            "lidar",
+            {
+                "calibrated": True,
+                "calibrated_at": datetime.now().isoformat(),
+            },
+        )
 
         self.stateStore.set(KEY_HW_LIDAR_CALIBRATED, True)
         self._publish_hw_progress("lidar", 100, "LiDAR 参数已保存", "雷达参数已保存")
         self._speak("雷达参数已保存")
 
-        self.eventBus.publish(CalibrationCompleteEvent(
-            source="CalibrationModule",
-            device_type="lidar",
-            success=True,
-            message=f"LiDAR 参数已保存: model={lidar_cfg.get('model', 'unknown')}",
-        ))
+        self.eventBus.publish(
+            CalibrationCompleteEvent(
+                source="CalibrationModule",
+                device_type="lidar",
+                success=True,
+                message=f"LiDAR 参数已保存: model={lidar_cfg.get('model', 'unknown')}",
+            )
+        )
         self.logger.info("[Calibration] LiDAR 校准完成")
 
     # ============ 硬件校准辅助方法 ============
 
     def _speak(self, text: str) -> None:
-        '''
+        """
         :brief 通过 TTS 播报引导文本
         :param text: 要播报的文本
-        '''
+        """
         try:
-            self.eventBus.publish(TTSRequestEvent(
-                source="CalibrationModule",
-                text=text,
-                priority=5,
-            ))
+            self.eventBus.publish(
+                TTSRequestEvent(
+                    source="CalibrationModule",
+                    text=text,
+                    priority=5,
+                )
+            )
         except Exception as e:
             self.logger.debug(f"[Calibration] TTS 播报失败: {e}")
 
     def _publish_hw_progress(self, device_type: str, progress: int, message: str, guide_text: str) -> None:
-        '''
+        """
         :brief 发布硬件校准进度事件
-        '''
+        """
         self.stateStore.set(KEY_HW_CALIBRATION_PROGRESS, progress)
-        self.eventBus.publish(HWCalibrationProgressEvent(
-            source="CalibrationModule",
-            device_type=device_type,
-            progress=progress,
-            message=message,
-            guide_text=guide_text,
-        ))
+        self.eventBus.publish(
+            HWCalibrationProgressEvent(
+                source="CalibrationModule",
+                device_type=device_type,
+                progress=progress,
+                message=message,
+                guide_text=guide_text,
+            )
+        )
 
     def _save_hw_calibration(self, device_type: str, updates: Dict[str, Any]) -> None:
-        '''
+        """
         :brief 保存硬件校准结果到 calibration.json
         :param device_type: 设备类型 ("imu" | "camera" | "lidar")
         :param updates: 要更新的字段字典
-        '''
+        """
         config_mgr = self.get_config_manager()
         if config_mgr is None:
             self.logger.warning("[Calibration] ConfigManager 不可用，无法保存校准结果")
@@ -954,9 +1005,9 @@ class CalibrationModule(SubModule):
             self.logger.error(f"[Calibration] 保存 {device_type} 校准参数失败: {e}")
 
     def _publish_calibration_status(self) -> None:
-        '''
+        """
         :brief 发布各设备校准状态
-        '''
+        """
         status = {
             "imu": {
                 "calibrated": self.stateStore.get(KEY_HW_IMU_CALIBRATED, False),
@@ -980,10 +1031,12 @@ class CalibrationModule(SubModule):
             except Exception as e:
                 self.logger.debug(f"[Calibration] 读取校准状态异常: {e}")
 
-        self.eventBus.publish(HardwareCalibrationStatusEvent(
-            source="CalibrationModule",
-            status=status,
-        ))
+        self.eventBus.publish(
+            HardwareCalibrationStatusEvent(
+                source="CalibrationModule",
+                status=status,
+            )
+        )
 
         # TTS 播报状态概览
         calibrated_devices = [d for d, s in status.items() if s.get("calibrated")]

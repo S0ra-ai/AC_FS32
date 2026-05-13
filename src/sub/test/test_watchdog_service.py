@@ -1,4 +1,4 @@
-'''
+"""
 :brief RES-02 软件看门狗单元测试
 :desc
     验证 WatchdogService 心跳超时、持续心跳、注册注销，以及
@@ -10,7 +10,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief 初始版本（RES-02）
-'''
+"""
+
 import sys
 import threading
 import time
@@ -56,7 +57,6 @@ class DummyModule(SubModule):
 
 
 class TestWatchdogService(unittest.TestCase):
-
     def test_detects_stale_component_and_publishes_fatal_event(self):
         event_bus = EventBus()
         fatal_seen = threading.Event()

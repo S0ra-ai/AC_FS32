@@ -1,4 +1,4 @@
-'''
+"""
 :brief MQTT 客户端子模块
 :desc 通过 MQTT 协议实现机器人与服务器的双向通信。
       发布：设备状态、传感器遥测、系统事件
@@ -28,7 +28,8 @@
         :brief 统一日志为 Logger.get_logger
     1.0.0 - 2026/03/19
         :brief 初始版本，连接管理/遥测发布/远程控制
-'''
+"""
+
 from __future__ import annotations
 
 import json
@@ -64,6 +65,7 @@ logger = Logger.get_logger("MqttClient")
 
 try:
     import paho.mqtt.client as mqtt
+
     _HAS_MQTT = True
 except ImportError:
     _HAS_MQTT = False
@@ -71,6 +73,7 @@ except ImportError:
 
 try:
     import psutil
+
     _HAS_PSUTIL = True
 except ImportError:
     _HAS_PSUTIL = False
@@ -78,10 +81,10 @@ except ImportError:
 
 
 class MqttClientModule(SubModule):
-    '''
+    """
     :brief MQTT 客户端子模块
     :desc 管理 MQTT 连接、遥测发布、远程控制接收
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -107,9 +110,9 @@ class MqttClientModule(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化 MQTT 客户端
-        '''
+        """
         if not _HAS_MQTT:
             self.stateStore.set(KEY_MQTT_CONNECTED, False)
             self.stateStore.set(KEY_MQTT_BROKER_URL, "")
@@ -118,7 +121,8 @@ class MqttClientModule(SubModule):
             self.stateStore.set(KEY_MQTT_MSG_RECEIVED, 0)
             self.handle_error(
                 ImportError("paho-mqtt 库未安装，MQTT 客户端将以降级模式禁用"),
-                fatal=False, error_code="E1014",
+                fatal=False,
+                error_code="E1014",
             )
             return
 
@@ -142,7 +146,7 @@ class MqttClientModule(SubModule):
                 self._use_tls = False
                 logger.info("[MQTT] Debug模式: 自动切换到本地 broker localhost:1883")
 
-            self._topic_prefix= config.get("topic_prefix", "ac_fs32")
+            self._topic_prefix = config.get("topic_prefix", "ac_fs32")
             self._telemetry_interval = config.get("telemetry_interval", 5.0)
             self._heartbeat_interval = config.get("heartbeat_interval", 30.0)
 
@@ -177,11 +181,13 @@ class MqttClientModule(SubModule):
 
             # 遗嘱消息（设备离线通知）
             status_topic = self._build_topic("status")
-            will_payload = json.dumps({
-                "online": False,
-                "device_id": self._device_id,
-                "timestamp": time.time(),
-            })
+            will_payload = json.dumps(
+                {
+                    "online": False,
+                    "device_id": self._device_id,
+                    "timestamp": time.time(),
+                }
+            )
             self._client.will_set(status_topic, will_payload, qos=1, retain=True)
 
             # 初始化状态
@@ -215,18 +221,15 @@ class MqttClientModule(SubModule):
             self._telemetry_thread.start()
 
             self._initialized = True
-            logger.info(
-                f"[MQTT] 初始化完成 device_id={self._device_id} "
-                f"broker={self._broker_host}:{self._broker_port}"
-            )
+            logger.info(f"[MQTT] 初始化完成 device_id={self._device_id} broker={self._broker_host}:{self._broker_port}")
 
         except Exception as e:
             self.handle_error(e, fatal=False, error_code="E5001")
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭 MQTT 客户端
-        '''
+        """
         self._running = False
         self.unsubscribe_events()
 
@@ -236,7 +239,8 @@ class MqttClientModule(SubModule):
                 self._publish(
                     "status",
                     {"online": False, "device_id": self._device_id, "timestamp": time.time()},
-                    qos=1, retain=True,
+                    qos=1,
+                    retain=True,
                 )
             except Exception as e:
                 logger.debug(f"[Cleanup] 停止 MQTT 循环异常: {e}")
@@ -280,9 +284,9 @@ class MqttClientModule(SubModule):
     # ============ MQTT 回调 ============
 
     def _on_connect(self, client, userdata, flags, reason_code, properties=None) -> None:
-        '''
+        """
         :brief MQTT 连接成功回调
-        '''
+        """
         if reason_code == 0:
             self._connected = True
             self._consecutive_failures = 0
@@ -305,33 +309,38 @@ class MqttClientModule(SubModule):
                     "platform": self.get_effective_platform(),
                     "timestamp": time.time(),
                 },
-                qos=1, retain=True,
+                qos=1,
+                retain=True,
             )
 
             # 发布连接事件
-            self.eventBus.publish(MqttConnectedEvent(
-                source=self.module_name,
-                broker_url=f"{self._broker_host}:{self._broker_port}",
-                device_id=self._device_id,
-            ))
+            self.eventBus.publish(
+                MqttConnectedEvent(
+                    source=self.module_name,
+                    broker_url=f"{self._broker_host}:{self._broker_port}",
+                    device_id=self._device_id,
+                )
+            )
         else:
             logger.error(f"[MQTT] 连接失败 reason_code={reason_code}")
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties=None) -> None:
-        '''
+        """
         :brief MQTT 断开回调
         :desc 快速失败超限后切换为每分钟慢速重试
-        '''
+        """
         self._connected = False
         self.stateStore.set(KEY_MQTT_CONNECTED, False)
 
-        self._consecutive_failures = getattr(self, '_consecutive_failures', 0) + 1
+        self._consecutive_failures = getattr(self, "_consecutive_failures", 0) + 1
         max_fast_failures = 5
         slow_retry_interval = 60.0
         will_reconnect = self._running
 
         if self._consecutive_failures <= 3 and self._running:
-            logger.warning(f"[MQTT] 连接断开 reason_code={reason_code} ({self._consecutive_failures}/{max_fast_failures})")
+            logger.warning(
+                f"[MQTT] 连接断开 reason_code={reason_code} ({self._consecutive_failures}/{max_fast_failures})"
+            )
         elif self._consecutive_failures >= max_fast_failures and self._running:
             logger.warning(
                 f"[MQTT] 连续 {self._consecutive_failures} 次快速重连失败，"
@@ -343,6 +352,7 @@ class MqttClientModule(SubModule):
                 pass
             # 定时器慢速重试
             import threading
+
             def _slow_retry():
                 if not self._running or self._client is None:
                     return
@@ -352,20 +362,23 @@ class MqttClientModule(SubModule):
                     self._client.loop_start()
                 except Exception as e:
                     logger.debug(f"[MQTT] 慢速重试失败: {e}")
+
             t = threading.Timer(slow_retry_interval, _slow_retry)
             t.daemon = True
             t.start()
 
-        self.eventBus.publish(MqttDisconnectedEvent(
-            source=self.module_name,
-            reason=str(reason_code),
-            will_reconnect=will_reconnect,
-        ))
+        self.eventBus.publish(
+            MqttDisconnectedEvent(
+                source=self.module_name,
+                reason=str(reason_code),
+                will_reconnect=will_reconnect,
+            )
+        )
 
     def _on_message(self, client, userdata, msg) -> None:
-        '''
+        """
         :brief MQTT 消息接收回调
-        '''
+        """
         self._msg_received += 1
         self.stateStore.set(KEY_MQTT_MSG_RECEIVED, self._msg_received)
 
@@ -390,10 +403,10 @@ class MqttClientModule(SubModule):
     # ============ 消息处理 ============
 
     def _handle_control_message(self, payload: Dict) -> None:
-        '''
+        """
         :brief 处理远程控制指令
         :param payload: 指令 JSON 数据
-        '''
+        """
         command_type = payload.get("op") or payload.get("command") or payload.get("action", "")
         command_id = payload.get("command_id", "")
         params = payload.get("params", {})
@@ -404,26 +417,30 @@ class MqttClientModule(SubModule):
 
         logger.info(f"[MQTT] 收到控制指令: {command_type} params={params}")
 
-        self.eventBus.publish(RemoteCommandEvent(
-            source=self.module_name,
-            command_type=command_type,
-            command_id=command_id,
-            params=params,
-            device_id=self._device_id,
-            auth=payload.get("auth", {}) if isinstance(payload.get("auth", {}), dict) else {},
-            raw_payload=payload,
-        ))
-        if self._is_remote_rescue_command(command_type, payload):
-            self.eventBus.publish(RemoteRescueCommandEvent(
+        self.eventBus.publish(
+            RemoteCommandEvent(
                 source=self.module_name,
                 command_type=command_type,
                 command_id=command_id,
-                params=params if isinstance(params, dict) else {},
+                params=params,
                 device_id=self._device_id,
-                operator_id=str(payload.get("operator_id", "")),
                 auth=payload.get("auth", {}) if isinstance(payload.get("auth", {}), dict) else {},
                 raw_payload=payload,
-            ))
+            )
+        )
+        if self._is_remote_rescue_command(command_type, payload):
+            self.eventBus.publish(
+                RemoteRescueCommandEvent(
+                    source=self.module_name,
+                    command_type=command_type,
+                    command_id=command_id,
+                    params=params if isinstance(params, dict) else {},
+                    device_id=self._device_id,
+                    operator_id=str(payload.get("operator_id", "")),
+                    auth=payload.get("auth", {}) if isinstance(payload.get("auth", {}), dict) else {},
+                    raw_payload=payload,
+                )
+            )
         self._publish_plan_for_remote_command(command_type, command_id, params, payload)
 
     def _publish_plan_for_remote_command(
@@ -433,10 +450,10 @@ class MqttClientModule(SubModule):
         params: Dict[str, Any],
         payload: Dict[str, Any],
     ) -> None:
-        '''
+        """
         :brief 将云端下发的产品级 op 转入 PlanExecutor 执行链路
         :desc 仅生成候选与接受事件，真实能力、仲裁、适配器执行和结果由 PlanExecutor 负责。
-        '''
+        """
         if "." not in command_type:
             logger.warning("[MQTT] 远程指令不是产品级 op，跳过 PlanExecutor: %s", command_type)
             return
@@ -465,16 +482,18 @@ class MqttClientModule(SubModule):
             ],
         )
         self.eventBus.publish(candidate)
-        self.eventBus.publish(PlanAcceptedEvent(
-            source=self.module_name,
-            trace_id=trace_id,
-            correlation_id=request_id,
-            causation_id=candidate.event_id,
-            request_id=request_id,
-            plan_id=plan_id,
-            accepted_by=payload.get("accepted_by", "backend"),
-            confirmation_id=payload.get("confirmation_id", command_id),
-        ))
+        self.eventBus.publish(
+            PlanAcceptedEvent(
+                source=self.module_name,
+                trace_id=trace_id,
+                correlation_id=request_id,
+                causation_id=candidate.event_id,
+                request_id=request_id,
+                plan_id=plan_id,
+                accepted_by=payload.get("accepted_by", "backend"),
+                confirmation_id=payload.get("confirmation_id", command_id),
+            )
+        )
 
     @staticmethod
     def _is_remote_rescue_command(command_type: str, payload: Dict[str, Any]) -> bool:
@@ -489,10 +508,10 @@ class MqttClientModule(SubModule):
         return bool(payload.get("remote_rescue") or command_type in rescue_commands)
 
     def _handle_config_message(self, payload: Dict) -> None:
-        '''
+        """
         :brief 处理远程配置更新
         :param payload: 配置 JSON 数据
-        '''
+        """
         config_key = payload.get("key", "")
         config_value = payload.get("value", "")
 
@@ -501,18 +520,20 @@ class MqttClientModule(SubModule):
 
         logger.info(f"[MQTT] 收到配置更新: {config_key}")
 
-        self.eventBus.publish(RemoteConfigUpdateEvent(
-            source=self.module_name,
-            config_key=config_key,
-            config_value=json.dumps(config_value) if not isinstance(config_value, str) else config_value,
-        ))
+        self.eventBus.publish(
+            RemoteConfigUpdateEvent(
+                source=self.module_name,
+                config_key=config_key,
+                config_value=json.dumps(config_value) if not isinstance(config_value, str) else config_value,
+            )
+        )
 
     # ============ 事件处理 ============
 
     def _on_telemetry_publish(self, event: TelemetryPublishEvent) -> None:
-        '''
+        """
         :brief 处理遥测发布请求
-        '''
+        """
         if not self._connected:
             return
 
@@ -520,68 +541,80 @@ class MqttClientModule(SubModule):
         self._publish(suffix, event.payload, qos=event.qos)
 
     def _on_system_error(self, event: BaseErrorEvent) -> None:
-        '''
+        """
         :brief 将系统错误事件转发到 MQTT
-        '''
+        """
         if not self._connected:
             return
 
-        self._publish("events", {
-            "type": "error",
-            "error_code": event.error_code,
-            "module": event.source,
-            "message": event.message,
-            "timestamp": event.timestamp,
-        }, qos=1)
+        self._publish(
+            "events",
+            {
+                "type": "error",
+                "error_code": event.error_code,
+                "module": event.source,
+                "message": event.message,
+                "timestamp": event.timestamp,
+            },
+            qos=1,
+        )
 
     def _on_remote_rescue_result(self, event: RemoteRescueResultEvent) -> None:
-        '''
+        """
         :brief 将 RES-06 远程救援结果发布到 MQTT。
-        '''
+        """
         if not self._connected:
             return
-        self._publish("rescue/result", {
-            "type": "remote_rescue_result",
-            "command": event.command_type,
-            "command_id": event.command_id,
-            "success": event.success,
-            "status": event.status,
-            "message": event.message,
-            "result": event.result,
-            "device_id": event.device_id or self._device_id,
-            "operator_id": event.operator_id,
-            "error_code": event.error_code,
-            "timestamp": event.timestamp,
-        }, qos=1)
+        self._publish(
+            "rescue/result",
+            {
+                "type": "remote_rescue_result",
+                "command": event.command_type,
+                "command_id": event.command_id,
+                "success": event.success,
+                "status": event.status,
+                "message": event.message,
+                "result": event.result,
+                "device_id": event.device_id or self._device_id,
+                "operator_id": event.operator_id,
+                "error_code": event.error_code,
+                "timestamp": event.timestamp,
+            },
+            qos=1,
+        )
 
     def _on_action_result_publish(self, event: RuntimeActionResultEvent) -> None:
-        '''
+        """
         :brief 将机器人侧动作结果转发到后端 MQTT events topic
-        '''
+        """
         if not self._connected:
             return
 
-        self._publish("events", {
-            "type": "action_result",
-            "command_id": event.command_id,
-            "op": event.op,
-            "status": event.status,
-            "message": event.message,
-            "observation": event.observation,
-            "elapsed_ms": event.elapsed_ms,
-            "error_code": event.error_code,
-            "trace_id": event.trace_id,
-            "correlation_id": event.correlation_id,
-            "source_mode": event.source_mode,
-            "timestamp": event.timestamp,
-        }, qos=1)
+        self._publish(
+            "events",
+            {
+                "type": "action_result",
+                "command_id": event.command_id,
+                "op": event.op,
+                "status": event.status,
+                "message": event.message,
+                "observation": event.observation,
+                "elapsed_ms": event.elapsed_ms,
+                "error_code": event.error_code,
+                "trace_id": event.trace_id,
+                "correlation_id": event.correlation_id,
+                "source_mode": event.source_mode,
+                "timestamp": event.timestamp,
+            },
+            qos=1,
+        )
 
     # ============ 遥测循环 ============
 
     def _telemetry_loop(self) -> None:
-        '''
+        """
         :brief 周期性发布遥测数据
-        '''
+        """
         while self._running:
             if self._connected:
                 try:
@@ -593,9 +626,9 @@ class MqttClientModule(SubModule):
             time.sleep(self._telemetry_interval)
 
     def _collect_telemetry(self) -> Dict[str, Any]:
-        '''
+        """
         :brief 采集系统遥测数据
-        '''
+        """
         data: Dict[str, Any] = {
             "device_id": self._device_id,
             "timestamp": time.time(),
@@ -623,14 +656,14 @@ class MqttClientModule(SubModule):
     # ============ 发布工具 ============
 
     def _publish(self, topic_suffix: str, payload: Dict, qos: int = 0, retain: bool = False) -> bool:
-        '''
+        """
         :brief 发布 MQTT 消息
         :param topic_suffix: Topic 后缀（如 "telemetry", "status"）
         :param payload: JSON 可序列化数据
         :param qos: QoS 级别 (0/1/2)
         :param retain: 是否保留消息
         :return: 是否成功
-        '''
+        """
         if not self._client or not self._connected:
             return False
 
@@ -655,9 +688,9 @@ class MqttClientModule(SubModule):
             return False
 
     def _build_topic(self, suffix: str) -> str:
-        '''
+        """
         :brief 构建完整 MQTT Topic
         :param suffix: Topic 后缀
         :return: 如 "ac_fs32/car-001/telemetry"
-        '''
+        """
         return f"{self._topic_prefix}/{self._device_id}/{suffix}"

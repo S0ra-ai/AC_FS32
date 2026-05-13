@@ -1,4 +1,4 @@
-'''
+"""
 :brief Event envelope helpers for normalized robot traces.
 :desc
     Keeps legacy Event dataclasses compatible while adding a normalized
@@ -10,7 +10,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add legacy event normalization helpers
-'''
+"""
+
 from __future__ import annotations
 
 import dataclasses
@@ -43,9 +44,10 @@ VALID_VISIBILITIES = {"monitor", "user", "backend", "internal"}
 
 @dataclass
 class EventEnvelope:
-    '''
+    """
     :brief Normalized event shape for trace/export surfaces.
-    '''
+    """
+
     event_id: str
     event_type: str
     domain: str
@@ -61,9 +63,9 @@ class EventEnvelope:
     payload: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
-        '''
+        """
         :brief Convert envelope to a JSON-safe dictionary.
-        '''
+        """
         return {
             "event_id": self.event_id,
             "event_type": self.event_type,
@@ -83,12 +85,12 @@ class EventEnvelope:
 
 
 def normalize_event(event: Event) -> EventEnvelope:
-    '''
+    """
     :brief Convert a legacy Event dataclass to an EventEnvelope.
     :param event: Event instance to normalize.
     :return normalized EventEnvelope.
     :raises TypeError: when event is not an Event instance.
-    '''
+    """
     if not isinstance(event, Event):
         raise TypeError(f"normalize_event expected Event, got {type(event)!r}")
 
@@ -97,10 +99,7 @@ def normalize_event(event: Event) -> EventEnvelope:
     event_id = str(getattr(event, "event_id", "") or "")
 
     trace_id = str(
-        getattr(event, "trace_id", "")
-        or getattr(event, "task_id", "")
-        or getattr(event, "session_id", "")
-        or event_id
+        getattr(event, "trace_id", "") or getattr(event, "task_id", "") or getattr(event, "session_id", "") or event_id
     )
     correlation_id = str(
         getattr(event, "correlation_id", "")
@@ -121,25 +120,44 @@ def normalize_event(event: Event) -> EventEnvelope:
         trace_id=trace_id,
         correlation_id=correlation_id,
         causation_id=str(getattr(event, "causation_id", "") or ""),
-        priority=_normalize_choice(getattr(event, "priority", "") or _infer_priority(event), "normal", VALID_PRIORITIES),
-        risk_level=_normalize_choice(getattr(event, "risk_level", "") or _infer_risk_level(event), "safe", VALID_RISK_LEVELS),
+        priority=_normalize_choice(
+            getattr(event, "priority", "") or _infer_priority(event), "normal", VALID_PRIORITIES
+        ),
+        risk_level=_normalize_choice(
+            getattr(event, "risk_level", "") or _infer_risk_level(event), "safe", VALID_RISK_LEVELS
+        ),
         visibility=_normalize_choice(getattr(event, "visibility", "monitor"), "monitor", VALID_VISIBILITIES),
         payload=payload,
     )
 
 
 def classify_event_type(event_type: type[Event]) -> str:
-    '''
+    """
     :brief Best-effort event category for inventory and diagnostics.
     :param event_type: Event subclass.
     :return domain, command, result, telemetry, debug, or event.
-    '''
+    """
     name = event_type.__name__.lower()
     module = getattr(event_type, "__module__", "").lower()
 
     if any(token in name for token in ("result", "complete", "completed", "response", "status")):
         return "result"
-    if any(token in name for token in ("request", "control", "command", "move", "stop", "goal", "enter", "exit", "execute", "abort", "reload")):
+    if any(
+        token in name
+        for token in (
+            "request",
+            "control",
+            "command",
+            "move",
+            "stop",
+            "goal",
+            "enter",
+            "exit",
+            "execute",
+            "abort",
+            "reload",
+        )
+    ):
         return "command"
     if any(token in name for token in ("scan", "odometry", "sensor", "telemetry", "stream", "update")):
         return "telemetry"

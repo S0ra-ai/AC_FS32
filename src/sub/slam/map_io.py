@@ -1,4 +1,4 @@
-'''
+"""
 :brief 地图持久化工具
 :desc
     提供占据栅格地图的保存和加载功能。
@@ -10,7 +10,8 @@
 :history
     1.0.0 - 2025/01/15
         :brief 初始创建
-'''
+"""
+
 from __future__ import annotations
 
 import json
@@ -23,7 +24,7 @@ from .occupancy_grid import OccupancyGrid
 
 
 def save_map(grid: OccupancyGrid, metadata: Dict[str, Any], filepath: str) -> None:
-    '''
+    """
     :brief 保存占据栅格地图
     :desc
         将栅格数据保存为 <filepath>.npy，元数据保存为 <filepath>.json。
@@ -31,7 +32,7 @@ def save_map(grid: OccupancyGrid, metadata: Dict[str, Any], filepath: str) -> No
     :param grid: OccupancyGrid 实例
     :param metadata: 附加元数据字典
     :param filepath: 文件路径（不含后缀）
-    '''
+    """
     dir_path = os.path.dirname(filepath)
     if dir_path:
         os.makedirs(dir_path, exist_ok=True)
@@ -54,14 +55,14 @@ def save_map(grid: OccupancyGrid, metadata: Dict[str, Any], filepath: str) -> No
 
 
 def load_map(filepath: str) -> Tuple[np.ndarray, Dict[str, Any]]:
-    '''
+    """
     :brief 加载占据栅格地图
     :desc
         从 <filepath>.npy 读取栅格数据，从 <filepath>.json 读取元数据。
     :param filepath: 文件路径（不含后缀）
     :return: (grid_data, metadata) 元组
     :raises FileNotFoundError: 文件不存在时抛出
-    '''
+    """
     npy_path = filepath + ".npy"
     json_path = filepath + ".json"
 

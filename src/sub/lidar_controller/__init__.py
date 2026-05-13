@@ -1,4 +1,4 @@
-'''
+"""
 :brief LiDAR 控制器子模块
 :desc
     基于 LiDAR 扫描数据实现避障、跟随和巡逻三种工作模式。
@@ -18,7 +18,8 @@
 :history
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
+
 from __future__ import annotations
 
 import math
@@ -57,12 +58,12 @@ logger = Logger.get_logger("LidarController")
 
 
 class LidarController(SubModule):
-    '''
+    """
     :brief LiDAR 控制器
     :desc
         订阅 LiDAR 扫描数据流，根据当前模式执行避障/跟随/巡逻算法，
         通过 EventBus 发布底盘运动指令 (ChassisMoveEvent)。
-    '''
+    """
 
     # 工作模式常量
     MODE_DISABLED = 0
@@ -102,9 +103,9 @@ class LidarController(SubModule):
     # ============ 生命周期 ============
 
     def initialize(self, **kwargs) -> None:
-        '''
+        """
         :brief 初始化 LiDAR 控制器
-        '''
+        """
         try:
             # 1. 加载配置
             config = self._load_config(
@@ -155,19 +156,16 @@ class LidarController(SubModule):
                 self._set_mode(initial_mode)
 
             self._initialized = True
-            logger.info(
-                f"LiDAR 控制器初始化完成 (mode={self._mode}, "
-                f"threshold={self._avoidance_threshold}m)"
-            )
+            logger.info(f"LiDAR 控制器初始化完成 (mode={self._mode}, threshold={self._avoidance_threshold}m)")
 
         except Exception as e:
             self.handle_error(e, fatal=True, error_code="E2007")
             raise
 
     def shutdown(self) -> None:
-        '''
+        """
         :brief 关闭 LiDAR 控制器
-        '''
+        """
         if not self._initialized:
             return
 
@@ -193,9 +191,9 @@ class LidarController(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def restart(self, **kwargs) -> None:
-        '''
+        """
         :brief 重启 LiDAR 控制器
-        '''
+        """
         self._save_config_to_store()
         self.shutdown()
         saved = self._load_config_from_store()
@@ -245,9 +243,9 @@ class LidarController(SubModule):
         }
 
     def _apply_config(self, config: Dict[str, Any]) -> None:
-        '''
+        """
         :brief 从配置字典提取参数
-        '''
+        """
         modes = config.get("modes", {})
 
         avoidance = modes.get("obstacle_avoidance", {})
@@ -265,9 +263,9 @@ class LidarController(SubModule):
         self._scan_interval = config.get("scan_interval", 0.02)
 
     def _init_states(self) -> None:
-        '''
+        """
         :brief 初始化状态存储
-        '''
+        """
         self.stateStore.set(KEY_LIDAR_MODE, self.MODE_DISABLED)
         self.stateStore.set(KEY_LIDAR_RUNNING, True)
         self.stateStore.set(KEY_LIDAR_NEAREST_DISTANCE, 0.0)
@@ -280,9 +278,9 @@ class LidarController(SubModule):
     # ============ 模式管理 ============
 
     def _set_mode(self, mode: int) -> None:
-        '''
+        """
         :brief 设置工作模式
-        '''
+        """
         with self._lock:
             old_mode = self._mode
             self._mode = mode
@@ -295,9 +293,7 @@ class LidarController(SubModule):
 
         # 切换到禁用模式时停止底盘
         if mode == self.MODE_DISABLED and old_mode != self.MODE_DISABLED:
-            self.eventBus.publish(ChassisStopEvent(
-                source=self.module_name
-            ))
+            self.eventBus.publish(ChassisStopEvent(source=self.module_name))
 
         # 更新状态
         self.stateStore.set(KEY_LIDAR_MODE, mode)
@@ -306,7 +302,7 @@ class LidarController(SubModule):
         logger.info(f"LiDAR 模式切换: {old_mode} → {mode}")
 
     def _on_mode_change(self, event: LidarModeChangeEvent) -> None:
-        '''处理模式切换事件'''
+        """处理模式切换事件"""
         if not self._initialized:
             return
         self._set_mode(event.mode)
@@ -314,10 +310,10 @@ class LidarController(SubModule):
     # ============ 扫描数据处理 ============
 
     def _on_scan_data(self, scan_data: List[ScanPoint]) -> None:
-        '''
+        """
         :brief LiDAR 扫描回调
         :param scan_data: 一圈完整的扫描点列表
-        '''
+        """
         if self._lidar is None or not self._initialized:
             return
 
@@ -341,9 +337,9 @@ class LidarController(SubModule):
             self.handle_error(e, fatal=False, error_code="E6002")
 
     def _process_scan(self, scan_data: List[ScanPoint], mode: int) -> None:
-        '''
+        """
         :brief 根据模式分发扫描数据
-        '''
+        """
         # 过滤无效点
         valid_scan = ScanProcessor.filter_valid(scan_data)
         if not valid_scan:
@@ -356,12 +352,14 @@ class LidarController(SubModule):
             self.stateStore.set(KEY_LIDAR_NEAREST_ANGLE, nearest.angle_deg)
 
         # 发布状态事件
-        self.eventBus.publish(LidarStatusEvent(
-            source=self.module_name,
-            mode=mode,
-            nearest_distance=nearest.distance_m if nearest else 0.0,
-            nearest_angle=nearest.angle_deg if nearest else 0.0,
-        ))
+        self.eventBus.publish(
+            LidarStatusEvent(
+                source=self.module_name,
+                mode=mode,
+                nearest_distance=nearest.distance_m if nearest else 0.0,
+                nearest_angle=nearest.angle_deg if nearest else 0.0,
+            )
+        )
 
         # 分发到具体模式处理器
         if mode == self.MODE_AVOIDANCE:
@@ -378,21 +376,19 @@ class LidarController(SubModule):
         scan_data: List[ScanPoint],
         nearest: Optional[ScanPoint],
     ) -> None:
-        '''
+        """
         :brief 避障模式
         :desc
             1. 提取前方扇区 (±scan_angle/2) 的扫描数据
             2. 检测最近障碍物
             3. 距离低于阈值时，PID 控制转向避开
             4. 发布 ChassisMoveEvent 和障碍物事件
-        '''
+        """
         # 前方扇区角度范围 (以 0° 为正前方)
         half_angle = self._scan_angle / 2.0
         front_scan = ScanProcessor.filter_by_angle(
             scan_data, 360.0 - half_angle, 360.0
-        ) + ScanProcessor.filter_by_angle(
-            scan_data, 0.0, half_angle
-        )
+        ) + ScanProcessor.filter_by_angle(scan_data, 0.0, half_angle)
 
         front_nearest = ScanProcessor.find_nearest(front_scan)
 
@@ -402,15 +398,15 @@ class LidarController(SubModule):
                 self._obstacle_present = False
                 self.stateStore.set(KEY_LIDAR_OBSTACLE_PRESENT, False)
                 self.stateStore.set(KEY_NAV_OBSTACLE_DETECTED, False)
-                self.eventBus.publish(ObstacleClearedEvent(
-                    source=self.module_name
-                ))
+                self.eventBus.publish(ObstacleClearedEvent(source=self.module_name))
 
-            self.eventBus.publish(ChassisMoveEvent(
-                source=self.module_name,
-                linear_speed=self._avoidance_speed,
-                angular_speed=0.0,
-            ))
+            self.eventBus.publish(
+                ChassisMoveEvent(
+                    source=self.module_name,
+                    linear_speed=self._avoidance_speed,
+                    angular_speed=0.0,
+                )
+            )
             return
 
         # 检测到障碍物
@@ -419,16 +415,16 @@ class LidarController(SubModule):
             self.stateStore.set(KEY_LIDAR_OBSTACLE_PRESENT, True)
             self.stateStore.set(KEY_NAV_OBSTACLE_DETECTED, True)
             self.stateStore.set(KEY_NAV_OBSTACLE_DISTANCE, front_nearest.distance_m)
-            self.eventBus.publish(ObstacleDetectedEvent(
-                source=self.module_name,
-                distance=front_nearest.distance_m,
-                angle=front_nearest.angle_deg,
-            ))
+            self.eventBus.publish(
+                ObstacleDetectedEvent(
+                    source=self.module_name,
+                    distance=front_nearest.distance_m,
+                    angle=front_nearest.angle_deg,
+                )
+            )
 
         # 寻找安全方向
-        clear_angle = ScanProcessor.find_clear_direction(
-            scan_data, self._avoidance_threshold
-        )
+        clear_angle = ScanProcessor.find_clear_direction(scan_data, self._avoidance_threshold)
 
         # 计算偏航误差：将安全方向映射为角速度指令
         # 安全方向在 0-360°，转换为 [-180, 180] 的偏差
@@ -453,31 +449,35 @@ class LidarController(SubModule):
         if front_nearest.distance_m < self._avoidance_threshold * 0.4:
             linear_output = -0.1
 
-        self.eventBus.publish(ChassisMoveEvent(
-            source=self.module_name,
-            linear_speed=linear_output,
-            angular_speed=angular_output,
-        ))
+        self.eventBus.publish(
+            ChassisMoveEvent(
+                source=self.module_name,
+                linear_speed=linear_output,
+                angular_speed=angular_output,
+            )
+        )
 
     def _handle_following(
         self,
         scan_data: List[ScanPoint],
         nearest: Optional[ScanPoint],
     ) -> None:
-        '''
+        """
         :brief 跟随模式
         :desc
             1. 找到最近目标
             2. PID 控制距离保持在 target_distance
             3. PID 控制偏航角使机器人面向目标
-        '''
+        """
         if nearest is None:
             # 无目标，停止
-            self.eventBus.publish(ChassisMoveEvent(
-                source=self.module_name,
-                linear_speed=0.0,
-                angular_speed=0.0,
-            ))
+            self.eventBus.publish(
+                ChassisMoveEvent(
+                    source=self.module_name,
+                    linear_speed=0.0,
+                    angular_speed=0.0,
+                )
+            )
             return
 
         # 偏航误差：目标方位角转为 [-180, 180]
@@ -498,47 +498,47 @@ class LidarController(SubModule):
         angular_output = max(-self._max_output, min(self._max_output, angular_output))
         linear_output = max(-self._follow_speed, min(self._follow_speed, linear_output))
 
-        self.eventBus.publish(ChassisMoveEvent(
-            source=self.module_name,
-            linear_speed=linear_output,
-            angular_speed=angular_output,
-        ))
+        self.eventBus.publish(
+            ChassisMoveEvent(
+                source=self.module_name,
+                linear_speed=linear_output,
+                angular_speed=angular_output,
+            )
+        )
 
     def _handle_patrol(
         self,
         scan_data: List[ScanPoint],
         nearest: Optional[ScanPoint],
     ) -> None:
-        '''
+        """
         :brief 巡逻模式
         :desc
             1. 以 patrol_speed 匀速前进
             2. 各方向检测障碍物
             3. 遇到障碍物时转向避开
-        '''
+        """
         # 检测前方是否有障碍物
         half_angle = 60.0  # 巡逻时检测前方 ±60°
         front_scan = ScanProcessor.filter_by_angle(
             scan_data, 360.0 - half_angle, 360.0
-        ) + ScanProcessor.filter_by_angle(
-            scan_data, 0.0, half_angle
-        )
+        ) + ScanProcessor.filter_by_angle(scan_data, 0.0, half_angle)
 
         front_nearest = ScanProcessor.find_nearest(front_scan)
 
         if front_nearest is None or front_nearest.distance_m > self._avoidance_threshold:
             # 前方安全，直行
-            self.eventBus.publish(ChassisMoveEvent(
-                source=self.module_name,
-                linear_speed=self._patrol_speed,
-                angular_speed=0.0,
-            ))
+            self.eventBus.publish(
+                ChassisMoveEvent(
+                    source=self.module_name,
+                    linear_speed=self._patrol_speed,
+                    angular_speed=0.0,
+                )
+            )
             return
 
         # 前方有障碍物，寻找安全方向并转向
-        clear_angle = ScanProcessor.find_clear_direction(
-            scan_data, self._avoidance_threshold
-        )
+        clear_angle = ScanProcessor.find_clear_direction(scan_data, self._avoidance_threshold)
         yaw_error = clear_angle
         if yaw_error > 180.0:
             yaw_error -= 360.0
@@ -549,16 +549,18 @@ class LidarController(SubModule):
         angular_output = max(-self._max_output, min(self._max_output, angular_output))
 
         # 减速转弯
-        self.eventBus.publish(ChassisMoveEvent(
-            source=self.module_name,
-            linear_speed=self._patrol_speed * 0.3,
-            angular_speed=angular_output,
-        ))
+        self.eventBus.publish(
+            ChassisMoveEvent(
+                source=self.module_name,
+                linear_speed=self._patrol_speed * 0.3,
+                angular_speed=angular_output,
+            )
+        )
 
 
 # 导出
 __all__ = [
-    'LidarController',
-    'LidarModeChangeEvent',
-    'LidarStatusEvent',
+    "LidarController",
+    "LidarModeChangeEvent",
+    "LidarStatusEvent",
 ]

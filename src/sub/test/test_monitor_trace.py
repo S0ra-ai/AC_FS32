@@ -8,11 +8,27 @@ from core.monitor_trace import build_task_trace
 
 
 def test_build_task_trace_filters_and_normalizes_runtime_events():
-    trace = build_task_trace([
-        {"event_type": "LidarScanEvent", "timestamp": 1},
-        {"event_type": "PlanStepFinishedEvent", "timestamp": 2, "plan_id": "p1", "step_id": "s1", "op": "move.stop", "status": "succeeded"},
-        {"event_type": "RuntimeActionResultEvent", "timestamp": 3, "command_id": "s1", "op": "move.stop", "status": "succeeded", "message": "ok"},
-    ])
+    trace = build_task_trace(
+        [
+            {"event_type": "LidarScanEvent", "timestamp": 1},
+            {
+                "event_type": "PlanStepFinishedEvent",
+                "timestamp": 2,
+                "plan_id": "p1",
+                "step_id": "s1",
+                "op": "move.stop",
+                "status": "succeeded",
+            },
+            {
+                "event_type": "RuntimeActionResultEvent",
+                "timestamp": 3,
+                "command_id": "s1",
+                "op": "move.stop",
+                "status": "succeeded",
+                "message": "ok",
+            },
+        ]
+    )
 
     assert trace["total"] == 2
     assert trace["items"][0]["event_type"] == "PlanStepFinishedEvent"

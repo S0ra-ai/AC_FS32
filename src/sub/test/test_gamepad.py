@@ -1,4 +1,4 @@
-'''
+"""
 :brief 手柄诊断脚本
 :desc
     独立运行的手柄检测与实时输入监控工具。
@@ -20,14 +20,13 @@
 :history
     1.0.0 - 2026/03/23
         :brief 初始创建
-'''
+"""
 
 import os
 import sys
 import time
 import signal
 import platform
-from pathlib import Path
 
 # 运行标志
 _running = True
@@ -43,26 +42,28 @@ signal.signal(signal.SIGINT, _signal_handler)
 
 
 def check_inputs_library():
-    '''
+    """
     :brief 检测 inputs 库是否可用
     :return (bool, module_or_None, error_msg)
-    '''
+    """
     try:
         import inputs
+
         return True, inputs, None
     except ImportError as e:
         return False, None, str(e)
 
 
 def list_linux_devices():
-    '''
+    """
     :brief 列出 Linux /dev/input 设备
-    '''
+    """
     if platform.system() != "Linux":
         print("  ⊘ 非 Linux 平台，跳过 /dev/input 检测")
         return
 
     import glob
+
     js_devices = sorted(glob.glob("/dev/input/js*"))
     event_devices = sorted(glob.glob("/dev/input/event*"))
 
@@ -79,9 +80,9 @@ def list_linux_devices():
 
 
 def list_inputs_devices(inputs_mod):
-    '''
+    """
     :brief 使用 inputs 库枚举所有设备
-    '''
+    """
     all_devices = list(inputs_mod.devices)
     gamepads = inputs_mod.devices.gamepads
     keyboards = inputs_mod.devices.keyboards
@@ -91,7 +92,7 @@ def list_inputs_devices(inputs_mod):
     print(f"\n  总设备数: {len(all_devices)}")
     print(f"  🎮 手柄 (gamepads): {len(gamepads)}")
     for i, gp in enumerate(gamepads):
-        path = getattr(gp, '_character_device_path', '?')
+        path = getattr(gp, "_character_device_path", "?")
         print(f"    [{i}] {gp.name} ({path})")
 
     print(f"  ⌨️  键盘 (keyboards): {len(keyboards)}")
@@ -111,16 +112,16 @@ def list_inputs_devices(inputs_mod):
 
 
 def realtime_monitor(gamepad):
-    '''
+    """
     :brief 实时监控手柄输入事件
     :param gamepad: inputs GamePad 对象
-    '''
+    """
     global _running
 
-    name = getattr(gamepad, 'name', 'Unknown')
-    print(f"\n{'='*60}")
+    name = getattr(gamepad, "name", "Unknown")
+    print(f"\n{'=' * 60}")
     print(f"🎮 实时监控: {name}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print("操作手柄查看事件输出。Ctrl+C 退出。\n")
 
     # 轴和按键状态
@@ -169,7 +170,7 @@ def realtime_monitor(gamepad):
     total_time = time.time() - start_time
     print(f"\n📊 统计: {event_count} 个事件, {total_time:.1f}s")
     if axes:
-        print(f"   轴最终值:")
+        print("   轴最终值:")
         for k, v in sorted(axes.items()):
             print(f"     {k}: {v}")
     if buttons:
@@ -188,20 +189,20 @@ def main():
     print(f"   Python: {platform.python_version()}")
 
     # Step 2: Linux 设备检测
-    print(f"\n🔍 Step 1: 系统输入设备")
+    print("\n🔍 Step 1: 系统输入设备")
     list_linux_devices()
 
     # Step 3: inputs 库检测
-    print(f"\n🔍 Step 2: inputs 库检测")
+    print("\n🔍 Step 2: inputs 库检测")
     ok, inputs_mod, err = check_inputs_library()
     if not ok:
         print(f"  ✗ inputs 库不可用: {err}")
-        print(f"  💡 安装方法: uv pip install inputs")
+        print("  💡 安装方法: uv pip install inputs")
         sys.exit(1)
-    print(f"  ✓ inputs 库已加载")
+    print("  ✓ inputs 库已加载")
 
     # Step 4: 枚举设备
-    print(f"\n🔍 Step 3: 设备枚举")
+    print("\n🔍 Step 3: 设备枚举")
     gamepads = list_inputs_devices(inputs_mod)
 
     if not gamepads:

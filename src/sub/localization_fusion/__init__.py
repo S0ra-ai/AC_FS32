@@ -1,4 +1,4 @@
-'''
+"""
 :brief 定位融合子模块
 :desc
     融合命令里程计、IMU 航向角速度和 LiDAR scan-to-scan 匹配，输出可被导航门禁
@@ -11,7 +11,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief 新增定位融合与导航质量门禁基础
-'''
+"""
+
 from __future__ import annotations
 
 import math
@@ -47,10 +48,10 @@ logger = Logger.get_logger("LocalizationFusion")
 
 
 class LocalizationFusion(SubModule):
-    '''
+    """
     :brief 轻量定位融合模块
     :attention 当前实现不宣称具备完整 RF2O 精度，scan-to-scan 匹配用于约束漂移和质量门禁。
-    '''
+    """
 
     def __init__(self, eventBus, stateStore, dataBuffer, streamChannel):
         super().__init__(eventBus, stateStore, dataBuffer, streamChannel)
@@ -88,26 +89,30 @@ class LocalizationFusion(SubModule):
         self._last_scan_match_delta = (0.0, 0.0, 0.0)
 
     def initialize(self, **kwargs: Any) -> None:
-        config = self._load_config("localization_fusion", overrides=kwargs, defaults={
-            "quality": {
-                "confidence_min": 0.55,
-                "odom_timeout_s": 1.0,
-                "imu_timeout_s": 2.0,
-                "scan_timeout_s": 2.0,
-                "min_scan_points": 12,
+        config = self._load_config(
+            "localization_fusion",
+            overrides=kwargs,
+            defaults={
+                "quality": {
+                    "confidence_min": 0.55,
+                    "odom_timeout_s": 1.0,
+                    "imu_timeout_s": 2.0,
+                    "scan_timeout_s": 2.0,
+                    "min_scan_points": 12,
+                },
+                "fusion": {"yaw_gyro_alpha": 0.25},
+                "scan_matching": {
+                    "enabled": True,
+                    "min_points": 24,
+                    "acceptance": 0.45,
+                    "pose_weight": 0.45,
+                    "max_translation_m": 0.35,
+                    "max_yaw_rad": 0.35,
+                    "profile_bins": 90,
+                },
+                "map_gate": {"required": True, "accept_local_map_updates": False},
             },
-            "fusion": {"yaw_gyro_alpha": 0.25},
-            "scan_matching": {
-                "enabled": True,
-                "min_points": 24,
-                "acceptance": 0.45,
-                "pose_weight": 0.45,
-                "max_translation_m": 0.35,
-                "max_yaw_rad": 0.35,
-                "profile_bins": 90,
-            },
-            "map_gate": {"required": True, "accept_local_map_updates": False},
-        })
+        )
         quality = config.get("quality", {})
         fusion = config.get("fusion", {})
         scan_matching = config.get("scan_matching", {})
@@ -276,7 +281,9 @@ class LocalizationFusion(SubModule):
         confidence = 0.65 * yaw_confidence + 0.35 * translation_confidence
         return dx, dy, dyaw, max(0.0, min(1.0, confidence))
 
-    def _profile_yaw_delta(self, previous: List[Optional[float]], current: List[Optional[float]]) -> Tuple[float, float]:
+    def _profile_yaw_delta(
+        self, previous: List[Optional[float]], current: List[Optional[float]]
+    ) -> Tuple[float, float]:
         bins = min(len(previous), len(current))
         if bins == 0:
             return 0.0, 0.0
@@ -409,15 +416,17 @@ class LocalizationFusion(SubModule):
         self.stateStore.set(KEY_LOCALIZATION_QUALITY_STATUS, status)
         self.stateStore.set(KEY_LOCALIZATION_REASON, reason)
         self.stateStore.set(KEY_LOCALIZATION_UPDATED_AT, now if now is not None else time.time())
-        self.eventBus.publish(LocalizationQualityEvent(
-            source=self.module_name,
-            source_mode=self._source_mode(),
-            confidence=confidence,
-            valid=valid,
-            quality_status=status,
-            reason=reason,
-            map_id=self.stateStore.get(KEY_LOCALIZATION_ACTIVE_MAP_ID, ""),
-        ))
+        self.eventBus.publish(
+            LocalizationQualityEvent(
+                source=self.module_name,
+                source_mode=self._source_mode(),
+                confidence=confidence,
+                valid=valid,
+                quality_status=status,
+                reason=reason,
+                map_id=self.stateStore.get(KEY_LOCALIZATION_ACTIVE_MAP_ID, ""),
+            )
+        )
 
 
 __all__ = ["LocalizationFusion"]

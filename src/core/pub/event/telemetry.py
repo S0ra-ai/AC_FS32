@@ -1,4 +1,4 @@
-'''
+"""
 :brief Normalized robot telemetry events.
 :desc Low-rate summaries for Monitor, backend, and user frontend.
 
@@ -8,7 +8,8 @@
 :history
     0.1.0 - 2026/04/26
         :brief Add shared telemetry stream contracts
-'''
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

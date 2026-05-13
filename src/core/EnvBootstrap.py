@@ -1,4 +1,4 @@
-'''
+"""
 :brief 环境变量初始化引导
 :desc 首次启动时读取 .env 文件，将配置写入 config/ 下的 JSON 文件。
       写入完成后标记 env_imported=true，后续启动跳过。
@@ -13,13 +13,13 @@
         :brief 重构 LLM 提供商映射：aliyun/openai → local/cloud 通用格式
     1.0.0 - 2026/03/18
         :brief 初始版本
-'''
+"""
 
 import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 
 from sub.logger import Logger
 
@@ -63,20 +63,20 @@ _ENV_MAPPINGS = [
 
 
 def _parse_env_file(env_path: Path) -> Dict[str, str]:
-    '''
+    """
     :brief 解析 .env 文件
     :param env_path: .env 文件路径
     :return 键值对字典（跳过注释和空行）
-    '''
+    """
     result = {}
-    with open(env_path, 'r', encoding='utf-8') as f:
+    with open(env_path, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
-            if not line or line.startswith('#'):
+            if not line or line.startswith("#"):
                 continue
-            if '=' not in line:
+            if "=" not in line:
                 continue
-            key, _, value = line.partition('=')
+            key, _, value = line.partition("=")
             key = key.strip()
             value = value.strip()
             # 去除引号包裹
@@ -88,9 +88,9 @@ def _parse_env_file(env_path: Path) -> Dict[str, str]:
 
 
 def _parse_platform(value: str) -> int:
-    '''
+    """
     :brief 将平台名称转换为整数
-    '''
+    """
     normalized = value.lower().strip()
     if normalized == "dog":
         logger.warning("AC_FS32_PLATFORM=dog 已归档，自动回退到 car")
@@ -100,16 +100,16 @@ def _parse_platform(value: str) -> int:
 
 
 def _parse_bool(value: str) -> bool:
-    '''
+    """
     :brief 解析布尔值
-    '''
+    """
     return value.lower().strip() in ("true", "1", "yes", "on")
 
 
 def _parse_int(value: str) -> int:
-    '''
+    """
     :brief 解析整数
-    '''
+    """
     try:
         return int(value.strip())
     except ValueError:
@@ -117,17 +117,17 @@ def _parse_int(value: str) -> int:
 
 
 def _parse_upper(value: str) -> str:
-    '''
+    """
     :brief 转为大写
-    '''
+    """
     return value.strip().upper()
 
 
 def _parse_comma_list(value: str) -> list:
-    '''
+    """
     :brief 逗号分隔字符串转列表
-    '''
-    return [item.strip() for item in value.split(',') if item.strip()]
+    """
+    return [item.strip() for item in value.split(",") if item.strip()]
 
 
 _TRANSFORMS = {
@@ -140,13 +140,13 @@ _TRANSFORMS = {
 
 
 def _set_nested(data: Dict[str, Any], path: str, value: Any) -> None:
-    '''
+    """
     :brief 按点分路径设置嵌套字典值
     :param data: 目标字典
     :param path: 点分路径，如 "providers.aliyun.api_key"
     :param value: 要设置的值
-    '''
-    keys = path.split('.')
+    """
+    keys = path.split(".")
     current = data
     for key in keys[:-1]:
         if key not in current or not isinstance(current[key], dict):
@@ -156,16 +156,16 @@ def _set_nested(data: Dict[str, Any], path: str, value: Any) -> None:
 
 
 def _save_config(config_path: Path, name: str, data: Dict[str, Any]) -> None:
-    '''
+    """
     :brief 原子写入配置文件
     :param config_path: 配置目录
     :param name: 配置名（不含 .json）
     :param data: 完整配置数据（含 _meta）
-    '''
+    """
     file_path = config_path / f"{name}.json"
-    tmp_fd, tmp_path = tempfile.mkstemp(dir=str(config_path), suffix='.tmp')
+    tmp_fd, tmp_path = tempfile.mkstemp(dir=str(config_path), suffix=".tmp")
     try:
-        with os.fdopen(tmp_fd, 'w', encoding='utf-8') as f:
+        with os.fdopen(tmp_fd, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
         os.replace(tmp_path, str(file_path))
     except BaseException:
@@ -177,7 +177,7 @@ def _save_config(config_path: Path, name: str, data: Dict[str, Any]) -> None:
 
 
 def run_env_bootstrap(config_path: Path, project_root: Path) -> bool:
-    '''
+    """
     :brief 执行 .env 引导
     :desc 读取 .env 文件或 os.environ 中的 AC_FS32_* 变量，将配置写入 config/ 下的 JSON 文件。
           如果 system.json 中已标记 env_imported=true 则跳过。
@@ -185,12 +185,12 @@ def run_env_bootstrap(config_path: Path, project_root: Path) -> bool:
     :param config_path: config/ 目录路径
     :param project_root: 项目根目录
     :return True 表示执行了导入，False 表示跳过
-    '''
+    """
     # 检查是否已导入
     system_file = config_path / "system.json"
     if system_file.exists():
         try:
-            with open(system_file, 'r', encoding='utf-8') as f:
+            with open(system_file, "r", encoding="utf-8") as f:
                 system_config = json.load(f)
             if system_config.get("env_imported", False):
                 logger.debug("[EnvBootstrap] 已标记 env_imported，跳过 .env 导入")
@@ -238,7 +238,7 @@ def run_env_bootstrap(config_path: Path, project_root: Path) -> bool:
     for config_name, updates in config_updates.items():
         config_file = config_path / f"{config_name}.json"
         if config_file.exists():
-            with open(config_file, 'r', encoding='utf-8') as f:
+            with open(config_file, "r", encoding="utf-8") as f:
                 config_data = json.load(f)
         else:
             config_data = {}
@@ -252,7 +252,7 @@ def run_env_bootstrap(config_path: Path, project_root: Path) -> bool:
 
     # 标记已导入
     if system_file.exists():
-        with open(system_file, 'r', encoding='utf-8') as f:
+        with open(system_file, "r", encoding="utf-8") as f:
             system_data = json.load(f)
     else:
         system_data = {}
@@ -264,9 +264,9 @@ def run_env_bootstrap(config_path: Path, project_root: Path) -> bool:
 
 
 def _mask_sensitive(json_path: str, value: Any) -> str:
-    '''
+    """
     :brief 对敏感字段脱敏显示
-    '''
+    """
     if "api_key" in json_path and isinstance(value, str) and len(value) > 8:
         return value[:4] + "****" + value[-4:]
     return str(value)

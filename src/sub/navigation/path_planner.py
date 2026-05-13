@@ -1,4 +1,4 @@
-'''
+"""
 :brief A* 全局路径规划器
 :desc
     基于 A* 算法在占据栅格上进行全局路径规划。
@@ -10,7 +10,8 @@
 :history
     1.0.0 - 2025/01/15
         :brief 初始创建
-'''
+"""
+
 from __future__ import annotations
 
 import heapq
@@ -21,18 +22,18 @@ import numpy as np
 
 
 class AStarPlanner:
-    '''
+    """
     :brief A* 全局路径规划器
     :desc
         在占据栅格上执行 A* 搜索，输出世界坐标系下的航点列表。
         支持障碍物膨胀以保证机器人安全通行。
-    '''
+    """
 
     def __init__(self, diagonal_movement: bool = True):
-        '''
+        """
         :brief 初始化规划器
         :param diagonal_movement: 是否允许对角线运动
-        '''
+        """
         self._diagonal = diagonal_movement
 
     # ============ 障碍物膨胀 ============
@@ -43,7 +44,7 @@ class AStarPlanner:
         inflation_radius: float,
         resolution: float,
     ) -> np.ndarray:
-        '''
+        """
         :brief 膨胀障碍物
         :desc
             对占据概率栅格中的障碍物进行圆形膨胀，
@@ -52,7 +53,7 @@ class AStarPlanner:
         :param inflation_radius: 膨胀半径 (m)
         :param resolution: 栅格分辨率 (m/cell)
         :return: 膨胀后的栅格副本
-        '''
+        """
         radius_cells = int(math.ceil(inflation_radius / resolution))
         if radius_cells <= 0:
             return grid.copy()
@@ -88,7 +89,7 @@ class AStarPlanner:
         resolution: float,
         origin: Tuple[float, float],
     ) -> Optional[List[Tuple[float, float]]]:
-        '''
+        """
         :brief 执行 A* 路径规划
         :param start: 起点世界坐标 (x, y) (m)
         :param goal: 终点世界坐标 (x, y) (m)
@@ -96,7 +97,7 @@ class AStarPlanner:
         :param resolution: 栅格分辨率 (m/cell)
         :param origin: 栅格原点世界坐标 (origin_x, origin_y) (m)
         :return: 航点列表 [(x, y), ...] 或 None（无可行路径）
-        '''
+        """
         # 世界坐标 → 栅格坐标
         sx = int(round((start[0] - origin[0]) / resolution))
         sy = int(round((start[1] - origin[1]) / resolution))
@@ -120,9 +121,14 @@ class AStarPlanner:
         # 邻居方向
         if self._diagonal:
             neighbors = [
-                (-1, -1), (-1, 0), (-1, 1),
-                (0, -1),           (0, 1),
-                (1, -1),  (1, 0),  (1, 1),
+                (-1, -1),
+                (-1, 0),
+                (-1, 1),
+                (0, -1),
+                (0, 1),
+                (1, -1),
+                (1, 0),
+                (1, 1),
             ]
         else:
             neighbors = [(-1, 0), (0, -1), (0, 1), (1, 0)]
@@ -140,9 +146,7 @@ class AStarPlanner:
 
             # 到达终点
             if cx == gx and cy == gy:
-                return self._reconstruct_path(
-                    came_from, (gx, gy), start, resolution, origin
-                )
+                return self._reconstruct_path(came_from, (gx, gy), start, resolution, origin)
 
             # 避免重复扩展（通过 g_score 判断是否已有更优路径）
             current_g = g_score.get((cx, cy))
@@ -180,9 +184,9 @@ class AStarPlanner:
         resolution: float,
         origin: Tuple[float, float],
     ) -> List[Tuple[float, float]]:
-        '''
+        """
         :brief 回溯路径并转换为世界坐标
-        '''
+        """
         path_cells: List[Tuple[int, int]] = []
         current = goal_cell
         while current in came_from:

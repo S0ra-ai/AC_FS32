@@ -1,4 +1,4 @@
-'''
+"""
 :brief RestartCounter 单元测试
 :desc
     验证 src/core/RestartCounter.py 的滑动窗口策略：
@@ -16,7 +16,8 @@
 :history
     1.0.0 - 2026/04/27
         :brief 初始版本（RES-05）
-'''
+"""
+
 import sys
 import threading
 import time
@@ -31,7 +32,6 @@ from core.RestartCounter import RestartCounter
 
 
 class TestRestartCounter(unittest.TestCase):
-
     def test_record_returns_running_count(self):
         c = RestartCounter(window_seconds=300.0)
         self.assertEqual(c.record("mod_a"), 1)
@@ -40,16 +40,16 @@ class TestRestartCounter(unittest.TestCase):
         self.assertEqual(c.count("mod_a"), 3)
 
     def test_is_exceeded_uses_strict_greater_than(self):
-        '''threshold=3 表示 > 3 才算超过，与旧 attempt > MAX_RESTART_ATTEMPTS 一致'''
+        """threshold=3 表示 > 3 才算超过，与旧 attempt > MAX_RESTART_ATTEMPTS 一致"""
         c = RestartCounter(window_seconds=300.0)
         for _ in range(3):
             c.record("mod_a")
         self.assertFalse(c.is_exceeded("mod_a", 3))  # 3 not > 3
         c.record("mod_a")  # 第 4 次
-        self.assertTrue(c.is_exceeded("mod_a", 3))   # 4 > 3
+        self.assertTrue(c.is_exceeded("mod_a", 3))  # 4 > 3
 
     def test_window_expiry(self):
-        '''窗口外的旧记录在下一次 record/count 时自动剔除'''
+        """窗口外的旧记录在下一次 record/count 时自动剔除"""
         c = RestartCounter(window_seconds=300.0)
         base = 10000.0
         with patch("core.RestartCounter.time.monotonic") as mock_t:
@@ -68,16 +68,16 @@ class TestRestartCounter(unittest.TestCase):
             self.assertEqual(c.count("mod_a"), 1)
 
     def test_partial_expiry(self):
-        '''部分记录过期：保留窗口内的'''
+        """部分记录过期：保留窗口内的"""
         c = RestartCounter(window_seconds=100.0)
         base = 5000.0
         with patch("core.RestartCounter.time.monotonic") as mock_t:
             mock_t.return_value = base
-            c.record("mod_a")     # t=5000
+            c.record("mod_a")  # t=5000
             mock_t.return_value = base + 50
-            c.record("mod_a")     # t=5050
+            c.record("mod_a")  # t=5050
             mock_t.return_value = base + 90
-            c.record("mod_a")     # t=5090
+            c.record("mod_a")  # t=5090
             self.assertEqual(c.count("mod_a"), 3)
 
             # 推进到 t=5101 -> 窗口为 (5001, 5101], t=5000 过期
@@ -125,7 +125,7 @@ class TestRestartCounter(unittest.TestCase):
             self.assertEqual(snap, {})
 
     def test_thread_safety(self):
-        '''100 线程 × 50 次并发 record，最终计数应 = 5000'''
+        """100 线程 × 50 次并发 record，最终计数应 = 5000"""
         c = RestartCounter(window_seconds=600.0)
         N_THREADS = 100
         N_PER_THREAD = 50
@@ -145,7 +145,7 @@ class TestRestartCounter(unittest.TestCase):
         self.assertEqual(c.count("shared_mod"), N_THREADS * N_PER_THREAD)
 
     def test_thread_safety_mixed_operations(self):
-        '''并发 record/reset/snapshot 不抛异常、不出现竞态崩溃'''
+        """并发 record/reset/snapshot 不抛异常、不出现竞态崩溃"""
         c = RestartCounter(window_seconds=600.0)
         stop = threading.Event()
         errors = []
@@ -188,7 +188,7 @@ class TestRestartCounter(unittest.TestCase):
         self.assertEqual(errors, [], f"Concurrent ops raised: {errors}")
 
     def test_record_latency_under_1ms(self):
-        '''单次 record 应在 1ms 内完成（性能约束）'''
+        """单次 record 应在 1ms 内完成（性能约束）"""
         c = RestartCounter(window_seconds=300.0)
         # 预热并填充少量记录
         for _ in range(100):
@@ -202,8 +202,7 @@ class TestRestartCounter(unittest.TestCase):
             if elapsed > max_latency:
                 max_latency = elapsed
         # 容忍 GC/调度抖动放宽到 5ms 上限做硬性失败防护
-        self.assertLess(max_latency, 0.005,
-                        f"record() max latency {max_latency*1000:.2f}ms exceeds 5ms")
+        self.assertLess(max_latency, 0.005, f"record() max latency {max_latency * 1000:.2f}ms exceeds 5ms")
 
     def test_invalid_window(self):
         with self.assertRaises(ValueError):
