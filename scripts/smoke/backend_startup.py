@@ -6,7 +6,7 @@
            统计 status_code 分布；500 视为失败
         3) 验证 deprecated 路由 /api/fitness/*, /api/teacher/* 返回 410
         4) 对所有 /ws/* WebSocket 端点尝试握手
-        5) 输出 JSON + Markdown 报告至 docs/api/SMOKE_REPORT.md
+        5) 输出 JSON + Markdown 报告至 doc/api/SMOKE_REPORT.md
 
 :author AC_FS32
 :date 2026/04/27
@@ -32,7 +32,7 @@ if str(ROOT) not in sys.path:
 from fastapi.testclient import TestClient  # noqa: E402
 
 OK_STATUS = {200, 201, 202, 204, 401, 403, 404, 405, 410, 422}
-REPORT_PATH = ROOT / "docs" / "api" / "SMOKE_REPORT.md"
+REPORT_PATH = ROOT / "doc" / "api" / "SMOKE_REPORT.md"
 
 
 def _has_required_query(op: dict) -> bool:
@@ -279,8 +279,8 @@ def main() -> int:
     md_lines.append("- `backend/mapping/router.py` — BE-06 job status / enqueue / cancel / artifact 查询端点")
     md_lines.append("- `scripts/smoke/backend_startup.py` — BE-02 smoke + BE-04 WS 契约检查")
     md_lines.append("- `scripts/smoke/compute_worker.py` — BE-06 worker API/产物/失败态 smoke")
-    md_lines.append("- `docs/api/SMOKE_REPORT.md` — 本报告（可重跑覆盖）")
-    md_lines.append("- `docs/api/COMPUTE_WORKER.md` — BE-06 worker 启动、配置与 API 契约")
+    md_lines.append("- `doc/api/SMOKE_REPORT.md` — 本报告（可重跑覆盖）")
+    md_lines.append("- `doc/api/COMPUTE_WORKER.md` — BE-06 worker 启动、配置与 API 契约")
     md_lines.append("")
     md_lines.append("## 7. 未解决项 / TODO")
     md_lines.append("")

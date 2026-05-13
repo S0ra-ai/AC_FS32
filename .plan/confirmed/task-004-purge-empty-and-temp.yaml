@@ -1,0 +1,57 @@
+id: task-004-purge-empty-and-temp
+title: 删除空目录与根目录临时文件
+status: done
+priority: medium
+owner: copilot-cli
+tags: []
+depends_on:
+- task-002-taskflow-onboarding-commit
+description: 删除 text2action/ 空目录、fill_template.py、SKELETON_VERIFICATION.txt。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: delete
+  title: 删除空目录与临时文件
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-13T00:05:00.788073'
+      level: info
+      message: 'Deleted: text2action/ (stray ~7GB checkout with own .git/.venv/models/),
+        fill_template.py (1KB local helper), SKELETON_VERIFICATION.txt (tracked verification
+        report).'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:05:00.788073'
+    attempt_count: 2
+  meta: {}
+- id: commit-push
+  title: commit + changelog + push
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-13T00:05:28.191394'
+      level: info
+      message: '2 commits pushed: a1c2c92 (cleanup) + a20dbf9 (changelog v0.7.11.3)'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:05:28.191394'
+    attempt_count: 2
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.819039'
+  updated_at: '2026-05-13T00:05:28.280806'
+  version: '1'

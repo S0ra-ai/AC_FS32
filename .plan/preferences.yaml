@@ -1,0 +1,26 @@
+changelog:
+  allow_duplicate_versions: false
+  archive_dir: docs/changelog
+  indentation: four-space-colon-dsl
+  minor_split_line_threshold: 300
+  normalize_existing_duplicates: true
+  path: CHANGELOG
+  version_policy: extended-semver
+execution:
+  default_retry: 0
+  default_step_timeout: null
+  max_concurrent_tasks: 1
+git:
+  branch_model: gitflow
+  remote_mode: pr
+  use_gh: true
+issue:
+  close_after_merge: true
+  split_broad_issues: true
+  subissue_assignee: '@me'
+release:
+  delete_finished_branches: true
+  prerelease_default: rc.1
+  push_tags: false
+watcher:
+  polling: false

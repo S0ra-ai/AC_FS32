@@ -1,0 +1,57 @@
+id: task-008-branch-prune
+title: 清理已合并的本地与远程分支
+status: todo
+priority: medium
+owner: copilot-cli
+tags: []
+depends_on:
+- task-007-doc-sync
+description: git cherry 判定 + 批量删本地与远程，保留 main/develop/pi/* 与 backup tag。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: dry-run
+  title: git cherry 生成删除清单
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: delete-local
+  title: 删本地分支
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+- id: delete-remote
+  title: 删远程分支
+  status: todo
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs: []
+    attempt_count: 0
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.988817'
+  updated_at: '2026-05-12T23:57:32.988817'
+  version: '1'

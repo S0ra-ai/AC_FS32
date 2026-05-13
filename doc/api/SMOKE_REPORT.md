@@ -64,8 +64,8 @@
 - `backend/mapping/router.py` — BE-06 job status / enqueue / cancel / artifact 查询端点
 - `scripts/smoke/backend_startup.py` — BE-02 smoke + BE-04 WS 契约检查
 - `scripts/smoke/compute_worker.py` — BE-06 worker API/产物/失败态 smoke
-- `docs/api/SMOKE_REPORT.md` — 本报告（可重跑覆盖）
-- `docs/api/COMPUTE_WORKER.md` — BE-06 worker 启动、配置与 API 契约
+- `doc/api/SMOKE_REPORT.md` — 本报告（可重跑覆盖）
+- `doc/api/COMPUTE_WORKER.md` — BE-06 worker 启动、配置与 API 契约
 
 ## 7. 未解决项 / TODO
 

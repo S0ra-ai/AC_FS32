@@ -1,0 +1,14 @@
+Backend: http://127.0.0.1:8000
+
+StatusCode Content
+---------- -------
+       200 {"status":"ok","ts":"2026-04-28T22:00:25.006923Z","version":"0.7.1"}
+
+
+Frontend: http://127.0.0.1:5173
+
+StatusCode Content
+---------- -------
+       200 <!DOCTYPE html>…
+
+

@@ -801,3 +801,16 @@ class TestMainController:
 | 直接放弃推锅 | Netflix味 | 华为味 | Musk味 | 拼多多味 |
 | 完成但质量烂 | Jobs味 | 阿里味 | Netflix味 | 腾讯味 |
 | 没搜索就猜 | 百度味 | 字节味 | 阿里味 | 华为味 |
+
+<!-- taskflow-copilot:start -->
+## TaskFlow Project Binding
+
+- project_id: `ac_fs32`
+- MCP server name: `taskflow`
+- Before TaskFlow writes, call `validate_project_binding(project_id=`ac_fs32`)`.
+- Before TaskFlow writes, call `get_runtime_info(project_id=`ac_fs32`)` and confirm the registered `.plan/`.
+- For ordinary TaskFlow MCP tools, ordinary TaskFlow MCP tools must pass `project_id` on every call.
+- Do not pass `plan_dir` or `project_dir` to ordinary TaskFlow MCP tools; those selectors are diagnostic-only.
+- Do not create GitHub issues proactively. Issue workflow starts only when the user asks to solve existing issue work.
+- Follow TaskFlow MCP tools for Git Flow, CHANGELOG, versioning, release, pre-release, and hotfix work.
+<!-- taskflow-copilot:end -->

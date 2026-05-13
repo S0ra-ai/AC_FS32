@@ -1,0 +1,83 @@
+id: task-003-archive-legacy-docs
+title: 归档 legacy docs/ 到 bak/legacy_docs/
+status: done
+priority: high
+owner: copilot-cli
+tags: []
+depends_on:
+- task-002-taskflow-onboarding-commit
+description: 把根目录 docs/ 整体迁移到 bak/legacy_docs/，并附 README 标注来源。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: move
+  title: git mv docs bak/legacy_docs
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-13T00:01:17.908036'
+      level: info
+      message: 'PLAN DEVIATION: docs/ was not legacy puppyfit but current backend
+        API docs (BE-02/04/06). Merged 4 files docs/api/* -> doc/api/* via git mv
+        to unify under single doc root.'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:01:17.908036'
+    attempt_count: 2
+  meta: {}
+- id: readme
+  title: 写 bak/legacy_docs/README.md
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-13T00:01:17.996723'
+      level: info
+      message: 'README skipped: not archiving legacy snapshot, just merging current
+        docs/api into doc/api.'
+      agent: copilot-cli
+    - timestamp: '2026-05-13T00:01:48.910756'
+      level: info
+      message: 'Updated 5 references docs/api -> doc/api in backend/README.md (2),
+        scripts/smoke/backend_startup.py (3 lines: docstring, REPORT_PATH, md_lines),
+        doc/api/SMOKE_REPORT.md (2). No README.md needed for new bak/legacy folder
+        since we just merged paths.'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:01:48.910756'
+    attempt_count: 2
+  meta: {}
+- id: commit-push
+  title: commit + changelog + push
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-13T00:03:17.842952'
+      level: info
+      message: '2 commits pushed: 7b9a98e (refactor) + ed7d66b (changelog v0.7.11.2).
+        CHANGELOG manually prepended to preserve project format.'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:03:17.842952'
+    attempt_count: 2
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.776059'
+  updated_at: '2026-05-13T00:03:17.905964'
+  version: '1'

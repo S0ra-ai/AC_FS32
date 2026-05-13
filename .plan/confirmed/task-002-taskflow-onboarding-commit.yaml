@@ -1,0 +1,73 @@
+id: task-002-taskflow-onboarding-commit
+title: 提交 TaskFlow 接入产物
+status: done
+priority: high
+owner: copilot-cli
+tags: []
+depends_on:
+- task-001-repo-cleanup-baseline
+description: 提交 TaskFlow 安装写入的 .github/copilot-instructions.md 与 .plan/index.yaml、preferences.yaml。
+execution:
+  mode: sequential
+  retry: 0
+steps:
+- id: commit
+  title: 暂存 + 提交 TaskFlow 安装产物
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-12T23:58:37.230418'
+      level: info
+      message: commit a2b6b95 (12 files, +603)
+      agent: copilot-cli
+    last_run: '2026-05-12T23:58:37.230418'
+    attempt_count: 2
+  meta: {}
+- id: changelog
+  title: record_changelog_entry + 校验
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-13T00:00:16.812051'
+      level: info
+      message: v0.7.11.1 entry prepended to CHANGELOG manually (TaskFlow DSL writer
+        was destructive - rolled back via backup tag, then amended)
+      agent: copilot-cli
+    last_run: '2026-05-13T00:00:16.812051'
+    attempt_count: 2
+  meta: {}
+- id: push
+  title: push 到 feature/zhixun-home-charts
+  status: done
+  owner: copilot-cli
+  depends_on: []
+  execution:
+    mode: sequential
+    retry: 0
+  trace:
+    logs:
+    - timestamp: '2026-05-13T00:00:24.809304'
+      level: info
+      message: 'force-with-lease pushed: 9562dfb...0e31b6e feature/zhixun-home-charts'
+      agent: copilot-cli
+    last_run: '2026-05-13T00:00:24.809304'
+    attempt_count: 2
+  meta: {}
+outputs: []
+trace:
+  logs: []
+  attempt_count: 0
+meta:
+  created_at: '2026-05-12T23:57:32.746441'
+  updated_at: '2026-05-13T00:00:24.857869'
+  version: '1'
