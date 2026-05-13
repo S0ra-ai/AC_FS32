@@ -65,6 +65,18 @@
       }
     },
     {
+      "path": "pages/showcase/bedroom-inspection",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/showcase/product-effects",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/tasks/tasks",
       "style": {
         "navigationStyle": "custom"
