@@ -1,4 +1,16 @@
-v0.7.11.1 - 2026-05-13 (a2b6b95) [feature/zhixun-home-charts]
+v0.7.11.2 - 2026-05-13 (7b9a98e) [feature/zhixun-home-charts]
+
+### Refactored
+- **文档根目录统一**：合并 `docs/api/` -> `doc/api/`，移除根目录重复 docs/
+  - git mv 4 个文件：`COMPUTE_WORKER.md` `SMOKE_REPORT.md` `SMOKE_REPORT.json` `WEBSOCKET_PROTOCOL.md`
+  - `backend/README.md`：修正 2 处链接 docs/api -> doc/api
+  - `scripts/smoke/backend_startup.py`：修正 REPORT_PATH 与文档列表 3 处引用
+  - `doc/api/SMOKE_REPORT.md`：同步 2 处自引用
+
+### Notes
+- 任务来源：task-003-archive-legacy-docs（计划修正：docs/ 实为 BE-02/04/06 当前 API 文档，非 puppyfit 旧快照，故采用合并策略而非归档）
+
+---v0.7.11.1 - 2026-05-13 (a2b6b95) [feature/zhixun-home-charts]
 
 ### Added
 - **TaskFlow 接入**：在仓库中安装 TaskFlow 插件并完成 ac_fs32 项目绑定
