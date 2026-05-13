@@ -1,4 +1,16 @@
-v0.7.11.6 - 2026-05-13 (18e5593) [develop]
+v0.7.11.7 - 2026-05-13 (c57a303) [develop]
+
+### Chore (Branch Cleanup)
+- Deleted 18 fully-merged local branches (cherry-empty against develop): feature/be-01-archive-fitness-teacher, feature/be-04-ws-protocol, feature/zhixun-aud-04-events, feature/zhixun-aud-07-drill, feature/zhixun-audits-docs, feature/zhixun-doc-03-ui-guide, feature/zhixun-ds-04-core-components, feature/zhixun-ds-05-routing, feature/zhixun-ds-06-pinia-stores, feature/zhixun-ds-06-stores, feature/zhixun-pages-all, feature/zhixun-res-01-watchdog, feature/zhixun-res-02-watchdog, feature/zhixun-res-06-remote-rescue, merge/final, merge/wave3, merge/wave4, merge/wave5
+- Deleted 7 remote (origin) merged branches: feature/zhixun-audits-docs, feature/zhixun-pages-all, feature/zhixun-ds-04-core-components, feature/zhixun-ds-05-routing, feature/zhixun-ds-06-pinia-stores, feature/zhixun-res-01-watchdog, feature/zhixun-res-06-remote-rescue
+- Kept: main, develop, pi/*, backup/before-cleanup-20260513 tag
+- Kept (待人工审阅): 19 feature/* branches with cherry-non-empty diffs (likely squash-merge artifacts) — chore/doc-01-cleanup, feature/res-04-systemd, feature/zhixun-be-03..06, feature/zhixun-ds-01..03/06-pinia-stores-clean/07/08, feature/zhixun-res-02-liveness/03/07-11
+
+### Notes
+- 任务来源：task-008-branch-prune
+- 备份 tag `backup/before-cleanup-20260513` 已推到 origin，删除可全部恢复
+
+---v0.7.11.6 - 2026-05-13 (18e5593) [develop]
 
 ### Documentation
 - README: 项目结构补 `bak/` 与 `.plan/`，文档表新增 TaskFlow + CONTRIBUTING 入口
