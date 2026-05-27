@@ -292,3 +292,7 @@ dkms.conf
 .playwright-mcp/
 # Git worktrees
 .worktrees/
+
+# Local submission documents
+报名表.docx
+查新报告.docx
