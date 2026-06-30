@@ -4,7 +4,6 @@
       使用状态机管理交互生命周期，支持多轮对话。
       支持动作执行结果反馈（ActionResultEvent）。
 
-:author AI
 :date 2026/03/18
 :version 1.1.0
 :history

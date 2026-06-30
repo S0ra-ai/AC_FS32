@@ -1,7 +1,6 @@
 """
 :brief 系统生命周期相关事件
 
-:author k1d
 :date 2026/01/04
 :version 1.0.0
 :history

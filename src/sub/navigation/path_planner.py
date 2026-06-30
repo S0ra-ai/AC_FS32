@@ -4,7 +4,6 @@
     基于 A* 算法在占据栅格上进行全局路径规划。
     支持障碍物膨胀和对角线运动。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.0.0
 :history

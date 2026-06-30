@@ -1,7 +1,6 @@
 '''
 :brief Generate local TTS audio for showcase recording pages.
 
-:author AI
 :date 2026/04/30
 :version 1.0.0
 :history

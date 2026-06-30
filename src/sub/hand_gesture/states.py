@@ -2,7 +2,6 @@
 :brief 手势识别模块状态键定义
 :desc 定义手势识别模块使用的状态键
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

@@ -4,7 +4,6 @@
     提供占据栅格地图的保存和加载功能。
     栅格数据存储为 numpy .npy 文件，元数据存储为 JSON 文件。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief 设备路由
 :desc 提供设备注册、查询、更新、删除及状态查询接口。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

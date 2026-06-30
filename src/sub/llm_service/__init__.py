@@ -11,7 +11,6 @@
       - 提示词模板管理（config/prompts/）
       - RAG 知识库检索（config/knowledge/）
 
-:author AI
 :date 2025/07/15
 :version 1.0.0
 :history

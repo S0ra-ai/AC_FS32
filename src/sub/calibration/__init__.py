@@ -6,7 +6,6 @@
     通过事件触发校准流程，校准结果保存到配置文件。
     所有校准在后台线程中执行，不阻塞事件循环。
 
-:author Hiwonder, AI
 :date 2025/01/15
 :version 1.2.0
 :history

@@ -8,7 +8,6 @@
     库文件位于 src/lib/puppy_kinematics.so，仅在 Linux/ARM 上可用。
     Windows 平台上自动降级为空操作，所有方法安全返回。
 
-:author AI
 :date 2026/03/18
 :version 1.0.1
 :history

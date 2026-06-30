@@ -2,7 +2,6 @@
 :brief 主控私有事件定义
 :desc 仅供主控内部使用的事件
 
-:author k1d
 :date 2026/01/07
 :version 1.0.0
 :history

@@ -5,7 +5,6 @@
     在速度空间中采样，对每条预测轨迹进行多维度评分，
     选择最优 (v, ω) 速度指令。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.0.0
 :history

@@ -3,7 +3,6 @@
 :desc 此文件已迁移至 core/utils/color_detector.py，保留仅为兼容过渡。
       新代码请使用: from core.utils.color_detector import ColorDetector
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

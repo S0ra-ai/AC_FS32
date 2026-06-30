@@ -2,7 +2,6 @@
 :brief 地图模块 REST 路由
 :desc 提供地图 CRUD、建图启停及栅格图片导出端点。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

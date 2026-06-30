@@ -2,7 +2,6 @@
 :brief 设备模块 Pydantic 数据模型
 :desc 定义设备注册、详情、更新等请求/响应模型。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

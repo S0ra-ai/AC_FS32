@@ -2,7 +2,6 @@
 :brief RES-07 资源监控守护
 :desc 后台采集温度、内存、磁盘与电池指标，触发降级/SAFE 和轻量资源保护动作。
 
-:author AI
 :date 2026/04/27
 :version 1.0.0
 :history

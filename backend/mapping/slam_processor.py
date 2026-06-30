@@ -2,7 +2,6 @@
 :brief SLAM 栅格地图处理器
 :desc 接收 LiDAR 扫描数据与位姿，维护每台设备的占据栅格地图。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

@@ -4,7 +4,6 @@
     监控已注册组件的心跳时间戳；组件超过配置超时时间未上报心跳时，
     发布 FatalSubsystemErrorEvent 交给 MainController 既有致命错误/重启链路处理。
 
-:author k1d
 :date 2026/04/27
 :version 1.0.0
 :history

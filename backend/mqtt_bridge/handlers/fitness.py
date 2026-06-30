@@ -2,7 +2,6 @@
 :brief 健身数据 MQTT 处理器
 :desc 接收设备上报的运动训练数据，写入 exercise_sessions 表。
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

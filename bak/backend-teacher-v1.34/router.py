@@ -3,7 +3,6 @@
 :desc 提供教师查看学生、管理任务、查看统计等端点。
      仅限 teacher 或 admin 角色访问。
 
-:author AI Assistant
 :date 2026/03/21
 :version 1.0.0
 :history

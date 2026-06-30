@@ -5,7 +5,6 @@
     Media Foundation 是 Windows 7 及以上版本的标准摄像头接口，推荐使用。
     DirectShow 是较旧的接口，兼容性较好，但可能不支持某些新特性。
 
-:author k1d
 :date 2025/12/28
 :version 0.1.0
 :history

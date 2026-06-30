@@ -2,7 +2,6 @@
 :brief 语音识别模块
 :desc 提供基于 ASR 提供者模式的实时语音识别功能，支持 Whisper 离线和阿里云在线识别
 
-:author xwj
 :date 2026/01/04
 :version 1.3.1
 :history

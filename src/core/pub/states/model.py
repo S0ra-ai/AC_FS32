@@ -2,7 +2,6 @@
 :brief 模型管理器状态键定义
 :desc 定义模型管理器的运行状态和模型注册信息
 
-:author k1d
 :date 2026/01/04
 :version 1.0.0
 :history

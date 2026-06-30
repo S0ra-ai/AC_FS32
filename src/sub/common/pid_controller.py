@@ -3,7 +3,6 @@
 :desc 此文件已迁移至 core/utils/pid_controller.py，保留仅为兼容过渡。
       新代码请使用: from core.utils.pid_controller import PIDController
 
-:author AI Assistant
 :date 2025/01/20
 :version 1.0.0
 :history

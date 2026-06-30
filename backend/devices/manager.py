@@ -2,7 +2,6 @@
 :brief 设备管理器
 :desc 提供设备注册、心跳更新、在线检测等业务逻辑封装。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

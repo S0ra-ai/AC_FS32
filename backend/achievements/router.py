@@ -2,7 +2,6 @@
 :brief 成就系统路由
 :desc 提供用户成就查询、可用成就列表及成就检查解锁端点。
 
-:author AI Assistant
 :date 2026/03/21
 :version 1.0.0
 :history

@@ -3,7 +3,6 @@
 :desc 基于 OpenCV QRCodeDetector 的实时 QR 码识别。
      支持连续检测和去重，零额外依赖。
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

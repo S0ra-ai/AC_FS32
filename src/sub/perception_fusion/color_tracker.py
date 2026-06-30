@@ -2,7 +2,6 @@
 :brief 色块追踪算法
 :desc LAB 色彩空间分割 + PID 控制追踪器，从 bak/ ROS2 代码迁移重构
 
-:author Hiwonder, AI
 :date 2025/07/15
 :version 1.0.0
 :history

@@ -19,7 +19,6 @@
     - 使用 get_config() 获取当前配置
     - 重启时使用 _save_config_to_store() 和 _load_config_from_store() 保留配置
 
-:author zzc
 :date 2026/01/04
 :version 1.2.0
 :history

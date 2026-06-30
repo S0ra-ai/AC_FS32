@@ -4,7 +4,6 @@
     验证 WatchdogService 心跳超时、持续心跳、注册注销，以及
     EventBus/SubModule 自动心跳集成。
 
-:author k1d
 :date 2026/04/27
 :version 1.0.0
 :history

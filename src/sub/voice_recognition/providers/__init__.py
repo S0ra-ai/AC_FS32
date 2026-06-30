@@ -2,7 +2,6 @@
 :brief ASR 提供者注册表
 :desc 导出所有 ASR 提供者类，供 VoiceRecognition 模块按配置动态选择
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

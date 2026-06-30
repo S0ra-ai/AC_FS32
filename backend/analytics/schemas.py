@@ -2,7 +2,6 @@
 :brief 分析模块 Pydantic 模型
 :desc 定义遥测查询参数与摘要响应模型。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

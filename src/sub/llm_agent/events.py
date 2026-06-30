@@ -3,7 +3,6 @@
 :desc 定义 LLM Agent 模块内部使用的事件类。
       注意：LLMModelSwitchEvent 已移至 sub.llm_service.events
 
-:author AI
 :date 2025/07/15
 :version 2.0.0
 :history

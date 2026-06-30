@@ -12,7 +12,6 @@
 
     参考: bak/src/app/app/lidar_controller.py
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

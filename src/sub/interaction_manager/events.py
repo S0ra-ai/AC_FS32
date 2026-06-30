@@ -1,6 +1,5 @@
 """
 :brief 交互管理器事件
-:author AI
 :date 2026/03/18
 :version 1.0.1
 :history

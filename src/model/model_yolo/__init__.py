@@ -2,7 +2,6 @@
 :brief YOLOv8 模型加载器
 :desc 通过 ModelManager 自动发现和管理 YOLOv8 模型
 
-:author AI Assistant
 :date 2025/01/20
 :version 2.0.0
 :history

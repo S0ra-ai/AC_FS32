@@ -2,7 +2,6 @@
 :brief AI/LLM 相关公共事件
 :desc 定义 AI Agent 请求、响应、动作执行、动作结果等事件
 
-:author AI
 :date 2026/03/18
 :version 1.1.0
 :history

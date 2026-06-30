@@ -3,7 +3,6 @@
 :desc 自动发现并管理 LLM Provider 插件。
       内置 Provider 从本目录加载，自定义 Provider 从 custom_providers_path 加载。
 
-:author AI
 :date 2025/07/15
 :version 2.0.0
 :history

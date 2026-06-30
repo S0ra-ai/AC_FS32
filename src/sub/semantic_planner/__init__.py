@@ -4,7 +4,6 @@
     Produces preview plans from local deterministic hot-command routes.
     It does not execute actions; execution is owned by PlanExecutor.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

@@ -3,7 +3,6 @@
 :desc 包含所有 P0 和 P1 优先级端点的实现框架。
       实际实现应替换函数体中的 pass，遵循既有的 ApiResponse 响应模式。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 '''

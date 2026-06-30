@@ -2,7 +2,6 @@
 :brief RES-06 远程救援通道公共事件
 :desc 定义车端接收远程救援命令与返回执行结果的事件契约。
 
-:author Copilot
 :date 2026/04/27
 :version 1.0.0
 :history

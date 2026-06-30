@@ -2,7 +2,6 @@
 :brief 定位融合公共事件
 :desc 发布融合后的机器人位姿和定位质量，供导航、遥测、Monitor 和后端桥接使用。
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

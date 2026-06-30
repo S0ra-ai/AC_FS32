@@ -2,7 +2,6 @@
 :brief 统一 WebSocket 协议常量与心跳工具
 :desc 为后端 WebSocket 端点提供统一 close code、app-level ping/pong 与空闲超时处理。
 
-:author AC_FS32
 :date 2026/04/27
 :version 1.0.0
 :history

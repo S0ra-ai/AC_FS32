@@ -2,7 +2,6 @@
 :brief 遥测数据处理器
 :desc 接收设备遥测消息，写入数据库并更新设备心跳时间戳。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

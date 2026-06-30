@@ -2,7 +2,6 @@
 :brief Backend access to the shared robot Action Registry.
 :desc Loads config/action_registry.json so backend planning/control uses the same release-time op catalog as robot edge.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

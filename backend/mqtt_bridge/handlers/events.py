@@ -2,7 +2,6 @@
 :brief 设备事件处理器
 :desc 接收设备上报的事件消息（错误、状态变更等），记录日志并存储关键事件。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

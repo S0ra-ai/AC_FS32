@@ -5,7 +5,6 @@
     计算角速度修正系数。参考 bak/src/calibration/calibrate_angular.py (ROS2 版本)，
     重写为事件驱动架构。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.0.0
 :history

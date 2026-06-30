@@ -4,7 +4,6 @@
     提供配置文件的统一加载、缓存、热重载、版本管理功能。
     所有子模块应通过 ConfigManager 加载配置。
 
-:author k1d
 :date 2026/02/05
 :version 1.1.0
 :history

@@ -2,7 +2,6 @@
 :brief Compute Worker 测试
 :desc 测试 SLAM 处理、artifact 生成和 worker 逻辑
 
-:author AC_FS32
 :date 2026/03/24
 :version 1.0.0
 :history

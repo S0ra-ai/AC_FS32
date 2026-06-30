@@ -4,7 +4,6 @@
     状态键命名规范：module.feature.property
     此包包含系统所有公共状态键定义，按模块分类。
 
-:author k1d
 :date 2026/01/04
 :version 1.1.0
 :history

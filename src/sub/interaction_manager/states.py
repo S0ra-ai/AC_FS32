@@ -1,7 +1,6 @@
 """
 :brief 交互管理器状态键定义
 :desc 定义交互管理器使用的所有状态键、状态值枚举和默认值
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

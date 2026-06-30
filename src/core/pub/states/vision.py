@@ -2,7 +2,6 @@
 :brief 视觉模块状态键定义
 :desc 定义目标追踪、YOLO 检测、手势识别、巡线等视觉相关状态
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

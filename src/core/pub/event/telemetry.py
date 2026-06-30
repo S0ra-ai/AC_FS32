@@ -2,7 +2,6 @@
 :brief Normalized robot telemetry events.
 :desc Low-rate summaries for Monitor, backend, and user frontend.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

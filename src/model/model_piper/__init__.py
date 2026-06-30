@@ -3,7 +3,6 @@
 :brief Piper TTS 模型加载器
 :desc 管理 Piper TTS 模型的下载、验证和路径管理，符合项目的 ModelLoader 接口规范
 
-:author xwj
 :date 2026/01/09
 :version 1.0.0
 :history

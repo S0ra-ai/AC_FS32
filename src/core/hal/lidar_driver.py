@@ -2,7 +2,6 @@
 :brief LiDAR 设备驱动
 :desc MS200/LD19/A1/G4 等 LiDAR 设备的串口通信驱动
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

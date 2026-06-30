@@ -2,7 +2,6 @@
 :brief 主控内部状态键
 :desc 主控内部诊断和监控相关状态
 
-:author k1d
 :date 2026/01/07
 :version 1.0.0
 :history

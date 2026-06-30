@@ -1,7 +1,6 @@
 """
 :brief WebSocket 流数据事件定义
 
-:author
 :date 2026/03/19
 :version 1.0.0
 :history

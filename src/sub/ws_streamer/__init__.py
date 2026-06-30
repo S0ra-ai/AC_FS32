@@ -5,7 +5,6 @@
       接收后端处理结果（如处理后的地图更新）→ DataBuffer。
       支持自动重连、背压控制（队列满时丢弃最旧帧）。
 
-:author
 :date 2026/03/19
 :version 1.0.3
 :history

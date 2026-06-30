@@ -4,7 +4,6 @@
     本模块已迁移至 sub.common.pid_controller，
     此处保留重导出以兼容外部引用。
 
-:author AI
 :date 2026/03/18
 :version 1.1.0
 :history

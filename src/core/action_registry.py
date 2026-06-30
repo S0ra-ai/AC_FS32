@@ -4,7 +4,6 @@
     Product-level action catalog shared by robot edge, backend, Monitor,
     and user frontend. This is a contract, not a dynamic user plugin system.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

@@ -2,7 +2,6 @@
 :brief MQTT 客户端事件定义
 :desc 定义 MQTT 连接状态和远程控制相关事件
 
-:author
 :date 2026/03/19
 :version 1.0.0
 :history

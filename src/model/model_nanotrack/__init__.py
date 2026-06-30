@@ -2,7 +2,6 @@
 :brief NanoTrack 目标跟踪模型加载器
 :desc 管理 NanoTrack ONNX 模型（backbone + head），用于实时目标跟踪
 
-:author AI
 :date 2026/03/18
 :version 1.1.0
 :history

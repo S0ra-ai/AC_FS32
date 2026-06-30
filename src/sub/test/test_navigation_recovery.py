@@ -2,7 +2,6 @@
 :brief 导航恢复行为测试
 :desc 覆盖 no_progress、zero_velocity、oscillation_heading、后方障碍跳过后退等场景
 
-:author AC_FS32
 :date 2025/07/10
 :version 1.0.0
 :history

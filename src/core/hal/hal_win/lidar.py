@@ -4,7 +4,6 @@
     提供 LiDAR 模拟器用于 Windows 开发环境测试。
     生成模拟的 360° 扫描数据（圆形房间 + 随机障碍物）。
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

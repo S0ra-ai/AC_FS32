@@ -10,7 +10,6 @@
     - ActionGroupPlayer: 预录动作组回放
     - IMU 自平衡透传
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

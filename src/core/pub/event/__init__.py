@@ -2,7 +2,6 @@
 :brief 公共事件导出
 :desc 统一导出所有公共事件类
 
-:author k1d
 :date 2026/01/04
 :version 1.1.0
 :history

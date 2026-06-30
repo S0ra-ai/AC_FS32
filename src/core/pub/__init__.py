@@ -2,7 +2,6 @@
 :brief 公共模块导出
 :desc 包含系统公共事件和状态定义
 
-:author k1d
 :date 2026/01/04
 :version 1.0.0
 :history

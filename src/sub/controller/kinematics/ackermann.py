@@ -10,7 +10,6 @@
         - 电机转速 rps = v / (π × d)，其中 d=车轮直径
         - 舵机脉宽 = center + range × (δ / max_angle)
 
-:author AI
 :date 2026/03/18
 :version 1.1.0
 :history

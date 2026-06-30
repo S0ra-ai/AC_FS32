@@ -2,7 +2,6 @@
 :brief COS 存储管理器单元测试
 :desc 覆盖 disabled fallback、URL 生成、checksum 验证。
 
-:author AC_FS32
 :date 2026/03/24
 :version 1.0.0
 :history

@@ -6,7 +6,6 @@
       内部使用 FusionEngine 进行卡尔曼滤波和最近邻匹配，
       使用 ObstacleTracker 为障碍物分配一致 ID。
 
-:author Hiwonder
 :date 2025/01/15
 :version 2.0.1
 :history

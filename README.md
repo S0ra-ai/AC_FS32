@@ -203,4 +203,4 @@ AC_FS32/
 
 ## 📄 License
 
-[MPL-2.0](LICENSE) © [k1d](https://github.com/ZhuchenZhong)
+[MPL-2.0](LICENSE)

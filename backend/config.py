@@ -4,7 +4,6 @@
      涵盖数据库、JWT 认证、MQTT 通信、LLM 服务及 CORS 策略。
      DEBUG=true 时 MQTT 自动切换到本地 broker。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.1.0
 :history

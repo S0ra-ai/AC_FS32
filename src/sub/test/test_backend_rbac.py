@@ -2,7 +2,6 @@
 :brief 后端 RBAC 设备级权限测试
 :desc 覆盖 admin/operator/viewer 对设备的访问控制
 
-:author AC_FS32
 :date 2025/07/10
 :version 1.0.0
 :history

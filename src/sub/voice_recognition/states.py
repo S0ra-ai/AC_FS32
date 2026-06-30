@@ -2,7 +2,6 @@
 :brief 语音识别模块状态键定义
 :desc 定义语音识别模块的所有状态键、常量和枚举
 
-:author xwj
 :date 2026/01/04
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief 定位融合公共状态键
 :desc 定义导航和 Monitor 可共用的融合位姿、质量和地图激活状态。
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

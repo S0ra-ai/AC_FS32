@@ -2,7 +2,6 @@
 :brief NanoTrack 目标追踪模块状态键定义
 :desc 定义 NanoTrack 模块使用的所有状态键、默认值和状态枚举
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

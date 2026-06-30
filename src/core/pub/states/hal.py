@@ -2,7 +2,6 @@
 :brief 硬件抽象层状态键定义
 :desc 定义硬件设备的可用性状态和设备ID
 
-:author k1d
 :date 2026/01/04
 :version 1.1.0
 :history

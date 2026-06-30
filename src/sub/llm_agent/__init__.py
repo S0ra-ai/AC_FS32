@@ -14,7 +14,6 @@
     - 意图分类（question/command/calibration/config）
     - 前置条件检查与动作结果反馈
 
-:author AI
 :date 2025/07/15
 :version 2.2.2
 :history

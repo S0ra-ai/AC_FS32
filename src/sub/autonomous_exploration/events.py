@@ -2,7 +2,6 @@
 :brief 自主探索事件定义
 :desc 定义前沿探索启动、停止和状态事件。
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

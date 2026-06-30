@@ -2,7 +2,6 @@
 :brief 通用音效播放器
 :desc 提供事件驱动的音效播放能力，支持异步播放和优先级控制
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

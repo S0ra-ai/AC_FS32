@@ -3,7 +3,6 @@
 :desc 基于 OpenAI Whisper 模型的离线 ASR 实现，
       从原 VoiceRecognition 模块提取模型加载、音频增强、VAD 和转录逻辑
 
-:author AI
 :date 2026/03/18
 :version 1.1.0
 :history

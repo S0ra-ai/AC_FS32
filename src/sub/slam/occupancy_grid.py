@@ -4,7 +4,6 @@
     基于 numpy 的 2D 占据栅格实现，采用 log-odds 表示法。
     支持 Bresenham 光线投射更新和概率化输出。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.0.0
 :history

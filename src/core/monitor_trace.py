@@ -2,7 +2,6 @@
 :brief Monitor task trace normalization helpers.
 :desc Extracts semantic/runtime/navigation/exploration event history into a compact task trace.
 
-:author AI
 :date 2026/04/27
 :version 0.1.0
 :history

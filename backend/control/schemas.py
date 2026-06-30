@@ -2,7 +2,6 @@
 :brief 控制模块请求 / 响应模型
 :desc 定义设备控制指令的 Pydantic 模型。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

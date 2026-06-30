@@ -10,7 +10,6 @@
         POLL_INTERVAL - 轮询间隔秒数 (默认 5)
         DATA_DIR      - 数据目录 (默认 ./data/compute)
 
-:author AC_FS32
 :date 2026/03/24
 :version 1.0.0
 :history

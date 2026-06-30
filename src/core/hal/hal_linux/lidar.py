@@ -4,7 +4,6 @@
     基于 LidarDriver 的 Linux 平台 LiDAR 实现。
     支持自动检测串口设备，优先检查 udev 符号链接 (/dev/ldlidar, /dev/lidar)。
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

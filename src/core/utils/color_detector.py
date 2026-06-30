@@ -2,7 +2,6 @@
 :brief 颜色检测器
 :desc 基于 LAB 颜色空间的目标颜色检测，支持多颜色阈值配置
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

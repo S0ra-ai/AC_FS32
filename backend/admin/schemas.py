@@ -2,7 +2,6 @@
 :brief 管理后台 Pydantic 数据模型
 :desc 定义管理后台各接口的请求/响应模型。
 
-:author AI Assistant
 :date 2026/03/21
 :version 1.0.0
 :history

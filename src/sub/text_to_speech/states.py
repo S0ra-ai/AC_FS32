@@ -4,7 +4,6 @@
 :desc
     定义了TTS模块使用的所有状态键、默认值和常量
 
-:author xwj
 :date 2026/01/09
 :version 1.0.0
 :history

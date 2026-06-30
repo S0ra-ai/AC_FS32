@@ -2,7 +2,6 @@
 :brief JWT 令牌处理
 :desc 提供令牌创建、验证及 FastAPI 依赖注入（get_current_user）。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

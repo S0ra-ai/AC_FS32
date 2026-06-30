@@ -5,7 +5,6 @@
     订阅里程计和 LiDAR 数据，维护栅格地图并发布地图更新事件。
     支持地图保存/加载和后台自动保存。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.2.1
 :history

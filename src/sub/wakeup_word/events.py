@@ -2,7 +2,6 @@
 :brief 唤醒词检测模块事件定义
 :desc 定义唤醒词检测相关的事件类型
 
-:author s0ra
 :date 2026/01/06
 :version 0.1.0
 :history

@@ -2,7 +2,6 @@
 :brief 数据库初始化
 :desc 创建全部数据表，并在首次启动时插入默认管理员账户和默认运动项目。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.1.0
 :history

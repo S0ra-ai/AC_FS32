@@ -2,7 +2,6 @@
 :brief LiDAR 行为控制器
 :desc 三模式 LiDAR 控制器（避障/跟随/守卫），从 bak/ ROS2 代码迁移重构
 
-:author Hiwonder, AI
 :date 2025/07/15
 :version 1.0.0
 :history

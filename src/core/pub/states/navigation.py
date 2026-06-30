@@ -2,7 +2,6 @@
 :brief 导航模块状态键定义
 :desc 定义 LiDAR、障碍物检测、SLAM、导航等状态
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

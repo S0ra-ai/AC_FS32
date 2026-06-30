@@ -2,7 +2,6 @@
 :brief RES-06 远程救援服务测试
 :desc 覆盖签名校验、状态快照、日志限制与模块重启事件发布。
 
-:author Copilot
 :date 2026/04/27
 :version 1.0.0
 :history

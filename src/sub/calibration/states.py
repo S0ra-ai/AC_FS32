@@ -2,7 +2,6 @@
 :brief 校准模块状态键定义
 :desc 定义校准模块在 StateStore 中使用的所有状态键。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.1.0
 :history

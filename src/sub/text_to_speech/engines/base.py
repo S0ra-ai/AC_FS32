@@ -2,7 +2,6 @@
 :brief TTS 引擎抽象基类
 :desc 定义语音合成引擎的统一接口，支持离线/在线策略切换
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

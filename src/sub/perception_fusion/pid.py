@@ -2,7 +2,6 @@
 :brief PID 控制器
 :desc 通用增量式 PID 控制器，用于视觉追踪和导航控制
 
-:author Hiwonder, AI
 :date 2025/07/15
 :version 1.0.0
 :history

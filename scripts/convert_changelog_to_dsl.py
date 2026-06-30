@@ -121,7 +121,6 @@ def render_entry(e):
 header = """\
 '''
 :project AC_FS32 - 智能机器人控制系统
-:author k1d (https://github.com/ZhuchenZhong)
 :desc 记录项目的重大变更和版本历史
 :version 0.7.11.10
 :last_update 2026/05/13

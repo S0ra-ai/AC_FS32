@@ -3,7 +3,6 @@
 :desc 封装腾讯云 COS 预签名 URL 生成、校验和删除。
      COS disabled 时回退到本地 data/artifacts/ 文件存储。
 
-:author AC_FS32
 :date 2026/03/24
 :version 1.0.0
 :history

@@ -4,7 +4,6 @@
 :desc
     定义了TTS模块的所有事件，用于模块间通信
 
-:author xwj
 :date 2026/01/09
 :version 1.0.0
 :history

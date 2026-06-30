@@ -2,7 +2,6 @@
 :brief 感知融合模块摄像头集成测试
 :desc 使用OpenCV获取真实摄像头数据，测试视觉避障和障碍物融合功能
 
-:author slt
 :date 2026/01/10
 :version 1.0.0
 :history

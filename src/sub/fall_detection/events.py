@@ -1,7 +1,6 @@
 """
 :brief 跌倒检测事件定义
 
-:author AI
 :date 2026/03/19
 :version 1.0.1
 :history

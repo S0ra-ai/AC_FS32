@@ -2,7 +2,6 @@
 :brief 语音识别模块事件定义
 :desc 定义语音识别模块的所有事件类
 
-:author xwj
 :date 2026/01/04
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief 主程序入口
 :desc 实例化 MainController 并启动系统，支持 --init / --test / --upload / --debug 模式
 
-:author k1d
 :date 2025/12/27
 :version 2.1.0
 :history

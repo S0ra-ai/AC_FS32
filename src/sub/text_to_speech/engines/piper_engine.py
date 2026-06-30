@@ -3,7 +3,6 @@
 :desc 基于 Piper TTS 的离线语音合成实现，
       从原 TextToSpeechController 模块提取模型加载和合成逻辑
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

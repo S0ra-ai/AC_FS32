@@ -12,7 +12,6 @@
     使用方法：python test_dog_movement_tts.py
     需在树莓派 (Linux/ARM) 上运行，连接 STM32 电机驱动板。
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

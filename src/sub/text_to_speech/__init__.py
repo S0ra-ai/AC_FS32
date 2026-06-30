@@ -5,7 +5,6 @@
     提供语音合成功能，支持多引擎切换（Piper 离线 / Aliyun 在线）
     通过 config/text_to_speech.json 的 engine 字段选择引擎，采用事件驱动架构
 
-:author xwj
 :date 2026/01/09
 :version 1.3.0
 :history

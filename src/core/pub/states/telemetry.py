@@ -1,7 +1,6 @@
 """
 :brief Normalized telemetry state keys.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

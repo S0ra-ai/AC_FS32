@@ -2,7 +2,6 @@
 :brief 对话模块数据模型
 :desc 定义对话请求/响应、命令动作、语音请求等 Pydantic 模型
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

@@ -5,7 +5,6 @@
     通过状态机管理跟随流程（IDLE → SEARCHING → FOLLOWING → LOST），
     使用 PID 控制器平滑跟踪目标人员，并融合 LiDAR 数据进行障碍物规避。
 
-:author AI
 :date 2026/03/18
 :version 1.0.1
 :history

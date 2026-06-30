@@ -4,7 +4,6 @@
      参考 bak/puppyfit_ws/src/pose_counter/pose_counter/core/situp_counter.py。
      使用 MoveNet 17 关键点中的肩(5,6)和髋(11,12)进行判定。
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

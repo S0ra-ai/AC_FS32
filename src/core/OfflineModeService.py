@@ -2,7 +2,6 @@
 :brief RES-08 离线模式与本地降级服务
 :desc 监控后端/MQTT/WS 连通性，超时进入 DEGRADED 离线行为，并维护轻量本地环形缓冲。
 
-:author AI
 :date 2026/04/27
 :version 1.0.0
 :history

@@ -4,7 +4,6 @@
     基于 picamera2 的树莓派摄像头驱动实现。
     也支持 OpenCV 作为后备方案。
 
-:author k1d
 :date 2026/02/05
 :version 1.0.0
 :history

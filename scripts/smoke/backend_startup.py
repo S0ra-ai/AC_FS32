@@ -8,7 +8,6 @@
         4) 对所有 /ws/* WebSocket 端点尝试握手
         5) 输出 JSON + Markdown 报告至 doc/api/SMOKE_REPORT.md
 
-:author AC_FS32
 :date 2026/04/27
 :version 1.0.0
 :history

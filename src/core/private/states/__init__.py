@@ -2,7 +2,6 @@
 :brief 主控私有状态键定义
 :desc 仅供主控内部使用的状态键
 
-:author k1d
 :date 2026/01/07
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief LLM Service 状态键定义
 :desc 定义 LLM Service 模块在 StateStore 中使用的键
 
-:author AI
 :date 2025/07/15
 :version 1.0.0
 :history

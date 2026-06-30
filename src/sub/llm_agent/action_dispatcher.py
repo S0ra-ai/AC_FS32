@@ -4,7 +4,6 @@
       加载动作定义，动态导入事件类并发布事件。支持 function calling 格式和
       正则 fallback。支持前置条件检查与 ActionResultEvent 反馈。
 
-:author AI
 :date 2025/07/15
 :version 2.1.0
 :history

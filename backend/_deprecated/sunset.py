@@ -4,7 +4,6 @@
       路由保留 30 天占位，统一返回 410 Gone，并通过 Sunset/Deprecation 响应头通知调用方。
       源代码已归档至 bak/backend-fitness-v1.34/ 与 bak/backend-teacher-v1.34/。
 
-:author AC_FS32
 :date 2026/04/27
 :version 1.0.0
 :history

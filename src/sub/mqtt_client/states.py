@@ -2,7 +2,6 @@
 :brief MQTT 客户端状态键定义
 :desc 定义 MQTT 客户端在 StateStore 中的状态键
 
-:author
 :date 2026/03/19
 :version 1.0.0
 :history

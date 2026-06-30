@@ -4,7 +4,6 @@
     基于 SLAM 栅格地图选择前沿目标，驱动 navigation 前往未探索区域。
     探索失败时按配置收缩半径，完成后可返回起点并触发地图保存。
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

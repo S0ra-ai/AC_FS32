@@ -2,7 +2,6 @@
 :brief RES-08 离线模式服务测试
 :desc 覆盖超时降级、心跳保活、重连 flush 和本地环形缓冲容量。
 
-:author AI
 :date 2026/04/27
 :version 1.0.0
 :history

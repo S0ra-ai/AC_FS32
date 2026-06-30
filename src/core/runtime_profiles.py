@@ -2,7 +2,6 @@
 :brief Runtime profile helpers.
 :desc Applies named deployment profiles to submodule configuration without mutating source JSON.
 
-:author AI
 :date 2026/04/27
 :version 0.1.0
 :history

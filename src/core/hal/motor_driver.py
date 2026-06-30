@@ -9,7 +9,6 @@
         发送看门狗心跳帧给 STM32; STM32 在 500ms 未收到帧时触发自动急停。
         协议契约见 doc/STM32_WATCHDOG_PROTOCOL.md (FuncID/subcmd/握手/恢复)。
 
-:author k1d
 :date 2026/02/05
 :version 1.2.0
 :history

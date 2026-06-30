@@ -2,7 +2,6 @@
 :brief RES-07 资源状态键定义
 :desc ResourceGuard 写入 CPU 温度、内存、磁盘、电池快照和最近保护动作。
 
-:author AI
 :date 2026/04/27
 :version 1.0.0
 :history

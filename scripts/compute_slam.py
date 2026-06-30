@@ -5,7 +5,6 @@
     复用 src/sub/slam/occupancy_grid.py 的 OccupancyGrid 类，
     从建图会话帧数据生成占据栅格地图。
 
-:author AC_FS32
 :date 2026/03/24
 :version 1.0.0
 :history

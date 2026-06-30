@@ -5,7 +5,6 @@
     执行推理，将检测结果通过 DetectionResultEvent 发布到事件总线。
     支持 CPU 和 CUDA 设备，模型通过 ModelManager 管理。
 
-:author AI
 :date 2026/03/18
 :version 2.0.0
 :history

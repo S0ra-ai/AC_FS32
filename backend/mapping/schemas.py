@@ -2,7 +2,6 @@
 :brief 地图模块 Pydantic 模型
 :desc 定义地图信息、创建请求及栅格数据传输模型。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

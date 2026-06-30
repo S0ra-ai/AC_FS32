@@ -2,7 +2,6 @@
 :brief SLAM 模块私有状态键定义
 :desc 定义 SLAM 模块内部使用的附加状态键
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.1.0
 :history

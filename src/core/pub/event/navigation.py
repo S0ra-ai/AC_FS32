@@ -2,7 +2,6 @@
 :brief 导航相关公共事件
 :desc 定义 LiDAR 扫描、障碍物检测、导航目标、地图更新等事件
 
-:author AI
 :date 2026/03/18
 :version 1.1.0
 :history

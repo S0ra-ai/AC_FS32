@@ -2,7 +2,6 @@
 :brief 前端 API 缓存策略与 Redis 配置指南
 :desc 完整的缓存设计、Key 命名规范、TTL 配置、失效策略
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 '''

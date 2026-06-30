@@ -3,7 +3,6 @@
 :desc 供 RES-04 systemd healthcheck.sh 与外部探针使用。与现有 /api/health 并存，
       无需鉴权、无前缀，返回精简 JSON。
 
-:author AC_FS32
 :date 2026/04/27
 :version 1.0.0
 :history

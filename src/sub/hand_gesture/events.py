@@ -2,7 +2,6 @@
 :brief 手势识别模块事件定义
 :desc 手势模块内部事件（公共事件 GestureDetectedEvent 在 core.pub.event.vision 中定义）
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

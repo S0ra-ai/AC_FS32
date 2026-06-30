@@ -2,7 +2,6 @@
 :brief 目标追踪模块状态键定义
 :desc 定义目标追踪模块使用的状态键
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

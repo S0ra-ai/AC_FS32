@@ -2,7 +2,6 @@
 :brief 命令构建与执行器
 :desc 将 CommandAction 转换为 MQTT 命令并发送到设备
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

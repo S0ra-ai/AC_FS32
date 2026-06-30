@@ -2,7 +2,6 @@
 :brief LLM Agent 模块状态键定义
 :desc 定义 LLM Agent 模块在 StateStore 中使用的键
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

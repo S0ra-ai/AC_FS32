@@ -18,7 +18,6 @@
       --test quick    快速自检 (Phase 1-3)
       --test full     完整测试 (Phase 1-6)
 
-:author AI
 :date 2026/03/22
 :version 2.0.0
 :history

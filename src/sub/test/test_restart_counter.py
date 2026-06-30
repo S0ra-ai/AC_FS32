@@ -10,7 +10,6 @@
 
     使用 monkeypatch 时间替代实际 sleep 加速测试。
 
-:author k1d
 :date 2026/04/27
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief LiDAR 控制器状态键定义
 :desc 定义 LiDAR 控制器子模块使用的所有状态键
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

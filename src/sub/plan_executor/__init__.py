@@ -5,7 +5,6 @@
     It publishes real adapter events and waits for configured observation
     events before marking a step successful.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

@@ -2,7 +2,6 @@
 :brief LLM Service 事件定义
 :desc 定义 LLM Service 模块的事件类
 
-:author AI
 :date 2025/07/15
 :version 1.0.0
 :history

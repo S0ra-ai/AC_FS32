@@ -6,7 +6,6 @@
     - FollowStopEvent: 停止跟随
     - FollowStatusEvent: 跟随状态更新
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

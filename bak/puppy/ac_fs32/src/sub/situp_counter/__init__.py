@@ -5,7 +5,6 @@
      支持语音播报引导、倒计时、MQTT 数据上报。
      替代 MediaPipe Pose (aarch64 不可用)。
 
-:author AI
 :date 2026/03/19
 :version 1.0.1
 :history

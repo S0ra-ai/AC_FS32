@@ -2,7 +2,6 @@
 :brief 核心工具模块
 :desc 存放跨子模块共享的工具类（PIDController、ColorDetector 等）
 
-:author AI Assistant
 :date 2026/03/19
 :version 1.0.0
 :history

@@ -1,7 +1,6 @@
 """
 :brief 硬件控制相关事件
 
-:author k1d
 :date 2026/01/04
 :version 1.3.0
 :history

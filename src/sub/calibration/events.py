@@ -2,7 +2,6 @@
 :brief 校准模块事件定义
 :desc 定义校准过程中使用的所有事件类型，包括校准请求、停止、进度和结果事件。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.1.0
 :history

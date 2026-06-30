@@ -2,7 +2,6 @@
 :brief 控制命令构建器
 :desc 提供各类设备控制指令的构建方法，输出标准化的 MQTT 命令字典。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

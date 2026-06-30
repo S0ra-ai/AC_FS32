@@ -3,7 +3,6 @@
 :desc 提供 check_device_access 依赖函数，控制用户对设备资源的访问权限。
      admin 角色可访问所有设备；operator/viewer 只能访问 own/shared 设备。
 
-:author AC_FS32
 :date 2025/07/10
 :version 1.0.0
 :history

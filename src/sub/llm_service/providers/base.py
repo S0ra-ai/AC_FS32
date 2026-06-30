@@ -3,7 +3,6 @@
 :desc 定义所有 LLM Provider 必须实现的接口。
       自定义 Provider 只需继承此类并实现 initialize / chat / shutdown 三个方法。
 
-:author AI
 :date 2025/07/15
 :version 2.0.0
 :history

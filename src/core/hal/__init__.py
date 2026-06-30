@@ -4,7 +4,6 @@
     根据运行平台自动选择对应的硬件驱动实现。
     支持平台: Windows, Linux (包括树莓派)
 
-:author k1d
 :date 2026/02/05
 :version 1.2.0
 :history

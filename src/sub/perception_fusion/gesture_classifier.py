@@ -2,7 +2,6 @@
 :brief 手势方向分类器
 :desc 基于 cv2.fitLine 的手势运动方向分类，从 bak/ ROS2 代码迁移重构
 
-:author Hiwonder, AI
 :date 2025/07/15
 :version 1.0.0
 :history

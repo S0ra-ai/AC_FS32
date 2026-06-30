@@ -2,7 +2,6 @@
 :brief 工作流引擎相关事件
 :desc 定义工作流的生命周期事件, 用于工作流状态变更通知和步骤执行跟踪
 
-:author k1d
 :date 2026/03/21
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief 导航模块私有事件定义
 :desc 定义导航模块内部使用的控制事件
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.1.0
 :history

@@ -8,7 +8,6 @@
     线程安全：所有公开方法用 threading.Lock 保护。
     性能：所有操作均为 O(过期条目数)，单次调用通常 < 1ms。
 
-:author k1d
 :date 2026/04/27
 :version 1.0.0
 :history

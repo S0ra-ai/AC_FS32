@@ -7,7 +7,6 @@
     支持两种唤醒方式：
     - software: 基于音频特征的软件 VAD 检测（默认）
     - wonderecho: WonderEchoPro 硬件串口唤醒
-:author s0ra
 :date 2026/01/06
 :version 0.4.1
 :history

@@ -4,7 +4,6 @@
     定义 LiDAR 控制器子模块的模块私有事件，
     包括模式切换事件和状态上报事件。
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

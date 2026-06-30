@@ -8,7 +8,6 @@
 
     线程安全：使用 threading.Lock 保护状态，threading.Event 作为停止信号。
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

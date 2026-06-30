@@ -2,7 +2,6 @@
 :brief 底盘控制模块测试脚本
 :desc 测试ChassisController模块的初始化、配置加载、事件处理等功能
 
-:author yy
 :date 2026/01/05
 :version 0.3.0
 :history

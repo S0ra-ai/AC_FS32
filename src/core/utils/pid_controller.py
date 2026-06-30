@@ -2,7 +2,6 @@
 :brief 共享 PID 控制器
 :desc 供 object_tracking, line_following, lidar_controller 等模块使用
 
-:author AI Assistant
 :date 2025/01/20
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief 对话引擎
 :desc 核心编排器，串联上下文管理、LLM 调用、工作流规划和命令执行
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.1.0
 :history

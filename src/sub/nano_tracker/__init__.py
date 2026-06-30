@@ -4,7 +4,6 @@
      支持任意目标的实时追踪和 PID 跟踪控制。
      从 bak/ 迁移并适配事件驱动架构。
 
-:author AI
 :date 2026/03/19
 :version 1.0.2
 :history

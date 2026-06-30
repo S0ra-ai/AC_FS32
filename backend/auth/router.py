@@ -2,7 +2,6 @@
 :brief 认证路由
 :desc 提供注册、登录、令牌刷新及当前用户信息接口。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

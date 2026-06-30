@@ -2,7 +2,6 @@
 :brief 相机帧中继缓存
 :desc 保存机器人通过 msgpack stream 上报的最新真实相机帧，供后端 MJPEG 接口转发。
 
-:author AC_FS32
 :date 2026/04/26
 :version 0.1.0
 :history

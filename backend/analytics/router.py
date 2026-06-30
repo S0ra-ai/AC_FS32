@@ -2,7 +2,6 @@
 :brief 分析模块 REST 路由
 :desc 提供遥测数据查询、设备摘要及数据清理端点。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

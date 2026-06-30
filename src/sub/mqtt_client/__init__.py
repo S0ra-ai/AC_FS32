@@ -12,7 +12,6 @@
       - ac_fs32/{device_id}/control      ← 远程控制指令 [QoS 1]
       - ac_fs32/{device_id}/config       ← 配置更新推送 [QoS 1]
 
-:author
 :date 2026/03/19
 :version 1.1.1
 :history

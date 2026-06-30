@@ -2,7 +2,6 @@
 :brief QR 码检测事件定义
 :desc 定义 QR 码检测模块的所有事件类
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

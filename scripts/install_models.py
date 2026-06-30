@@ -20,7 +20,6 @@
       python scripts/install_models.py --status      # 仅检查状态
       python scripts/install_models.py --prefer-original  # 跳过 COS, 使用原始源
 
-:author AI
 :date 2026/03/22
 :version 1.3.0
 :history

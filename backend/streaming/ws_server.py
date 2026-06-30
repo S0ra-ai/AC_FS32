@@ -2,7 +2,6 @@
 :brief WebSocket 连接管理器
 :desc 管理前端客户端的 WebSocket 连接，支持按设备分组广播。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

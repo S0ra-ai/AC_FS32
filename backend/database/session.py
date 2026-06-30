@@ -3,7 +3,6 @@
 :desc 提供引擎创建、会话工厂及依赖注入生成器。
      使用 SQLAlchemy 2.0 同步风格。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

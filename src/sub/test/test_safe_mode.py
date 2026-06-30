@@ -2,7 +2,6 @@
 :brief RES-03 三级降级模式测试
 :desc 验证系统模式初始化、fatal 计数降级、模式事件和 SAFE 安全停机路径。
 
-:author AI
 :date 2026/04/27
 :version 1.0.0
 :history

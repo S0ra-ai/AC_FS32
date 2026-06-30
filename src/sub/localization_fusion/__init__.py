@@ -5,7 +5,6 @@
     使用的 LocalizationPoseEvent 与定位质量状态。该模块不伪造外部 RF2O/轮速反馈；
     扫描匹配仅在真实 LiDAR scan_points 足够且匹配置信度达标时参与位姿融合。
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

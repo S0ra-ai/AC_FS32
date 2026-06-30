@@ -2,7 +2,6 @@
 :brief RES-06 远程救援服务
 :desc 验证、审计并执行远程救援命令，提供日志拉取、状态快照和安全恢复入口。
 
-:author Copilot
 :date 2026/04/27
 :version 1.0.0
 :history

@@ -8,7 +8,6 @@
       3) stop_watchdog 后无任何残留写入 (静默期)
       4) 串口写入连续失败到达阈值时发布 SubsystemErrorEvent
 
-:author AI
 :date 2026/04/30
 :version 1.0.0
 """

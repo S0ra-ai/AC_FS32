@@ -3,7 +3,6 @@
 :desc 加载 config/knowledge/ 下的 Markdown 知识文件，
       提供关键词匹配检索，将相关片段注入 LLM 提示词上下文
 
-:author AI
 :date 2025/07/15
 :version 1.0.0
 :history

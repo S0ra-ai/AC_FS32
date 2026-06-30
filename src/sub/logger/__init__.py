@@ -2,7 +2,6 @@
 :brief 日志模块
 :description 提供统一的日志管理功能，支持多级别日志、文件轮转和动态级别调整
 
-:author k1d
 :date 2025/12/28
 :version 0.3.0
 :history

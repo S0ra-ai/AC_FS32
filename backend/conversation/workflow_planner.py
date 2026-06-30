@@ -2,7 +2,6 @@
 :brief 工作流规划器
 :desc 利用 LLM 函数调用能力，将用户自然语言指令解析为结构化机器人动作
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

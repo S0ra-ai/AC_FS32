@@ -2,7 +2,6 @@
 :brief 对话模块
 :desc 提供自然语言对话、意图识别、工作流规划和机器人命令执行能力
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

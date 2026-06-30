@@ -2,7 +2,6 @@
 :brief LLM 客户端
 :desc 封装 OpenAI 兼容 API 的调用，支持普通对话与流式输出
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

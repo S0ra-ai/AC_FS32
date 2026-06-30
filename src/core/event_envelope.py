@@ -4,7 +4,6 @@
     Keeps legacy Event dataclasses compatible while adding a normalized
     metadata/payload shape for Monitor, backend, and user-facing traces.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

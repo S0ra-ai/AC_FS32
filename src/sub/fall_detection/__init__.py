@@ -4,7 +4,6 @@
      使用关键点平均高度 + 3帧时序缓冲判定跌倒。
      替代 MediaPipe Pose (aarch64 不可用)。
 
-:author AI
 :date 2026/03/19
 :version 1.0.2
 :history

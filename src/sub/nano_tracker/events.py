@@ -1,7 +1,6 @@
 """
 :brief 目标追踪模块事件
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 """

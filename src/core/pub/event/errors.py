@@ -1,7 +1,6 @@
 """
 :brief 错误相关事件
 
-:author k1d
 :date 2026/01/04
 :version 2.0.0
 :history

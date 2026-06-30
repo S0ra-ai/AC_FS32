@@ -3,7 +3,6 @@
 :desc 提供文本对话、历史管理和 WebSocket 实时对话（流式 chunk）接口。
      所有 HTTP 端点均需认证，user_id 从 JWT token 提取。
 
-:author AC_FS32
 :date 2026/03/19
 :version 3.1.0
 :history

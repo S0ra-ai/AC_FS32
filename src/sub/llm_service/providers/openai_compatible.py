@@ -8,7 +8,6 @@
       通过 base_url + api_key + model 三要素即可对接任意后端。
       向后兼容旧配置格式（models.default / models.vision / host）。
 
-:author Copilot
 :date 2025/07/15
 :version 1.0.0
 :history

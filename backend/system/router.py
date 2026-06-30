@@ -3,7 +3,6 @@
 :desc 提供系统状态、性能监控、模块列表、HAL 设备状态、配置读写及关机接口。
      供前端 Dashboard 和 Settings 页面使用。
 
-:author AC_FS32
 :date 2026/03/19
 :version 2.0.0
 :history

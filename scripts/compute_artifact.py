@@ -4,7 +4,6 @@
     为 compute worker 提供 artifact bundle 生成（PNG 可视化 + JSON 元数据 + SHA256 校验）
     以及向 backend REST API 上传产物报告的功能。
 
-:author AC_FS32
 :date 2026/03/24
 :version 1.0.0
 :history

@@ -5,7 +5,6 @@
     使用 MediaPipe 检测手部 21 个关键点，通过 GestureClassifier
     分类手势，并根据配置中的手势-动作映射发布相应控制事件。
 
-:author AI
 :date 2026/03/18
 :version 1.0.1
 :history

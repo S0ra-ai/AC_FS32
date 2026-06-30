@@ -2,7 +2,6 @@
 :brief 日志模块事件定义
 :desc 定义日志模块的所有事件类
 
-:author k1d
 :date 2025/12/28
 :version 0.1.0
 :history

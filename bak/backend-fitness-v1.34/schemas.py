@@ -2,7 +2,6 @@
 :brief 健身模块 Pydantic 数据模型
 :desc 定义运动训练会话的创建、查询、统计及排行榜响应模型。
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

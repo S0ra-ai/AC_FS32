@@ -19,7 +19,6 @@
         右摇杆 X    → 转向
         D-pad       → 固定速度移动
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.6.0
 :history

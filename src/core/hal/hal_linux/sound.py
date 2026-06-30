@@ -2,7 +2,6 @@
 :brief Linux 平台音频设备驱动
 :desc 基于 pyalsaaudio 的 ALSA 音频驱动实现
 
-:author k1d
 :date 2026/02/05
 :version 1.1.0
 :history

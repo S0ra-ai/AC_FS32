@@ -10,7 +10,6 @@
     使用方法: python test_servo_reset.py
     支持 Ctrl+C 安全中断。
 
-:author AI
 :date 2026/03/22
 :version 1.0.0
 :history

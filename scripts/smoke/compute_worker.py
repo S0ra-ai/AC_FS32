@@ -2,7 +2,6 @@
 :brief BE-06 compute worker smoke 测试
 :desc 覆盖 API 提交建图任务、worker 处理产物、状态查询和失败态上报。
 
-:author AC_FS32
 :date 2026/04/27
 :version 1.0.0
 :history

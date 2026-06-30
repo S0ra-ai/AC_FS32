@@ -2,7 +2,6 @@
 :brief 公共响应模型
 :desc 定义 API 统一响应格式和分页响应格式，供所有路由模块复用。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

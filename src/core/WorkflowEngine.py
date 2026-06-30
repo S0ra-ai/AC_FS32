@@ -5,7 +5,6 @@
     支持 DAG 依赖解析、多种步骤类型、超时处理和实时状态跟踪。
     通过 EventBus 与系统其他组件交互, 通过 StateStore 共享运行状态。
 
-:author k1d
 :date 2026/03/21
 :version 1.0.0
 :history

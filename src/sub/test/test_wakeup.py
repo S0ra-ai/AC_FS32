@@ -4,7 +4,6 @@
     采用StreamChannel订阅音频流的方式进行测试
     基于VAD的唤醒词检测完整功能
 
-:author s0ra
 :date 2026/01/06
 :version 0.1.0
 :history

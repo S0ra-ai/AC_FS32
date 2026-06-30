@@ -2,7 +2,6 @@
 :brief 地图广播器
 :desc 将栅格地图压缩后通过 ConnectionManager 推送给前端客户端。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

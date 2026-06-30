@@ -1,7 +1,6 @@
 """
 :brief 唤醒词和语音识别联调测试
 :desc 测试唤醒词检测模块和语音识别模块的联动功能
-:author s0ra
 :date 2026/01/06
 :version 0.1.0
 :history

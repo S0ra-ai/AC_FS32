@@ -4,7 +4,6 @@
      当前实现: SitupCounterEngine
      预留: PushupEngine, SquatEngine, PlankEngine
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

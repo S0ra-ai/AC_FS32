@@ -2,7 +2,6 @@
 :brief RES-07 资源守护公共事件
 :desc ResourceGuard 发布指标快照、告警、动作和返航请求。
 
-:author AI
 :date 2026/04/27
 :version 1.0.0
 :history

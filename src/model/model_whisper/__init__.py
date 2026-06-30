@@ -7,7 +7,6 @@
     :provider OpenAI
     :LICENSE MIT
 
-:author k1d
 :date 2025/12/29
 :version 0.1.1
 :history

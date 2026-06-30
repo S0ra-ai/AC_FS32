@@ -3,7 +3,6 @@
 :desc 首次启动时读取 .env 文件，将配置写入 config/ 下的 JSON 文件。
       写入完成后标记 env_imported=true，后续启动跳过。
 
-:author Copilot
 :date 2026/03/18
 :version 2.1.0
 :history

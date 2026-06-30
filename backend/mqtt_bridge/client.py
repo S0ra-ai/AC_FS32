@@ -4,7 +4,6 @@
      订阅设备遥测、状态和事件主题，提供指令下发接口。
      基于 paho-mqtt v2 CallbackAPIVersion.VERSION2，后台线程运行。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.1.0
 :history

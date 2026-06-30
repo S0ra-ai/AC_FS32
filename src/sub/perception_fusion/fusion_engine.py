@@ -4,7 +4,6 @@
       简易卡尔曼预测/更新、最近邻匹配和坐标变换。
       将 LiDAR、视觉检测、追踪结果统一到世界坐标系下的对象列表。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.0.0
 :history

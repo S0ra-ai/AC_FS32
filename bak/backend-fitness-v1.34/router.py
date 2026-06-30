@@ -2,7 +2,6 @@
 :brief 健身模块 REST 路由
 :desc 提供运动训练会话的 CRUD、统计聚合及排行榜端点。
 
-:author AI
 :date 2026/03/19
 :version 2.0.0
 :history

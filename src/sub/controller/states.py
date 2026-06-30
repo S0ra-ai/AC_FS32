@@ -1,7 +1,6 @@
 """
 :brief 底盘控制模块状态键定义
 :desc 定义底盘控制模块使用的所有状态键和默认值，支持阿克曼转向底盘控制
-:author yy
 :date 2026/01/09
 :version 0.5.0
 :history

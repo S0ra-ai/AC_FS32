@@ -2,7 +2,6 @@
 :brief 地图持久化存储
 :desc 提供地图的增删查操作，操作 ORM Map 模型。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

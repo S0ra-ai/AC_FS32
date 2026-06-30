@@ -1,7 +1,6 @@
 """
 :brief 跌倒检测状态键定义
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

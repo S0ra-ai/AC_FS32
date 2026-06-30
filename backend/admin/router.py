@@ -3,7 +3,6 @@
 :desc 提供用户、教师、班级、学生、运动项目、操作日志及仪表盘管理端点。
      所有端点仅限 admin 角色访问。
 
-:author AI Assistant
 :date 2026/03/21
 :version 1.0.0
 :history

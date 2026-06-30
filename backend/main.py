@@ -2,7 +2,6 @@
 :brief FastAPI 应用入口
 :desc 配置中间件、生命周期事件、路由挂载及 WebSocket 端点。
 
-:author AC_FS32
 :date 2026/03/19
 :version 2.0.1
 :history

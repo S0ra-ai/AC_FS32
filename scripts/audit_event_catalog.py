@@ -4,7 +4,6 @@
     Static AST-based inventory for event governance. It does not import robot
     modules, so it can run on development machines without hardware deps.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

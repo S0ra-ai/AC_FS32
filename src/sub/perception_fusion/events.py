@@ -2,7 +2,6 @@
 :brief 感知融合事件定义
 :desc 定义融合感知对象、融合场景更新等事件，用于模块间传递融合后的感知信息
 
-:author Hiwonder
 :date 2025/01/15
 :version 2.0.0
 :history

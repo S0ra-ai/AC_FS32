@@ -4,7 +4,6 @@
     Provides command arbitration, managed slow-path dispatch, and local trace
     recording around the existing synchronous EventBus.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

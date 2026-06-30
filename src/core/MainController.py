@@ -1,7 +1,6 @@
 """
 :brief 主控模块
 
-:author k1d
 :date 2026/01/07
 :version 0.4.4
 :history

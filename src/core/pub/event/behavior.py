@@ -2,7 +2,6 @@
 :brief 行为控制公共事件
 :desc 定义人员跟随、巡逻等高级行为的启停事件
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

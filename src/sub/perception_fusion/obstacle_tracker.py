@@ -4,7 +4,6 @@
       为每个障碍物维护一致的 ID、位置历史和速度估计。
       支持最近邻查询。
 
-:author Hiwonder
 :date 2025/01/15
 :version 1.0.0
 :history

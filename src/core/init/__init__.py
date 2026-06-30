@@ -2,7 +2,6 @@
 :brief 初始化模块统一入口
 :desc 提供初始化器注册表、加载器协议和启动钩子管理
 
-:author k1d
 :date 2026/01/04
 :version 1.0.0
 :history

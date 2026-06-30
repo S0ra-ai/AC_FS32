@@ -2,7 +2,6 @@
 :brief 自主探索状态键
 :desc 定义自主探索模块写入 StateStore 的运行状态。
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

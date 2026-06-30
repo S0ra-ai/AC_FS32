@@ -2,7 +2,6 @@
 :brief QR 码检测模块状态键定义
 :desc 定义 QR 码检测模块使用的状态键
 
-:author AI
 :date 2026/03/19
 :version 1.0.0
 :history

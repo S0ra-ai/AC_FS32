@@ -2,7 +2,6 @@
 :brief 工作流引擎状态键定义
 :desc 定义工作流引擎运行时的状态键, 用于 StateStore 中的状态共享
 
-:author k1d
 :date 2026/03/21
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief 密码哈希工具
 :desc 使用 bcrypt 进行密码哈希与验证，替代 passlib 以兼容 bcrypt 4.x/5.x。
 
-:author AC_FS32
 :date 2026/03/22
 :version 1.0.0
 :history

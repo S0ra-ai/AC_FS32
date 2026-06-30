@@ -2,7 +2,6 @@
 :brief 流式数据 REST 路由
 :desc 提供设备相机状态和后端中继 MJPEG 入口。
 
-:author AC_FS32
 :date 2026/04/26
 :version 0.1.0
 :history

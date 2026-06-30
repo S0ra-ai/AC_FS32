@@ -3,7 +3,6 @@
 :desc
     提供 Windows 平台下的音频输入输出设备管理和数据流处理功能。
 
-:author k1d
 :date 2025/12/28
 :version 0.8.0
 :history

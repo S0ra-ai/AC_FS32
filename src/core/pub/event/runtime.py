@@ -4,7 +4,6 @@
     Shared events for the governed event runtime. These events are the
     normalized command/result layer above legacy module-specific events.
 
-:author AI
 :date 2026/04/26
 :version 0.1.0
 :history

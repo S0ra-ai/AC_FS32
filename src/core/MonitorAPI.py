@@ -10,7 +10,6 @@
     - 安全：CORS、API Key 认证、输入校验、速率限制
     - 可靠性：WebSocket 心跳、消息大小限制
 
-:author AI
 :date 2026/02/05
 :version 7.0.1
 :history

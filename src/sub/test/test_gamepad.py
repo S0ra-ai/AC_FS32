@@ -14,7 +14,6 @@
     使用方法：
         uv run src/sub/test/test_gamepad.py
 
-:author AI
 :date 2026/03/23
 :version 1.0.0
 :history

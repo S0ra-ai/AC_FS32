@@ -3,7 +3,6 @@
 :desc 加载 config/prompts/ 下的模板文件，支持变量替换，
       动态组装系统提示词
 
-:author AI
 :date 2025/07/15
 :version 1.0.0
 :history

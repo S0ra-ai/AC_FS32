@@ -1,7 +1,6 @@
 """
 :brief VoiceRecognition 模块实时音频识别测试
 :desc 演示如何通过 MainController 控制语音识别模块，测试语音识别功能
-:author xwj
 :date 2026/01/04
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief BE-06 compute worker 进程入口
 :desc 轮询数据库中的 queued 建图任务并输出本地产物。
 
-:author AC_FS32
 :date 2026/04/27
 :version 1.0.0
 :history

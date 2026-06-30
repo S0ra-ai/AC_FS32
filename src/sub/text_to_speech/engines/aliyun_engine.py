@@ -2,7 +2,6 @@
 :brief 阿里云 DashScope 语音合成引擎
 :desc 基于 DashScope SDK 的在线 TTS 实现，支持流式和一次性合成
 
-:author AI
 :date 2026/03/18
 :version 1.0.0
 :history

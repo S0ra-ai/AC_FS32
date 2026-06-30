@@ -2,7 +2,6 @@
 :brief 巡线算法
 :desc 三级加权 ROI 巡线算法，从 bak/ ROS2 代码迁移重构
 
-:author Hiwonder, AI
 :date 2025/07/15
 :version 1.0.0
 :history

@@ -2,7 +2,6 @@
 :brief 遥测数据存储与查询
 :desc 提供遥测记录检索、设备摘要统计及过期数据清理功能。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

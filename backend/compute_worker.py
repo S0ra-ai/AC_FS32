@@ -2,7 +2,6 @@
 :brief BE-06 compute worker 集成
 :desc 基于数据库队列处理长耗时建图任务，支持独立进程或 FastAPI 内嵌线程运行。
 
-:author AC_FS32
 :date 2026/04/27
 :version 1.0.0
 :history

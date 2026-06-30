@@ -2,7 +2,6 @@
 :brief 感知融合状态键定义
 :desc 定义感知融合模块的状态键，包括融合状态、对象计数、最近障碍物信息等
 
-:author Hiwonder
 :date 2025/01/15
 :version 2.0.0
 :history

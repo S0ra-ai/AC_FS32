@@ -3,7 +3,6 @@
 :desc 通过 WebSocket 接收机器人端 LiDAR 扫描数据，
       交由 SlamProcessor 处理后广播给前端客户端。
 
-:author AC_FS32
 :date 2026/03/19
 :version 1.0.0
 :history

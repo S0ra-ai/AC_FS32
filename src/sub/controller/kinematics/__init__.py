@@ -8,7 +8,6 @@
     支持的运动学类型:
     - AckermannKinematics: 阿克曼转向底盘（PLATFORM_CAR）
 
-:author AI
 :date 2026/03/18
 :version 1.2.0
 :history

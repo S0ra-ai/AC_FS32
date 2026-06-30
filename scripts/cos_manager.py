@@ -23,7 +23,6 @@
       python scripts/cos_manager.py --download         # 从COS下载全部
       python scripts/cos_manager.py --download --only whisper
 
-:author AI
 :date 2026/03/22
 :version 1.4.0
 :history

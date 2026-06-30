@@ -2,7 +2,6 @@
 :brief 对话上下文管理器
 :desc 维护多轮对话历史，支持内存缓存 + SQLite 持久化（写穿模式）
 
-:author AC_FS32
 :date 2026/03/19
 :version 2.0.0
 :history
